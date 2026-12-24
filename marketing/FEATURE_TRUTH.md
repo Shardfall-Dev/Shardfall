@@ -6,6 +6,7 @@ not in this table, it is not cleared for marketing. If the code and this table d
 Checked against `main` at **v0.311** plus the crafting train (`a91e82d`, 2026-12-16). The deeper register with every test
 file is [docs/website/FEATURE_STATUS.md](../docs/website/FEATURE_STATUS.md) (row ids such as `B4` point into it); this table
 maps the owner's marketing brief onto those rows and adds what landed after it was checked (v0.310, v0.311, crafting train).
+The two crafting rows (shops, tailoring) were checked again at v0.332 on 2026-12-24; the other rows still date from v0.311.
 
 ## The three words we use
 
@@ -32,8 +33,8 @@ test server with our own characters and is labelled as such.
 | Factions | Implemented (online only) | The Banner War: the Crown's Oath against the Scarlet Pact, banner stones, town standards, ranks, war marks, sworn traps. Offline shows the strongholds only. | `shared/banner.js`, `server/src/world/banner.ts`, `unit/banner*.test.ts` (D6, D7) |
 | Skill-based progression | Implemented | No classes. 49 skills, 700-point cap, skills and stats rise by use; NPC trainers up to 33.0. | `src/skills.js`, `src/stats.js`, `tests/skills*.test.js` (B1, B2) |
 | Meaningful crafting | Implemented | Blacksmithing, carpentry (46 housing goods, wood choice), tailoring, bowcraft, alchemy (potion families, kegs), cooking, tinkering, cartography, inscription. Every crafted product can be Exceptional and carries the maker's mark; tools of any metal. | `src/rules.js`, `src/alchemy.js`, `server/src/world/craft.ts`; README vNEXT CRAFT-03/04/07/09/14a; `unit/craft.test.ts` (B4) |
-| Crafting beats NPC shops | Planned | Owner said yes (2026-12-16) to NPC gear becoming Poor iron and plate leaving shops; open PR #585. Do not claim it until it lands. | PR #585 (CRAFT-16a) |
-| Tailoring from the field (wool, flax, loom) | Planned | Open PR #584. | PR #584 (CRAFT-06) |
+| Crafting beats NPC shops | Implemented | Shop gear and work tools are Poor and shop-made; plate, chain tunics and leggings, closed helms and great weapons are made by players only. | `src/pricing.js`, `node tools/crafting/registry.js --gate` (CRAFT-16a, v0.313) |
+| Tailoring from the field (wool, flax, loom) | Implemented | Wool from sheep and flax from the farms are spun and woven into cloth at a home spinning wheel and loom. | `src/textiles.js`, `tests/server/unit/textiles.test.ts` (CRAFT-06, v0.313) |
 | Resource gathering | Implemented | Mining, lumberjacking, fishing, deep-sea fishing; ore gated by skill; deeper dungeon veins give better ore. | `server/src/world/gather.ts`, `unit/gather.test.ts` (B3, E6) |
 | Player-driven economy | Implemented | Player-to-player secure trade, hired vendors in player houses (online), player contracts with escrow, work orders, bank notes, shop purses that pay only what they hold, town trade goods that pay between towns. | `server/src/world/trade.ts`, `vendors.ts`, `contracts.ts`, `shared/towntrade.js` (F1–F9) |
 | Player housing | Implemented | Deeds, placement, keys, friends, storage, upkeep, public houses, rune libraries, furniture, rares, transfer. Offline one house per character. Keeps, towers and castles are Planned. | `shared/housing.js`, `server/src/world/housing.ts`, `tests/housing-smoke/` (F7, F8, G7) |
@@ -45,7 +46,7 @@ test server with our own characters and is labelled as such.
 | Thieves and stealth | Implemented | Hiding, Stealth, Snooping, Stealing (open to everyone), lockpicking, traps, disguise kits. | `server/src/world/theft.ts`, `src/disguise.js` (B8; disguise kits landed in v0.310) |
 | Magic | Implemented | 64 spells in eight circles, reagents, precasting held about 30 s; new spell effects in v0.311. | `src/magery.js`, `server/src/world/magic.ts` (C6, C7) |
 | Living world | Implemented | Townsfolk routines, adventurers, bards, criers, weather, darker nights, rain puts out campfires, crowds step round each other. | `src/townlife.js`, `src/living.js`, `src/weather.js` (E4, E5, E6; v0.311) |
-| Browser-based | Implemented | The whole game runs in a web browser with no install. | `Shardfall_v0.311.html`, `src/game.js` (G1) |
+| Browser-based | Implemented | The whole game runs in a web browser with no install. | the newest `Shardfall_v*.html`, `src/game.js` (G1) |
 | PC | Implemented | Desktop browsers. The owner's son plays the Pages build on a Mac. | G1 |
 | Mobile | Implemented (offline) · online on phones Experimental | Touch controls and a phone layout; offline play saved in the browser. Online on phones is tested by a phone network suite but not on a public realm. No App Store app yet (Planned). | `tests/perf/phone.py`, `tests/e2e/network_flow.py` (G1, G3) |
 | Steam Deck | Experimental | Runs in the Deck's browser with controller support and a Handheld interface size; passes its smoke test; not yet tried on a real Deck. No Steam store page. | `src/gamepad.js`, `tests/gamepad-smoke/` (G2) |

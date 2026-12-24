@@ -8754,12 +8754,15 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   };
   C.seconds = t => Math.min(C.SHOW_MAX, C.SHOW_MIN + Array.from(String(t || '')).length * 0.045);
 
+  /* a word as the characters a reader sees: an emoji with its skin tone or joined family, or a letter with its accents, is one */
+  const SEG = typeof Intl === 'object' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+  const glyphs = w => /^[\x20-\x7e]*$/.test(w) ? w.split('') : SEG ? Array.from(SEG.segment(w), s => s.segment) : Array.from(w);
   C.wrap = (text, measure, maxW) => {
     const words = String(text).split(' '), lines = []; let cur = '';
     for (let w of words) {
-      while (measure(w) > maxW && w.length > 1) {            // a word longer than a line is cut
-        let k = w.length; while (k > 1 && measure(w.slice(0, k)) > maxW) k--;
-        if (cur) { lines.push(cur); cur = ''; } lines.push(w.slice(0, k)); w = w.slice(k);
+      for (let cs = glyphs(w); measure(w) > maxW && cs.length > 1;) {   // a word longer than a line is cut, between whole characters (SF-QA-006)
+        let k = cs.length; while (k > 1 && measure(cs.slice(0, k).join('')) > maxW) k--;
+        if (cur) { lines.push(cur); cur = ''; } lines.push(cs.slice(0, k).join('')); cs = cs.slice(k); w = cs.join('');
       }
       const next = cur ? cur + ' ' + w : w;
       if (cur && measure(next) > maxW) { lines.push(cur); cur = w; } else cur = next;
@@ -12884,7 +12887,7 @@ function recomputeStats() {
   // pools never fill on a cap increase; they clamp down on a decrease. A living character keeps at least 1 HP.
   P.hp = Math.min(P.hp, SF.maxHp(P)); if (!P.ghost) P.hp = Math.max(1, P.hp); P.stam = Math.min(P.stam, SF.maxStam(P)); P.mana = Math.min(P.mana, SF.maxMana(P));
   // SF-QA-030: when the effective Strength drops (buff over, hex, natural loss) gear it no longer carries goes to the backpack.
-  // Offline only: online the server holds the items and will apply the same rule (SF.EQ.overStrength).
+  // Offline only: online the server holds the items and applies the same rule (World.putAwayHeavy, server/src/world/world.ts).
   if (P.str < was && !(ONW && ONW.items)) strDropped(was);
 }
 // a strength hex weakens a creature's blows; a dexterity hex its aim (tuning)
@@ -26992,7 +26995,10 @@ function renderTarget() {
   const html = `<div class="trow">${body}<button class="x" data-a="desel" aria-label="Clear target">×</button></div>${btns ? '<div class="acts">' + btns + '</div>' : ''}`; if (el._h !== html) { el.innerHTML = html; el._h = html; }
 }
 const cap1 = s => s[0].toUpperCase() + s.slice(1);
-function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12))).slice(-6).map(l => `<div style="color:${l.c}">${esc(l.t)}</div>`).join(''); }
+/* QAF-070: the same line said again right after itself is shown once with a count; LOG itself keeps every line */
+function logFold(ls) { const out = []; for (const l of ls) { const p = out[out.length - 1]; if (p && p.l.t === l.t && p.l.c === l.c) p.n++; else out.push({ l, n: 1 }); } return out; }
+const logTxt = f => esc(f.l.t) + (f.n > 1 ? ` <span class="note">×${f.n}</span>` : '');
+function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = logFold(LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12)))).slice(-6).map(f => `<div style="color:${f.l.c}">${logTxt(f)}</div>`).join(''); }
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
@@ -27235,7 +27241,7 @@ const PANELS = {
     if (tab === 'sell') for (const it of P.pack.items) { if (SF.npcSellRefusal(it)) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${SF.LOT_RATE[it.id] !== undefined && !(it.magic || it.charm) ? `<span class="v">${SF.lotGold(it, it.qty, p)} gp for ${it.qty}</span>${SF.lotGold(it, it.qty, p) >= 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}` : `<span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}`}</div>`; }   // GP-01: a good under a coin each is sold by the lot
     return [n.name, h]; },
   trainer: () => trainerPanel(),
-  log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
+  log: () => ['Combat and system log', logFold(LOG.slice(-150)).reverse().map(f => `<div style="color:${f.l.c};padding:2px 0">${logTxt(f)}</div>`).join('')],
   picker: () => ['Which one?', PICK.map((e, i) => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(1)} m</span>${btn('pick', 'Select', { i })}</div>`).join('')],
   menu: () => optionsPanel(),
   quest: () => questPanel(), journal: () => journalPanel(),
@@ -40167,7 +40173,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.332","protocol":8,"rules":"ab36f2f942018a0e6ec03171be3cae1141d1e8e9b562a95d412263dc113a665a"};
+const SF_RELEASE = {"build":"0.332","protocol":8,"rules":"dcebcf2997d17c1db96440f6d4bb3dd036bbe6dab5362692ebd463db04031617"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -42108,6 +42114,7 @@ function owCombat(p) {
   if (p.k === 'help') return owHelpNews(p);   // MP-08d: your help page and the journey to town
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
+  if (p.k === 'heavy') { log(String(p.msg || ''), '#ffb070'); return; }   // FMR-007: Strength fell and the server put a piece away (offline: strDropped)
   if (p.k === 'disguise') { log(String(p.msg || ''), p.ph === 'on' || p.ph === 'off' || p.ph === 'time' ? '#c8e0ff' : '#ffb070'); if (p.ph === 'on' && P) FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); try { if (PANEL) renderPanel(); } catch (e) { } return; }   // SBX-6: a disguise put on or lost (the status carries the face)
   if (p.k === 'bless') { log(String(p.msg || ''), '#c79bff'); try { snd('ui.page'); if (PANEL === 'bless') closePanel(); else if (PANEL) renderPanel(); } catch (e) { } return; }   // the clothing bless deed (SF.BLESS)
   if (p.k === 'dye' || p.k === 'book' || p.k === 'keg') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1c / UOR-9b: a dye tub or a book changed

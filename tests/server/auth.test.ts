@@ -11,6 +11,7 @@ after(async () => { await srv?.close(); });
 test('config and health', async () => {
   const c = new Client(srv.base);
   assert.equal((await c.get('/api/health')).status, 200);
+  { const h = (await c.get('/api/health')).json; assert.ok('commit' in h && h.build, 'FMR-010: the health answer names the build and the git commit'); assert.deepEqual((await c.get('/api/config')).json.release, { build: h.build, commit: h.commit }, 'and so does the config'); }
   const ready = await c.get('/api/ready'); assert.equal(ready.status, 200, ready.text); assert.equal(ready.json.db, true); assert.equal(ready.json.auth, true);
   const cfg = (await c.get('/api/config')).json;
   assert.equal(cfg.online, true); assert.equal(cfg.serverAuthoritative, false);

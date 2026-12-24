@@ -29,6 +29,14 @@ test('wrap breaks at words and cuts a word longer than a line', () => {
   assert.deepEqual(C.wrap('one two three four', m, 7 * 9), ['one two', 'three', 'four']);
   assert.deepEqual(C.wrap('abcdefghijkl', m, 7 * 5), ['abcde', 'fghij', 'kl']);
 });
+
+test('SF-QA-006: a long word is cut between whole characters: no emoji, accent or joined family is split', () => {
+  const m = (t: string) => t.length * 7, whole = (ls: string[], t: string) => { assert.equal(ls.join(''), t, 'nothing lost'); for (const l of ls) assert.equal(Buffer.from(l, 'utf8').toString('utf8'), l, 'no half character: ' + JSON.stringify(l)); };
+  const dragons = '\u{1F409}'.repeat(9); whole(C.wrap(dragons, m, 7 * 5), dragons); assert.deepEqual(C.wrap(dragons, m, 7 * 5)[0], '\u{1F409}'.repeat(2), 'two and a half dragons fit: two are drawn');
+  const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}', row = family.repeat(3); assert.deepEqual(C.wrap(row, m, 7 * 9), [family, family, family], 'a joined family is one character');
+  const accents = 'e\u0301'.repeat(6); for (const l of C.wrap(accents, m, 7 * 5)) assert.ok(!l.startsWith('\u0301'), 'an accent stays on its letter');
+  assert.deepEqual(C.wrap(family, m, 7), [family], 'one character wider than the line still comes out, whole');
+});
 test('seconds grows with length and is capped', () => {
   assert.ok(C.seconds('hi') >= C.SHOW_MIN); assert.ok(C.seconds('x'.repeat(100)) > C.seconds('hi')); assert.ok(C.seconds('x'.repeat(5000)) <= C.SHOW_MAX);
 });

@@ -81,7 +81,7 @@ then has more than one Machine. Supabase signs its database certificates with it
 certificate chain".
 
 In `fly.toml` keep one Machine always running (`min_machines_running = 1`, `auto_stop_machines = "off"`): stopping it would drop
-every WebSocket. Health check path `/api/health`; readiness (database + Auth reachable) is `/api/ready`. One Machine is the
+every WebSocket. Health check path `/api/health` (it also names the `build` and `commit` the realm runs); readiness (database + Auth reachable) is `/api/ready`. One Machine is the
 supported topology for now — presence lives in memory, so a second Machine would split the lobby.
 
 **Memory and garbage collection.** The entrypoint gives Node a larger space for new objects by machine size (64 MB from 2 GB of

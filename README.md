@@ -4,6 +4,16 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Open fixes from the merge audit
+
+- **Online, armour and weapons you are no longer strong enough for go to your backpack** (FMR-007, SF-QA-030), as they do offline: when a strength spell runs out, a hex lands, Strength is given up at the stat cap, or you come back into the world. You are told which piece. Nothing is dropped on the ground, and a ghost is left alone.
+- **Chat cuts a very long word between whole characters**, so an emoji or an accented letter at the end of a line is no longer broken in two (SF-QA-006).
+- **The message log shows a line that repeats at once a single time with a count** ("×3"), on the screen and in the Log window (QAF-070).
+- `/api/health` and `/api/config` name the build and the git commit the realm runs (FMR-010); `tools/audit/release_check.py` compares it with `main`.
+- CI (FMR-008, FMR-009): the ship, housing and craft-recipe rules, the trade-goods and inn-seat checks and the two-browser road test now run on every pull request; a new `gates` job runs the crafting, shop, trade-route and weapon balance gates; `.github/workflows/economy.yml` plays the 30-day economy once a week.
+- Docs: trackers, QA registers and the marketing truth table say what is really in `main`; 25 QA reports and five design documents that existed only on branches are in `docs/qa/archive/` and `docs/design/archive/`.
+- Tests: `tests/server/unit/boons.test.ts`, `tests/server/unit/chat.test.ts`, `tests/server/auth.test.ts`, `tests/craft-recipes.test.js`.
+
 ## v0.332 — Sign-up: the person who opens the e-mail chooses the password
 
 - An address that was signed up more than once before it was confirmed now ends on **Choose a new password**: the e-mail is opened, the password is chosen there, and only that one works. Signing up once, or again with the same password, is as it was.

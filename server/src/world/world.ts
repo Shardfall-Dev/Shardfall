@@ -164,6 +164,7 @@ export interface Actor {
   walked?: { x: number; y: number; sect?: number };   // where the last movement step left it: put elsewhere since (boarded, sent home, turned to face), it has moved for those who see it
   inputs: Input[]; lastSeq: number; credit: number; acked: number;
   viewing: boolean; known: Known; cell: number; slot: number; dirty: boolean;
+  heavyFrom?: number;   // FMR-007: the Strength it had before the last drop, until magicStep has put away what is now too heavy (Infinity: check everything, at arrival)
   doorsLate?: Map<string, [number, number]>; doorsAt?: [number, number];   // PL-05-06: doors that moved while it was too far to be told, and where it stood when they were last looked at (doorsNear)
   /* what decides whether an unchanged character is sent its state again (selfChanged): the values last sent, null = send at the next tick */
   lastSentSelf: unknown[] | null;
@@ -899,8 +900,8 @@ export class World {
          optional field of Actor goes here too (tests/server/unit/tick-shapes.test.ts) */
       hidden: undefined, gmHidden: undefined, veil: undefined, noto: undefined, ship: undefined, rootUntil: undefined, pinUntil: undefined, keen: undefined, task: undefined, craft: undefined, pick: undefined, coat: undefined, hiding: undefined, stealing: undefined,
       walked: undefined, wfx: undefined, ccr: undefined, wRef: undefined, quiet: undefined, houseIn: undefined, ghNoted: undefined, hotbar: undefined, locks: undefined, peaceAt: undefined, houseAway: undefined, houseAwayAt: undefined, ignores: undefined, pets: undefined, stabled: undefined,
-      spiritUntil: undefined, snooped: undefined, law: undefined, harm: undefined, report: undefined, bwLog: undefined, bwAddr: undefined, doorsLate: undefined, doorsAt: undefined };
-    if (a.ch) { stamp(this.SF, allItems(a.ch)); CH_AT.set(a.ch, { a, w: this }); }
+      spiritUntil: undefined, snooped: undefined, law: undefined, harm: undefined, report: undefined, bwLog: undefined, bwAddr: undefined, heavyFrom: undefined, doorsLate: undefined, doorsAt: undefined };
+    if (a.ch) { stamp(this.SF, allItems(a.ch)); CH_AT.set(a.ch, { a, w: this }); a.heavyFrom = Infinity; }   // FMR-007: a boon does not outlive the visit, so what only it could carry goes to the pack on arrival
     if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } a.mana = Math.max(0, Math.min(this.SF.maxMana(a.ch), Number.isFinite(a.mana) ? a.mana : 0)); }
     if (ab) a.ship = ab.r.nid;
     this.actors.set(o.characterId, a); this.byNid.set(a.nid, a); this.place(a); this.stats.actors = this.actors.size;
@@ -2256,11 +2257,24 @@ export class World {
   /* magic.js recomputeStats: the effective stats from the natural ones and the live channels; pools never fill on a higher cap and
      clamp down on a lower one (a living character keeps at least 1 HP); the movement context follows the stats */
   private restat(a: Actor, tell = false) {
-    const SF = this.SF, r = effectiveStats(SF, a.ch, a.mg, this.now); if (!r.changed && !tell) return;
+    const SF = this.SF, was = a.ch.str, r = effectiveStats(SF, a.ch, a.mg, this.now); if (a.ch.str < was) this.weaker(a, was); if (!r.changed && !tell) return;
     a.hp = Math.min(a.hp, SF.maxHp(a.ch)); if (!a.ghost) a.hp = Math.max(1, a.hp);
     a.s.stam = Math.min(a.s.stam, SF.maxStam(a.ch)); a.mana = Math.min(a.mana, SF.maxMana(a.ch));
     const gh = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(SF, a.ch), { ghost: gh }); a.dirty = true; a.changed = true;
     this.sink(a, 'combat', Object.assign(statusOf(SF, a.ch, a.mg, this.now), wardStatus(a.mg as Wards, this.now), sightStatus(a.mg as Sight, this.now), guiseStatus(a.mg as Guise, this.now), { rose: r.rose || undefined }));
+  }
+  /* FMR-007 (SF-QA-030 online, game.js strDropped): Strength fell (a boon over, a hex, a point given up at the 225 cap, a murderer's
+     loss): what the drop made too heavy goes from the body to the backpack, never to the ground. Noted here and done in the
+     character's next magicStep, outside any command, so no undo and no half-resolved blow ever sees the weapon change hands. */
+  private weaker(a: Actor, from: number) { a.heavyFrom = Math.max(a.heavyFrom ?? 0, from); }
+  private putAwayHeavy(a: Actor) {
+    const SF = this.SF, from = a.heavyFrom!; a.heavyFrom = undefined; if (a.ghost || !a.ch.equip) return;
+    let any = false;
+    for (const slot of SF.EQ.overStrength(a.ch, from)) {
+      const it = a.ch.equip[slot]; if (!it || !SF.EQ.unequipItem(a.ch, { slot }).ok) continue;
+      any = true; this.sink(a, 'combat', { k: 'heavy', slot, item: it.sid, msg: `${SF.itemName(it)} is too heavy for your Strength now; you put it in your backpack.` });
+    }
+    if (any) this.inventoryChanged(a, true, true);
   }
   /* ---------- MP-05-06b: active meditation (server/src/world/meditation.ts, game.js meditate) ----------
      cast { op: 'meditate' } tries it: refused (a combat refusal) before the check, else 5 s to the next try and the Meditation check
@@ -2387,6 +2401,7 @@ export class World {
   /* one tick of a character's magic: mana comes back (once a second), a preparation drifts, ends, or a held spell fades */
   private magicStep(a: Actor) {
     if (!a.ch) return; const SF = this.SF, MG = SF.MAGERY, g = a.mg, now = this.now;
+    if (a.heavyFrom !== undefined) this.putAwayHeavy(a);
     if (a.ghost) { g.prep = null; g.held = null; (g as Meditation).med = null; const w = clearWards(g as Wards), ns = clearSight(g as Sight), gu = clearGuise(g as Guise); if (gu) this.lookOut(a); if (g.mods || g.armor || w || ns || gu) { g.mods = undefined; g.armor = null; this.restat(a, w || ns || gu); } return; }   // death ends every boon, hex and ward (magic.js magicTick)
     if (g.mods || g.armor || a.ch.base) this.restat(a);   // MP-05-06b: a boon or hex runs out
     if ((g as Wards).reactive && wardsExpire(g as Wards, now)) this.restat(a, true);   // Rebounding Armor's 120 s are over (the status says so)
@@ -4655,7 +4670,7 @@ export class World {
     if (!list.length) return; a.dirty = true; let stat = false;
     if (this.watch) this.watch.note('skill_gain', a.characterId, list.length, { accountId: a.accountId, characterId: a.characterId }, { last: list[list.length - 1].skill });   // PL-03-06: gains by use (a lesson is not here)
     for (const l of list) { if (l.stat) stat = true; this.sink(a, 'gain', l.stat ? { skill: l.skill, value: l.value, stat: l.stat, statValue: a.ch[l.stat] } : { skill: l.skill, value: l.value }); }
-    if (stat) { const g = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(this.SF, a.ch), { ghost: g }); }
+    if (stat) { this.weaker(a, Infinity); const g = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(this.SF, a.ch), { ghost: g }); }
   }
   /* ---------- MP-05-07: taming and pets (server/src/world/pets.ts, docs/server/PETS.md) ----------
      pet { op: 'tame', nid } starts a taming attempt (4 s standing still), pet { op: 'stop' } ends it; pet { op: 'follow' | 'stay',

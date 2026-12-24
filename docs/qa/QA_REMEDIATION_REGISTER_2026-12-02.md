@@ -12,19 +12,19 @@ Baseline: main `60ac796849d532dbe75722c67cad0093341f69e7` (v0.106, PR #139), che
 
 | ID | Pri | Status | Where (main 60ac796) | Stage | Model | Overlapping open work |
 |---|---|---|---|---|---|---|
-| SF-QA-001 | P1 | REPRODUCED (executed in Stage 0) | `src/world.js` mktTouch ~1013-1030 | 3a | Opus med | none |
-| SF-QA-002 | P1 | OPEN | `src/adventurers.js` advShop ~450; `src/market.js` mktAdvBuy ~78 | 3b (after 3a) | Opus med | none |
+| SF-QA-001 | P1 | FIXED-TESTED (v0.114, #150; `tests/market-accounting.test.js`) | `src/world.js` mktTouch ~1013-1030 | 3a | Opus med | none |
+| SF-QA-002 | P1 | FIXED-TESTED (v0.116, #164; `tests/world-smoke/market_purchase.py`) | `src/adventurers.js` advShop ~450; `src/market.js` mktAdvBuy ~78 | 3b (after 3a) | Opus med | none |
 | SF-QA-003 | P2 | FIXED-TESTED (stock policy INTENTIONAL: a shop is a persistent store; quotes, cargo routing and the keeper list after a reload fixed; tests/world-smoke/market_dead_keeper.py) | `src/market.js` ~78-93 | 3c | Opus med | none |
-| SF-QA-004 | P1 | OPEN | `server/src/realtime/gateway.ts` hello ~126-158 | 1 | Opus med | #140 adds only a load test file |
-| SF-QA-005 | P2 | OPEN | `server/src/world/economy.ts` buy ~77-86 | 4c | Sonnet med | none |
-| SF-QA-006 | P3 | OPEN | `shared/chat.js` wrap ~32 | 6b | Sonnet med | none |
-| SF-QA-007 | P1 | OPEN | `src/magic.js` magicTick ~445 | 4b | Sonnet med | none |
-| SF-QA-008 | P1 | OPEN | `src/game.js` useConsumable/throwFlask ~911-925 | 4a | Sonnet med | #141, #144 touch game.js (other hunks) |
-| SF-QA-009 | P1 | OPEN | `src/magic.js` stepGate ~340-375 | 5a | Opus med | none |
+| SF-QA-004 | P1 | FIXED-TESTED (v0.109, #148; `tests/server/join-race.test.ts`) | `server/src/realtime/gateway.ts` hello ~126-158 | 1 | Opus med | #140 adds only a load test file |
+| SF-QA-005 | P2 | FIXED-TESTED (v0.316; `tests/server/unit/buy-weight.test.ts`) | `server/src/world/economy.ts` buy ~77-86 | 4c | Sonnet med | none |
+| SF-QA-006 | P3 | IN PR (2026-12-24: long words are cut between whole characters, `tests/server/unit/chat.test.ts`) | `shared/chat.js` wrap ~32 | 6b | Sonnet med | none |
+| SF-QA-007 | P1 | FIXED-TESTED (v0.119, #175; `tests/magery-smoke/invis.js`) | `src/magic.js` magicTick ~445 | 4b | Sonnet med | none |
+| SF-QA-008 | P1 | FIXED-TESTED (v0.128, #171; `tests/combat-smoke/flask.js`) | `src/game.js` useConsumable/throwFlask ~911-925 | 4a | Sonnet med | #141, #144 touch game.js (other hunks) |
+| SF-QA-009 | P1 | FIXED-TESTED (v0.120, #172; `tests/magery-smoke/landing.js`) | `src/magic.js` stepGate ~340-375 | 5a | Opus med | none |
 | SF-QA-010 | P1 | FIXED-TESTED | `src/game.js` saveData/load; `src/rules.js` SF.consumeCdSave/Load | 5b (after 4a) | Opus med | skill delays `P.cdA` (≤10 s) audited, still not saved |
-| SF-QA-011 | P1 | OPEN | `src/magic.js` chestSpell ~279; `src/game.js` openChest ~1935 | 2 | Opus med | #141, #144 touch game.js |
-| SF-QA-012 | P2 | OPEN (confirm intended policy) | `src/skills.js` learn ~94-101 | 6a | Sonnet med | none |
-| SF-QA-013 | P1 | OPEN | `src/game.js` TASKS.lock ~1744, lockUse ~1657 | 2 (with 011) | Opus med | #141, #144 touch game.js |
+| SF-QA-011 | P1 | FIXED-TESTED (v0.111, #149; `tests/chest-smoke/run.py`) | `src/magic.js` chestSpell ~279; `src/game.js` openChest ~1935 | 2 | Opus med | #141, #144 touch game.js |
+| SF-QA-012 | P2 | FIXED-TESTED (`src/skills.js` learn; `tests/skills-gain.test.js`) | `src/skills.js` learn ~94-101 | 6a | Sonnet med | none |
+| SF-QA-013 | P1 | FIXED-TESTED (v0.111, #149; `tests/chest-smoke/run.py`) | `src/game.js` TASKS.lock ~1744, lockUse ~1657 | 2 (with 011) | Opus med | #141, #144 touch game.js |
 
 Status vocabulary: OPEN, REPRODUCED, FIXED-TESTED, ALREADY FIXED, NOT REPRODUCED, INTENTIONAL, BLOCKED. Update this table in each fix PR.
 

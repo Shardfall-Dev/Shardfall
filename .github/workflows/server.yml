@@ -79,6 +79,11 @@ jobs:
           E2E_WEBKIT: '1'
         run: |
           python3 tests/e2e/network_flow.py
+      - name: The road and its people online (robberies, travellers)
+        env:
+          E2E_SHOTS: ${{ runner.temp }}/e2e-shots
+        run: |
+          python3 tests/e2e/road_flow.py
       - name: Production image builds and loads the game rules
         run: |
           docker build -f server/Dockerfile -t shardfall-server .
