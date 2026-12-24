@@ -333,7 +333,8 @@ function abPick(i) {
   document.body.appendChild(m); ABX.pickEl = m; const list = m.querySelector('.abl'), inp = m.querySelector('input');
   const draw = () => { const q = inp.value.trim().toLowerCase(); let g = '', h = ''; for (const c of all) { if (q && !(c.n.toLowerCase().includes(q) || c.g.toLowerCase().includes(q))) continue; if (c.g !== g) { g = c.g; h += `<div class="gh">${g}</div>`; } h += `<button type="button" data-k="${c.k}" data-id="${esc(c.id)}"${c.ref ? ` data-ref="${esc(c.ref)}"` : ''}>${esc(c.n)}<small>${esc(c.s)}</small></button>`; } list.innerHTML = h || '<div class="gh">Nothing matches</div>'; };
   draw(); inp.addEventListener('input', draw);
-  m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x === 'close') return abPickClose(); if (b.dataset.x === 'clear') { abSet(i, null); return abPickClose(); } if (b.dataset.k) { abSet(i, { k: b.dataset.k, id: b.dataset.id, ref: b.dataset.ref }); abPickClose(); } });
+  m.addEventListener('click', e => { if (ABX.held) return;   /* the finger that opened the chooser is only now lifting, and on a low screen the chooser lies under it */
+    const b = e.target.closest('button'); if (!b) return; if (b.dataset.x === 'close') return abPickClose(); if (b.dataset.x === 'clear') { abSet(i, null); return abPickClose(); } if (b.dataset.k) { abSet(i, { k: b.dataset.k, id: b.dataset.id, ref: b.dataset.ref }); abPickClose(); } });
   m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); abPickClose(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const bs = [...m.querySelectorAll('.abl button')]; if (!bs.length) return; const at = bs.indexOf(document.activeElement); bs[(at + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length].focus(); e.preventDefault(); } });
   const r = ABX.slots[i].getBoundingClientRect(), w = Math.min(300, (VW || innerWidth) * .92); m.style.left = Math.max(4, Math.min((VW || innerWidth) - w - 4, r.left + r.width / 2 - w / 2)) + 'px'; m.style.bottom = Math.max(4, Math.min((VH || innerHeight) - r.top + 8, (VH || innerHeight) - m.offsetHeight - 8)) + 'px';   // over the slot, but never off the top: a phone held sideways lost its title there
   inp.focus(); abApplyLayout();
@@ -391,7 +392,7 @@ function abWire(el) {
      another slot, or drop it outside the bar to clear it) and never also fires the slot. Pointer events, because touch never starts a mouse drag. */
   let lp = null, tp = null; const ghostDrop = e => { const g = document.elementFromPoint(e.clientX, e.clientY); return g && g.closest && g.closest('#abar .abs, .abx .abs'); };
   const tpEnd = () => { clearTimeout(lp); lp = null; if (tp && tp.ghost) tp.ghost.remove(); if (tp) { ABX.slots.forEach(x => x.classList.remove('drop', 'srcdrag')); } ABX.drag = -1; tp = null; };
-  el.addEventListener('pointerdown', e => { const b = e.target.closest('.abs'); if (!b || e.pointerType === 'mouse') return; tpEnd(); tp = { id: e.pointerId, i: +b.dataset.i, x: e.clientX, y: e.clientY, drag: false, ghost: null }; lp = setTimeout(() => { lp = null; if (tp && !tp.drag) { ABX.kill = performance.now() + 500; const i = tp.i; tp = null; abPick(i); } }, 450); });
+  el.addEventListener('pointerdown', e => { const b = e.target.closest('.abs'); if (!b || e.pointerType === 'mouse') return; tpEnd(); tp = { id: e.pointerId, i: +b.dataset.i, x: e.clientX, y: e.clientY, drag: false, ghost: null }; lp = setTimeout(() => { lp = null; if (tp && !tp.drag) { ABX.kill = performance.now() + 500; const i = tp.i; tp = null; abPick(i); ABX.held = true; } }, 450); });
   el.addEventListener('pointermove', e => {
     if (e.pointerType === 'mouse' || !tp || e.pointerId !== tp.id) return;
     if (!tp.drag) { if (Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 10) return; clearTimeout(lp); lp = null;
@@ -434,7 +435,7 @@ function abWire(el) {
   const cend = e => { if (!cm || e.pointerId !== cm.id) return; cm = null; if (el === ABX.el) abSavePref(); else { const q = abXPref()[+el.dataset.bar - 1], r = el.getBoundingClientRect(); q.x = Math.round(r.left); q.y = Math.round(r.top); abXSave(); } };
   cov.addEventListener('pointerup', cend); cov.addEventListener('pointercancel', cend);
   if (el !== ABX.el) return;   // what follows is once for the page
-  document.addEventListener('pointerdown', e => { if (ABX.pickEl && !e.target.closest('#abmenu') && !e.target.closest('#abar, .abx')) abPickClose(); }, true);
+  document.addEventListener('pointerdown', e => { ABX.held = false; if (ABX.pickEl && !e.target.closest('#abmenu') && !e.target.closest('#abar, .abx')) abPickClose(); }, true);
   document.addEventListener('keydown', e => { if (ABX.move && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); abMove(false); } }, true);
   addEventListener('resize', () => { if (P) { ABX.sig.fill(null); abApplyLayout(); } });
 }

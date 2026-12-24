@@ -81,7 +81,7 @@ with sync_playwright() as pw:
     D = "__SF.DOORS.find(d => d.x === %d && d.y === %d)" % (door['x'], door['y'])
     check('six kit doors registered at the Quay, open by default', door['n'] == 6 and door['open'] and door['id'] == 'door_open_left_x', door)
     tp(page, door['x'] + .5, door['y'] + 1.1); page.wait_for_timeout(100); clear(page)
-    page.keyboard.press('e'); page.keyboard.press('e'); page.wait_for_timeout(150)
+    J(page, "(() => { for (let i = 0; i < 2; i++) for (const t of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(t, { key: 'e', code: 'KeyE', bubbles: true, cancelable: true })); })()"); page.wait_for_timeout(150)   # in one go: on a busy machine two real presses fell further apart than the debounce, and the door rightly opened again
     s1 = J(page, f"[{D}.open, {D}.leaf.id]")
     check('keyboard E closes once; the immediate repeat is debounced', s1 == [False, 'door_closed_x'] and [e for e in played(page) if not e.startswith('world.')] == ['door.wood.close'], [s1, played(page)])
     page.wait_for_timeout(500); clear(page); page.click('#b-int'); page.wait_for_timeout(150)
