@@ -133,8 +133,44 @@
     if (shut && door) out.push(H.doorLeaf(door));
     return out;
   };
+  /* ---- looks (docs/design/HOUSE_LOOKS.md): what an owner may choose for a house of the same plan. Pictures only: the footprint,
+     walls, door, deed price, upkeep and every placement rule stay the plan's. A look is a small object { roof, garden, windows, floor,
+     hearth, wash } of the keys below; the first key of each list is how the house is built with no choice made, and is never stored,
+     so a house from before looks (no `look` in its flags) reads as all defaults. only: the kit materials a choice exists for. ---- */
+  H.LOOK = {
+    roof:    { n: 'Roof', opts: { own: 'As built', russet: 'Russet tile', moss: 'Moss green', heather: 'Heather blue', straw: 'Golden straw', char: 'Charcoal' } },
+    wash:    { n: 'Limewash', only: ['whitewash'], opts: { own: 'White', cream: 'Cream', rose: 'Rose', sky: 'Pale blue', sage: 'Sage' } },
+    garden:  { n: 'Garden', opts: { step: 'Doorstep', cottage: 'Cottage garden', kitchen: 'Kitchen garden', orchard: 'Blossom trees', hedge: 'Clipped hedges', none: 'Bare ground' } },
+    windows: { n: 'Windows', opts: { own: 'Lit in the evening', late: 'Lit all night', dark: 'Always dark' } },
+    floor:   { n: 'Floor', opts: { own: 'As built', timber: 'Timber boards', flag: 'Flagstones', earth: 'Packed earth' } },
+    hearth:  { n: 'Fireplace', opts: { no: 'None', yes: 'A fireplace on the back wall' } }
+  };
+  H.LOOK_KEYS = Object.keys(H.LOOK);
+  /* the choices a plan offers: [key, ...] (limewash only on limewashed walls) */
+  H.lookKeys = planId => { const p = H.plan(planId); return p ? H.LOOK_KEYS.filter(k => !H.LOOK[k].only || H.LOOK[k].only.includes(p.mat)) : []; };
+  /* a look as it is kept and sent: only known keys this plan offers, only known choices, never a default; null when nothing is left */
+  H.cleanLook = (planId, raw) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null; let out = null;
+    for (const k of H.lookKeys(planId)) { const v = raw[k], o = H.LOOK[k].opts;
+      if (typeof v === 'string' && Object.prototype.hasOwnProperty.call(o, v) && v !== Object.keys(o)[0]) (out = out || {})[k] = v; }
+    return out;
+  };
+  /* one choice of a look (the default when none was made) */
+  H.lookOf = (look, k) => { const o = H.LOOK[k] && H.LOOK[k].opts; if (!o) return null; const v = look && look[k]; return typeof v === 'string' && Object.prototype.hasOwnProperty.call(o, v) ? v : Object.keys(o)[0]; };
+  /* owner, 2026-12-24: a new look takes deeds that crafters make (src/lookdeeds.js), one for every choice that is new. A choice not named
+     here takes none: as built, bare ground, dark windows. plain ones first, the fine ones are a master's work */
+  H.LOOK_DEEDS = {
+    roof: { russet: 'look_roof', straw: 'look_roof', char: 'look_roof', moss: 'look_roof_fine', heather: 'look_roof_fine' },
+    wash: { cream: 'look_wash', sage: 'look_wash', rose: 'look_wash_fine', sky: 'look_wash_fine' },
+    garden: { cottage: 'look_garden', kitchen: 'look_garden', orchard: 'look_garden_fine', hedge: 'look_garden_fine' },
+    windows: { late: 'look_lamps' }, floor: { timber: 'look_floor', earth: 'look_floor', flag: 'look_floor_fine' }, hearth: { yes: 'look_hearth' }
+  };
+  H.lookDeed = (k, c) => H.LOOK_DEEDS[k] && Object.prototype.hasOwnProperty.call(H.LOOK_DEEDS[k], c) ? H.LOOK_DEEDS[k][c] : null;
+  /* the deeds (item ids, at most one of each) that turn the look `was` into `look` on this plan */
+  H.lookDeeds = (planId, was, look) => H.lookKeys(planId).filter(k => H.lookOf(look, k) !== H.lookOf(was, k)).map(k => H.lookDeed(k, H.lookOf(look, k))).filter(Boolean);
+  H.lookKey = look => look ? H.LOOK_KEYS.map(k => look[k] || '').join('|') : '';   // for comparing two looks
   /* what the server tells everyone of a house (the welcome, combat { k: 'house' }): no owner id, no account, no lists */
-  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n, door: h.doorOpen ? 1 : 0, ...(h.flags && h.flags.open ? { pub: 1 } : {}) });   // SBX-2: pub, a public house (doors open to all)   // door (MP-08h-03): 1 while the door stands open
+  H.view = (h, now) => ({ id: h.id, plan: h.plan, x: h.x, y: h.y, side: h.side, name: h.name, owner: h.ownerName, cond: h.up ? H.condition(h.up, now).n : H.FEE_STAGES[0].n, door: h.doorOpen ? 1 : 0, ...(h.flags && h.flags.open ? { pub: 1 } : {}), ...(h.flags && h.flags.look ? { look: h.flags.look } : {}) });   // look: the owner's choices (H.LOOK), only when one was made   // SBX-2: pub, a public house (doors open to all)   // door (MP-08h-03): 1 while the door stands open
   /* a house's name on its sign: printable, at most NAME_MAX, never empty (the plan's name with the owner's) */
   /* PL-05-02: the same characters go as from a vendor's text (lone surrogates, control, bidi and zero-width marks), so a sign cannot
      be spoofed with a right-to-left override or hidden characters */
@@ -330,7 +366,7 @@
     down: 'coowner', release: 'coowner', secure: 'coowner', access: 'coowner',
     prepay: 'coowner',
     refresh: 'coowner',   // a visit keeps the house (friends do not)
-    coowners: 'owner', name: 'owner', rekey: 'owner', doors: 'owner', demolish: 'owner', transfer: 'owner'
+    coowners: 'owner', name: 'owner', rekey: 'owner', doors: 'owner', demolish: 'owner', transfer: 'owner', look: 'owner'
   };
   H.may = (role, act) => role !== 'banned' && H.ACTS[act] !== undefined && RANK[role] >= RANK[H.ACTS[act]];
   /* a secure container's access level: 'owner' | 'coowner' | 'friend' | 'anyone' */
