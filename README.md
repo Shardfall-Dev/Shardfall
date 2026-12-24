@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — No more long freezes when you enter the world
+## v0.333 — No more long freezes when you enter the world
 
 - The world is now built in small slices while you look at your characters, make a new one or wait at the title with a saved one, and the snow and the ground are drawn piece by piece behind the loading cover (`worldAhead`, `GCACHE` in `src/game.js`, `hwMaskSteps` in `src/hearthwake.js`). The world itself is the same, tile for tile.
 - Route searches, the travelling bards' roads and the first look at a person's clothes have a time limit per drawn frame.
