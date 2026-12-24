@@ -4242,24 +4242,27 @@ SFXA.setVolume('music', SETTINGS.musicVol === undefined ? 1 : SETTINGS.musicVol 
 
 document.addEventListener('input', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.vol) return; const v = Math.max(0, Math.min(100, +t.value || 0)); SETTINGS[t.dataset.vol === 'amb' ? 'ambVol' : 'musicVol'] = v; saveSettings(); SFXA.setVolume(t.dataset.vol, v / 100); });
 /* ---------- HUD ---------- */
-function bar(id, v, m, lbl) { const el = $(id); el.querySelector('i').style.width = cl(v / m * 100, 0, 100) + '%'; el.querySelector('span').textContent = lbl + ' ' + Math.floor(v) + '/' + m; }
+/* the HUD is refreshed eight times a second and mostly says what it said before. Writing the same words again still makes the browser lay
+   the box out and paint it, and Safari's engine paid for every one (docs/qa/IPHONE_SAFARI.md): write only what changed. */
+function setTxt(el, v) { v = String(v ?? ''); if (el.textContent !== v) el.textContent = v; }
+function bar(id, v, m, lbl) { const el = $(id), w = cl(v / m * 100, 0, 100) + '%', i = el.querySelector('i'); if (i._w !== w) i.style.width = i._w = w; setTxt(el.querySelector('span'), lbl + ' ' + Math.floor(v) + '/' + m); }
 function refreshHud() {
   if (!P) return; eqTick(); bar('#hp', P.hp, SF.maxHp(P), 'HP'); bar('#sp', P.stam, SF.maxStam(P), 'ST'); bar('#mp', P.mana, SF.maxMana(P), 'MP');
   { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : (disguiseWorn() ? ' · as ' + P.mg.disguise.name : '') + lawNameTag()); if (pn.textContent !== tag) { pn.textContent = tag; pn.classList.toggle('long', tag.length > 16); } pn.style.color = P.ghost ? '' : notoOf(P) !== 'criminal' && notoOf(P) !== 'murderer' && ghActive() ? SF_GREENHAND.COLOR : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
   const chips = []; if (P.hidden) chips.push(`hidden ${Math.max(0, P.stepBudget)} steps`); if (P.poison) chips.push('poisoned'); if (P.skillPool > 0) chips.push(f1(P.skillPool) + ' skill points to place'); if (P.meditating) chips.push('meditating'); if (P.war) chips.push('war mode'); if (P.veil && P.veil.until > GT && P.veil.left > 0) chips.push('stoneveil ' + Math.round(P.veil.left)); if (P.fed > GT) chips.push('fed'); { const en = encumb(); if (en.stage) chips.push(en.n.toLowerCase()); } if (inCombat() && !P.ghost) chips.push('in combat'); if (!P.ghost) chips.push(...magicChips());
-  $('#chips').textContent = chips.join(' · ');
-  { const z = zoneAt(Math.floor(P.x), Math.floor(P.y)); $('#zone').textContent = (z === 'abeerdoom' && !protAt(P.x, P.y) ? 'Abeerdoom outskirts · wilderness' : ZONE_NAME[z]) || ''; }   // the city's box reaches past its walls and gates: only guarded ground says protected
-  { const ck = $('#clock'); ck.textContent = clockText(); ck.title = PERIOD_NAME[SIM.periodOf(hourOfDay())] + ' · day ' + (WS ? WS.clock.dayAt(GT) : 1); }
-  const sb = $('#b-run'); sb.classList.toggle('on', !!P.sprintOn); sb.textContent = P.sprintOn ? 'Sprint on' : 'Sprint';
+  setTxt($('#chips'), chips.join(' · '));
+  { const z = zoneAt(Math.floor(P.x), Math.floor(P.y)); setTxt($('#zone'), (z === 'abeerdoom' && !protAt(P.x, P.y) ? 'Abeerdoom outskirts · wilderness' : ZONE_NAME[z]) || ''); }   // the city's box reaches past its walls and gates: only guarded ground says protected
+  { const ck = $('#clock'); setTxt(ck, clockText()); ck.title = PERIOD_NAME[SIM.periodOf(hourOfDay())] + ' · day ' + (WS ? WS.clock.dayAt(GT) : 1); }
+  const sb = $('#b-run'); sb.classList.toggle('on', !!P.sprintOn); setTxt(sb, P.sprintOn ? 'Sprint on' : 'Sprint');
   if (typeof rideHud === 'function') rideHud();   // UOR-5c: Dismount shows only while riding
-  { const wb = $('#b-war'); if (wb) { wb.classList.toggle('on', !!P.war); wb.textContent = P.war ? 'War' : 'Peace'; wb.setAttribute('aria-pressed', P.war ? 'true' : 'false'); } document.body.classList.toggle('warmode', !!P.war); }
-  const ab = $('#b-atk'); ab.classList.toggle('on', !!P.armed); ab.querySelector('b').textContent = P.armed ? 'Armed' : 'Attack'; { const w = wDef(), left = SF.swingLeft(P.sw, GT, P.stam, w, dexOf(P), maxStamOf(P)); ab.querySelector('small').textContent = weaponLabel(P) + (left > 0 ? ' · ' + left.toFixed(1) + ' s' : ' · ready'); }
-  P.hbPage = P.hbPage || 0; $('#b-page').textContent = 'Bar ' + (P.hbPage + 1) + '/' + HOTBAR_PAGES;
-  document.querySelectorAll('.slot').forEach((b, i0) => { const i = i0 + P.hbPage * 3; const s = P.hotbar[i]; const [a, c] = slotLabel(s); b.querySelector('b').textContent = a; b.querySelector('small').textContent = c; const held = s && s.k === 'spell' && P.held && P.held.sp.id === s.id, prep = s && s.k === 'spell' && P.prep && P.prep.sp.id === s.id; b.classList.toggle('held', !!held); b.classList.toggle('prep', !!prep); let cd = 0; if (s && s.k === 'item' && SF.CONSUMABLES[s.id] && P.cd) cd = Math.max(0, (P.cd[SF.CONSUMABLES[s.id].fam] || 0) - GT); b.querySelector('em').textContent = cd ? Math.ceil(cd) : ''; }); magicSlots();
+  { const wb = $('#b-war'); if (wb) { wb.classList.toggle('on', !!P.war); setTxt(wb, P.war ? 'War' : 'Peace'); wb.setAttribute('aria-pressed', P.war ? 'true' : 'false'); } document.body.classList.toggle('warmode', !!P.war); }
+  const ab = $('#b-atk'); ab.classList.toggle('on', !!P.armed); setTxt(ab.querySelector('b'), P.armed ? 'Armed' : 'Attack'); { const w = wDef(), left = SF.swingLeft(P.sw, GT, P.stam, w, dexOf(P), maxStamOf(P)); setTxt(ab.querySelector('small'), weaponLabel(P) + (left > 0 ? ' · ' + left.toFixed(1) + ' s' : ' · ready')); }
+  P.hbPage = P.hbPage || 0; setTxt($('#b-page'), 'Bar ' + (P.hbPage + 1) + '/' + HOTBAR_PAGES);
+  document.querySelectorAll('.slot').forEach((b, i0) => { const i = i0 + P.hbPage * 3; const s = P.hotbar[i]; const [a, c] = slotLabel(s); setTxt(b.querySelector('b'), a); setTxt(b.querySelector('small'), c); const held = s && s.k === 'spell' && P.held && P.held.sp.id === s.id, prep = s && s.k === 'spell' && P.prep && P.prep.sp.id === s.id; b.classList.toggle('held', !!held); b.classList.toggle('prep', !!prep); let cd = 0; if (s && s.k === 'item' && SF.CONSUMABLES[s.id] && P.cd) cd = Math.max(0, (P.cd[SF.CONSUMABLES[s.id].fam] || 0) - GT); setTxt(b.querySelector('em'), cd ? Math.ceil(cd) : ''); }); magicSlots();
   const g = $('#ghost'); g.hidden = !P.ghost;
-  if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(), away = !body && typeof owBodies === 'function' && owBodies()[0]; g.querySelector('p').textContent = (away ? `Your body lies ${owBodyWhere(away)}, crumbling in ${Math.ceil((away.until - GT) / 60)} min. ` : body ? `Your body is ${Math.round(dist(body, P))} m away, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'; const b = g.querySelector('button'); b.disabled = left > 0; b.textContent = left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`;  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) rb.textContent = 'Report murder by ' + P.report.name; }
+  if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(), away = !body && typeof owBodies === 'function' && owBodies()[0]; setTxt(g.querySelector('p'), (away ? `Your body lies ${owBodyWhere(away)}, crumbling in ${Math.ceil((away.until - GT) / 60)} min. ` : body ? `Your body is ${Math.round(dist(body, P))} m away, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'); const b = g.querySelector('button'); b.disabled = left > 0; setTxt(b, left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`);  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) setTxt(rb, 'Report murder by ' + P.report.name); }
   $('#b-int').hidden = !canInteract(); $('#b-cancel').hidden = !((AIM && !P.held) || P.task);
-  const o = questObjective(), ob = $('#obj'), jl = !o && document.body.classList.contains('online'); ob.hidden = !o && !jl; if (o || jl) ob.querySelector('span').textContent = o ? o.t : 'Journal';   // online there is no menu button, so with nothing tracked this line stays as the way into the journal (a phone has no L key)
+  const o = questObjective(), ob = $('#obj'), jl = !o && document.body.classList.contains('online'); ob.hidden = !o && !jl; if (o || jl) setTxt(ob.querySelector('span'), o ? o.t : 'Journal');   // online there is no menu button, so with nothing tracked this line stays as the way into the journal (a phone has no L key)
   document.body.classList.toggle('pan-open', !!PANEL && !['loot', 'picker', 'quest'].includes(PANEL));
   if (SCREEN === 'map') drawMap();
   renderTarget();
@@ -4280,7 +4283,10 @@ function renderTarget() {
   const html = `<div class="trow">${body}<button class="x" data-a="desel" aria-label="Clear target">×</button></div>${btns ? '<div class="acts">' + btns + '</div>' : ''}`; if (el._h !== html) { el.innerHTML = html; el._h = html; }
 }
 const cap1 = s => s[0].toUpperCase() + s.slice(1);
-function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12))).slice(-6).map(l => `<div style="color:${l.c}">${esc(l.t)}</div>`).join(''); }
+/* QAF-070: the same line said again right after itself is shown once with a count; LOG itself keeps every line */
+function logFold(ls) { const out = []; for (const l of ls) { const p = out[out.length - 1]; if (p && p.l.t === l.t && p.l.c === l.c) p.n++; else out.push({ l, n: 1 }); } return out; }
+const logTxt = f => esc(f.l.t) + (f.n > 1 ? ` <span class="note">×${f.n}</span>` : '');
+function renderLog() { const el = $('#log'); if (!el) return; const html = logFold(LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12)))).slice(-6).map(f => `<div style="color:${f.l.c}">${logTxt(f)}</div>`).join(''); if (el._h !== html || (html && !el.firstChild)) { el.innerHTML = html; el._h = html; } }
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
@@ -4523,7 +4529,7 @@ const PANELS = {
     if (tab === 'sell') for (const it of P.pack.items) { if (SF.npcSellRefusal(it)) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${SF.LOT_RATE[it.id] !== undefined && !(it.magic || it.charm) ? `<span class="v">${SF.lotGold(it, it.qty, p)} gp for ${it.qty}</span>${SF.lotGold(it, it.qty, p) >= 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}` : `<span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}`}</div>`; }   // GP-01: a good under a coin each is sold by the lot
     return [n.name, h]; },
   trainer: () => trainerPanel(),
-  log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
+  log: () => ['Combat and system log', logFold(LOG.slice(-150)).reverse().map(f => `<div style="color:${f.l.c};padding:2px 0">${logTxt(f)}</div>`).join('')],
   picker: () => ['Which one?', PICK.map((e, i) => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(1)} m</span>${btn('pick', 'Select', { i })}</div>`).join('')],
   menu: () => optionsPanel(),
   quest: () => questPanel(), journal: () => journalPanel(),
@@ -5868,9 +5874,9 @@ const KM = { ArrowUp: 'u', w: 'u', W: 'u', ArrowDown: 'd', s: 'd', S: 'd', Arrow
 const CHAT = { open: false, lim: SF_CHAT.limiter(), net: null };
 function chatOpen() {
   if (!P || P.dead || CHAT.open || SCREEN) return; CHAT.open = true; resetInput(); const f = $('#chatbox'), i = $('#chatin'); f.hidden = false; i.value = ''; i.focus({ preventScroll: true });
-  if (window.visualViewport) { const k = () => f.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'); CHAT.kb = k; visualViewport.addEventListener('resize', k); k(); }
+  if (window.visualViewport) { const k = () => f.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'); CHAT.kb = k; for (const ev of ['resize', 'scroll']) visualViewport.addEventListener(ev, k); k(); }   // Safari moves the view up after it has opened the keyboard, which is a scroll
 }
-function chatClose() { if (!CHAT.open) return; CHAT.open = false; const i = $('#chatin'); i.blur(); $('#chatbox').hidden = true; if (window.visualViewport && CHAT.kb) { visualViewport.removeEventListener('resize', CHAT.kb); CHAT.kb = null; } resetInput(); }
+function chatClose() { if (!CHAT.open) return; CHAT.open = false; const i = $('#chatin'); i.blur(); $('#chatbox').hidden = true; if (window.visualViewport && CHAT.kb) { for (const ev of ['resize', 'scroll']) visualViewport.removeEventListener(ev, CHAT.kb); CHAT.kb = null; } resetInput(); }
 function chatSay(raw) {
   const t = SF_CHAT.clean(raw); if (!t) return;
   if (P.ghost) { say(P, 'Ooo…', 3, true); return; }      // a ghost only moans, as in UO
@@ -5913,6 +5919,9 @@ addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; keyMove(
 /* QA-434 W3: the turn-sideways gate is for phones in portrait, and once the player has chosen to play on it stays away (it came back on every entry, and on tablets) */
 const rotNeeded = () => VH > VW && Math.min(VW, VH) < 600 && !ROTOK;
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } $('#rot').hidden = !(P && rotNeeded()); });
+/* Safari can report the old size while a phone is being turned, and can leave the page pushed up after its keyboard has gone */
+addEventListener('orientationchange', () => { for (const ms of [250, 800]) setTimeout(() => { if (innerWidth !== VW || innerHeight !== VH) dispatchEvent(new Event('resize')); }, ms); });
+addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement, v = window.visualViewport; if (a && a.matches && a.matches('input,textarea,select')) return; if (scrollY || (v && v.scale === 1 && v.offsetTop > 0)) scrollTo(0, 0); }, 120));
 
 /* ---------- persistence: one atomic write per save ---------- */
 /* What persists (v0.28.2): the character (pack, bank, equipment), your body, your dropped piles (with their time left), chests

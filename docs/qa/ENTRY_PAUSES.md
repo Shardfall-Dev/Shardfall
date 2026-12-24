@@ -44,6 +44,11 @@ How many pauses pass 0.2 s says more about the machine than about the game: the 
 the test machine had been restarted on slower hardware, where an ordinary frame in a busy inn already takes about 0.2 s. On the faster one none
 came after the cover, which lifted a second sooner. So compare builds only in turns, and look at the longest pause.
 
+The whole v0.333 update (with #916, #917 and #918) against v0.332, two runs each in turns, on a slower machine still: character list 0.34 and 0.38 s
+against 2.5 and 3.0 s; after Play in the inn 0.76 and 0.97 s against 1.3 and 1.4 s, all behind the cover: none over 0.2 s after it.
+
+A game stepped from outside the frame loop (the tests) searches the bards' roads by count, not by the clock, so the same dice give the same day on any machine.
+
 ## Left
 
 - Online, behind the loading cover: one pause of about 0.6 s and a few of 0.2 to 0.35 s (first pictures unpacked, first frame of everything).

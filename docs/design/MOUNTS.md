@@ -2,8 +2,8 @@
 
 Riding a horse, the Renaissance-era way, under Shardfall's own names. Built under the owner's standing "work non-stop, don't ask"
 (2026-12-11); the plan row is UOR-5c in `docs/design/UOR_AUDIT_AND_PLAN.md`, and the owner's answer there (§6.4) stands: yes to
-mounts, the riding renders on the owner's PC (no Ludo), the horse first. This stage is the rules, offline and online, with stand-in
-art; the riding renders are UOR-5d.
+mounts, the riding renders on the owner's PC (no Ludo), the horse first. That stage was the rules, offline and online, with
+stand-in art; the riding renders (UOR-5d) are in the game since (the `Ride` and `RideRun` sheets, below).
 
 ## What players get
 

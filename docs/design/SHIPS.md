@@ -1,11 +1,11 @@
 # Player ships (UOR-6)
 
-Status: **step 1 built (offline)**. Step 2 (online, server authority) is specified in section 6 and not built yet.
+Status: **both steps built**: step 1 offline, step 2 online with server authority (section 6, `server/src/world/ships.ts`).
 Rows: UOR-6a contract (this file), UOR-6b ships offline and online, UOR-6c art (later), UOR-6d deep-sea fishing (later).
 Owner decisions (2026-12-11, `docs/design/UOR_AUDIT_AND_PLAN.md` §6): small and medium ships first; the key steers; anyone
 may board an open ship; the key is an item that can be looted or stolen, so a ship can be taken by force.
 
-The rules live in one pure module, `shared/ships.js` (`SF_SHIPS`), for the game now and the server in step 2. Every number is a
+The rules live in one pure module, `shared/ships.js` (`SF_SHIPS`), for the game and the server. Every number is a
 constant there (`SHIP.*`). The offline game's side is `src/ships.js`.
 
 ## 1. Buying and placing

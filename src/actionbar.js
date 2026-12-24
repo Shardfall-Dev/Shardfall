@@ -107,8 +107,8 @@ body.online:not(.online-items) #abar{display:none}
 .abtool button.grip{cursor:grab;touch-action:none}.abtool button[aria-pressed=true]{background:#5a4a1a;box-shadow:0 0 0 1px #ffd060}
 #abtip{position:fixed;z-index:60;max-width:240px;padding:6px 9px;border-radius:5px;background:rgba(18,11,5,.96);border:1px solid #8c6b33;color:#efe3c3;font:12px/1.35 var(--wsans,system-ui);pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.7)}
 #abtip b{display:block;font:700 13px var(--wserif,Georgia,serif);color:#f0d8a0}#abtip kbd{font:700 11px var(--px);color:#ffd060}#abtip .w{color:#ff9a6a}
-#abmenu{position:fixed;z-index:61;width:min(300px,92vw);max-height:min(360px,70vh);display:flex;flex-direction:column;padding:8px;border-radius:7px;background:linear-gradient(rgba(30,18,8,.96),rgba(12,7,3,.98));border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33,0 0 0 3px #1e1209,0 8px 20px rgba(0,0,0,.75);color:#efe3c3}
-#abmenu{overflow:auto;box-sizing:border-box}@media (max-height:500px){#abmenu{max-height:calc(100vh - 16px)}}   /* the bar settings are taller than a phone held sideways: their last rows and the note hung out of the box */
+#abmenu{position:fixed;z-index:61;width:min(300px,92vw);max-height:min(360px,calc(70*var(--vh)));display:flex;flex-direction:column;padding:8px;border-radius:7px;background:linear-gradient(rgba(30,18,8,.96),rgba(12,7,3,.98));border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33,0 0 0 3px #1e1209,0 8px 20px rgba(0,0,0,.75);color:#efe3c3}
+#abmenu{overflow:auto;box-sizing:border-box}@media (max-height:500px){#abmenu{max-height:calc(calc(100*var(--vh)) - 16px)}}   /* the bar settings are taller than a phone held sideways: their last rows and the note hung out of the box */
 #abmenu h4{margin:0 0 6px;font:700 13px var(--wserif,Georgia,serif);color:#f0d8a0}
 #abmenu input{width:100%;box-sizing:border-box;padding:6px 8px;margin-bottom:6px;border-radius:4px;border:1px solid #6b5230;background:#120b05;color:#efe3c3;font:14px var(--wsans,system-ui)}
 #abmenu .abl{overflow:auto;flex:1;display:flex;flex-direction:column;gap:2px}

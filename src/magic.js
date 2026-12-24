@@ -523,7 +523,7 @@ function recomputeStats() {
   // pools never fill on a cap increase; they clamp down on a decrease. A living character keeps at least 1 HP.
   P.hp = Math.min(P.hp, SF.maxHp(P)); if (!P.ghost) P.hp = Math.max(1, P.hp); P.stam = Math.min(P.stam, SF.maxStam(P)); P.mana = Math.min(P.mana, SF.maxMana(P));
   // SF-QA-030: when the effective Strength drops (buff over, hex, natural loss) gear it no longer carries goes to the backpack.
-  // Offline only: online the server holds the items and will apply the same rule (SF.EQ.overStrength).
+  // Offline only: online the server holds the items and applies the same rule (World.putAwayHeavy, server/src/world/world.ts).
   if (P.str < was && !(ONW && ONW.items)) strDropped(was);
 }
 // a strength hex weakens a creature's blows; a dexterity hex its aim (tuning)

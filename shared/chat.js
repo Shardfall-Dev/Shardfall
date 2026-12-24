@@ -29,12 +29,15 @@
   };
   C.seconds = t => Math.min(C.SHOW_MAX, C.SHOW_MIN + Array.from(String(t || '')).length * 0.045);
 
+  /* a word as the characters a reader sees: an emoji with its skin tone or joined family, or a letter with its accents, is one */
+  const SEG = typeof Intl === 'object' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+  const glyphs = w => /^[\x20-\x7e]*$/.test(w) ? w.split('') : SEG ? Array.from(SEG.segment(w), s => s.segment) : Array.from(w);
   C.wrap = (text, measure, maxW) => {
     const words = String(text).split(' '), lines = []; let cur = '';
     for (let w of words) {
-      while (measure(w) > maxW && w.length > 1) {            // a word longer than a line is cut
-        let k = w.length; while (k > 1 && measure(w.slice(0, k)) > maxW) k--;
-        if (cur) { lines.push(cur); cur = ''; } lines.push(w.slice(0, k)); w = w.slice(k);
+      for (let cs = glyphs(w); measure(w) > maxW && cs.length > 1;) {   // a word longer than a line is cut, between whole characters (SF-QA-006)
+        let k = cs.length; while (k > 1 && measure(cs.slice(0, k).join('')) > maxW) k--;
+        if (cur) { lines.push(cur); cur = ''; } lines.push(cs.slice(0, k).join('')); cs = cs.slice(k); w = cs.join('');
       }
       const next = cur ? cur + ' ' + w : w;
       if (cur && measure(next) > maxW) { lines.push(cur); cur = w; } else cur = next;

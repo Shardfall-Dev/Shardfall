@@ -1,0 +1,27 @@
+# Player experience QA III — 2026-12-18
+
+## Baseline and method
+Latest merged main 6aff57cc38c727d9250c057ca447ef7b80ddff7d. Compared with prior audit's ab752e27ebd4cd649a3b30eecf5bf376a3194f87: four commits ahead, 36 changed files, all load/test/site/marketing/docs/tooling, no generated game or gameplay source changes. The previously retrieved v0.321 browser artifact therefore remains the current merged client. Local offline Chromium 1440x900; fresh Tamer, Blacksmith and Mage. Actual mouse/keyboard actions, normal character creation, physical walking, no GM commands/state injection; read-only game state corroborated results. Some external art/audio unavailable; no asset findings. No live multiplayer claims. Prior QA-01–18 excluded.
+
+## New findings
+### QA-19 High — Selected Talk button executes unrelated shrine action
+Create Tamer in Abeerdoom. Shortly after spawn, select Watchman Perrin (4.29 m away). Target card reads Guard · 4 m and offers Talk. Click Talk. Observed: selection stays Perrin, no NPC talk, log "Your soul is bound to the Abeerdoom shrine." Player position (414.5,1051.7), nearby shrine. Screenshot p3-target-after.png shows target and wrong-action log. Source: generated build tfModel constructs data-a=interact, generic interact() falls through if selected NPC is out of range and can bind shrine or interact with other objects. Expected: targeted action validates the selected entity, range, line of sight and action type; refuses clearly and never executes an unrelated action. Keep E's contextual behavior separate. Regression for Talk/Loot/Gather/Fish, explicit selected door/station, online server command routing. No claim that online is affected until reproduced.
+### QA-20 Medium — Sell quotes starter gear then refuses it
+Fresh Blacksmith, walk to Wendel Crane at Exchange Hall via open door (428.5,1066), talk inside. Buy 10 bandages for 20 gp and boots for 20 gp; balance 60. Sell tab advertises starter pickaxe 9 gp and smith tongs 6 gp each, active Sell 1 buttons. Click pickaxe Sell 1: "Merchants do not buy back starter gear." Item and gold unchanged (guard correct). Both items verified starter=true. Other items sell successfully. Source: shop render sell list does not filter it.starter; ACT.sell explicitly refuses it. Hide or clearly disable prohibited rows with reason, maintain one authoritative eligibility path; test both starter and nonstarter copies, offline and online. Screenshots p3-sell.png and p3-sell-pick.png.
+### QA-21 Medium — Help's precasting timer is stale
+Options > How to play: "it is then held for 3 s". Fresh Mage, key 2 Lesser Mend, wait until cast held: log says 30 s. Read-only remaining timer 28.65 s; after another 3.5 s, 25.15 s remains and clicking own HUD releases it. Not a spell mechanic failure: source Help text hardcodes old duration, cast uses MG.HOLD. Update help using authoritative mechanics, audit other stale help text and test displayed duration against cast behavior. Screenshots p3-help.png/p3-held-after-3-sec.png.
+### QA-22 Medium / onboarding — Blacksmith introduction points to irrelevant combat trainer
+Fresh Blacksmith actual skills Blacksmithy 50 and Mining 50, no combat skill. Initial log sends player to Sergeant-at-arms Roderic Hale 115 paces NW for Swordsmanship/Mace Fighting/Fencing/Wrestling. Journal correctly recommends Greta Delve and Tobias Ironhand. Source trainerHint first considers trainable known skills under NPC teaching cap 33 then falls back to combat instructor, while mining/blacksmith tutorials are recommended separately. Improve wording and recommendation ordering: explain primary skills already exceed trainer cap; lead with appropriate activity quests, distinguish optional secondary training. Not a broken quest or trainer mechanic. Screenshot p3-journal.png.
+
+## Verified positive controls
+- Full stack 10 bandages dropped, E opened pile, Take all returned 10 (same UID), no loss.
+- Entered Exchange Hall via actual open doorway; bought 10 bandages for 20 gold (100->80; 10->20), boots for 20 (80->60), equipped boots and old shoes returned to bag.
+- Sale of eligible 20 bandages quoted 11, received exactly 11 (60->71); boots quote 7, received 7 (71->78). Prohibited starter tool refusal preserved state.
+- Accepted "A Fire in the Wild" from Wendel: 4 kindling and bedroll granted, two objectives listed; completion not tested.
+- Key binding conflict: assign Backpack to K already used for Skills; warning then second K transfers it; K opens bag, old B no longer does; HUD reflects K. No hardware controller test.
+- Mage Lesser Mend held >3 s and clicked player HUD to release normally.
+- Walked through West Bank entrance (400.5,1031), opened Wynne Reed's counter from (400.50,1024.38), deposited all 100 gold; attempt to write 40 gold bank note correctly rejected (minimum 100). Valid note creation/withdrawal not tested.
+- Walk-around route required alignment with real doorway. No wall bypass established; closed-door remote shop attempt did not move character or close door, so not a valid test and not reported as exploit.
+
+## Handoff
+Reproduce on latest main and staging clients with actual player controls. Prioritize QA-19, then QA-20. Add browser regression for explicit action dispatch and rejected sale rows, source-derived help text timing, and class-appropriate introductory guidance. Confirm online parity and controller/touch behavior separately. No gameplay code changed. No claim of full PvE, PvP, crafting or bank-note journey completion.

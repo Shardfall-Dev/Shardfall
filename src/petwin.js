@@ -29,7 +29,7 @@ function pwCss() {
 #petwin .pwh{display:flex;align-items:center;gap:4px;min-height:36px;padding:0 0 0 10px;background:linear-gradient(#3e2d1f,#2a1d13);border-bottom:1px solid #6f5631;border-radius:6px 6px 0 0;cursor:move;user-select:none;-webkit-user-select:none}
 #petwin .pwh b{font:600 15px/1.15 var(--wserif,serif);color:#ecd6a0;letter-spacing:.04em;margin-right:auto}
 #petwin .pwh .x{width:36px;height:36px;font-size:22px;line-height:1;color:#dcc79c;background:none;border:0;border-radius:5px;cursor:pointer}
-#petwin .pwb{padding:8px;display:flex;flex-direction:column;gap:7px;max-height:min(70vh,520px);overflow:auto}
+#petwin .pwb{padding:8px;display:flex;flex-direction:column;gap:7px;max-height:min(calc(70*var(--vh)),520px);overflow:auto}
 #petwin .pwall{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 #petwin button.pc{position:relative;min-height:38px;padding:3px 2px;background:linear-gradient(#4a3524,#2f2117);border:1px solid #8a6c3c;color:#efe2c4;font:600 12px var(--wsans,sans-serif);border-radius:5px;cursor:pointer;line-height:1.1}
 #petwin button.pc:hover,#petwin button.pc.gpf{filter:brightness(1.2);outline:2px solid #e8c674;outline-offset:0}

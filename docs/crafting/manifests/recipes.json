@@ -2003,7 +2003,7 @@
     "costOverList": 0.62,
     "buybackMargin": -13.3
    },
-   "tested": false
+   "tested": true
   },
   {
    "id": "buckles",
@@ -2138,7 +2138,7 @@
     "costOverList": 0.6,
     "buybackMargin": -17.69
    },
-   "tested": false
+   "tested": true
   },
   {
    "id": "hinges",

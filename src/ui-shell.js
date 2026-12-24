@@ -126,11 +126,12 @@ function placePanel(fresh) {
   if (hbr && hbr.height && hbr.top > VH / 2 && px < hbr.right && px + w > hbr.left && VH - hbr.top + 2 > bot) {
     bot = VH - hbr.top + 2; el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - top - bot - 12) / k)) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k;
   }
-  /* QA-434 W4: on a landscape phone a window never covers the player frame (HP, stamina, mana): it starts right of it and narrows to stay left of the action buttons */
+  /* QA-434 W4: on a landscape phone a window never covers the player frame (HP, stamina, mana): it starts right of it and narrows to stay left of the action buttons.
+     A phone with a notch loses about 47 px at each side as well: 250 px were left, which broke the Skills list into bits of words, so there a window keeps 330 px and lies over Sprint and Peace while it is open */
   const me = VH < 520 && kind !== 'bag' && kind !== 'journal' && $('#me') && $('#me').getBoundingClientRect();
   if (me && me.width && p.x < me.right + 6 && top + 4 < me.bottom) { let lim = VW - SAFE.r - 4; const act = $('#act');
     if (act) for (const bt of act.querySelectorAll('button')) { const r = bt.getBoundingClientRect(); if (r.width && r.height && r.bottom > top && r.left > me.right && r.left - 6 < lim) lim = r.left - 6; }
-    p.x = me.right + 6; el.style.maxWidth = Math.max(220, (lim - p.x) / k) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; }
+    p.x = me.right + 6; el.style.maxWidth = Math.max(SAFE.l + SAFE.r > 40 ? 330 : 220, (lim - p.x) / k) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; }
   /* a first place (auto) keeps its top, which clears the minimap: a window too tall for the room down to the hotbar gets shorter (its
      content scrolls) rather than sliding up under the minimap (1280x800, the 190 px computer minimap) */
   if (p.auto && p.y > top + 4 && p.y + h > VH - bot - 4) { const room = VH - bot - 4 - p.y;

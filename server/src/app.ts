@@ -179,7 +179,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const endSessions = (ids: string[]) => gateway.closeSessions(ids);
   const captcha = new Captcha(cfg.captcha);   // anticheat audit 2026-12-18: optional Cloudflare Turnstile (off without its keys)
   registerAuthRoutes(app, cfg, db, sessions, guards, endSessions, watch, captcha);
-  registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id));
+  registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id), release);
   chars.sworn = id => world.bannerHolds(id);   // BW-03: a sworn character is not deleted
   registerCharacterRoutes(app, chars, rules, guards, id => { gateway.closeCharacter(id); world.characterDeleted(id); }, id => gateway.deleteRefusal(id));
   const pages = new HelpPages(db); gateway.attachHelp(pages);   // MP-08d: the help queue
@@ -192,7 +192,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
      Before the world starts (tests that never start it) lastTickAt is 0 and only the process is reported. */
   app.get('/api/health', { config: { rateLimit: false } }, async (_req, reply) => {
     const last = world.stats.lastTickAt, stalled = last > 0 && Date.now() - last > 5000, fenced = !!(living && living.stats.fenced);   // fenced: a newer process owns the realm
-    return reply.code(stalled || fenced ? 503 : 200).send({ ok: !stalled && !fenced, tick: world.tick, sinceTickMs: last ? Date.now() - last : null, errors: world.stats.errors, fenced: fenced || undefined });
+    return reply.code(stalled || fenced ? 503 : 200).send({ ok: !stalled && !fenced, tick: world.tick, sinceTickMs: last ? Date.now() - last : null, errors: world.stats.errors, fenced: fenced || undefined, build: release.build, commit: release.commit });   // FMR-010: which build and git commit this realm runs (the repository is public)
   });
   /* health metrics (MP-03-02, server/src/metrics.ts): tick, event loop, GC, memory, commands, bandwidth, queues, database. Aggregates only,
      nothing about a player. With METRICS_TOKEN set it needs `Authorization: Bearer <token>`. */
