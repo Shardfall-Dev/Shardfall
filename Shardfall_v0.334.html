@@ -344,7 +344,7 @@ body.portrait:not(.padon):has(#abar.two) #log{bottom:calc(env(safe-area-inset-bo
 #hsbar .hsm{font-size:12px;color:#e8d8b0;text-align:center;max-width:360px}#hsbar .hsm.ok{color:#9fe08a}#hsbar .hsm.no{color:#ffb070}
 /* SBX-1c: the house decorator (src/decorate-ui.js): the Decorate button above the sign, and the carved-wood bar that replaces both while open */
 #hdopen{position:fixed;left:50%;bottom:max(140px,calc(env(safe-area-inset-bottom) + 140px));transform:translateX(-50%);z-index:40;min-height:36px}
-#hdbar{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:41;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 10px;border:1px solid var(--brass);border-radius:8px;
+#hdbar{position:fixed;left:50%;width:max-content;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:41;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 10px;border:1px solid var(--brass);border-radius:8px;
   background:linear-gradient(rgba(58,40,24,.95),rgba(23,13,7,.95));color:#f3e6c8;font:13px var(--px);box-shadow:0 4px 14px rgba(0,0,0,.5);max-width:calc(100vw - 20px)}
 #hdbar .hdh,#hdbar .hdb,#hdbar .hdp{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
 #hdbar .hdw{display:flex;flex-direction:column;align-items:center;min-width:150px;max-width:240px;text-align:center;line-height:1.2}#hdbar .hdw b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
@@ -365,6 +365,7 @@ body.portrait #shipbar{bottom:auto;top:calc(env(safe-area-inset-top) + 212px);ma
  body:has(#tgt:not([hidden])) #shipbar{top:auto;bottom:calc(10px + env(safe-area-inset-bottom))}}
 @media (max-height:520px){body:has(#panel:not([hidden])) #shipbar{display:none!important}}   /* QA-434 W4: on a landscape phone the helm bar lay over the open hold window; it returns when the window closes. QA v0.311: !important, since the bar sets display:flex inline */
 body.portrait #hssign,body.portrait #hosign{left:64px;transform:none;bottom:calc(env(safe-area-inset-bottom) + 200px);max-width:calc(100vw - 224px)}   /* a phone held upright: between Say and the target buttons; it lay over the action bar's slots for as long as you stood by a house */
+body.portrait #hdbar{bottom:calc(env(safe-area-inset-bottom) + 58px)}   /* over the action bar, which waits while you decorate, not over the house */
 body.portrait #hdopen{left:64px;transform:none;bottom:calc(env(safe-area-inset-bottom) + 242px);max-width:calc(100vw - 224px)}
 #hsbar[hidden]{display:none}   /* the id rule's display:flex would otherwise keep the bar up after Cancel or Place */
 @media (pointer:coarse){#hsbar .hsb button,#hsbar .hsh button{min-height:40px;min-width:40px}}
@@ -11667,9 +11668,9 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   WB.BANDS = {
     orcs: { n: 'the Kragmaw host', from: 'the hills of the Reach', chief: 'wb_ghrusk', tough: 1, ranks: [['orc', 7], ['orcish_mage', 1], ['orc_captain', 1]],
       hoard: { loot: { gold: [160, 240], ore_golden: [0, 2], bandage: [2, 6] }, rare: [['ring', .08], ['bracelet', .07], ['battleaxe', .06], ['ore_valorite', .01]], diff: 83 } },
-    giants: { n: 'the Trollgate hungerers', from: 'the high cairns', chief: 'wb_gorrel', tough: .5, ranks: [['ogre', 2], ['troll', 3], ['ettin', 1]],
+    giants: { n: 'the Trollgate hungerers', pl: true, from: 'the high cairns', chief: 'wb_gorrel', tough: .5, ranks: [['ogre', 2], ['troll', 3], ['ettin', 1]],
       hoard: { loot: { gold: [160, 240], ore_agapite: [0, 2], hide_horned: [0, 2] }, rare: [['necklace', .08], ['ring', .07], ['plate_helm', .05], ['ore_valorite', .01]], diff: 83 } },
-    lizards: { n: 'the Scalemire spears', from: 'the drowned marsh', chief: 'wb_issrik', tough: 1, ranks: [['lizardman', 1]],
+    lizards: { n: 'the Scalemire spears', pl: true, from: 'the drowned marsh', chief: 'wb_issrik', tough: 1, ranks: [['lizardman', 1]],
       hoard: { loot: { gold: [160, 240], marshroot: [1, 3], hide_spined: [0, 2] }, rare: [['bracelet', .08], ['ring', .07], ['spear', .06], ['ore_valorite', .01]], diff: 83 } } };
 
   /* The warpaths: from open ground in the wild to a camp before a town's fields, every leg walkable, never on protected ground, never
@@ -11721,22 +11722,23 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   /* ---------- the words ---------- */
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   WB.cap = cap;
+  const v = (b, one, many) => b.pl ? many : one;   // "the Kragmaw host is", "the Scalemire spears are" (WB.BANDS pl)
   WB.LINES = {
-    muster: (b, t) => `${cap(b.n)} is mustering in the wilds and means to march on ${t}! It is marked on your map. Gather who you can.`,
-    march: (b, t) => `${cap(b.n)} is on the march towards ${t}!`,
-    stand: (b, t) => `${cap(b.n)} has camped before ${t}. It will not stay long.`,
-    half: b => `Half of ${b.n} is down.`,
+    muster: (b, t) => `${cap(b.n)} ${v(b, 'is', 'are')} mustering in the wilds and ${v(b, 'means', 'mean')} to march on ${t}! It is marked on your map. Gather who you can.`,
+    march: (b, t) => `${cap(b.n)} ${v(b, 'is', 'are')} on the march towards ${t}!`,
+    stand: (b, t) => `${cap(b.n)} ${v(b, 'has', 'have')} camped before ${t}. ${v(b, 'It', 'They')} will not stay long.`,
+    half: b => `Half of ${b.n} ${v(b, 'is', 'are')} down.`,
     chief: (b, c) => `The ranks are broken! ${c} comes out to fight. Bring the chief down!`,
-    won: (b, c) => `${c} has fallen and ${b.n} is broken! The hoard is shared among all who fought.`,
-    left: (b, t) => `${cap(b.n)} has had enough of waiting and goes home from ${t}, unbeaten.`,
+    won: (b, c) => `${c} has fallen and ${b.n} ${v(b, 'is', 'are')} broken! The hoard is shared among all who fought.`,
+    left: (b, t) => `${cap(b.n)} ${v(b, 'has', 'have')} had enough of waiting and ${v(b, 'goes', 'go')} home from ${t}, unbeaten.`,
     share: (b, what) => `Your share of the hoard of ${b.n} is in your bank: ${what}.`,
     small: b => `You did too little against ${b.n} for a share of the hoard.` };
   /* a crier's call while it is abroad (server world.ts advert), k: the call's number */
   WB.cry = (path, ph, k) => {
     const b = WB.BANDS[path.band], t = WB.townName(path.town);
-    if (ph === 'muster') return [`To arms! ${cap(b.n)} musters out of ${b.from} against ${t}!`, `Every blade is wanted! ${cap(b.n)} means to march on ${t}!`][k & 1];
-    if (ph === 'march') return `To arms! ${cap(b.n)} marches on ${t}! Break it on the road!`;
-    if (ph === 'stand') return `${cap(b.n)} is camped before ${t}! Who will drive it off?`;
+    if (ph === 'muster') return [`To arms! ${cap(b.n)} ${v(b, 'musters', 'muster')} out of ${b.from} against ${t}!`, `Every blade is wanted! ${cap(b.n)} ${v(b, 'means', 'mean')} to march on ${t}!`][k & 1];
+    if (ph === 'march') return `To arms! ${cap(b.n)} ${v(b, 'marches', 'march')} on ${t}! Break ${v(b, 'it', 'them')} on the road!`;
+    if (ph === 'stand') return `${cap(b.n)} ${v(b, 'is', 'are')} camped before ${t}! Who will drive ${v(b, 'it', 'them')} off?`;
     return null;
   };
   WB.PHASES = ['muster', 'march', 'stand', 'won', 'left'];
@@ -33443,11 +33445,11 @@ document.addEventListener('scroll', e => { if (PANEL === 'bag' && e.target && e.
 addEventListener('resize', () => { if (PANEL === 'bag' && bagMeasure()) renderPanel(); });
 const baseRender = renderPanel;
 renderPanel = function (top) {
-  const ae = document.activeElement, id = ae && ae.id, pos = ae && ae.selectionStart;
+  const ae = document.activeElement, id = ae && ae.id, pos = ae && ae.selectionStart, mid = !!ae && ae.type === 'number' && ae.value !== '' && ae.value !== (ae.dataset.g || ae.defaultValue);
   baseRender(top);
   if (PANEL === 'bag' && bagMeasure()) baseRender();                       // first open: measure, then draw the right window
   if (PANEL === 'bag') bagMeasureArea();
-  if (id) { const el = document.getElementById(id); if (el && el !== document.activeElement) { el.focus(); if (el.type === 'number') el.select();   /* a number box tells no caret: left alone it stood before the 0, and 300 typed there became 3000 gold (#734) */ else try { el.setSelectionRange(pos, pos); } catch (_) { } } }
+  if (id) { const el = document.getElementById(id); if (el && el !== document.activeElement) { el.focus(); if (el.type === 'number' && mid && el.value === ae.value) { el.type = 'text'; el.setSelectionRange(el.value.length, el.value.length); el.type = 'number'; }   /* half a number typed and kept: go on behind it */ else if (el.type === 'number') el.select();   /* a number box tells no caret: left alone it stood before the 0, and 300 typed there became 3000 gold (#734) */ else try { el.setSelectionRange(pos, pos); } catch (_) { } } }
 };
 document.addEventListener('input', e => { if (e.target && e.target.id === 'bagq') { BAG.q = e.target.value; BAG.rows = [0, BAG.rows[1] - BAG.rows[0]]; renderPanel(); } });
 
@@ -42853,7 +42855,7 @@ function owInventory(inv) {
   const eq = emptyEquip(); for (const s in inv.equip || {}) eq[s] = inv.equip[s] ? owItem(inv.equip[s]) : null; P.equip = eq;
   ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
   if ((P.equip.weapon && P.equip.weapon.sid) !== wasWeapon) { try { SF.swingEquip(P.sw, GT, P.stam, wDef()); P.drawn = false; } catch (e) { } }
-  try { renderEqWin(true); } catch (e) { } if (PANEL === 'bag' || PANEL === 'gear' || PANEL === 'loot') renderPanel(); refreshHud();
+  try { renderEqWin(true); } catch (e) { } if (PANEL === 'bag' || PANEL === 'gear' || PANEL === 'loot' || PANEL === 'trade' || PANEL === 'shiphold') renderPanel(); refreshHud();   // a trade and a ship's hold list the backpack too: what a thief took stayed on offer there
 }
 /* SBX-8 (server/src/world/gmevents.ts): the props of a Game Master's live events in this realm, [event, id, kind, x, y], drawn with the
    town kit (ENV_SPR td_*). They are pictures only (no collider: the server's collision never knew them) and go when the event stops. */
@@ -44071,6 +44073,7 @@ function owTradePanel() {
     + (s.house ? `<div class="row"><span class="nm">Title deed: ${esc(s.house.name)} (${esc(String(s.house.plan).toLowerCase())} at ${+s.house.x}, ${+s.house.y}; ${esc(s.house.cond)}; ${+s.house.things} thing${s.house.things === 1 ? '' : 's'} inside stay with it; ${+s.house.purse} gold in its upkeep purse, ${+s.house.fee} a week)</span>${mine ? btn('trunhouse', 'Take back', {}) : ''}</div>` : '')   // MP-08h-06: a furnished house
     + `<div class="row"><span class="nm">${s.gold} gold</span></div>` + `<p class="note">${s.ok ? '✔ Accepted' : 'Not accepted yet'}</p>`;
   const offered = new Set(t.mine.items.map(o => o.id)), have = SF.count(P.pack, 'gold');
+  const box = PANEL === 'trade' ? $('#trgold') : null, typed = box && box.dataset.t === String(t.id) && box.value !== box.dataset.g ? box.value : t.mine.gold;   // gold typed but not Set outlives a redraw: the other side's next change put the old sum back
   const petsOn = new Set((t.mine.pets || []).map(o => o.nid));   // UOR-3g: your pets beside you can go on your side (the server checks the rest)
   const pets = ONW.pets ? ents.filter(e => e.kind === 'pet' && e.online && !e.gone && !e.foreign && !e.summon && e.hp > 0 && !petsOn.has(e.nid))
     .map(e => `<div class="row"><span class="nm">${esc(e.name)}</span>${btn('trpet', 'Offer', { n: e.nid })}</div>`).join('') : '';
@@ -44079,7 +44082,7 @@ function owTradePanel() {
   const h = `<p class="note">Nothing changes hands until you both accept the same offer. Any change takes both acceptances back.</p>`
     + `<div class="sec">${esc(t.with.name)} offers</div>${side(t.theirs, false)}`
     + `<div class="sec">You offer</div>${side(t.mine, true)}`
-    + `<div class="row"><span class="nm">Gold to offer (you carry ${have})</span><input id="trgold" type="number" min="0" max="${have}" step="1" value="${t.mine.gold}" style="width:6em">${btn('trgold', 'Set', {})}</div>`
+    + `<div class="row"><span class="nm">Gold to offer (you carry ${have})</span><input id="trgold" type="number" min="0" max="${have}" step="1" data-t="${t.id}" data-g="${t.mine.gold}" value="${esc(String(typed))}" style="width:6em">${btn('trgold', 'Set', {})}</div>`
     + `<div class="acts">${t.mine.ok ? btn('trunacc', 'Undo accept', {}) : btn('tracc', 'Accept', {}, 'ac')}${btn('trcan', 'Cancel trade', {})}</div>`
     + `<div class="sec">Your backpack</div>${pack}`
     + (pets ? `<div class="sec">Your pets</div>${pets}` : '')
@@ -45416,7 +45419,8 @@ function hsFrame() {
   let el = $('#hssign'); const rec = ONW && P && !P.ghost && !HSU.on && !(typeof PANEL !== 'undefined' && PANEL === 'hsign') ? hsSignNear() : null;   /* hidden while the sign window is open: it sat over the window */
   if (!rec) { if (el && !el.hidden) el.hidden = true; return; }
   if (!el) { el = document.createElement('button'); el.id = 'hssign'; el.type = 'button'; el.className = 'ccb sm'; document.body.appendChild(el); el.addEventListener('click', e => { e.preventDefault(); if (el.dataset.id) hsOpenSign(el.dataset.id); }); }
-  if (el.dataset.id !== rec.v.id || el.dataset.pub !== (rec.v.pub ? '1' : '')) { el.dataset.id = rec.v.id; el.dataset.pub = rec.v.pub ? '1' : ''; el.textContent = 'House sign: ' + String(rec.v.name || 'a house') + (rec.v.pub ? ' (public)' : '');   /* SBX-2: a public house says so */ el.setAttribute('aria-label', 'Read the sign of ' + String(rec.v.name || 'the house')); }
+  const said = 'House sign: ' + String(rec.v.name || 'a house') + (rec.v.pub ? ' (public)' : '');   /* SBX-2: a public house says so */
+  if (el.dataset.id !== rec.v.id || el.dataset.said !== said) { el.dataset.id = rec.v.id; el.dataset.said = said; el.textContent = said; el.setAttribute('aria-label', 'Read the sign of ' + String(rec.v.name || 'the house')); }   /* the name too: a house renamed or given away kept the old one on the button */
   if (el.hidden) el.hidden = false;
 }
 function hsOpenSign(id) {
@@ -45586,10 +45590,10 @@ ACT.hsdemolish = () => { const s = hsCur(); if (!s) return; if (!HSU.demolishArm
 ACT.hsgive = d => { const s = hsCur(), n = +d.n; if (!s) return; if (HSU.giveArm !== n) { HSU.giveArm = n; renderPanel(true); return; } HSU.giveArm = null; hsGo({ op: 'transfer', id: s.id, nid: n }); };
 function hsOfferShow(p) {
   let el = $('#hsoffer');
-  if (!el) { el = document.createElement('div'); el.id = 'hsoffer'; el.className = 'ccw'; el.setAttribute('role', 'dialog'); el.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;max-width:min(92vw,420px);padding:10px 12px;background:#1d140c;border:2px solid #6f5631;border-radius:8px;color:#efe2c4;text-align:center'; document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'hsoffer'; el.className = 'ccw'; el.setAttribute('role', 'dialog'); el.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;width:max-content;max-width:min(92vw,420px);padding:10px 12px;background:#1d140c;border:2px solid #6f5631;border-radius:8px;color:#efe2c4;text-align:center'; document.body.appendChild(el); }
   HSU.offer = { id: p.id, until: performance.now() + Math.max(1, +p.s || 30) * 1000 };
   el.innerHTML = `<p>${esc(String(p.from || 'Someone'))} offers you <b>${esc(String(p.name || 'a house'))}</b> (${esc(String(p.plan || 'a house'))}).</p><p class="note">Your account may own one house. Accepting changes its locks for you.</p><div class="acts"><button type="button" class="ccb sm ac" data-hso="1">Accept</button> <button type="button" class="ccb sm" data-hso="0">Decline</button></div>`;
-  for (const b of el.querySelectorAll('button')) b.addEventListener('click', e => { e.preventDefault(); const o = HSU.offer; hsOfferHide(); if (o) hsSend('house', { op: b.dataset.hso === '1' ? 'accept' : 'decline', id: o.id }); });
+  for (const b of el.querySelectorAll('button')) b.addEventListener('click', e => { e.preventDefault(); const o = HSU.offer; hsOfferHide(); if (o) hsPress({ op: b.dataset.hso === '1' ? 'accept' : 'decline', id: o.id }); });   // waits its turn: the page's own question a moment before swallowed the answer, and the offer ran out
   el.hidden = false; clearTimeout(HSU.offerT); HSU.offerT = setTimeout(hsOfferHide, Math.max(1, +p.s || 30) * 1000);
 }
 function hsOfferHide() { HSU.offer = null; clearTimeout(HSU.offerT); const el = $('#hsoffer'); if (el) el.hidden = true; }

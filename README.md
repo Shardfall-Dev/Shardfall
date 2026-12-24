@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Bugs found by playing the realm with several characters
+
+Played online by two to four characters at once, on a computer and a phone: killing, looting one body together, revival, trading, decorating, giving a house away, sailing with a crew, levers and mimics, guilds, the town crier, thieving, deleting a character and the warband, with lines dropped in the middle.
+
+- **A house given to you:** pressing Accept could do nothing, and the offer ran out. The answer now waits its turn like every other house button.
+- **The House sign button** kept a house's old name after it was renamed or given away.
+- **Decorating on a phone:** the bar was a tall column over the middle of the house. It is now a low, wide bar at the bottom.
+- **Trading:** gold you typed but had not Set went back to the old sum when the other side changed its offer, and an item a thief had just taken from you was still listed to offer.
+- **The warband's news** says "the Trollgate hungerers are mustering", no longer "is".
+- Tests: `tests/e2e/house_flow.py`, `tests/server/unit/warband.test.ts`.
+
 ## vNEXT — Sign up without a beta code
 
 - A realm with `BETA_CODE` set to `open` asks new players for no code. They still tick that they are 16 or older and that characters are wiped before launch, confirm their e-mail, and the account limit holds. A code that somebody still types is accepted.

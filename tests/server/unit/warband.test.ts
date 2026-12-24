@@ -71,7 +71,7 @@ test('the timetable: it waits for two people, is told to the whole realm, marche
   assert.match(w.warbandOf('realm').cry(0)!, /To arms!/); B.until = w.now; seconds(w, 2); assert.equal(B.ph as string, 'march');
   const at = B.at; seconds(w, 20); assert.ok(Math.abs(B.at - at - 20) < 2, 'a metre a second'); assert.equal(B.list.length, 0); assert.ok(![...P.creatures].some(c => c.sp.key.startsWith('wb:')), 'nobody near: no creature');
   B.at = WB.pathLen(B.path) - 1; seconds(w, 3); assert.equal(B.ph as string, 'stand'); B.until = w.now; seconds(w, 2);
-  assert.equal(W.cur, null); assert.equal(W.stats.left, 1); assert.ok(W.nextAt - w.now >= WB.CFG.gap[0] - 5); assert.ok(out.some(([, p]) => p.ph === 'left' && /goes home/.test(p.msg))); assert.ok(before > 1000);
+  assert.equal(W.cur, null); assert.equal(W.stats.left, 1); assert.ok(W.nextAt - w.now >= WB.CFG.gap[0] - 5); assert.ok(out.some(([, p]) => p.ph === 'left' && /go(es)? home/.test(p.msg))); assert.ok(before > 1000);
 });
 
 for (const [n, lo, hi] of [[2, 10, 30], [50, 100, 160]] as const) test(`${n} people: a fight their size, broken, and a fair share each`, () => {
@@ -134,4 +134,11 @@ test('a band nobody can beat goes home by itself, also while it is being fought 
   const P = w.populations.get('realm')!, [x, y] = B.path.pts[0], a = join(w, x + 20, y, 'ONE'), b = join(w, x + 20, y + 1, 'TWO');
   while (W.cur && w.now - t0 < last + 60) seconds(w, 5, () => { const c = B.list[0]?.c; if (c && !c.dead) { P.hurt(c, 1, a as any); c.hp = c.max; } a.hp = b.hp = 70; });
   assert.equal(W.cur, null); assert.equal(W.stats.left, 1); assert.equal(W.stats.won, 0); assert.ok(w.now - t0 <= last + 10, 'after ' + (w.now - t0)); assert.equal(W.owed.length, 0); assert.ok(!B.list.length && [...P.creatures].every(c => c.raid !== B));
+});
+
+test('the lines fit the band: one host is, many spears are', () => {
+  const said = (id: string) => { const b = (WB.BANDS as any)[id], L = WB.LINES as any, p = WB.PATHS.find((o: any) => o.band === id)!; return ['muster', 'march', 'stand', 'half', 'won', 'left'].map(k => L[k](b, 'Mynoc')).concat([0, 1].map(k => WB.cry(p, 'muster', k)), WB.cry(p, 'march', 0), WB.cry(p, 'stand', 0)).join('\n'); };
+  for (const id of ['giants', 'lizards']) assert.doesNotMatch(said(id), /(hungerers|spears) (is|has|means|marches|musters|goes)\b|\b(It will not|Break it|drive it)\b/);
+  assert.match(said('giants'), /The Trollgate hungerers are mustering in the wilds and mean to march on Mynoc!/);
+  assert.match(said('orcs'), /The Kragmaw host is mustering in the wilds and means to march on Mynoc!/); assert.doesNotMatch(said('orcs'), /host (are|have|mean|march|muster)\b/);
 });
