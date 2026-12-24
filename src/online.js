@@ -26,7 +26,7 @@ async function onApi(method, path, body, extra) {
 const ON_AUTH_MSG = { beta_code_required: 'This is a closed beta. Enter your beta code below, then sign in again.', beta_full: 'The beta is full right now. No new accounts can be made.', beta_address: 'Several beta accounts were already made from your connection today. Try again tomorrow, or ask us on Discord.', cancelled: 'Sign-in was cancelled.', link_expired: 'That link has expired or was already used. Ask for a new one.', failed: 'Sign-in did not complete. Try again.',
   unavailable: 'The sign-in service is unreachable. Try again shortly.', account_unavailable: 'This account cannot sign in.', account_banned: 'This account is banned. Sign in with your email and password to see why.', account_suspended: 'This account is suspended for now. Sign in with your email and password to see until when and why.', different_account: 'That sign-in belongs to a different account; nothing was linked.',
   open_in_same_browser: 'If you were confirming your email, it is confirmed: sign in below. If your password is not accepted, use “Forgot your password?”. Password reset links must be opened in the browser where you asked for them.', link_invalid: 'That link is not valid any more.',
-  choose_password: 'Your email address is confirmed. This address was signed up more than once, so choose the password for your account now.' };
+  choose_password: 'Your email address is confirmed. This address was signed up before, so choose the password for your account now.' };
 
 /* online only (owner, 2026-12-16: "once public server is up - no more singleplayer"): a realm started with ONLINE_ONLY=true
    (production, fly.production.toml) serves this page with the header `Server-Timing: sf-online-only` (and says so in
@@ -389,7 +389,7 @@ function onSentHtml() {
   return `<p>We sent a link to</p><p class="onsentto">${R ? onEsc(R.body.email) : 'your address'}</p><p>Open it <b>in this browser</b> to finish; it signs you in.</p>
     <p class="ccnote">No email? Check your spam folder. It comes from <b>support@anniabreen.com</b>.</p>
     ${R ? `${onCaptchaHtml('register')}<div class="ccmenu">${ccBtn('on-resend', onResendLabel(), {}, 'pri big', onResendLeft() || ON.busy ? ' disabled' : '')}${ccBtn('on-fixmail', 'Wrong address? Change it', {})}</div>` : ''}
-    <p class="ccnote"><b>Signed up before?</b> No email comes for an address that already has an account. Sign in instead.</p><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`;
+    <p class="ccnote"><b>Signed up before?</b> Then sign in instead. The email we send to an address that already has an account is a link to choose a new password.</p><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`;
 }
 /* back to the form with everything but nothing to retype */
 function onFixMail() {

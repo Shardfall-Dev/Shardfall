@@ -8,7 +8,7 @@
    - Each session has its own CSRF token; every state-changing request must echo it in the X-CSRF-Token header. */
 import type { Config } from '../config';
 import type { Db, Tx } from '../db/pool';
-import { randomToken, sha256, encrypt, decrypt } from './crypto';
+import { randomToken, sha256, encrypt, decrypt, pkcePair, challengeOf } from './crypto';
 import { SupabaseAuth, AuthError, type AuthSession, type AuthUser } from './supabase';
 import { dbJson } from '../db/json';
 import { Beta, type Newcomer } from './beta';   // closed beta: the shared sign-up code
@@ -165,6 +165,14 @@ export class Sessions {
     await this.db.query(`insert into game.auth_flows (id_hash, kind, provider, code_verifier, account_id, session_id, expires_at) values ($1,$2,$3,$4,$5,$6, now() + interval '1 hour')`,
       [sha256(id), kind, opt.provider || null, encrypt(this.cfg.sessionKey, verifier, FLOW_AAD), opt.accountId || null, opt.sessionId || null]);
     return id;
+  }
+  /* the verifier of an unfinished flow of this kind that the browser already holds, or a new pair: asked for the same e-mail again
+     (or pressed twice), so whichever of the e-mails is opened, this browser can finish it */
+  async flowPair(kind: 'signup' | 'recovery', id: string | undefined) {
+    if (!id || id.length < 20 || id.length > 128) return pkcePair();
+    const r = await this.db.query('select code_verifier from game.auth_flows where id_hash = $1 and kind = $2 and used_at is null and expires_at > now()', [sha256(id), kind]);
+    if (!r.rowCount) return pkcePair();
+    try { const verifier = decrypt(this.cfg.sessionKey, r.rows[0].code_verifier, FLOW_AAD); return { verifier, challenge: challengeOf(verifier) }; } catch { return pkcePair(); }   // the session key was changed
   }
   /* takeFlow(id) → the flow, consumed (single use), or null when unknown, used or expired */
   async takeFlow(id: string | undefined) {

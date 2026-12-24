@@ -73,7 +73,7 @@ test('many sign-ups for one address: its password is replaced once, so the wait 
   try { for (const p of ['other-password-1', 'other-password-2']) { await register(new Client(srv.base), email, p); await waitForEmail(email); } await register(me, email, MINE, 'Tess'); }
   finally { auth.adminUpdateUser = real; }
   assert.equal(replaced, 1);
-  const again = await new Client(srv.base).post('/api/auth/register', { email, password: 'other-password-3' }); assert.equal(again.status, 429, 'at once again: wait');
+  const again = await new Client(srv.base).post('/api/auth/register', { email, password: 'other-password-3' }); assert.equal(again.status, 200, 'at once again: the same answer'); assert.equal(await waiting(email), 1, 'and no second e-mail');
   assert.match((await me.follow((await waitForEmail(email)).link)).url, /choose_password/); await choose(me); assert.equal((await me.session()).account.displayName, 'Tess');
 });
 
@@ -86,7 +86,7 @@ test('metadata sent straight to the sign-in service cannot claim that a password
 
 test('the same password sent twice at once: the e-mail that did come still signs in without a question', async () => {
   const email = uniqueEmail('double'), me = new Client(srv.base);
-  await register(me, email, MINE); assert.equal((await me.post('/api/auth/register', { email, password: MINE })).status, 429);
+  await register(me, email, MINE); assert.equal((await me.post('/api/auth/register', { email, password: MINE })).status, 200); assert.equal(await waiting(email), 1);
   assert.match((await me.follow((await waitForEmail(email)).link)).url, /online=verified/);
 });
 
@@ -95,7 +95,7 @@ test('a finished account is never touched by a sign-up with its address', async 
   await register(me, email, MINE, 'Tess'); assert.match((await me.follow((await waitForEmail(email)).link)).url, /online=verified/); await me.session();
   const a = await register(new Client(srv.base), email, EARLIER, 'Other'), b = await register(new Client(srv.base), uniqueEmail('new'), EARLIER);
   assert.equal(a.text, b.text, 'the answer is the same as for a new address');
-  assert.equal(await waiting(email), 0); assert.equal(await login(srv, email, MINE), 200); assert.equal(await login(srv, email, EARLIER), 401);
+  assert.equal(await waiting(email), 1, 'its owner is told'); assert.match((await waitForEmail(email)).link, /type=recovery/); assert.equal(await login(srv, email, MINE), 200); assert.equal(await login(srv, email, EARLIER), 401);
   assert.equal((await me.get('/api/account')).status, 200, 'its session goes on'); assert.equal((await me.session()).account.displayName, 'Tess');
 });
 

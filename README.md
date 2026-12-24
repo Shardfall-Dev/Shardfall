@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Sign-up answers are the same in every case
+
+- Creating an account, sending the e-mail again and "Forgot your password?" answer the same thing after the same two seconds, whatever the address. A sign-up with an address that already has an account sends its owner a link to choose a new password; the account is not changed.
+- Pressing twice no longer spoils the e-mail on its way. When a newer e-mail has replaced an older one, opening the old link first no longer spoils the new one.
+- Closed beta: 10 password resets a day from one connection and 250 sign-ups a day in all, so the daily e-mails are not used up (`docs/server/BETA_CODE.md`).
+
 ## vNEXT — Sign up without a beta code
 
 - A realm with `BETA_CODE` set to `open` asks new players for no code. They still tick that they are 16 or older and that characters are wiped before launch, confirm their e-mail, and the account limit holds. A code that somebody still types is accepted.

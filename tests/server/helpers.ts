@@ -41,6 +41,7 @@ export async function startServer(env: Record<string, string> = {}, reuse: { dbU
     SUPABASE_AUTH_URL: AUTH_URL, SUPABASE_ANON_KEY: devJwt('anon'), SUPABASE_SERVICE_ROLE_KEY: devJwt('service_role'),
     SESSION_ENCRYPTION_KEY: crypto.randomBytes(32).toString('base64'), OAUTH_GOOGLE_ENABLED: 'true', OAUTH_APPLE_ENABLED: 'true', OAUTH_DISCORD_ENABLED: 'true',
     AUTH_RATE_LIMIT_PER_MINUTE: '1000', RATE_LIMIT_PER_MINUTE: '100000',
+    AUTH_ANSWER_MS: '0',   // answered when the work is done; tests/server/signup-answers.test.ts sets the real one
     LOGOUT_LINGER_SECONDS: '0',
     ...(process.env.NPC_CUSTODY ? { NPC_CUSTODY: process.env.NPC_CUSTODY } : {}),   // any suite with NPC custody on (docs/server/NPC_CUSTODY.md)
     START_TOWN: 'chosen',   // the fixtures start at the Quay; tests/server/start-town.test.ts checks the real rule (Abeerdoom for everyone)   // D-05 off (only the reconnect grace): tests/server/logout.test.ts sets the real rule

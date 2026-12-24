@@ -36,6 +36,7 @@ export interface Config {
   logLevel: string;
   metricsToken: string | null; metricsLogSeconds: number;   // GET /api/metrics bearer token (public aggregates when unset); seconds between 'server metrics' log lines (0 = off)
   rateLimit: { globalPerMin: number; authPerMin: number };
+  authAnswerMs: number;   // sign-up and password reset are answered this long after they are asked, whatever the address (auth/even.ts); 0 (tests): when the work is done
   viewRadius: number;
   /* connection admission (MP-01-03, R-09): open sockets per account and per client address (the address Fastify reports, which
      honours TRUST_PROXY), every socket on this process, and how long a socket may stay open without a hello.
@@ -169,6 +170,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     dragons: bool(e.DRAGONS, false),
     npcCustody: bool(e.NPC_CUSTODY, false),
     creatures: bool(e.WORLD_CREATURES, true),   // Server Creatures v1: the world's wildlife and monsters (off only for diagnosis)
+    authAnswerMs: num(e.AUTH_ANSWER_MS, 2000, e.NODE_ENV === 'production' ? 1000 : 0, 10_000, 'AUTH_ANSWER_MS'),
     rateLimit: { globalPerMin: num(e.RATE_LIMIT_PER_MINUTE, 300, 10, 100000, 'RATE_LIMIT_PER_MINUTE'), authPerMin: num(e.AUTH_RATE_LIMIT_PER_MINUTE, 10, 1, 10000, 'AUTH_RATE_LIMIT_PER_MINUTE') },
     gm: { hash: gmHash, accounts: gmIds.length ? new Set(gmIds) : null, roles: gmRoles,
       adminFreshMs: num(e.GM_ADMIN_FRESH_MINUTES, 15, 1, 24 * 60, 'GM_ADMIN_FRESH_MINUTES') * 60_000, sessionMs: num(e.GM_SESSION_MINUTES, 120, 5, 24 * 60, 'GM_SESSION_MINUTES') * 60_000,
