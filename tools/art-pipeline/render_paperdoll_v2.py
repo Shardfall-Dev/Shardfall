@@ -48,7 +48,7 @@ def main():
             for s in SETS + ['common', 'work']:
                 job('piece_' + s, 'piece_' + s, [{'name': 'piece_%s_%s' % (s, sl), 'show': [sl], 'hold': [] if sl in ('legs', 'hands') else ['core'], 'drop': [] if (s == 'chain' and sl == 'hands') else ['cuffs']}
                                                  for sl in ('chest', 'arms', 'legs', 'hands', 'feet')])
-            for s, sl in (('cloth', 'hands'), ('boots', 'feet'), ('shoes', 'feet')): job('piece_' + s, 'piece_' + s, [{'name': 'piece_%s_%s' % (s, sl), 'show': [sl], 'hold': ['core']}])
+            for s, sl in (('cloth', 'hands'), ('boots', 'feet'), ('shoes', 'feet')): job('piece_' + s, 'piece_' + s, [{'name': 'piece_%s_%s' % (s, sl), 'show': [sl], 'hold': ['core'] if sl == 'hands' else []}])   # footwear is a closed last: the shrunk body core only cuts holes in its toe
             for s in ('robe', 'tabard', 'royal'):
                 lay = [{'name': 'outfit_' + s, 'show': ['outfit'], 'hold': ['body'], 'drop': ['hair'] + ([] if s == 'robe' else ['hands', 'cuffs']) + ([] if s == 'royal' else ['feet'])}]
                 job('outfit_' + s, 'outfit_' + s, lay)

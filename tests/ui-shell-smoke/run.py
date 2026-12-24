@@ -309,6 +309,13 @@ with sync_playwright() as p:
     ins = J(pg, INSIDE); check(ins and ins['n'] == J(pg, "__SF.P.pack.items.length") and not ins['out'], 'a save without bag coordinates opens in Classic with every item inside the usable bag area', ins)
     check(J(pg, "__SF.bagStyle()") == 'classic' and J(pg, "JSON.parse(localStorage.getItem('shardfall.settings')).bagStyleV") == 2, 'v0.91: a Grid choice saved before v0.91 opens as the Classic UO container (reset once)')
     check(J(pg, "() => [...document.querySelectorAll('#panel .bagitem')].every(e => { const c = getComputedStyle(e); return c.borderTopWidth === '0px' && c.backgroundImage === 'none' && c.boxShadow === 'none' && (c.backgroundColor === 'rgba(0, 0, 0, 0)' || c.backgroundColor === 'transparent'); })"), 'v0.91: Classic items have no square, frame or tile around them')
+    # a window that redraws under your hands (another player joins the guild) keeps what is being typed, in the box and its row; a sent value goes
+    r = J(pg, """() => { const S = __SF; let n = 0, gold = 5; S.PANELS.typetest = () => ['Type', `<p>${n}</p><div class="row"><input id="tt1" type="text"><input id="tt2" type="number" value="${gold}"></div><input id="tt3" type="text"><button data-a="zz">Go</button>`];
+      const $ = i => document.getElementById(i), draw = () => { n++; S.renderPanel(); }, all = () => [$('tt1').value, $('tt2').value, $('tt3').value]; S.openPanel('typetest');
+      $('tt1').value = 'Iron'; $('tt3').value = 'old'; $('tt2').focus(); $('tt2').value = '77'; draw(); const kept = all(), focus = document.activeElement.id;
+      gold = 9; draw(); const fresh = all(); $('tt1').focus(); $('tt1').value = 'Oak hall'; $('tt1').setSelectionRange(3, 3); draw(); const caret = $('tt1').selectionStart; document.querySelector('#panel [data-a=zz]').focus(); draw(); const sent = all();
+      S.closePanel && S.closePanel(); delete S.PANELS.typetest; return { kept, focus, fresh, caret, sent }; }""")
+    check(r['kept'] == ['Iron', '77', ''] and r['focus'] == 'tt2' and r['fresh'][1] == '9' and r['caret'] == 3 and r['sent'][0] == '', 'a redraw keeps what you are typing, takes a changed value, and clears once you press a button', r)
     check(J(pg, UNITS) == units0 and not errs, 'the old save loads unchanged, no errors', errs[:3])
     ctx.close()
     b.close()

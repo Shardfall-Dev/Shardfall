@@ -720,6 +720,134 @@ def wyrm_f_circle(rnd):
 def wyrm_f_runner(rnd): runner(rnd, '#4a1216', '#2a2022', lambda r, m: hd_flat([(0, -.24), (.12, .02), (.05, 0), (.06, .2), (0, .1), (-.06, .2), (-.05, 0), (-.12, .02)], .009, hexcol('#8a6a34'), m, t=.003), '#260b0e')
 
 
+# ------------------------------------------------------------------------------------------------ landmarks: one great piece a dungeon
+# Each stands once, on the far wall of the boss's hall (src/dungeonfurnish.js `land`). Wall pieces like the rest, only larger: up to
+# 3.6 m across, 1.7 m out from the wall and 3.4 m high.
+def niche(rnd, w, spring, top, mat, cols, dark='#090b0d', y1=.3, z0=0.0):
+    """a pointed niche in the wall: its stones and the dark inside it. Returns the inner outline"""
+    o, i = arch(w, z0, spring, top), arch(w - .28, z0, spring - .08, top - .3)
+    for a, b, c, d in zip(o, o[1:], i, i[1:]): hd_hull([(q[0], y, q[1]) for q in (a, b, c, d) for y in (.02, y1)], C(rnd.choice(cols), .06, rnd), mat)
+    tri_prism_y(i, .04, .08, hexcol(dark), M('void', 1, 0)); return i
+
+
+def gilt_maw(rnd):
+    """the Maw itself: a serpent's head of gold as big as a cart, thrust through the wall with its jaws wide and the hoard in its throat"""
+    s, g, fang = KB.kp_stone(), KB.kp_goldmat(), M('fang', .35, .1)
+    for k in range(21):   # the wall it came through
+        a = k / 20 * math.pi; x, z = math.cos(a) * 1.6, .15 + math.sin(a) * 2.6; bx(rnd, s, rnd.choice((SAND, SANDL)), x - .25, 0, z - .2, x + .25, rnd.uniform(.16, .32), z + .2, bevel=.03)
+    tri_prism_y([(math.cos(k / 16 * math.pi) * 1.45, .1 + math.sin(k / 16 * math.pi) * 2.45) for k in range(17)], .02, .06, hexcol('#0d0a06'), M('void', 1, 0))
+    for sg in (-1, 1):   # the hood, flared against the wall, in rows of scales
+        hd_hull([(sg * .45, .1, .85), (sg * .45, .24, .85), (sg * 1.42, .08, 1.45), (sg * 1.42, .16, 1.45), (sg * 1.3, .08, 2.35), (sg * 1.3, .16, 2.35), (sg * .45, .12, 2.65), (sg * .45, .28, 2.65)], C('#9a7828', .04, rnd), g)
+        for i in range(6):
+            for j in range(4): blob(sg * (.62 + j * .2), .2 - j * .02, 1.05 + i * .25 + (j % 2) * .12, .1, C(rnd.choice(('#c9a23c', '#b8922f', '#d8b44a')), .06, rnd), mat=g, rnd=rnd, sub=1, squash=.9, jitter=.08)
+    hd_hull([(-.62, .15, 1.8), (.62, .15, 1.8), (-.55, .15, 2.6), (.55, .15, 2.6), (-.5, .9, 1.92), (.5, .9, 1.92), (-.42, .9, 2.5), (.42, .9, 2.5), (-.27, 1.6, 2.0), (.27, 1.6, 2.0), (-.21, 1.56, 2.3), (.21, 1.56, 2.3)], C('#c9a23c', .03, rnd), g)   # the head
+    hd_hull([(-.5, .2, 1.76), (.5, .2, 1.76), (-.45, .9, 1.88), (.45, .9, 1.88), (-.23, 1.54, 1.97), (.23, 1.54, 1.97), (-.5, .2, 1.8), (.5, .2, 1.8)], hexcol('#5a1414'), M('gum', .5, .2))
+    for k in range(5): hd_hull([(-.12, .3 + k * .25, 2.52 - k * .04), (.12, .3 + k * .25, 2.52 - k * .04), (0, .42 + k * .25, 2.66 - k * .05), (0, .2 + k * .25, 2.56 - k * .04)], C('#8a6a24', .05, rnd), g)   # a crest down the skull
+    for sg in (-1, 1):
+        hd_hull([(sg * .2, .62, 2.42), (sg * .56, .62, 2.36), (sg * .5, 1.05, 2.4), (sg * .22, 1.1, 2.4), (sg * .42, .82, 2.66)], C('#b08a30'), g)   # brow
+        blob(sg * .45, 1.0, 2.26, .11, hexcol('#ff3418'), mat=mat_color('dp_maw_eye', rough=.2, emit=6.0), rnd=rnd, sub=2, squash=.75, jitter=0)   # ruby eyes with a fire in them
+        hd_cone((sg * .45, .42, 2.5), (sg * .78, .2, 2.9), .12, .05, C('#8a6a24'), g, 7); hd_cone((sg * .78, .2, 2.9), (sg * .72, .16, 3.3), .05, .008, C('#7a5c1e'), g, 7)
+        hd_cone((sg * .19, 1.48, 1.98), (sg * .2, 1.56, 1.22), .08, .006, C('#efe6c8'), fang, 7)   # the great fangs
+        for k in range(4): y = .5 + k * .25; x = sg * (.44 - k * .045); hd_cone((x, y, 1.84 + k * .03), (x, y + .02, 1.58 + k * .04), .04, .004, C('#e2d9bc'), fang, 5)
+        for k in range(5): y = .45 + k * .23; x = sg * (.43 - k * .05); z = .88 - k * .12; hd_cone((x, y, z), (x, y + .02, z + .22), .035, .004, C('#e2d9bc'), fang, 5)
+    hd_hull([(-.55, .15, .6), (.55, .15, .6), (-.55, .15, 1.0), (.55, .15, 1.0), (-.42, .9, .34), (.42, .9, .34), (-.42, .9, .62), (.42, .9, .62), (-.2, 1.5, .1), (.2, 1.5, .1), (-.18, 1.47, .32), (.18, 1.47, .32)], C('#b8922f', .03, rnd), g)   # the jaw, dropped
+    blob(0, .3, 1.4, .27, hexcol('#ff9a20'), mat=mat_color('dp_maw_glow', rough=.5, emit=1.5), rnd=rnd, sub=2, squash=.9, jitter=.05)   # the glow in its throat
+    for k in range(9): t = k / 8; blob(rnd.uniform(-.1, .1) * (1 + t), .35 + t * .95, 1.0 - t * .5, .26 - t * .08, KB.kp_c('coind', .06, rnd), mat=g, rnd=rnd, sub=2, squash=.55, jitter=.1)   # the hoard, pouring over its tongue
+    for _ in range(46): t = rnd.random(); KB.kp_coin(rnd.uniform(-.3, .3), .4 + t * 1.0, 1.14 - t * .5 + rnd.uniform(0, .06), .05, rnd)
+    for x, y, r, q in ((-.75, 1.15, .4, .5), (.7, 1.2, .36, .45), (0, 1.62, .3, .3)): blob(x, y, 0, r, KB.kp_c('coind', .05, rnd), mat=g, rnd=rnd, sub=2, squash=q, jitter=.06); coins(rnd, 22, x, y, r * 1.1, r * .8, .02)
+    gem(rnd, -.7, 1.2, .22, .06); gem(rnd, .66, 1.3, .18, .05); gem(rnd, .1, 1.1, .62, .05)
+
+
+def sorrow_weeper(rnd):
+    """the Weeper: a hooded figure of pale stone twice a man's height in its niche, its face in its hands, its wings folded, and a cold light running from under the hood into the basin at its feet"""
+    st, mb, gh = KB.sr_stone(), KB.sr_marble(), KB.sr_ghost(); W = lambda j=.04: C(rnd.choice(('#aeb4be', '#a4aab4', '#b6bcc6')), j, rnd)
+    niche(rnd, 1.55, 2.2, 3.4, st, KB.SPAL['stone'], '#080b12')
+    bx(rnd, st, '#7c7f83', -1.35, .05, 0, 1.35, 1.0, .26, bevel=.03); bx(rnd, st, '#8a8c8e', -1.05, .1, .26, 1.05, .82, .48, bevel=.03)
+    for sg in (-1, 1):   # the wings, folded down its back
+        hd_hull([(sg * .3, .16, 2.75), (sg * .3, .3, 2.75), (sg * 1.02, .1, 3.0), (sg * 1.02, .2, 3.0), (sg * 1.12, .1, 1.3), (sg * 1.12, .2, 1.3), (sg * .55, .12, .55), (sg * .55, .3, .55)], C('#9096a0', .03, rnd), mb)
+        for k in range(6): hd_cone((sg * (.42 + k * .12), .26, 2.72 + k * .03), (sg * (.6 + k * .1), .25, .75 + k * .12), .045, .012, C('#7e848e', .04, rnd), mb, 4)
+    hd_cone((0, .44, .48), (0, .42, 2.3), .6, .3, W(), mb, 12)   # the robe
+    for k in range(9): a = (k / 8 - .5) * 2.7; hd_cone((math.sin(a) * .58, .46 + math.cos(a) * .24, .48), (math.sin(a) * .26, .44 + math.cos(a) * .12, 2.2), .1, .05, W(.06), mb, 5)   # its folds
+    blob(0, .46, 2.3, .44, W(), mat=mb, rnd=rnd, sub=2, squash=.65, jitter=.03)   # shoulders
+    blob(0, .6, 2.66, .31, W(), mat=mb, rnd=rnd, sub=2, squash=1.08, jitter=.03); hd_cone((0, .5, 2.86), (0, .34, 3.08), .2, .03, W(), mb, 7)   # the hood and its peak
+    blob(0, .8, 2.58, .2, hexcol('#06080e'), mat=M('void', 1, 0), rnd=rnd, sub=2, squash=1.1, jitter=0)   # nothing under it
+    for sg in (-1, 1):
+        hd_cone((sg * .42, .5, 2.22), (sg * .32, .92, 1.98), .14, .1, W(), mb, 7); hd_cone((sg * .32, .92, 1.98), (sg * .1, .96, 2.5), .1, .07, W(), mb, 7); blob(sg * .09, .98, 2.56, .1, W(), mat=mb, rnd=rnd, sub=1, squash=1.2, jitter=.05)   # hands over the face
+        q = [(sg * .07, 1.02, 2.44), (sg * .1, 1.03, 1.9), (sg * .17, 1.0, 1.2), (sg * .2, 1.06, .56)]
+        for a, b in zip(q, q[1:]): hd_cone(a, b, .024, .02, hexcol('#9cc8ff'), gh, 5)   # what runs from under the hood
+    cyl(0, 1.2, .26, .5, .4, C('#8a8c8e'), mat=st, seg=12, r1=.5); cyl(0, 1.2, .5, .52, .44, hexcol('#9cc8ff'), mat=M('tears', .2, 0, 2.2), seg=12)   # the basin it fills
+    for x, y, z, h in ((-1.15, .8, .26, .3), (-.95, .9, .26, .2), (1.15, .8, .26, .34), (.92, .92, .26, .22), (-.75, .7, .48, .26), (.78, .7, .48, .2), (-1.2, .55, .26, .16), (1.22, .5, .26, .24)): KB.sr_candle(x, y, z, h, rnd)
+
+
+def wyrm_furnace(rnd):
+    """the Tithe's furnace: a horned idol of black iron against the wall, a fire in its belly behind bars and in its eyes, a bowl of fire in each hand, chained to the rock"""
+    ir, stn, gl = KB.wh_iron(), KB.wh_stone(), KB.wh_glow(); I = lambda j=.05: C(rnd.choice(('#2a2628', '#322c2e', '#242022')), j, rnd)
+    bx(rnd, stn, '#55504e', -1.55, .05, 0, 1.55, 1.3, .28, bevel=.04); bx(rnd, stn, '#5e5654', -1.2, .1, .28, 1.2, 1.12, .5, bevel=.04)
+    cyl(0, .62, .5, 1.8, .8, I(), mat=ir, seg=12, r1=.62); cyl(0, .62, 1.8, 2.15, .62, I(), mat=ir, seg=12, r1=.5)   # the belly and the chest
+    mouth = arch(.44, .62, 1.2, 1.62); tri_prism_y(mouth, 1.34, 1.37, hexcol('#ff6a18'), gl)   # the fire door
+    for a, b in zip(mouth, mouth[1:]): hd_beam((a[0], 1.4, a[1]), (b[0], 1.4, b[1]), .09, .09, I(), ir)
+    for x in (-.26, -.09, .09, .26): hd_beam((x, 1.42, .62), (x, 1.42, 1.6 - abs(x) * .6), .04, .04, hexcol('#161314'), ir)
+    for k in range(7): blob(rnd.uniform(-.36, .36), 1.3, .66 + rnd.uniform(0, .16), .1, hexcol(rnd.choice(('#ffb040', '#ff7a20', '#ffd060'))), mat=gl, rnd=rnd, sub=1, jitter=.2)   # coals
+    for k in range(4):   # ribs of iron round the chest
+        z = 1.72 + k * .12
+        for sg in (-1, 1): q = [(sg * .12, 1.22 - k * .04, z), (sg * .45, 1.1 - k * .04, z + .03), (sg * .64, .8, z + .05)]; [hd_cone(a, b, .04, .035, hexcol('#3a3436'), ir, 5) for a, b in zip(q, q[1:])]
+    blob(0, .7, 2.5, .42, I(), mat=ir, rnd=rnd, sub=2, squash=.95, jitter=.05)   # the head
+    hd_hull([(-.26, .9, 2.3), (.26, .9, 2.3), (-.3, .9, 2.62), (.3, .9, 2.62), (-.14, 1.3, 2.26), (.14, 1.3, 2.26), (-.12, 1.28, 2.44), (.12, 1.28, 2.44)], I(), ir)   # its muzzle
+    for x in (-.1, 0, .1): hd_cone((x, 1.24, 2.27), (x, 1.26, 2.12), .03, .004, hexcol('#8a8078'), ir, 5)
+    for sg in (-1, 1):
+        blob(sg * .2, 1.02, 2.56, .075, hexcol('#ff5a14'), mat=mat_color('dp_idol_eye', rough=.3, emit=7.0), rnd=rnd, sub=1, squash=.7, jitter=0)
+        q = [(sg * .3, .62, 2.72), (sg * .78, .5, 2.86), (sg * 1.12, .42, 3.14), (sg * 1.08, .4, 3.42)]; [hd_cone(a, b, .13 - i * .035, .1 - i * .035, I(), ir, 7) for i, (a, b) in enumerate(zip(q, q[1:]))]   # horns
+        q = [(sg * .62, .62, 2.0), (sg * 1.12, .7, 1.72), (sg * 1.32, 1.02, 1.42)]; [hd_cone(a, b, .15 - i * .02, .12 - i * .02, I(), ir, 7) for i, (a, b) in enumerate(zip(q, q[1:]))]   # arms
+        cyl(sg * 1.34, 1.08, 1.4, 1.56, .2, I(), mat=ir, seg=10, r1=.3); [blob(sg * 1.34 + rnd.uniform(-.1, .1), 1.08 + rnd.uniform(-.1, .1), 1.6 + k * .09, .12 - k * .028, hexcol(('#ff7a20', '#ffa030', '#ffd060')[k]), mat=gl, rnd=rnd, sub=1, squash=1.3, jitter=.15) for k in range(3)]   # a bowl of fire in each hand
+        KB.wh_chain((sg * 1.1, .42, 3.12), (sg * 1.6, .06, 2.5), rnd); KB.wh_chain((sg * 1.3, .95, 1.5), (sg * 1.68, .06, 2.1), rnd); KB.wh_chain((sg * .7, .5, 1.3), (sg * 1.5, .06, .9), rnd)
+    for x, y, h in ((-1.4, 1.15, .22), (-1.2, 1.2, .3), (1.42, 1.12, .26), (1.22, 1.2, .18), (-.7, 1.0, .2), (.72, 1.0, .26)): KB.wh_candle(x, y, .28 if abs(x) > 1.21 else .5, h, rnd)
+
+
+def keep_glass(rnd):
+    """the Great Glass of the Liar: a cracked mirror three metres high in a gilt frame between red curtains, a crowned mask over it, and pale hands pressed against the glass from the other side"""
+    gl, st, cl = KB.kp_gilt(), KB.kp_stone(), KB.kp_cloth(); glass = mat_color('dp_keep_glass', rough=.08, emit=.55); void = M('void', 1, 0)
+    bx(rnd, st, '#4d4945', -1.6, .04, 0, 1.6, .7, .22, bevel=.03); bx(rnd, st, '#5b5752', -1.3, .06, .22, 1.3, .52, .38, bevel=.03)
+    o, i = arch(1.3, .38, 2.3, 3.3), arch(1.08, .56, 2.24, 3.02)
+    for a, b, c, d in zip(o, o[1:], i, i[1:]): hd_hull([(q[0], y, q[1]) for q in (a, b, c, d) for y in (.04, .3)], C(rnd.choice(('#c9a23c', '#b8922f', '#a8842e')), .05, rnd), gl)
+    tri_prism_y(i, .1, .13, hexcol('#2c2650'), glass)
+    for a in o[1:-1:2]: blob(a[0] * 1.02, .3, a[1], .07, C('#f0cf6a', .05, rnd), mat=gl, rnd=rnd, sub=1, jitter=.05)   # bosses on the frame
+    cx, cz = .22, 1.75   # the crack: where something struck it from inside
+    for k in range(11):
+        a = k / 11 * TAU + rnd.uniform(-.2, .2); p = (cx, cz)
+        for j in range(4): L = rnd.uniform(.22, .42); a += rnd.uniform(-.3, .3); q = (max(-1.0, min(1.0, p[0] + math.cos(a) * L)), max(.62, min(2.85 - abs(p[0]) * .5, p[1] + math.sin(a) * L))); hd_beam((p[0], .135, p[1]), (q[0], .135, q[1]), .02 - j * .004, .012, hexcol('#0e0b18'), void); p = q
+    blob(cx, .13, cz, .09, hexcol('#0e0b18'), mat=void, rnd=rnd, sub=1, squash=1, jitter=.3)
+    for hx, hz, t in ((-.62, 1.3, .3), (-.3, 1.05, -.2), (.7, 1.2, -.35), (-.75, 2.0, .5), (.62, 2.15, -.4)):   # the hands
+        pale = mat_color('dp_keep_hand', rough=.5, emit=.9); c = hexcol('#b9aee0')
+        blob(hx, .135, hz, .085, c, mat=pale, rnd=rnd, sub=1, squash=1.15, jitter=.05)
+        for f in range(5): fa = t + (f - 2) * .32 + math.pi / 2; r0, r1 = .08, .2 if f not in (0, 4) else .16; hd_cone((hx + math.cos(fa) * r0, .14, hz + math.sin(fa) * r0), (hx + math.cos(fa) * r1, .14, hz + math.sin(fa) * r1), .02, .014, c, pale, 4)
+    hd_hull([(x, y, z) for x, z in ((-.3, 3.2), (.3, 3.2), (-.34, 3.5), (.34, 3.5), (0, 3.08), (-.2, 3.66), (.2, 3.66)) for y in (.24, .36)], C('#e8e2d6'), M('mask', .4, .1))   # the crowned mask, smiling
+    for sg in (-1, 1): hd_beam((sg * .07, .37, 3.44), (sg * .21, .37, 3.5), .05, .035, hexcol('#0e0b18'), void); hd_beam((sg * .14, .37, 3.42), (sg * .15, .37, 3.26), .018, .012, hexcol('#0e0b18'), void)   # slit eyes, and what ran from them
+    for k in range(5): x = (k - 2) * .14; hd_cone((x, .3, 3.62), (x, .3, 3.84 - abs(k - 2) * .05), .05, .008, C('#f0cf6a'), gl, 5)
+    for sg in (-1, 1):   # the curtains, drawn back
+        for k in range(6): x = sg * (1.38 + k * .075); cyl(x, .16 + (k % 2) * .05, .22, 3.05 - k * .05, .075, C(rnd.choice(('#6a1a2a', '#5a1624', '#7a2232')), .05, rnd), mat=cl, seg=7)
+        hd_beam((sg * 1.3, .2, 3.1), (sg * 1.9, .2, 3.02), .08, .08, C('#b8922f'), gl); bx(rnd, cl, '#3a0f18', sg * 1.34, .1, 1.5, sg * 1.86, .32, 1.62)
+        for x, y, h in ((sg * .9, .44, .3), (sg * 1.1, .4, .2), (sg * 1.45, .55, .26)): candle(rnd, x, y, .38 if abs(x) < 1.3 else .22, h, '#ffb060')
+
+
+def bell_great(rnd):
+    """the Sunken Bell: the great bronze bell itself, green with the sea, hanging cracked in its arch from a rotten yoke, and a sea-light under its lip"""
+    st, br, wd = KB.sb_stone(), mat_color('dp_bell_bronze', rough=.42, noise=.55), KB.kp_wood()
+    niche(rnd, 1.6, 2.25, 3.4, st, KB.SBPAL['stone'], '#06100f', y1=.34)
+    bx(rnd, st, '#454b4e', -1.4, .05, 0, 1.4, 1.5, .16, bevel=.03)
+    hd_beam((-1.42, .78, 2.78), (1.42, .78, 2.66), .26, .26, C('#33281c'), wd); hd_beam((-1.3, .4, 2.3), (-1.36, .78, 2.76), .16, .16, C('#2c2218'), wd); hd_beam((1.3, .4, 2.2), (1.34, .78, 2.66), .16, .16, C('#2c2218'), wd)
+    prof = [(.3, .9), (.38, .93), (.5, .86), (.72, .76), (1.0, .68), (1.4, .6), (1.8, .53), (2.1, .44), (2.3, .3), (2.4, .12)]   # (height, radius): lip to crown
+    for (z0, r0), (z1, r1) in zip(prof, prof[1:]): cyl(0, .82, z0, z1, r0, C('#46705f', .035, rnd), mat=br, seg=18, r1=r1)
+    for z, r in ((.52, .87), (1.02, .7), (1.44, .61)): cyl(0, .82, z, z + .05, r + .02, C('#7a6a3c', .05, rnd), mat=br, seg=18)   # its bands
+    for sg in (-1, 1): hd_cone((sg * .12, .82, 2.38), (sg * .12, .8, 2.7), .05, .05, C('#3a5c54'), br, 6)
+    hd_beam((-.2, .8, 2.7), (.2, .8, 2.7), .1, .1, C('#3a5c54'), br)
+    p = (.18, 1.9)   # the crack that ended its voice
+    for k in range(9): q = (p[0] + rnd.uniform(-.13, .09), p[1] - rnd.uniform(.14, .2)); r0 = .9 if p[1] < .5 else .5 + (2.0 - p[1]) * .22; r1 = .5 + (2.0 - max(.4, q[1])) * .22; hd_beam((p[0], .82 + r0 + .012, p[1]), (q[0], .82 + r1 + .012, q[1]), .045 - k * .003, .02, hexcol('#06100f'), M('void', 1, 0)); p = q
+    hd_cone((0, .82, 1.5), (.1, .9, .34), .03, .04, C('#3a3a34'), KB.kp_metal(), 6); blob(.1, .9, .3, .14, C('#4a5a4c'), mat=br, rnd=rnd, sub=2, jitter=.06)   # the clapper
+    hd_flat([(x, .82 + y) for x, y in (P2(k / 18 * TAU, 1.02) for k in range(18))], .165, hexcol('#3cffc0'), M('sealight', .3, 0, 2.4))   # the light under it
+    barn(rnd, 1.3, .3, 1.45, .2, 40); weeds(rnd, 1.3, 1.35, 12, .7); weeds(rnd, 1.35, .3, 8, .9)
+    for sg in (-1, 1): KB.wh_chain((sg * .9, .8, 2.66), (sg * .62, .82, 1.45), rnd, 16)
+
+
 WALL, FLOOR = {}, {}
 def wall(pid, fn, w=170, h=170, ax=85, ay=128): WALL[pid] = (fn, w, h, ax, ay)
 def floor(pid, fn, w=130, h=76, turn=0): FLOOR[pid] = (fn, w, h, turn)
@@ -727,7 +855,8 @@ def floor(pid, fn, w=130, h=76, turn=0): FLOOR[pid] = (fn, w, h, turn)
 
 # every <dungeon>_<name> above is a wall piece, every <dungeon>_f_<name> a floor piece; the sizes of the big ones
 SIZES = {'bell_organ': (190, 200, 95, 146), 'bell_boat': (210, 170, 105, 100), 'keep_hearth': (200, 200, 100, 146), 'keep_clock': (150, 190, 75, 146), 'keep_harpsi': (200, 180, 100, 120), 'hollow_bunk': (190, 180, 95, 120), 'gilt_relief': (180, 170, 90, 128),
-         'sorrow_upright': (190, 180, 95, 132), 'wyrm_skull': (210, 200, 105, 124), 'wyrm_spine': (220, 180, 110, 120), 'wyrm_nest': (190, 170, 95, 100), 'wyrm_wing': (200, 180, 100, 134), 'wyrm_reliquary': (170, 190, 85, 146)}
+         'sorrow_upright': (190, 180, 95, 132), 'wyrm_skull': (210, 200, 105, 124), 'wyrm_spine': (220, 180, 110, 120), 'wyrm_nest': (190, 170, 95, 100), 'wyrm_wing': (200, 180, 100, 134), 'wyrm_reliquary': (170, 190, 85, 146),
+         'gilt_maw': (228, 256, 136, 182), 'sorrow_weeper': (228, 256, 136, 182), 'wyrm_furnace': (228, 256, 136, 182), 'keep_glass': (236, 270, 142, 196), 'bell_great': (228, 256, 136, 182)}
 SEALS = ('bell_f_mosaic', 'keep_f_mask', 'hollow_f_crack', 'gilt_f_serpent', 'sorrow_f_eye', 'wyrm_f_circle')   # 6 m across, in the middle of the boss's hall
 for name, fn in [(k, v) for k, v in list(globals().items()) if k.split('_')[0] in ('bell', 'keep', 'hollow', 'gilt', 'sorrow', 'wyrm') and callable(v)]:
     if '_f_' not in name: wall('dp_' + name, fn, *SIZES.get(name, ()))

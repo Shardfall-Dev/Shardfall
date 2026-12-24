@@ -35,19 +35,19 @@ function wxDraw(g, LW, LH) {
   WX.frame++;
   const mode = wxMode(), w = mode === 'off' ? null : wxHere(); WX.here = w && w.i > .02 ? { kind: w.kind, i: w.i } : null; WX.wind = w ? w.wind : .3;
   wxStep(w, mode); wxNews(w); wxSound(w, mode);
-  if (!w) return;
-  const i = w.i > .02 && w.kind !== 'clear' ? w.i : 0, roof = !!insideBuild(P.x, P.y), t = WX_TINT[w.kind], light = mode === 'light';
+  if (!w || insideBuild(P.x, P.y)) return;   // under a roof nothing of the weather is drawn over the room (its sound carries on, muffled)
+  const i = w.i > .02 && w.kind !== 'clear' ? w.i : 0, t = WX_TINT[w.kind], light = mode === 'light';
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
   if (t && i) { g.fillStyle = `rgba(${t[0]},${t[1]},${t[2]},${(t[3] * i).toFixed(3)})`; g.fillRect(0, 0, LW, LH); }
-  if (!light && !roof) wxGleams(g, LW, LH);
+  if (!light) wxGleams(g, LW, LH);
   if (!i) { g.restore(); return; }
-  if (w.kind === 'fog') wxFog(g, LW, LH, CAM.x, CAM.y, i * (roof ? .5 : 1), !light);
+  if (w.kind === 'fog') wxFog(g, LW, LH, CAM.x, CAM.y, i, !light);
   const area = Math.min(2.2, LW * LH / (640 * 360));
-  if (!roof && (w.kind === 'rain' || w.kind === 'storm')) wxRain(g, LW, LH, i, w.kind === 'storm', w.wind, area, light);
-  else if (!roof && w.kind === 'snow') wxSnow(g, LW, LH, i, w.wind, area, light);
+  if (w.kind === 'rain' || w.kind === 'storm') wxRain(g, LW, LH, i, w.kind === 'storm', w.wind, area, light);
+  else if (w.kind === 'snow') wxSnow(g, LW, LH, i, w.wind, area, light);
   if (w.kind === 'storm' && !light) {   // the flash and the bolt: everyone in this cell sees it at the same moment
-    if (!roof) wxBlown(g, LW, LH, i, w.wind);
-    const age = wxStrikeAge(P.x, P.y); if (age >= 0) wxStrike(g, LW, LH, age, wxNowMs() - age, roof, true);
+    wxBlown(g, LW, LH, i, w.wind);
+    const age = wxStrikeAge(P.x, P.y); if (age >= 0) wxStrike(g, LW, LH, age, wxNowMs() - age, false, true);
   }
   g.restore();
 }

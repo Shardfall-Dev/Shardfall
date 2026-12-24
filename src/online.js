@@ -119,9 +119,15 @@ function onReleaseOk(r) { return !(r && typeof SF_RELEASE === 'object' && SF_REL
 function onConnect() {
   const L = ON.lobby; if (!L || L.stop) return;
   L.status = L.tries ? 'reconnecting' : 'connecting'; onLobbyPaint();
-  let ws; try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch (e) { return onRetry(); }
-  L.ws = ws; L.seq = 0; L.resyncing = false; L.probeAt = 0; L.heardAt = performance.now(); L.tickAt = performance.now();
-  ws.onopen = () => { ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'hello', id: 'hello', p: Object.assign({ characterId: L.id }, onRelease()) })); };
+  let ws; try { ws = onSocket(); } catch (e) { return onRetry(); }
+  onTake(L, ws);
+}
+const onSocket = () => new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+/* ws is the page's connection from here on: just begun, or a spare that is through already (onSpare) */
+function onTake(L, ws) {
+  const hello = () => { L.probeAt = performance.now(); ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'hello', id: 'hello', p: Object.assign({ characterId: L.id }, onRelease()) })); };
+  L.ws = ws; L.seq = 0; L.resyncing = false; L.probeAt = 0; L.pingAt = 0; L.heardAt = L.tickAt = L.takenAt = performance.now();
+  ws.onerror = null; if (ws.readyState === 1) hello(); else ws.onopen = hello;
   ws.onmessage = ev => {
     if (ON.lobby !== L || L.ws !== ws) return; L.heardAt = performance.now(); const r = ONP.parseServer(ev.data); if (!r.ok) return; const m = r.msg;
     // a gap in the server's numbering: ask once for the live state again; until the snapshot comes, later gaps ask nothing more (SF-QA-015/022)
@@ -133,7 +139,7 @@ function onConnect() {
     else if (m.type === 'presence.leave') L.presence.delete(m.p.characterId);
     else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); if (ONW) log((m.p.from === 'realm' ? '' : 'Game Master: ') + m.p.text, '#ffd27a', m.p.from === 'realm' ? '' : 'gm'); }
     else if (m.type === 'say') { if (typeof chatHear === 'function') chatHear(m.p); }
-    else if (m.type === 'pong') { if (typeof m.p.t === 'number') L.rtt = Math.round(performance.now() - m.p.t); L.tick = m.p.tick; }
+    else if (m.type === 'pong') { if (typeof m.p.t === 'number') { L.rtt = Math.round(performance.now() - m.p.t); L.rtts = (L.rtts || []).concat([L.rtt]).slice(-6); if (ONW) owAnswered(ONW, m.p.t); } L.tick = m.p.tick; }
     else if (m.type === 'kicked') { L.stop = true; L.status = 'ended'; L.note = ({ taken_over: 'This character was opened in another window or device.', another_character: 'Another of your characters joined this realm.', session_ended: 'You were signed out.', character_deleted: 'This character was deleted.', account_closed: 'This account was closed.', server_restart: 'The server is restarting. You will be back in a moment.', gm_kick: 'A Game Master removed you from the realm.', banned: m.p.text || 'This account is banned.', suspended: m.p.text || 'This account is suspended.' })[m.p.reason] || 'Disconnected by the server.'; if (m.p.reason === 'server_restart') { L.stop = false; L.status = 'reconnecting'; if (ONW) log(L.note, '#ffd27a'); } }   // a restart is not the end: the close that follows reconnects, so no Disconnected window
     else if (m.type === 'error' && m.id === 'hello' && m.p.code === 'try_later') { L.status = 'reconnecting'; L.note = m.p.message; try { ws.close(1000, 'try later'); } catch (e) { } }   // a character still being saved, a database away, a server moving: the close that follows tries again
     else if (m.type === 'error' && m.id === 'hello') { L.stop = true; L.status = 'ended'; L.note = m.p.message; }
@@ -146,10 +152,10 @@ function onConnect() {
     if (ev.code === ONP.CLOSE.UNAUTHORIZED || ev.code === 1006 && !L.character && L.tries > 2) { L.stop = true; L.status = 'ended'; L.note = L.note || 'Could not connect. Your session may have ended.'; }
     if ([ONP.CLOSE.FORBIDDEN, ONP.CLOSE.TAKEN_OVER, ONP.CLOSE.SESSION_ENDED, ONP.CLOSE.PROTOCOL, ONP.CLOSE.TOO_MANY].includes(ev.code)) L.stop = true;
     if (ev.code === ONP.CLOSE.TOO_MANY) L.note = /account/.test(ev.reason) ? 'This account is already connected in too many windows. Close one and try again.' : ON_ADDRESS;
-    if (L.stop) { L.status = 'ended'; if (ONW) owEnded(L.note || 'Disconnected.'); else onLobbyPaint(); return; }
-    if (ONW) { ONW.pending = []; ONW.batch = []; owBar(); }
+    if (L.stop) { L.status = 'ended'; onSpareOff(L); if (ONW) owEnded(L.note || 'Disconnected.'); else onLobbyPaint(); return; }
+    if (ONW) { owCut(ONW); owBar(); }
     if (ev.code === ONP.CLOSE.TRY_LATER && ev.reason === 'server full') return onLine(L);
-    onRetry();
+    if (!onSpareIn(L)) onRetry();
   };
   clearInterval(L.pingT); L.pingT = setInterval(() => onWatch(L), ON_WATCH_MS);
 }
@@ -157,12 +163,23 @@ function onConnect() {
    background can keep a socket the browser still calls open while nothing reaches either end any more. The page pings every
    5 s; a ping that hears nothing back (no pong, no state, nothing) within ON_DEAD_MS means the socket is dead: it is
    dropped and the page reconnects (the server resumes the character, or takes over its old socket). After timers were
-   paused (a frozen or background page) the clock is not trusted: the page probes afresh instead of judging the gap. */
-const ON_WATCH_MS = 1000, ON_PING_MS = 5000, ON_DEAD_MS = 6000;
+   paused (a frozen or background page) the clock is not trusted: the page probes afresh instead of judging the gap.
+   A bad line (2026-12-23): six seconds of standing still is long, and most silences on mobile data end by themselves, so the
+   connection is not given up sooner; a second one is tried beside it. The server speaks at least once a second, so after ON_QUIET_MS
+   of silence (ON_WOKE_MS just after the phone woke or changed network) the page opens a spare. If the old connection speaks first,
+   the spare is dropped and nothing happened. If the spare is through and the old one is still silent, the page moves over to it
+   and the server closes the old one (its usual takeover: one connection a character, as always). */
+const ON_WATCH_MS = 500, ON_PING_MS = 5000, ON_DEAD_MS = 6000, ON_PAUSED_MS = 3000, ON_QUIET_MS = 2500, ON_WOKE_MS = 1200, ON_WEAK_MS = 1500, ON_OPEN_MS = 4000;
+const onQuiet = (L, now) => now - Math.max(L.heardAt || 0, L.wokeAt || 0) - Math.min(L.rtt || 0, 1000);
 function onWatch(L) {
   const now = performance.now(), gap = now - (L.tickAt || now); L.tickAt = now;
-  const ws = L.ws; if (!ws || ws.readyState !== 1 || !L.character || ON.lobby !== L) return;
-  if (gap > 3 * ON_WATCH_MS) return onProbe(L, true);
+  const ws = L.ws; if (ON.lobby !== L) return; if (gap > ON_PAUSED_MS) L.wokeAt = now; if (ONW) owNet(L);
+  if (!ws || !L.character) return;
+  /* an attempt that hangs: its first packet was lost while the line was away, and the browser tries that again ever more slowly */
+  if (ws.readyState === 0 && gap < ON_PAUSED_MS && now - L.takenAt > ON_OPEN_MS + 2000 * Math.min(4, L.tries)) return onDead(L, ws);
+  if (ws.readyState !== 1) return;
+  if (gap > ON_PAUSED_MS) return onProbe(L, true);
+  if (L.status === 'connected' && !document.hidden && onQuiet(L, now) > (now - (L.wokeAt || -1e9) < 8000 ? ON_WOKE_MS : ON_QUIET_MS)) onSpare(L, now);
   if (L.probeAt && L.heardAt < L.probeAt && now - L.probeAt > ON_DEAD_MS) return onDead(L, ws);
   if (now - (L.pingAt || 0) >= ON_PING_MS) onProbe(L, false);
 }
@@ -172,9 +189,25 @@ function onProbe(L, fresh) {
   L.pingAt = now; try { ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'ping', p: { t: now } })); } catch (e) { }
 }
 function onDead(L, ws) {
-  L.dead = (L.dead || 0) + 1; ws.onmessage = null; ws.onclose = null; ws.onerror = null; try { ws.close(1000, 'no answer'); } catch (e) { }
-  L.ws = null; L.probeAt = 0; if (ONW) { ONW.pending = []; ONW.batch = []; owBar(); }
-  onRetry();
+  L.dead = (L.dead || 0) + 1; ws.onmessage = null; ws.onclose = null; ws.onerror = null; ws.onopen = null; try { ws.close(1000, 'no answer'); } catch (e) { }
+  L.ws = null; L.probeAt = 0; if (ONW) { owCut(ONW); owBar(); }
+  if (!onSpareIn(L)) onRetry(L.tries === 0);
+}
+function onSpare(L, now) {
+  if (L.spare || now - (L.spareAt || -1e9) < 5000) return;
+  let s; try { s = onSocket(); } catch (e) { return; } L.spare = s; L.spareAt = now;
+  s.onclose = s.onerror = () => { if (L.spare === s) L.spare = null; };
+  s.onopen = () => setTimeout(() => {   // a moment more for the old one: the line may only just be back for both
+    if (L.spare !== s) return; const old = L.ws;
+    if (ON.lobby !== L || L.stop || !old || L.heardAt > now) return onSpareOff(L);
+    L.moved = (L.moved || 0) + 1; onDead(L, old);
+  }, 300);
+}
+function onSpareOff(L) { const s = L.spare; L.spare = null; if (s) { s.onopen = s.onclose = s.onerror = null; try { s.close(1000, 'spare'); } catch (e) { } } }
+/* the old connection is gone: the spare, through or still on its way, takes its place */
+function onSpareIn(L) {
+  const s = L.spare; L.spare = null; if (!s || s.readyState > 1 || L.stop) return false;
+  L.tries = 1; L.status = 'reconnecting'; s.onclose = null; onTake(L, s); if (ONW) owBar(); return true;
 }
 /* ---- the waiting line of a full realm (docs/server/WAITING_LINE.md) ---- a page refused "server full" takes a place in the line, asks
    again when the server says (every few seconds at the front, a minute far back) and connects by itself when it is its turn. The place
@@ -249,7 +282,7 @@ function onWake() {
     const old = L.ws; L.ws = null; if (old) { old.onopen = old.onmessage = old.onclose = null; try { old.close(); } catch (e) { } }
     clearTimeout(L.timer); L.tries = 1; onConnect(); return;
   }
-  L.tickAt = performance.now(); onProbe(L, true);
+  L.tickAt = L.wokeAt = performance.now(); onProbe(L, true);
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('online', onWake);
@@ -260,17 +293,26 @@ if (typeof window !== 'undefined') {
 /* overhead chat (v0.59): when the game is connected to the realm, a spoken line goes to the server, which cleans it, rate limits it and
    sends it back to everyone in range, you included (game.js chatHear shows it). Not connected: false, and game.js shows it locally. */
 if (typeof CHAT !== 'undefined') CHAT.net = t => { if (!ONP) return false; if (typeof ONW !== 'undefined' && ONW) return owSend('say', { t }); const L = ON.lobby; if (!L || !L.ws || L.ws.readyState !== 1 || !L.character) return false; L.ws.send(ONP.cleanJson(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'say', p: { t } }))); return true; };
-function onRetry() { const L = ON.lobby; if (!L || L.stop) return; L.tries++; L.status = 'reconnecting'; onLobbyPaint(); clearTimeout(L.timer); L.timer = setTimeout(onConnect, Math.min(15000, 500 * 2 ** Math.min(5, L.tries)) + Math.random() * 300); }
-function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; if (quiet) onLineDone(L); else onLineLeave(L); L.stop = true; clearTimeout(L.timer); clearInterval(L.pingT); try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } ON.lobby = null; if (!quiet) onLoadRoster(); }
+/* soon: a connection found dead (this page's line, not the server) is tried again almost at once. In the world the wait stays under
+   six seconds: a player on a bad line stands there attackable, and one attempt in six seconds costs the server nothing */
+function onRetry(soon) {
+  const L = ON.lobby; if (!L || L.stop) return; L.tries++; L.status = 'reconnecting'; onLobbyPaint(); if (ONW) owNet(L); clearTimeout(L.timer);
+  L.timer = setTimeout(onConnect, soon ? 100 + Math.random() * 200 : Math.min(ONW ? 5000 : 15000, 500 * 2 ** Math.min(5, L.tries)) + Math.random() * (L.tries > 3 ? 1000 : 300));
+}
+function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; if (quiet) onLineDone(L); else onLineLeave(L); L.stop = true; onSpareOff(L); clearTimeout(L.timer); clearInterval(L.pingT); try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } ON.lobby = null; if (!quiet) onLoadRoster(); }
 
 /* ---- markup ---- */
-const onField = (id, label, type, extra) => `<div class="ccfield"><label class="cclab" for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" ${extra || ''}></div>`;
+/* A phone's keyboard must not help where the exact letters matter (owner on an iPhone, 2026-12-23: the beta code field switched
+   every next letter to capitals): e-mail and password fields never capitalise, correct or spell-check; ON_KB is the same for
+   the text fields that take a code or an exact name. */
+const ON_KB = 'autocapitalize="none" autocorrect="off" spellcheck="false"', ON_KB_NAME = 'autocorrect="off" spellcheck="false"';
+const onField = (id, label, type, extra) => `<div class="ccfield"><label class="cclab" for="${id}">${label}</label><input id="${id}" name="${id}" type="${type}" ${type === 'email' || type === 'password' ? ON_KB + ' ' : ''}${extra || ''}></div>`;
 /* closed beta (server/src/auth/beta.ts, docs/server/BETA_CODE.md): one shared code, typed once by a new player. Shown on Create an account,
    and on Sign in only after the server says this sign-in has no game account yet. The server keeps the rule; this only asks. */
 const onBetaOn = () => !!(ON.cfg && ON.cfg.beta), onBetaFull = () => onBetaOn() && !ON.cfg.beta.open;
 function onBetaHtml() {
   if (!onBetaOn()) return ''; const b = ON.betaVal || {};
-  return `${onField('on-beta', 'Beta code', 'text', `autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="100" required value="${onEsc(b.code || '')}"`)}
+  return `${onField('on-beta', 'Beta code', 'text', `autocomplete="off" ${ON_KB} maxlength="100" required value="${onEsc(b.code || '')}"`)}
     <label class="ccchk onbeta"><input type="checkbox" id="on-betaok"${b.ok ? ' checked' : ''}> <span>I am <b>16 or older</b>, and I understand this is a test: <b>all characters and everything they own are wiped before launch</b>.</span></label>`;
 }
 async function onBetaSend(may) {   // nothing to do when the code is not asked for on this screen; may: an empty one is fine (someone else, with an account, signs in here)
@@ -306,7 +348,7 @@ function onHtml() {
     ${onProvidersHtml()}<div class="onlinks">${ccBtn('on-view', 'Create an account', { v: 'register' }, 'sm')}${ccBtn('on-view', 'Forgot your password?', { v: 'forgot' }, 'sm')}</div>
     ${ON_ONLY ? '' : '<p class="ccnote">Your offline character stays in this browser and is never uploaded. Online characters are made new, on the server.</p>'}`);
   if (v === 'register' && onBetaFull()) return onFrame('The beta is full', `<p>No new accounts can be made right now. If you already have one, sign in as usual.</p><div class="onlinks">${ccBtn('on-view', 'Sign in', { v: 'signin' }, 'sm')}</div>`);
-  if (v === 'register') return onFrame('Create an account', `${onAlpha()}<form class="onform" data-f="register" novalidate>${onField('on-name', 'Display name <span class="ccnote">(optional)</span>', 'text', 'autocomplete="nickname" maxlength="32"')}
+  if (v === 'register') return onFrame('Create an account', `${onAlpha()}<form class="onform" data-f="register" novalidate>${onField('on-name', 'Display name <span class="ccnote">(optional)</span>', 'text', 'autocomplete="nickname" ' + ON_KB_NAME + ' maxlength="32"')}
     ${onField('on-email', 'Email', 'email', 'autocomplete="email" inputmode="email" required maxlength="254"')}${onField('on-pw', 'Password <span class="ccnote">(at least 10 characters)</span>', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}
     ${onField('on-pw2', 'Repeat the password', 'password', 'autocomplete="new-password" required minlength="10" maxlength="72"')}${onBetaHtml()}${onCaptchaHtml('register')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Create account</button></div></form>
     ${onProvidersHtml()}<div class="onlinks">${ccBtn('on-view', 'I already have an account', { v: 'signin' }, 'sm')}</div>`);
@@ -326,7 +368,7 @@ function onRosterHtml() {
     const del = ON.confirmDel === c.id;
     return `<article class="oncard"><div class="onstage"><canvas class="onport" width="80" height="104" data-look="${onEsc(JSON.stringify(c.appearance))}" role="img" aria-label="${onEsc(c.name)} as seen in the world"></canvas></div>
       <div class="oninfo"><b>${onEsc(c.name)}</b><span class="ccnote">${onEsc(c.title)} · ${onEsc(c.startingTownName)}</span><span class="cctk">STR ${c.stats.str} · DEX ${c.stats.dex} · INT ${c.stats.int}</span>
-      ${del ? `<form class="ondel" data-f="delete" data-id="${c.id}"><label class="cclab" for="on-delname">Type <b>${onEsc(c.name)}</b> to delete. It can be restored for ${ON_PURGE} days.</label><input id="on-delname" autocomplete="off" maxlength="40"><div class="ccrow"><button class="ccb sm" type="submit">Delete</button>${ccBtn('on-delno', 'Keep', {}, 'sm')}</div></form>`
+      ${del ? `<form class="ondel" data-f="delete" data-id="${c.id}"><label class="cclab" for="on-delname">Type <b>${onEsc(c.name)}</b> to delete. It can be restored for ${ON_PURGE} days.</label><input id="on-delname" autocomplete="off" ${ON_KB_NAME} maxlength="40"><div class="ccrow"><button class="ccb sm" type="submit">Delete</button>${ccBtn('on-delno', 'Keep', {}, 'sm')}</div></form>`
         : `<div class="ccrow">${ccBtn('on-play', 'Play', { id: c.id }, 'pri')}${ccBtn('on-del', 'Delete…', { id: c.id }, 'sm')}</div>`}</div></article>`; }).join('');
   const free = R.slots.max - R.slots.used;
   const empty = free > 0 ? `<button type="button" class="oncard onnew" data-c="on-new"${R.realm.status !== 'open' ? ' disabled' : ''}><b>+ New character</b><span class="ccnote">${free} of ${R.slots.max} slots free</span></button>` : `<p class="ccnote">All ${R.slots.max} slots are in use.</p>`;
@@ -373,7 +415,7 @@ function onGmHtml() {
 function onGmGiveHtml(G) {
   if (!(G.can || []).includes('compensate')) return G.role === 'moderator' ? '<p class="ccnote">Giving items and banning need the admin role (GM_ROLES on the server).</p>' : '';
   return `<div class="ccsec"><div class="cchd"><span>Give back a lost item</span></div>
-    <form class="onform" data-f="gmgive">${onField('on-gvname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off"')}${onField('on-gvitem', 'Item (its name in the game, e.g. Kryss, Gold)', 'text', 'maxlength="64" autocomplete="off" list="on-gmitems"')}${onField('on-gvqty', 'How many', 'number', 'min="1" max="1000000" value="1"')}<div class="ccfield"><label class="cclab" for="on-gvbox">Put it in</label><select id="on-gvbox"><option value="pack">backpack</option><option value="bank">bank</option></select></div>${onField('on-gvwhy', 'Reason (kept in the record)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Give</button></form>
+    <form class="onform" data-f="gmgive">${onField('on-gvname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off" ' + ON_KB_NAME)}${onField('on-gvitem', 'Item (its name in the game, e.g. Kryss, Gold)', 'text', 'maxlength="64" autocomplete="off" list="on-gmitems"')}${onField('on-gvqty', 'How many', 'number', 'min="1" max="1000000" value="1"')}<div class="ccfield"><label class="cclab" for="on-gvbox">Put it in</label><select id="on-gvbox"><option value="pack">backpack</option><option value="bank">bank</option></select></div>${onField('on-gvwhy', 'Reason (kept in the record)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Give</button></form>
     <datalist id="on-gmitems">${Object.values(SF.ITEMS).map(i => `<option value="${onEsc(i.n)}"></option>`).join('')}</datalist></div>`;
 }
 /* what a Game Master typed for a thing: its id or its name in the game */
@@ -387,7 +429,7 @@ function onGmSanctionsHtml(G) {
   const xs = G.sanctions || [], kinds = can.includes('ban') ? ['mute', 'suspend', 'ban'] : ['mute', 'suspend'];
   const one = x => `<div class="ccgi"><b>${onEsc(x.kind)}</b> ${onEsc(x.characters || x.accountId)} <span class="ccnote">${x.until ? 'until ' + onEsc(new Date(x.until).toLocaleString()) : 'permanent'} · ${onEsc(x.reason)}</span> ${x.kind !== 'ban' || can.includes('ban') ? `<form class="onform" data-f="gmlift" data-id="${x.id}">${onField('on-sxlift-' + x.id, 'Why it is lifted (kept in the record)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Lift</button></form>` : ''}</div>`;
   return `<div class="ccsec"><div class="cchd"><span>Mutes, suspensions and bans (${xs.length} in force)</span></div>
-    <form class="onform" data-f="gmsanction" id="on-sxform">${onField('on-sxname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off"' + (G.sxname ? ` value="${onEsc(G.sxname)}"` : ''))}<div class="ccfield"><label class="cclab" for="on-sxkind">What</label><select id="on-sxkind">${kinds.map(k => `<option value="${k}">${k}</option>`).join('')}</select></div>${onField('on-sxhours', 'Hours (mute, suspend)', 'number', 'min="0.1" max="8760" step="0.1" value="24"')}${onField('on-sxwhy', 'Reason (the player is shown it)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Apply to the account</button></form>
+    <form class="onform" data-f="gmsanction" id="on-sxform">${onField('on-sxname', 'Character name (exact)', 'text', 'maxlength="40" autocomplete="off" ' + ON_KB_NAME + (G.sxname ? ` value="${onEsc(G.sxname)}"` : ''))}<div class="ccfield"><label class="cclab" for="on-sxkind">What</label><select id="on-sxkind">${kinds.map(k => `<option value="${k}">${k}</option>`).join('')}</select></div>${onField('on-sxhours', 'Hours (mute, suspend)', 'number', 'min="0.1" max="8760" step="0.1" value="24"')}${onField('on-sxwhy', 'Reason (the player is shown it)', 'text', 'maxlength="500" autocomplete="off"')}<button class="ccb sm" type="submit">Apply to the account</button></form>
     ${xs.length ? xs.map(one).join('') : '<p class="ccnote">None in force.</p>'}</div>`;
 }
 /* PL-03-06 (server/src/gm/watch.ts, gm/suspicions.ts): the suspicious-activity log. The server flags gold, item and skill gains,
@@ -456,14 +498,14 @@ function onAccountHtml() {
   const reauth = A.recentAuth ? '<p class="ccnote">You signed in recently: sensitive changes are unlocked for a few minutes.</p>'
     : `<form class="onform onreauth" data-f="reauth">${linked.has('email') ? onField('on-repw', 'Confirm it is you: current password', 'password', 'autocomplete="current-password" maxlength="72"') + '<button class="ccb sm" type="submit">Confirm</button>' : ''}${[...linked].filter(p => p !== 'email' && prov[p]).map(p => ccBtn('on-reauthp', 'Confirm with ' + ON_PROV_NAME[p], { p }, 'sm')).join('')}</form>`;
   const pv = ['google', 'apple', 'discord'].filter(p => prov[p] || linked.has(p)).map(p => `<div class="ccgi"><b>${ON_PROV_NAME[p]}</b> ${linked.has(p) ? `<span class="ccbadge">linked</span> ${A.canUnlink ? ccBtn('on-unlink', 'Unlink', { p }, 'sm', A.recentAuth ? '' : ' disabled') : ''}` : ccBtn('on-link', 'Link', { p }, 'sm', A.recentAuth ? '' : ' disabled')}</div>`).join('');
-  return `<div class="ccsec"><div class="cchd"><span>Profile</span></div><form class="onform" data-f="profile">${onField('on-dname', 'Display name', 'text', `maxlength="32" value="${onEsc(A.displayName || '')}"`)}<button class="ccb sm" type="submit">Save</button></form>
+  return `<div class="ccsec"><div class="cchd"><span>Profile</span></div><form class="onform" data-f="profile">${onField('on-dname', 'Display name', 'text', `${ON_KB_NAME} maxlength="32" value="${onEsc(A.displayName || '')}"`)}<button class="ccb sm" type="submit">Save</button></form>
       <div class="cckv"><span>Email</span><b>${onEsc(A.email || '—')} ${A.emailVerified ? '<span class="ccbadge">verified</span>' : '<span class="ccbadge">not verified</span>'}</b>${A.emailIsRelay ? '<span></span><b class="ccnote">An Apple private relay address: mail reaches you through Apple.</b>' : ''}<span>Character slots</span><b>${A.characterSlots} per realm</b></div></div>
     <div class="ccsec"><div class="cchd"><span>Security</span></div>${reauth}
       <div class="ccgi"><b>Email and password</b> ${linked.has('email') ? '<span class="ccbadge">linked</span>' : '<span class="ccnote">not set</span>'}</div>${pv}
       ${linked.has('email') ? `<form class="onform" data-f="password">${onField('on-npw', 'New password', 'password', 'autocomplete="new-password" minlength="10" maxlength="72"')}<button class="ccb sm" type="submit"${A.recentAuth ? '' : ' disabled'}>Change password</button></form>` : ''}
       <div class="ccrow">${ccBtn('on-logoutall', 'Sign out on every device', {}, 'sm')}<a class="ccb sm" href="/api/account/export" download>Download my data</a></div></div>
     <div class="ccsec ondanger"><div class="cchd"><span>Delete account</span></div><p class="ccnote">Deletes your online characters, their items and your sign-in for good. Offline saves in this browser are not affected.</p>
-      ${A.canDelete ? `<form class="onform" data-f="delacct">${onField('on-delphrase', 'Type DELETE MY ACCOUNT', 'text', 'autocomplete="off" maxlength="40"')}<button class="ccb sm" type="submit"${A.recentAuth ? '' : ' disabled'}>Delete my account</button></form>` : '<p class="ccnote">Account deletion is not configured on this server yet.</p>'}</div>`;
+      ${A.canDelete ? `<form class="onform" data-f="delacct">${onField('on-delphrase', 'Type DELETE MY ACCOUNT', 'text', 'autocomplete="off" ' + ON_KB_NAME + ' maxlength="40"')}<button class="ccb sm" type="submit"${A.recentAuth ? '' : ' disabled'}>Delete my account</button></form>` : '<p class="ccnote">Account deletion is not configured on this server yet.</p>'}</div>`;
 }
 function onHtmlOnce(el, html) { if (el.dataset.h === html && el.firstChild) return; el.innerHTML = html; el.dataset.h = html; }   // redrawn only on change: a button under a finger stays
 function onLobbyPaint() {
@@ -1093,7 +1135,7 @@ function onHousingSource() {
 function onQuestSource() {
   const r2 = v => Math.round(v * 100) / 100, ids = Object.keys(GQD).filter(id => GQD[id].town || GUILDS.some(G => G.k === GQD[id].guild && !G.town && !G.later)).sort();
   const quests = ids.map(id => { const d = GQD[id];
-    return { id, n: d.n, npc: d.npc, town: d.town || null, giver: d.giver || null, skill: d.skill, min: d.min, after: d.after || null, season: d.season || null,
+    return { id, n: d.n, npc: d.npc, town: d.town || null, giver: d.giver || null, skill: d.skill, min: d.min, after: d.after || null, season: d.season || null, not: (d.not || []).slice(),
       grant: (d.grant || []).map(g => Object.assign({ id: g.id, qty: g.qty || 1 }, g.starter ? { starter: true } : {}, g.ifNone ? { ifNone: true } : {}, g.worn ? { worn: g.worn } : {})),
       reward: { gold: d.reward.gold || 0, items: (d.reward.items || []).map(i => Object.assign({ id: i.id, qty: i.qty || 1 }, i.starter ? { starter: true } : {})) },
       steps: d.steps.map(s => s.need ? { need: s.need } : s.deliver ? { deliver: Object.assign({}, s.deliver) } : s.have ? { have: true } : { show: true }) }; });
@@ -1359,15 +1401,15 @@ function onCampTrips(c) {
    gathering, crafting or trading, and no local save.
    Server Economy v1: the bankers and shopkeepers keep their posts (actor.enter kind 'npc'); tapping one beside you opens the
    game's own bank or shop panel with what the server sent (counter), and every button there becomes a counter command. */
-const OW_INTERP_MS = 120, OW_MAX_PENDING = 40;
+const OW_INTERP_MS = 120, OW_INTERP_MAX = 450, OW_MAX_PENDING = 40;
 const OW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'Shift', 'Escape', 'Enter']);   // QA 2026-12-18: Enter (overhead speech) was held back here, so a desktop player online could never talk
 const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'rotok']);
 /* playtest 2026-12-12: buttons whose game handler is either this page's own drawing (tabs, toggles, the item pop-up, the Say button,
    the lesson length) or already speaks to the server itself when online (ships: src/ships.js shipOn*; vendors: src/vendors-ui.js vnSend).
    The click filter below holds every action it does not know, so these never ran online: no ship could be placed, no vendor hired or
    bought from, no book or dye tub opened, and a phone could not speak. A new online-aware button goes here (or into its own set). */
-const OW_PAGE_ACTS = new Set(['padl', 'abbars', 'pf', 'speak', 'ctkind', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'kbclear', 'kbreplace', 'qbstart', 'kbcancel', 'kbcat', 'kbsprint', 'kbresetcat', 'kbreset', 'dsread',
-  'dtub', 'bopen', 'bgo', 'dgwear', 'dgoff', 'kopen',   // CRAFT-09: opening a potion keg (the pours and draws are OW_KEG_ACTS)
+const OW_PAGE_ACTS = new Set(['padl', 'abbars', 'tusq', 'pf', 'speak', 'ctkind', 'trto', 'skview', 'skgrp', 'bagstyle', 'chardetails', 'csub', 'jtab', 'ipclose', 'ipcmp', 'ipmore', 'kbset', 'kbclear', 'kbreplace', 'qbstart', 'kbcancel', 'kbcat', 'kbsprint', 'kbresetcat', 'kbreset', 'dsread',
+  'blessopen', 'dtub', 'bopen', 'bgo', 'dgwear', 'dgoff', 'kopen',   // CRAFT-09: opening a potion keg (the pours and draws are OW_KEG_ACTS)
     // SBX-6: disguise kits (src/disguise-ui.js sends item { op: 'disguise' | 'undisguise' } itself)
     // UOR-1c / UOR-9b: opening a dye tub or a book, turning its pages (the writes are OW_DYEBOOK_ACTS)
   'ship', 'shipbuy', 'shipsell', 'shiptake', 'shipstow',   // UOR-6 step 2
@@ -1378,9 +1420,9 @@ const OW_PAGE_ACTS = new Set(['padl', 'abbars', 'pf', 'speak', 'ctkind', 'trto',
   'ride', 'dismount']);   // UOR-5c: src/mounts.js sends pet { op: 'ride' | 'dismount' } itself
 const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay', 'hsdemolish', 'hsgive']);   // MP-08h-06: demolish, give away   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
-const OW_OPTIONS = new Set(['optgore', 'optfx', 'optdetail', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'close']);
+const OW_OPTIONS = new Set(['optgore', 'optfx', 'optdetail', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'optbag', 'optmove', 'optremember', 'optsnow', 'close']);
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
-const OW_UI = new Set(['tfmore', 'bag', 'journal', 'skills', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'bagclear', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
+const OW_UI = new Set(['tfmore', 'bag', 'journal', 'skills', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'bagclear', 'baginspect', 'close', 'tab', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
 const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'qaccept', 'qwick', 'qturn', 'notewrite', 'notecash', 'stablein', 'stableout', 'stabledeed', 'stabledeedout', 'packbuy', 'nrepair', 'wotake', 'wofill']);   // wotake / wofill: crafting work orders (SBX-3)   // nrepair: a paid repair at a crafting keeper (gold sinks, SF.NPC_REPAIR)   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
@@ -1427,30 +1469,44 @@ function owEnter(L, w) {
   if (P.ghost) log('You are a ghost. Walk to a shrine or healer to be restored, or use Return to shrine.', '#ffe08a');
   refreshHud(); return true;
 }
-/* the first words in the log. A new character is told what matters to a player: where the first errand is, what a Greenhand is, how to
-   move and fight, and who has work for the skills it chose (game.js startRecs, trainerHint). Anyone else is only greeted: until
-   2026-12-23 every login listed which systems the server runs. */
+/* the first words in the log. A new character is told what matters to a player, one thing at a time (owner brief 2026-12-23, the
+   first ten minutes): the log shows six lines for 12 seconds, a phone about three of them, so the six lines that used to come at once
+   (over a hundred words) were gone before anyone had read where to go or how to walk. Now the errand and how to walk come first and
+   stay, how to talk comes after the first steps, and the Greenhand rule, who has work for the chosen skills and the keen hour follow
+   in their own time (owKeenLine holds the last one back). Anyone else is greeted and told what they were doing. */
 function owWelcome(ch) {
   const fresh = !ch.lastPlayedAt, home = P.created.town === 'abeerdoom', touch = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches), k = {};
   for (const s of Object.keys(P.skills)) if (P.skills[s].v >= (fresh ? 1 : 200)) k[s] = P.skills[s].v / 10;
-  if (!fresh) { log('Welcome back, ' + P.name + '.', '#ffe08a'); if (home) startRecs(k, true); return; }
+  if (!fresh) { log('Welcome back, ' + P.name + '.', '#ffe08a'); if (home) startRecs(k, true);
+    at(3, () => { const o = questObjective(), gh = ghActive() ? ` Greenhand: ${SF_GREENHAND.leftText(P.greenhand)} of protection left.` : '';   // what you were doing, once the people near you are in view
+      if (o && !P.ghost) logKeep(`You were on your way: ${o.t}. Follow the golden arrow.${gh}`, '#ffe08a', 20); else if (gh) log(gh.trim(), SF_GREENHAND.COLOR); });
+    return; }
+  ONW.freshAt = GT;
   log(`Welcome to ${(SF.CREATION.TOWN[P.created.town] || {}).n || 'Anniabreen'}, ${P.name}.`, '#ffe08a');
-  if (ghActive()) log(SF_GREENHAND.LINES.welcome, '#7ee08a');
-  log(touch ? 'The left stick moves; Sprint runs. Tap someone and press Interact to talk. To fight, press Peace to raise your weapon, then Attack.'
-    : 'W A S D or the right mouse button moves; Shift runs. Click someone, then E talks. To fight, Tab raises your weapon and Space attacks.', '#b6a68a');
-  if (home) startRecs(k);
-  TIMERS.push({ t: GT + 3, fn: () => {   // once the townsfolk near you have come into view
-    if (!(P.cx.recs || []).length) log(trainerHint(), '#b6a68a');
-    if (questObjective()) log(`Your first errand: ${questObjective().t}. Follow the golden arrow${touch ? '; tap the errand at the top left for your journal.' : '. L opens your journal, M the map.'}`, '#ffe08a'); } });
+  const o = questObjective(); if (o) logKeep(`Your first errand: ${o.t}. Follow the golden arrow.`, '#ffe08a', 40);
+  logKeep(touch ? 'Drag on the left half of the screen to walk. Sprint runs.' : 'W A S D or holding the right mouse button walks; Shift runs.', '#b6a68a', 40);
+  if (home) startRecs(k, true);   // the journal's suggestion is there from the first moment; its line comes later
+  const x0 = P.x, y0 = P.y; let told = 0;
+  const talk = () => { if (told || !ONW) return; told = 1; log(touch ? 'Tap someone, then press Interact to talk. Tap the errand at the top left for your journal.' : 'Click someone, then E talks. L opens your journal, M the map.', '#b6a68a'); };
+  const watch = () => { if (told || !ONW) return; if (Math.hypot(P.x - x0, P.y - y0) > 6) talk(); else at(1, watch); }; at(2, watch); at(25, talk);   // after the first steps, or half a minute for someone who is still looking
+  if (ghActive()) at(32, () => { if (ONW) logKeep(SF_GREENHAND.LINES.welcome, '#7ee08a', 20); });
+  at(60, () => { if (!ONW || (P.cx.abAud || {}).n) return;   // the king has already sent them on
+    if (home && (P.cx.recs || []).length) startRecs(k); else log(trainerHint(), '#b6a68a'); });
 }
+/* the keen hour's first line waits its turn behind a new character's first words */
+function owKeenLine(t) { const d = ONW && ONW.freshAt !== undefined ? ONW.freshAt + 85 - GT : 0; if (d > 0) at(d, () => { if (ONW) logKeep(t, '#ffe08a', 16); }); else log(t, '#ffe08a', 'skill'); }
 function owResume(w) {   // a reconnect: the server's position replaces the prediction; others are re-announced
   const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0; SHIPV.list = SHIPV.list.filter(o => !o.online); SHIPV.bar = ''; SHIPV.open = null;   /* UOR-6: re-announced */ W.pending = []; W.batch = []; W.wasMoving = false;
-  const y = w.you; W.ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 }; P.x = y.x; P.y = y.y; P.stam = y.stam; W.acked = y.ack; shipOnSelf(y.sh);
+  const y = w.you; W.ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 }; owShift(y.x, y.y); P.stam = y.stam; W.acked = y.ack; W.low = W.lowNow = 0; shipOnSelf(y.sh);
+  if (W.unsure) { W.unsure = false; log('The connection dropped just as you did something. Look whether it went through before you do it again.', '#ffd27a'); }
   if (w.character && Array.isArray(w.character.ignores)) W.ignores = owIgnoreList(w.character.ignores);   // MP-08a: the server's list
+  W.invBack = true;   // the inventory that follows is the first after the line came back (hsDeedTrack)
   W.hbSent = null; W.lkSent = null; W.skSent = {};   // MP-05-03b: tell the server the hotbar again (the change may not have reached it)
   W.seq = 0;   // a new connection numbers its intents from 0 again, as the server expects (SF-QA-016)
   W.nid = y.nid;   // after the grace ran out the server made the character anew, with a new id (SF-QA-017)
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;   // the old ids mean nothing now; the server re-announces everyone in view
+  if (P.task && P.task.online && OW_TASK_STOP[P.task.kind]) { log(`${P.task.label} stopped when the connection dropped.`, '#ffb070'); P.task = null; }   // work the server let go of with the line; its bar would hang here for good
+  if (W.trade) { W.trade = null; if (PANEL === 'trade') closePanel(); log('The connection dropped, so the trade was cancelled. Nothing changed hands.', '#ffb070'); }   // the server ended it when the line fell; its window here would answer nothing
   if (y.hp !== undefined) owVitals(y);   // health, ghost and stance as the server holds them
   owDoors(W.world, w.doors);   // the doors as they stand now (they may have moved while we were away)
   owTiles(W.world, w.tiles);   // MP-05-09b: and what the dungeon devices changed
@@ -1468,13 +1524,71 @@ function owResync(w) {   // a resync on the same connection (SF-QA-022): the ser
   const y = w.you; W.acked = y.ack; W.pending = W.pending.filter(i => i.s > y.ack);   // intents the server has not applied yet are replayed on its position
   const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 };
   for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
-  W.ps = ps; P.x = ps.x; P.y = ps.y; P.sect = ps.sect; P.stam = ps.stam;
+  W.ps = ps; owShift(ps.x, ps.y); P.sect = ps.sect; P.stam = ps.stam;
   shipOnSelf(y.sh); owVitals(y); owBar(); refreshHud();
+}
+/* ---- a bad line (2026-12-23, docs/server/MOVEMENT.md "On a bad line") ----
+   Nothing here decides anything: the server's word stands as before, and these only change how it is drawn and what the player is told.
+   A correction (the server has you elsewhere than the page thought) moves the character at once and draws the difference away at
+   OW_GLIDE_V m/s, instead of jumping there. Farther than OW_GLIDE_MAX is a journey, not a correction. */
+const OW_GLIDE_V = 12, OW_GLIDE_MAX = 6, OWG = { x: 0, y: 0, t: 0 };
+function owShift(x, y) {
+  const dx = P.x - x, dy = P.y - y; P.x = x; P.y = y; if (!dx && !dy) return;
+  if (!OWG.x && !OWG.y) OWG.t = performance.now();
+  if (Math.hypot(OWG.x + dx, OWG.y + dy) > OW_GLIDE_MAX) { OWG.x = OWG.y = 0; P._px = P._py = undefined; return; }
+  OWG.x += dx; OWG.y += dy; if (P._px !== undefined) { P._px -= dx; P._py -= dy; }
+}
+function owGlide() {   // once a frame (src/living.js renderInterp): what is left to draw of it
+  if (!ONW || !P || !OWG.x && !OWG.y) return null;
+  const now = performance.now(), d = Math.hypot(OWG.x, OWG.y), k = Math.max(0, 1 - OW_GLIDE_V * Math.min(100, now - OWG.t) / 1000 / d); OWG.t = now; OWG.x *= k; OWG.y *= k;
+  return OWG.x || OWG.y ? OWG : null;
+}
+/* others are drawn OW_INTERP_MS in the past, which covers a state that comes a little late. On an uneven line more come later than that and
+   everyone stopped and jumped, so the page looks at how late the last states were and steps further back, up to OW_INTERP_MAX, and
+   comes forward again when the line is even. It moves a little a step, so nobody is seen to run or freeze for it */
+function owLate(W, late) {
+  const l = W.late || (W.late = []); l.push(Math.min(late, OW_INTERP_MAX)); if (l.length > 40) l.shift();
+  if ((W.lateN = (W.lateN || 0) + 1) % 5) return; const s = l.slice().sort((a, b) => a - b);
+  W.backTo = Math.max(OW_INTERP_MS, Math.min(OW_INTERP_MAX, s[Math.floor(s.length * .92)] + 90));
+}
+/* steps the server holds from a stall it has not walked yet: what is on its way beyond a round trip. While there are, the page leaves one
+   step in five out, so the server's character catches up with the one on screen (what is in reach is judged where the server has you) */
+function owBehind(W) {
+  const n = W.pending.length; if (!(W.lowN > 0)) { W.low = W.lowNow === undefined ? 0 : W.lowNow; W.lowNow = n; W.lowN = 20; } W.lowN--; W.lowNow = Math.min(W.lowNow, n);
+  const r = W.L.rtts; return r && r.length ? Math.min(W.low, W.lowNow) - Math.ceil(Math.min(...r) / OW_TICK_MS) - 3 : 0;
+}
+/* a tap the server has not answered: three dots over it, at once on a slow line, else only when the answer is late. A ping goes right behind
+   the command (at most one on its way), and the server answers in order, so its pong says the command was heard */
+const OW_NO_DOTS = new Set(['move', 'hotbar', 'target', 'war']), OW_ASK_MS = 150;
+function owAsked(W) {
+  const now = performance.now(), A = W.ask || (W.ask = { at: 0, last: 0, ping: 0, pinged: 0 }), t = OW_TAP;
+  if (!A.at) { A.at = now; const on = now - t.t < 1500; A.x = on ? t.x : innerWidth / 2; A.y = on ? t.y : innerHeight * .4; }
+  A.last = now; owAskTick(W);
+}
+function owAskTick(W) {
+  const A = W.ask, now = performance.now(), ws = W.L.ws; if (!A) return;
+  if (A.at && !A.ping && now - A.pinged > OW_ASK_MS && ws && ws.readyState === 1) { A.ping = A.pinged = now; try { ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'ping', p: { t: now } })); } catch (e) { } }
+  const on = !!A.at && now - A.at >= (W.L.rtt > 120 ? 0 : OW_ASK_MS); if (on === !!A.on) return; A.on = on;
+  let el = $('#owask'); if (!el) { el = document.createElement('div'); el.id = 'owask'; el.className = 'owask'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = '<i></i><i></i><i></i>'; document.body.appendChild(el); }
+  if (on) { el.style.left = Math.max(30, Math.min(innerWidth - 30, A.x)) + 'px'; el.style.top = Math.max(50, A.y) + 'px'; } el.classList.toggle('on', on);
+}
+function owAnswered(W, t) { const A = W.ask; if (!A || !A.ping || t !== A.ping) return; A.ping = 0; if (A.last <= t) A.at = 0; owAskTick(W); }
+let OW_TAP = { x: 0, y: 0, t: -1e9 };
+addEventListener('pointerdown', e => { if (ONW) OW_TAP = { x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
+/* the connection is gone, with the steps on their way. A command nobody answered may or may not have been done: the player is told, and it
+   is never sent again (a second purchase is worse than a question) */
+function owCut(W) { W.pending = []; W.batch = []; if (W.ask) { if (W.ask.at) W.unsure = true; W.ask.at = W.ask.ping = 0; owAskTick(W); } }
+function owUnsent(W) { const now = performance.now(); if (W.L.status === 'ended' || now - (W.unsentAt || -1e9) < 2000) return; W.unsentAt = now; log('You are not connected right now, so nothing happened. Try again in a moment.', '#ffb070'); }
+/* the line, in words, while it is quiet or gone (the online bar shows no words on a phone) */
+function owNet(L) {
+  const s = L.status === 'reconnecting' || L.status === 'connecting' ? 'Connection lost. Reconnecting…' : L.status === 'connected' && onQuiet(L, performance.now()) > ON_WEAK_MS ? 'Weak connection…' : '';
+  let el = $('#ownet'); if (!el) { if (!s) return; el = document.createElement('div'); el.id = 'ownet'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  if (s && el.textContent !== s) el.textContent = s; el.classList.toggle('on', !!s);
 }
 /* every message sent is also a probe (MP-03-04): the server answers anything within a second (its state keepalive), so a socket
    that hears nothing ON_DEAD_MS after a step or a command is dead, found without waiting for the next 5 s ping (which put the
    time to notice anywhere between 6 and 12 s) */
-function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1) { L.ws.send(ONP.cleanJson(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p }))); if (!L.probeAt || L.heardAt >= L.probeAt) L.probeAt = performance.now(); return true; } return false; }
+function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1 && L.status === 'connected') { L.ws.send(ONP.cleanJson(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p }))); if (!L.probeAt || L.heardAt >= L.probeAt) L.probeAt = performance.now(); if (!OW_NO_DOTS.has(type)) owAsked(ONW); return true; } if (ONW && type !== 'move' && type !== 'hotbar') owUnsent(ONW); return false; }
 /* one 50 ms step of the online world (called by the game's fixed-step loop instead of the offline update) */
 function onlineStep(dt) {
   GT += dt;
@@ -1487,8 +1601,9 @@ function onlineStep(dt) {
   if (live && W.voyages) annTick();   // walking into a public moongate opens its picker, as offline (nothing opened it online before)
   const mi = moveIntent(); let moving = live && mi.want > 0 && (mi.vx || mi.vy) && W.pending.length < OW_MAX_PENDING && !(P.rooted > GT);   // MP-05-02: a Paralyzing Blow holds you (the server stands you still too)
   if (P.stam <= 0 && P.sprintOn) { P.sprintOn = false; log('Out of stamina. Sprint off.', '#ffb070'); }
-  let r;
-  if (moving || (live && W.wasMoving)) {
+  let r; owAskTick(W);
+  if (moving && owBehind(W) > 5 && (W.skip = (W.skip || 0) + 1) % 5 === 0) { r = { moved: 0, speed: P.speed }; W.skips = (W.skips || 0) + 1; }   // nothing sent, nothing walked: the character is a step behind on both sides alike
+  else if (moving || (live && W.wasMoving)) {
     const inp = moving ? { s: W.seq++, x: mi.vx, y: mi.vy, w: mi.want, r: !!mi.sprint } : { s: W.seq++, x: 0, y: 0, w: 0, r: false };
     W.pending.push(inp); W.batch.push(inp);
     r = SF_MOVEMENT.step(shipWalkWorld(W.world), W.ps, { x: inp.x, y: inp.y, want: inp.w, sprint: inp.r }, W.ctx, SF_COLLISION);   // UOR-6: aboard, her deck is the ground
@@ -1499,13 +1614,14 @@ function onlineStep(dt) {
   if (r.stair) owStair(r.stair);
   P.x = W.ps.x; P.y = W.ps.y; P.sect = W.ps.sect; P.stam = W.ps.stam; P.speed = r.speed;
   if (r.moved > 0) { P.movedAt = GT; try { stepSound(r.moved); } catch (e) { } }
-  const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if ((e.folk || e.guard) && e.lunge) { e.lunge += dt / .2; if (e.lunge >= 1) e.lunge = 0; }   /* MP-04-02f: a townsperson's swing (as npcfight.js) */ if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
+  W.back = (W.back || OW_INTERP_MS) + Math.max(-2.5, Math.min(20, (W.backTo || OW_INTERP_MS) - (W.back || OW_INTERP_MS)));
+  const rt = performance.now() - W.back; for (const e of W.remotes.values()) { owInterp(e, rt); if ((e.folk || e.guard) && e.lunge) { e.lunge += dt / .2; if (e.lunge >= 1) e.lunge = 0; }   /* MP-04-02f: a townsperson's swing (as npcfight.js) */ if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
   if (P.armed || P.sw) try { SF.swingTick(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P)); } catch (e) { }   // the server's V1.1 timer (MP-05-02b)
   if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer' || PANEL === 'guild' || PANEL === 'quest' || PANEL === 'board' || PANEL === 'shipwright') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
   { const q = Q(); if (q.beacon === 3 && !protAt(P.x, P.y) && Math.hypot(P.x - LM.gate.x, P.y - LM.gate.y) < 14) { q.beacon = 4; log('You pass Brine Road Gate. Full-loot wilderness rules apply out here: die and everything you carry stays on your body.', '#ff9a6a'); } }   // MP-05-10c: game.js questTick's notice (this page's only)
   if (W.magic) gateTick();   // MP-05-06b: the realm's Rune Gates (src/magic.js GATES): expiry, and the 'Step through?' prompt in a mouth
   if (FIELDS.length) owFieldsExpire();   // MP-05-06b: walls fall on their own clock (the server drops them at the same moment)
-  if (SHIPV.list.length || SHIPV.bar) shipsTick(dt);   // UOR-6: the helm bar (the server sails them)
+  if (SHIPV.list.length || SHIPV.bar !== 'none') shipsTick(dt);   // UOR-6: the helm bar (the server sails them)
   if (P.ghost && Math.floor(GT * 2) !== Math.floor((GT - dt) * 2)) { const n = owNearShrine(); if (n !== W.nearShrine) { W.nearShrine = n; owBar(); } }
 }
 /* doors (MP-05-01b): the realm's doors are the server's. owDoors sets them all from a list of the closed ones (welcome, reconnect,
@@ -1558,11 +1674,11 @@ function owStamp(W, tick, now) {
 }
 /* a move row [nid, x, y, sect, speed] into a body's buffer at stamp t, never before the buffer's last sample (one that came in with
    an enter, stamped on arrival) */
-function owPush(e, t, mv) { const b = e.buf, l = b[b.length - 1]; b.push([l && l[0] > t ? l[0] : t, mv[1], mv[2], mv[3], mv[4]]); }
+function owPush(e, t, mv) { const b = e.buf, l = b[b.length - 1]; b.push([l && l[0] > t ? l[0] : t, mv[1], mv[2], mv[3], mv[4]]); if (b.length > 64) b.shift(); }   // 64: a page in the background draws nothing and takes none out
 function owMessage(m) {
   const W = ONW, p = m.p, now = performance.now();
   if (m.type === 'state') {
-    const y = p.you; W.acked = y.ack; const at = owStamp(W, p.tick, now);
+    const y = p.you; W.acked = y.ack; const at = owStamp(W, p.tick, now); owLate(W, now - at);
     W.pending = W.pending.filter(i => i.s > y.ack);
     const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect, t: y.t, lastDrain: y.ld, sc: y.sc || 0, sl: y.sl || 0 };   // sl: a Hamstring's end on the movement clock (the PvP law, part 3b)
     if (y.hp !== undefined) shipOnSelf(y.sh);   // UOR-6: aboard (the ship's nid) or ashore; the moves below put her where the server has her
@@ -1570,7 +1686,7 @@ function owMessage(m) {
     const ww = shipWalkWorld(W.world);
     for (const i of W.pending) SF_MOVEMENT.step(ww, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
     const err = Math.hypot(ps.x - W.ps.x, ps.y - W.ps.y); if (err > 1e-6) { W.corrections++; W.lastErr = err; }
-    W.ps = ps; P.x = ps.x; P.y = ps.y; P.stam = ps.stam;
+    W.ps = ps; owShift(ps.x, ps.y); P.stam = ps.stam;
     if (y.hp !== undefined) owVitals(y);
     for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e) owPush(e, at, mv); }
   } else if (m.type === 'actor.enter') {
@@ -1634,7 +1750,8 @@ function owFolk(p) { const e = ONW.remotes.get(p.nid); if (e && e.keeper) return
   if (e.road) { e.downed = p.act === 'wounded'; if (e.downed) e.speed = 0; if (Number.isFinite(p.hp)) e.hp = p.hp; }   // a passer-by hurt or helped (server/src/world/rescue.ts)
   if (e.stall && p.act === 'travel' && P.talkTo === e && ONW.counter) { closePanel(); ONW.counter = null; P.talkTo = null; }   // MP-04-01d: he packs up his stall
   if (p.cart !== undefined) e.life.cart = p.cart; if (p.dest) e.dest = p.dest; if (p.swing) { e.lunge = .001; if ((e.nid + Math.floor(GT)) % 9 === 0 && dist(e, P) < 16) sndAt('swing.hammer', e, { gain: .3 }); }   /* MP-04-02f: the ore cart's load, a recruit's swing at the drill */
-  if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
+  if (p.saw && typeof p.say === 'string') e.saw = { say: p.say, t: GT };   // what a passer-by saw (server/src/world/witness.ts): a tap has them say it again
+  if (typeof p.say === 'string' && p.say) try { say(e, p.say, p.saw ? 6 : 0); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
 /* MP-04-02h: a keeper's routine at the post (server/src/world/keepers.ts; offline src/mynoc-people.js mypDo): Brega's hammer at the
    anvil, the veteran's drill swing, a line overhead (a drill call, the fiddler's set). Where she walks comes in the state moves. */
 function owKeeperDo(e, p) {
@@ -1660,10 +1777,12 @@ function owGuardTalk(e) {
 }
 /* MP-04-02b: a tap on a townsperson within reach: a word for you, from the game's own lines (townlife.js lifeTalk) by what they are
    doing; asleep, Zzz; sheltering, the warning. It changes nothing and only your page shows it. */
+const OW_SAW_S = 45;   // seconds a passer-by will repeat what they saw (docs/server/ROAD_WITNESS.md)
 function owFolkTalk(e) {
   if (P.ghost) return; if (/^esc:/.test(e.actorId || '')) { say(e, pick(['Lead on, I will keep close.', 'Mind the road.', 'How far is it?']), 3); return; }   // UOR-1d: an escorted traveller
   if (dist(e, P) > 2.5) { log('Walk up to ' + String(e.name).split(',')[0] + ' to talk.'); return; }
   if (e.downed) { const nm = String(e.name).split(',')[0]; log(SF.count(P.pack, 'bandage') ? `${nm} lies wounded. Press Bandage to help.` : `${nm} lies wounded. A bandage would help.`, '#ffb070'); return; }
+  if (e.saw && GT - e.saw.t < OW_SAW_S) { say(e, e.saw.say, 6); return; }
   const L = e.life, act = L.goal && L.goal.act, first = (P.name || 'friend').split(' ')[0];
   if (act === 'sleep' && L.doing === 'sleep') { say(e, 'Zzz…'); log(String(e.name).split(',')[0] + ' is asleep.', '#b6a68a'); return; }
   if (act === 'shelter') { say(e, pick(LIFE_LINES.shelter)); return; }
@@ -1697,9 +1816,9 @@ function owSummonNews(p, a, t, me) {
 /* ---------- online combat (Server Combat v1): the server swings and strikes; the client shows what it was told ---------- */
 const owEnt = nid => nid === (ONW && ONW.nid) ? P : ONW && ONW.remotes.get(nid);
 function owVitals(y) {
-  const W = ONW, was = P.ghost; owGhSelf(y); owNotoSelf(y); P.hp = y.hp; if (Number.isFinite(y.mana)) P.mana = y.mana; /* MP-05-06: mana is the server's */ if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; P.armed = !!y.armed; const fresh = performance.now() - (ONW.warAt || 0) < 1500; if (typeof y.war === 'boolean' && !fresh) { if (P.war !== y.war) { P.war = y.war; P.drawn = y.war; } } else if (fresh) { if (!P.war) P.armed = false; } else if (P.armed) P.war = true; if (P.ghost) P.war = false; P.hidden = !!y.hid; P.stepBudget = y.hid ? (y.qs || 0) : 0; if (y.iv || (P.mg && P.mg.invis)) (P.mg || (P.mg = {})).invis = y.iv ? GT + y.iv : 0;   /* MP-05-06b: iv, the veil's seconds left (magicChips: 'invisible') */   /* MP-05-08a: hidden is the server's */ // v0.81: the server's stance wins, except just after a local toggle (a state sent before the server heard it)
+  const W = ONW, was = P.ghost; owGhSelf(y); owNotoSelf(y); P.hp = y.hp; if (Number.isFinite(y.mana)) P.mana = y.mana; /* MP-05-06: mana is the server's */ if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; const since = performance.now() - (ONW.warAt || -1e9), fresh = since < 1500; if (since > Math.min(1500, (W.L.rtt || 0) + 250)) P.armed = !!y.armed; else if (P.ghost) P.armed = false;   /* just after Attack was pressed a slow line still brings states from before it: the button blinked off and on */ if (typeof y.war === 'boolean' && !fresh) { if (P.war !== y.war) { P.war = y.war; P.drawn = y.war; } } else if (fresh) { if (!P.war) P.armed = false; } else if (P.armed) P.war = true; if (P.ghost) P.war = false; P.hidden = !!y.hid; P.stepBudget = y.hid ? (y.qs || 0) : 0; if (y.iv || (P.mg && P.mg.invis)) (P.mg || (P.mg = {})).invis = y.iv ? GT + y.iv : 0;   /* MP-05-06b: iv, the veil's seconds left (magicChips: 'invisible') */   /* MP-05-08a: hidden is the server's */ // v0.81: the server's stance wins, except just after a local toggle (a state sent before the server heard it)
   if (P.armed) { const e = W.remotes.get(y.armed); P.armT = e || null; if (e && !P.sel) P.sel = e; } else P.armT = null;   // controls C8: the server's swing target is its own (P.armT, the red outline); cycling the selection never snaps back or moves it (src/targeting.js)
-  if (P.ghost !== was) { W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); if (!P.ghost) { P.ghostAt = 0; P.report = null; log('You are restored to life at 25% health.', '#ffe08a'); try { snd('player.revive'); } catch (e) { } } else P.ghostAt = GT; owBar(); refreshHud(); }
+  if (P.ghost !== was) { W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); if (!P.ghost) { P.ghostAt = 0; P.report = null; log('You are restored to life at 25% health.' + owBodyLine(' '), '#ffe08a'); try { snd('player.revive'); } catch (e) { } } else P.ghostAt = GT; owBar(); refreshHud(); }
 }
 /* the Greenhand standing online: the server's word. you.gh = minutes left while it lasts; combat { k: 'gh', ph, msg, t } tells the
    character a creature held back, the standing ended or the renouncing line was heard, and everyone in view that it ended (off) */
@@ -1745,7 +1864,7 @@ function owCombat(p) {
   if (p.k === 'gmdecor') { owGmDecor(p.list); return; }   // SBX-8: an event's props changed
   if (p.k === 'hearthwake') { if (typeof hwServer === 'function') hwServer(p); log(p.on ? 'Hearthwake has begun: warm hearth till dawn!' : 'Hearthwake is over for this year.', '#ffe08a'); if (PANEL) renderPanel(true); return; }   // MP-05-10: the optional quests
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }
-  if (p.k === 'keen') { if (me) log(p.msg || (p.on ? SF.SK.POWER_LINES.begins : SF.SK.POWER_LINES.ends), '#ffe08a', 'skill'); return; }   // the keen hour (SF.SK.POWER)
+  if (p.k === 'keen') { if (me) owKeenLine(p.msg || (p.on ? SF.SK.POWER_LINES.begins : SF.SK.POWER_LINES.ends)); return; }   // the keen hour (SF.SK.POWER)
   if (p.k === 'square') { if (me && SF.SKILL[p.skill]) log(`You feel you have learned all you can of ${SF.SKILL[p.skill].n} here for now. Move on a little way.`, '#b8c8d8', 'skill'); return; }   // 8x8 gain squares (SF.SK.MACRO)   // the Greenhand standing (shared/greenhand.js)
   if (p.k === 'noto') { if (t && t !== P) t.noto = SF_LAW.LONG[p.n] || 'innocent'; return; }   // the PvP law: someone in view turned grey, red or blue
   if (p.k === 'law') { owLaw(p, a); return; }
@@ -1790,6 +1909,7 @@ function owCombat(p) {
   if (p.k === 'cast' || p.k === 'fizzle' || p.k === 'missile' || p.k === 'mend' || p.k === 'spell') { owMagicEvent(p, a, t); return; }
   /* MP-05-02c: applying poison (your own work) and a loaded blade poisoning a creature (magic.js applyPoison's word) */
   if (p.k === 'coat') return owCoatNews(p);
+  if (p.k === 'bodies') { const first = !W.bodies; W.bodies = (Array.isArray(p.l) ? p.l : []).filter(b => Array.isArray(b) && b.every(Number.isFinite)).map(b => ({ x: b[0], y: b[1], until: GT + b[2] })); if (first && !P.ghost) { const t = owBodyLine(''); if (t) log(t, '#ffe08a'); } return; }
   if (p.k === 'party' || p.k === 'pinvite' || p.k === 'pstat') return owPartyNews(p);   // MP-08b
   if (p.k === 'guild' || p.k === 'ginvite' || p.k === 'gdir' || p.k === 'gtag') return owGuildNews(p, t);   // MP-08c
   if (p.k === 'banner') return owBannerNews(p);   // BW-03
@@ -1802,6 +1922,7 @@ function owCombat(p) {
   if (p.k === 'ignore') { ONW.ignores = owIgnoreList(p.list); if (p.msg) log(p.msg, '#9fd0ff'); if (PANEL === 'menu') renderPanel(true); return; }   // MP-08a
   if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
   if (p.k === 'disguise') { log(String(p.msg || ''), p.ph === 'on' || p.ph === 'off' || p.ph === 'time' ? '#c8e0ff' : '#ffb070'); if (p.ph === 'on' && P) FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); try { if (PANEL) renderPanel(); } catch (e) { } return; }   // SBX-6: a disguise put on or lost (the status carries the face)
+  if (p.k === 'bless') { log(String(p.msg || ''), '#c79bff'); try { snd('ui.page'); if (PANEL === 'bless') closePanel(); else if (PANEL) renderPanel(); } catch (e) { } return; }   // the clothing bless deed (SF.BLESS)
   if (p.k === 'dye' || p.k === 'book' || p.k === 'keg') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1c / UOR-9b: a dye tub or a book changed
   if (p.k === 'tome') { log(String(p.msg || ''), '#ffe08a'); try { snd('ui.page'); if (PANEL) renderPanel(); } catch (e) { } return; }   // UOR-1b: a rune tome changed
   if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
@@ -1822,7 +1943,7 @@ function owCombat(p) {
     if (a && (a.kind === 'mon' || a.kind === 'pet')) { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); }
     else if (mine) { try { playOnce((p.w || 'Unarmed') + '_Attack', 0); P.lunge = .001; P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); { const w = wDef(); if (p.k === 'miss' && w.inn && w.inn.missRecover) P.sw.t -= swingDelayOf(P, w) * w.inn.missRecover; }   /* the katana's miss recovery, as the server */ snd('swing.' + String(p.w || 'Unarmed').toLowerCase(), { key: 'P' }); } catch (e) { } }
     else if (a) a.lunge = .001;
-    if (t && a) try { VFX.swing(a, t, p.w || ''); } catch (e) { }
+    if (t && a) try { VFX.swing(a, t, p.w || ''); if (p.k === 'miss') FEEL.miss(a, t); } catch (e) { }
     try { onlineBlowSound(p, a, t); } catch (e) { }
     if (p.k === 'whiff' || !t) return;
     if (p.k === 'parry' || (p.k === 'hit' && p.dmg > 0)) try { VFX.hit(t, a, p.spell || p.why ? 'spell' : 'phys', { blocked: p.k === 'parry', ranged: !!p.ranged || p.w === 'Bow' || p.w === 'Crossbow', w: { fam: p.w || '' } }, p.hp !== undefined && p.hp <= 0); } catch (e) { }   // sparks and blood (src/spellfx.js), as hitSound does offline
@@ -1835,7 +1956,8 @@ function owCombat(p) {
   if (p.k === 'death') {
     if (t) try { VFX.fell({ x: t.x, y: t.y, mon: t.type && MON[t.type] ? t.type : null, mine: me }, t.kind !== 'mon' && t.kind !== 'pet'); } catch (e) { }
     if (t && t.kind === 'mon' && t.actorId) W.fell = (W.fell || []).concat({ kind: 'mon', type: t.type, actorId: t.actorId, x: t.x, y: t.y }).slice(-8);   // owFell
-    if (me) { P.hp = 0; P.ghost = true; P.poison = null; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`${p.bp ? 'You have been slain by ' + p.by : 'You have died' + diedTo(p.by)}. ${p.gh ? SF_GREENHAND.LINES.death : p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine or healer to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
+    if (me) { if (P.lootOpen || P.talkTo || PANEL === 'loot') { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; }   // the dead loot and deal with nobody: the window lay over the ghost's own message
+      P.hp = 0; P.ghost = true; P.prep = P.held = null; P.poison = null; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`${p.bp ? 'You have been slain by ' + p.by : 'You have died' + diedTo(p.by)}. ${p.gh ? SF_GREENHAND.LINES.death : p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine or healer to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
     else if (t && t.kind === 'pet') t.hp = 0;   // MP-05-07: the owner hears it as combat { k: 'pet', ph: 'died' }
     else if (t && t.kind === 'mon') { t.hp = 0; try { deathSound(t); } catch (e) { } if (p.by === W.nid) { log('You have slain the ' + (t.name || p.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
     else if (t) { if (t.kind === 'remote') t.ghost = true; if (P.sel === t) { P.sel = null; P.armed = false; } log(`${p.name || t.name} ${p.bp ? 'has been slain by ' + p.by : 'has died' + (p.by ? ' to a ' + p.by : '')}.`, '#ffb070'); }
@@ -1946,7 +2068,8 @@ function owFieldEvent(p, a, t, me) {
   if (p.k === 'field') {
     if (!owFieldAdd(p)) return; owRefield(ONW.world); const sp = SF.SPELL[p.sid];
     for (const s of p.segs) FX.push({ k: 'puff', x: s[0] + .5, y: s[1] + .5, t0: GT, dur: .5 });
-    if (owEnt(p.by) === P && sp) { log(`${sp.n}: ${p.segs.length} segment${p.segs.length > 1 ? 's' : ''} for ${Math.round(+p.ttl || 0)} s.`, '#c8a0ff'); try { spellSnd(sp, { x: p.segs[0][0] + .5, y: p.segs[0][1] + .5 }); } catch (e) { } }
+    if (owEnt(p.by) === P && sp) { log(`${sp.n}: ${p.segs.length} segment${p.segs.length > 1 ? 's' : ''} for ${Math.round(+p.ttl || 0)} s.`, '#c8a0ff'); }
+    if (sp && p.segs[0] && Math.hypot(p.segs[0][0] - P.x, p.segs[0][1] - P.y) < 24) try { spellSnd(sp, { x: p.segs[0][0] + .5, y: p.segs[0][1] + .5 }); } catch (e) { }   // everyone near hears the wall rise, not only its caster
     return;
   }
   if (p.k === 'unfield') {
@@ -1969,8 +2092,9 @@ function owRuneAct(a, d) {
     const lib = isLib(t) ? LIB.at.get(t) : null;
     return owSend('cast', lib ? { op: 'release', rune: t.sid, entry: +d.e, house: lib.house } : { op: 'release', rune: t.sid, entry: +d.e });
   }
-  const it = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune');
+  const it = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune') || shipKeysHeld().find(i => i.uid === +d.u);
   if (!it || !it.sid) return log('Choose one of your runes.', '#ffb070');
+  if (it.id !== 'rune') return owSend('cast', { op: 'release', rune: it.sid });   // a ship's key: Recall to her deck
   if (sp.effect === 'travel_preparation') {
     if (a === 'mrune' && it.mark) { PANEL_MARK = { uid: it.uid }; openPanel('mmark'); return; }   // the game's 'Overwrite mark?' panel
     return owSend('cast', { op: 'release', rune: it.sid, name: owPlaceName(P.x, P.y) });
@@ -1987,10 +2111,11 @@ function owKegAct(a, d) {
   if (a === 'kfill') { const it = owSidOf(d.p); return void (it ? owItemCmd('kegfill', { item: it, into: keg }) : log('That is not in your pack.', '#ffb070')); }
   owItemCmd('kegdraw', { item: keg, qty: Math.max(1, Math.min(100, +d.q || 1)) });
 }
-const OW_DYEBOOK_ACTS = new Set(['dpour', 'ddye', 'dwash', 'bsave', 'btitle', 'bsign']);
+const OW_DYEBOOK_ACTS = new Set(['dpour', 'ddye', 'dwash', 'bsave', 'btitle', 'bsign', 'blessdo']);
 function owDyeBookAct(a, d) {
   const val = id => { const el = document.getElementById(id); return el ? String(el.value).slice(0, 2000) : ''; };
   if (a === 'dpour' || a === 'ddye') { const tub = owSidOf(d.u), it = owSidOf(a === 'dpour' ? d.p : d.t); if (!tub || !it) return log('That is not in your pack.', '#ffb070'); return void owItemCmd(a === 'dpour' ? 'dyepour' : 'dye', { item: it, into: tub }); }
+  if (a === 'blessdo') { if (!blessSure(d)) return; const deed = owSidOf(d.u), it = owSidOf(d.t); if (!deed || !it) return log('That is not in your pack.', '#ffb070'); return void owItemCmd('bless', { item: deed, into: it }); }
   if (a === 'dwash') { const it = owSidOf(d.t); return void (it && owItemCmd('undye', { item: it })); }
   const b = P.pack.items.find(i => i.uid === BK.uid && i.id === 'book'), sid = b && b.sid; if (!sid) return log('Your book is not in your pack.', '#ffb070');
   if (a === 'btitle') return void owItemCmd('booktitle', { item: sid, text: val('booktitle') });
@@ -2068,7 +2193,8 @@ function owSpell(p) {   // what the caster hears about its own spell
   if (owChestPhase(p, sp)) return;   // MP-05-06b: a held chest spell aims at a chest
   if (owUnveilPhase(p, sp)) return;   // MP-05-06b: a held Unveil aims at the ground
   if (p.ph === 'prep') { P.prep = { sp, t0: GT, t1: GT + (p.dur || sp.prep), x0: P.x, y0: P.y, scroll: !!p.scroll, online: true }; P.held = null; return; }
-  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ if (sp.id === 'magery.56') openPanel('mform');   /* MP-05-06b: Borrowed Form asks for a shape (or tap yourself: the last one) */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'ghost within 2 m' : 'creature'} to release; ${mgLetGo()}.`, '#ffe08a'); return; }
+  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ if (sp.id === 'magery.56') openPanel('mform');   /* MP-05-06b: Borrowed Form asks for a shape (or tap yourself: the last one) */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap ${sp.tgt === 'friend' ? 'a person (or yourself)' : sp.tgt === 'anchor' ? 'a person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'a ghost within 2 m' : 'a creature'} to release; ${mgLetGo()}.`, '#ffe08a'); return; }
+  if (PANEL === 'mform') closePanel();   // Borrowed Form: the shape is taken, or the spell is gone
   P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd(launchSnd(sp), { key: 'P' }); } catch (e) { } }
   P.spellReadyAt = GT + SF.MAGERY.RECOVERY;
   if (p.ph === 'fizzle') { log(p.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.', '#a8a8a8'); try { snd('magic.fizzle', { key: 'P' }); } catch (e) { } }
@@ -2109,7 +2235,8 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   if (p.k === 'spell' && Array.isArray(p.from)) {
     const e = p.end ? p.to : p.from, blink = sp && sp.effect === 'movement'; if (!e) return;
     FX.push(blink ? { k: 'puff', x: e[0], y: e[1], t0: GT, dur: .4 } : { k: 'ring', x: e[0], y: e[1], c: '#ffe08a', t0: GT, dur: .8 });
-    if (p.end && a === P) { P.sel = null; P.armed = false; try { if (sp) spellSnd(sp, P); } catch (x) { } if (p.gate) log('You step through the gate.', '#ffe08a'); else if (!blink) log(`The rune pulls you to ${owMarkName(p.to)}.`, '#ffe08a'); refreshHud(); }
+    if (a !== P) try { sndAt('magic.blink', { x: e[0], y: e[1] }, { key: 'blink' + (a ? a.id : '') + !!p.end }); } catch (x) { }   // someone else steps away, or arrives
+    if (p.end && a === P) { P.sel = null; P.armed = false; try { if (sp) spellSnd(sp, P); } catch (x) { } if (p.gate) log('You step through the gate.', '#ffe08a'); else if (p.ship) log(`The key pulls you aboard ${p.ship}.`, '#ffe08a'); else if (!blink) log(`The rune pulls you to ${owMarkName(p.to)}.`, '#ffe08a'); refreshHud(); }
     return;
   }
   if (p.k === 'spell' && Array.isArray(p.chest)) { owChestSpellSeen(p, a, sp); return; }   // MP-05-06b: a chest spell
@@ -2222,7 +2349,7 @@ function owItem(o) {
 }
 function owInventory(inv) {
   const wasWeapon = P.equip.weapon && P.equip.weapon.sid;
-  P.pack.items = (inv.pack || []).map(owItem); P.pack.ver = (P.pack.ver || 0) + 1;
+  P.pack.items = (inv.pack || []).map(owItem); P.pack.ver = (P.pack.ver || 0) + 1; hsDeedTrack(ONW.invBack); if (ONW.invBack) hsBack(); ONW.invBack = false;
   const eq = emptyEquip(); for (const s in inv.equip || {}) eq[s] = inv.equip[s] ? owItem(inv.equip[s]) : null; P.equip = eq;
   ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
   if ((P.equip.weapon && P.equip.weapon.sid) !== wasWeapon) { try { SF.swingEquip(P.sw, GT, P.stam, wDef()); P.drawn = false; } catch (e) { } }
@@ -2319,6 +2446,13 @@ const OW_PARTY_ACTS = new Set(['pinvite', 'paccept', 'pdecline', 'pleave', 'prem
 function owInParty() { return !!(ONW && ONW.party && ONW.party.members && ONW.party.members.length); }
 function owPartyMember(id) { return !!(owInParty() && ONW.party.members.some(m => m.id === id)); }
 function owPartyLeads() { return !!(owInParty() && ONW.party.leader === ONW.charId); }
+/* your own bodies that still hold something (the server's list, newest first): the map marks them, and you are told where the newest is */
+function owBodies() { return ONW && ONW.bodies ? ONW.bodies.filter(b => b.until > GT) : []; }
+function owBodyWhere(b) {
+  const lv = (x, y) => levelAt(Math.floor(x), Math.floor(y)), z = ZONE_NAME[zoneAt(Math.floor(b.x), Math.floor(b.y))];
+  return lv(b.x, b.y) === lv(P.x, P.y) ? Math.round(dist(b, P)) + ' m away' : z ? 'in ' + z.replace(/ · (wilderness|protected)$/, '') : 'underground';
+}
+function owBodyLine(lead) { const b = owBodies()[0]; return b ? `${lead}Your body lies ${owBodyWhere(b)} with your belongings, for ${Math.max(1, Math.round((b.until - GT) / 60))} more min. The map (M) marks it.` : ''; }
 function owPartyNews(p) {
   const W = ONW; if (!W) return;
   if (p.k === 'pstat') { W.pstat = new Map((p.m || []).filter(r => Array.isArray(r) && r.length >= 5).map(r => [r[0], { hp: r[1], x: r[2], y: r[3], ghost: !!r[4] }])); if (PANEL === 'party') renderPanel(); return; }
@@ -2349,7 +2483,7 @@ PANELS.party = owPartyPanel;
 function owPartyAct(a, d) {
   if (a === 'popen') { openPanel('party'); return; }
   if (a === 'pinvite') { const t = P.sel; if (!t || t.kind !== 'remote') return log('Choose another player, then Invite to party.', '#ffb070'); owSend('party', { op: 'invite', nid: t.nid }); return; }
-  if (a === 'paccept' || a === 'pdecline') { ONW.pinv = null; owSend('party', { op: a === 'paccept' ? 'accept' : 'decline' }); if (!owInParty()) closePanel(); else renderPanel(true); return; }
+  if (a === 'paccept' || a === 'pdecline') { if (!owSend('party', { op: a === 'paccept' ? 'accept' : 'decline' })) return log('The connection is down for a moment. Try again when it is back.', '#ffb070'); ONW.pinv = null; if (!owInParty()) closePanel(); else renderPanel(true); return; }
   if (a === 'pleave') { owSend('party', { op: 'leave' }); return; }
   if (a === 'premove') { if (d.id) owSend('party', { op: 'remove', id: d.id }); return; }
   if (a === 'ploot') { owSend('party', { op: 'loot', on: d.on === '1' }); return; }
@@ -2618,7 +2752,7 @@ function owGuildPanel() {
   if (master) {
     h += `<div class="sec">Other guilds</div>`;
     if (!W.gdir) h += `<div class="acts">${btn('gdir', 'List the guilds', {})}</div>`;
-    else h += (W.gdir.filter(x => x.id !== g.id).map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} members</small></span>${g.wars.some(y => y.id === x.id) || g.allies.some(y => y.id === x.id) ? '' : btn('gdeclare', 'Declare war', { g: x.id, k: 'war' }) + btn('gdeclare', 'Offer alliance', { g: x.id, k: 'ally' })}</div>`).join('') || '<p class="note">No other guild yet.</p>') + `<div class="acts">${btn('gdir', 'Refresh', {})}</div>`;
+    else h += (W.gdir.filter(x => x.id !== g.id).map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} member${x.n === 1 ? '' : 's'}</small></span>${g.wars.some(y => y.id === x.id) || g.allies.some(y => y.id === x.id) ? '' : btn('gdeclare', 'Declare war', { g: x.id, k: 'war' }) + btn('gdeclare', 'Offer alliance', { g: x.id, k: 'ally' })}</div>`).join('') || '<p class="note">No other guild yet.</p>') + `<div class="acts">${btn('gdir', 'Refresh', {})}</div>`;
   }
   h += `<div class="row"><span class="nm">Show [${esc(g.abbr)}] over my head</span>${btn('gshow', g.show ? 'On' : 'Off', { on: g.show ? 0 : 1 }, g.show ? 'on' : '')}</div>`;
   h += `<p class="note">${master || officer ? 'To invite: choose another player, press ⋯ and Invite to guild. ' : ''}There is no guild chat: speak aloud as always.</p>`;
@@ -2631,7 +2765,7 @@ PANELS.guildhall = owGuildPanel;
   const g = owGuild(), cost = (ONP && ONP.GUILD_FOUND_COST) || 5000;
   const add = g ? `<div class="sec">Guild charter</div><p class="note">You belong to ${esc(g.name)} [${esc(g.abbr)}]. ${btn('gopen', 'Guild', {})}</p>`
     : `<div class="sec">Guild charter</div><p class="note">Found a guild: its Charter Stone is kept in the bank's registry. The charter costs ${cost} gold, from your bank first, then your pack.</p><div class="row"><input id="gname" type="text" maxlength="32" placeholder="Guild name" style="flex:1;min-width:0"><input id="gabbr" type="text" maxlength="4" placeholder="ABBR" style="width:4.5em"></div><div class="acts">${btn('gfound', 'Found the guild', {}, 'ac')}</div>`
-    + `<div class="sec">The guild roll</div>` + (ONW.gdir ? (ONW.gdir.map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} members</small></span></div>`).join('') || '<p class="note">No guild is on the roll yet.</p>') : '<p class="note">Every guild\'s Charter Stone is in the registry. Ask a guildmaster or officer to invite you.</p>') + `<div class="acts">${btn('gdir', ONW.gdir ? 'Read it again' : 'Read the guild roll', {})}</div>`;   // batch 5: anyone may read the roll (The Roll of Guilds)
+    + `<div class="sec">The guild roll</div>` + (ONW.gdir ? (ONW.gdir.map(x => `<div class="row"><span class="nm">${esc(x.name)} [${esc(x.abbr)}] <small>${x.n | 0} member${x.n === 1 ? '' : 's'}</small></span></div>`).join('') || '<p class="note">No guild is on the roll yet.</p>') : '<p class="note">Every guild\'s Charter Stone is in the registry. Ask a guildmaster or officer to invite you.</p>') + `<div class="acts">${btn('gdir', ONW.gdir ? 'Read it again' : 'Read the guild roll', {})}</div>`;   // batch 5: anyone may read the roll (The Roll of Guilds)
   return [r[0], r[1] + add, r[2]]; }; }
 function owGuildAct(a, d) {
   const W = ONW, send = p => owSend('guild', p);
@@ -3297,7 +3431,7 @@ function owChestSpellSeen(p, a, sp) {
   const c = CHESTS.get(p.chest[1] * W + p.chest[0]), at = { x: p.chest[0] + .5, y: p.chest[1] + .5 }, o = OW_CHEST_RES[p.res];
   if (p.res === 'unsealed' && c) c.unsealed = GT + 600;   // the next Interact lifts the lid (owDevice): no lockpick
   if (o && o[2]) FX.push({ k: 'ring', x: at.x, y: at.y, c: o[2], t0: GT, dur: .6 });
-  if (a !== P) return; try { if (sp) spellSnd(sp, at); } catch (e) { }
+  try { if (sp) spellSnd(sp, at); } catch (e) { } if (a !== P) return;
   if (p.res === 'strong') return log(`The seal is too strong (Magery ${p.need}).`, '#ffb070');
   if (p.res === 'touch' && p.sprung) return;   // the burst says the rest (owRuneBurst)
   if (o) log(o[0], o[1]);
@@ -3457,7 +3591,7 @@ function owTradeAct(a, d) {
   if (a === 'tropen') return owTradeOpen();
   const t = ONW.trade; if (!t) { if (PANEL === 'trade') closePanel(); return; }
   const send = p => owSend('trade', Object.assign({ id: t.id }, p));
-  if (a === 'close' || a === 'trcan') { send({ op: 'cancel' }); return; }
+  if (a === 'close' || a === 'trcan') { if (!send({ op: 'cancel' })) { ONW.trade = null; closePanel(); } return; }   // offline for a moment: the window still closes (the server ends the trade with the line)
   if (a === 'tradd') { const it = P.pack.items.find(i => i.sid === d.s); if (!it) return; send(d.one ? { op: 'add', item: d.s, qty: 1 } : { op: 'add', item: d.s }); return; }
   if (a === 'trrem') { send({ op: 'remove', item: d.s }); return; }
   if (a === 'trpet' || a === 'trunpet') { const nid = +d.n; if (Number.isSafeInteger(nid) && nid > 0) send({ op: a === 'trpet' ? 'pet' : 'unpet', pet: nid }); return; }   // UOR-3g
@@ -3601,7 +3735,7 @@ function owTargetAction() {
     if (dist(t, P) > (counter ? OW_COUNTER_REACH : 2.5)) return log(`Walk up to ${nm} first.`, '#ffb070');
     if (!los(P, t)) return log(`You cannot see ${nm} from here.`, '#ffb070');
     if (counter) return owOpenCounter(t);
-    if (t.downed) return owFolkTalk(t);
+    if (t.downed || (t.saw && GT - t.saw.t < OW_SAW_S)) return owFolkTalk(t);
     if (P.ghost) return; if (t.guard) return owGuardTalk(t); if (t.folk) return owFolkTalk(t);   // a guard or a townsperson has a word for you, as a double-click gets
     return log(`${nm} has nothing for you.`);
   }
@@ -3683,7 +3817,7 @@ function owGather(p) {
   P.task = null; const at = { x: p.x + .5, y: p.y + .5 };
   if (p.node) owNode(p.x, p.y, p.node);
   if (rw) {
-    if (p.hit && p.item) { log(`You ${p.skill === 'mining' ? 'break loose' : 'fell'} ${p.qty} ${SF.ITEMS[p.item].n.toLowerCase()}${p.rare ? '!' : '.'}`, p.rare ? '#ffe08a' : undefined); if (p.shards) log('Two iron shards come away with it.'); else if (p.shardsLost) log('Two iron shards fell away: no room.', '#a8a8a8'); }
+    if (p.hit && p.item) { log(`You ${p.skill === 'mining' ? 'break loose' : 'fell'} ${p.qty} ${SF.ITEMS[p.item].n.toLowerCase()}${p.skill !== 'mining' && p.qty > 1 ? 's' : ''}${p.rare ? '!' : '.'}`, p.rare ? '#ffe08a' : undefined); if (p.shards) log('Two iron shards come away with it.'); else if (p.shardsLost) log('Two iron shards fell away: no room.', '#a8a8a8'); }
     else log({ lumberjacking: 'You chop but get nothing usable.', mining: 'You break loose rock but no ore.' }[p.skill]);
     try { sndAt(p.skill === 'mining' ? 'gather.mine' : 'gather.chop', at); } catch (e) { }
   } else if (p.skill === 'fishing') {
@@ -3768,8 +3902,8 @@ function owBar() {
   if (!ONW) return; let el = $('#owbar');
   if (!el) { el = document.createElement('div'); el.id = 'owbar'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   const L = ONW.L, st = L.status === 'connected' ? 'Online' : L.status === 'ended' ? 'Disconnected' : L.status === 'waiting' ? 'Waiting in line' : 'Reconnecting…';
-  owLine(L);
-  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${ONW.items ? '<button type="button" class="ccb sm" data-a="skills">Skills</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Be restored</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave<span class="owlw"> world</span></button>`;
+  owLine(L); owNet(L);
+  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${ONW.items && !(P && P.ghost) ? '<button type="button" class="ccb sm" data-a="skills">Skills</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Be restored</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave<span class="owlw"> world</span></button>`;
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }   // rebuild only on change: a rebuild under a finger (many messages a second) swallowed the tap on Leave
 }
 /* away so long that the character left the world, and the realm is full now: the waiting line over the game */
@@ -3794,10 +3928,10 @@ addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,te
   if (!OW_KEYS.has(e.key) && !kbMoveDir(e) && !kbSprintHit(e)) e.stopImmediatePropagation(); }, true);   // online, only walking and the bound keys are live: other keys are held back here, before the offline handlers see them
 document.addEventListener('click', e => {
   if (!ONW) return; const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'opts') { try { uiOpen('menu'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'spells') { try { openPanel('spells'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); else if (ow.dataset.ow === 'report') lawReport(); return; }   // the PvP law: report a murderer
-  const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleArm(); return; }
+  const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); if (!armMash()) owToggleArm(); return; }
   if (fb && fb.dataset.a === 'war' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleWar(); return; }
   if (fb && ONW.items && OW_ITEM_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owItemAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
-  if (fb && fb.dataset.a === 'tact') { e.preventDefault(); e.stopImmediatePropagation(); try { owTargetAction(); } catch (x) { console.error(x); } refreshHud(); return; }   // QA-19: the target card's button acts on that target only
+  if (fb && fb.dataset.a === 'tact') { e.preventDefault(); e.stopImmediatePropagation(); try { phoneTact(t => t.keeper || t.stall ? OW_COUNTER_REACH : 2.5, owTargetAction); } catch (x) { console.error(x); } refreshHud(); return; }   // QA-19: the target card's button acts on that target only
   if (fb && (fb.dataset.a === 'interact' || fb.dataset.a === 'survey')) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'survey') owInteract(true); else owInteractNear(); } catch (x) { console.error(x); } return; }   // MP-05-04: the target panel's Gather / Open / Talk and Survey
   if (fb && ONW.craft && (fb.dataset.a === 'cmake' || fb.dataset.a === 'repair' || (fb.dataset.a === 'abil' && (fb.dataset.id === 'draw' || fb.dataset.id === 'scribe')))) { e.preventDefault(); e.stopImmediatePropagation(); try { owCraftAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-05
   if (fb && ONW.pets && (fb.dataset.a === 'petcmd' || (fb.dataset.a === 'abil' && fb.dataset.id === 'tame'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owTame(); else owPetCmd(fb.dataset.c); } catch (x) { console.error(x); } return; }   // MP-05-07

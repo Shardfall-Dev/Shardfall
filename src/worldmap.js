@@ -155,9 +155,8 @@ function wmLayer(c) {
 }
 /* where the arrow goes: yourself, the building under an upper floor, or the mouth of the dungeon you are in */
 function wmYou() {
-  const L = levelOf(Math.floor(P.x), Math.floor(P.y)); if (!L) { const v = viewPos(); return { x: v.x, y: v.y, up: !!v.st }; }
-  const base = String(L.name || '').replace(/\s*\d+$/, ''), m = dungeonList().find(d => d.n && base && (d.n === base || L.name.indexOf(d.n) === 0));
-  return m ? { x: m.x, y: m.y, below: L.name || m.n } : { below: L.name || 'a dungeon' };
+  const L = levelOf(Math.floor(P.x), Math.floor(P.y)), v = viewPos(); if (!L) return { x: v.x, y: v.y, up: !!v.st };
+  const o = surfaceOf(P.x, P.y); return o && Number.isFinite(o.x) && !wmHidden(Math.floor(o.x), Math.floor(o.y)) ? { x: o.x, y: o.y, below: L.name || 'a dungeon' } : { below: L.name || 'a dungeon' };
 }
 function wmGoal() { const o = questObjective(); if (!o || !(o.way || o.at)) return null; const a = o.way || o.at, off = o.way || a.kind ? 0 : .5; return { t: o.t, x: a.x + off, y: a.y + off, n: o.way ? o.way.n : a.kind === 'npc' && a.name ? a.name.split(',')[0] : '' }; }
 function wmTag(g, t, x, y, px, col, D) { g.font = `600 ${px}px ${WM_HAND}`; const w = g.measureText(t).width + 10 * D, h = px * 1.5; g.fillStyle = 'rgba(247,237,208,.95)'; g.strokeStyle = col; g.lineWidth = Math.max(1, D); g.beginPath(); g.rect(x - w / 2, y - h / 2, w, h); g.fill(); g.stroke(); g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y + px * .06); g.textBaseline = 'alphabetic'; }
@@ -178,6 +177,7 @@ function wmLive(g, c) {
       const x = cw / 2 + Math.cos(a) * cw * Math.abs(t), y = ch / 2 + Math.sin(a) * ch * Math.abs(t), qx = Math.max(34 * D, Math.min(cw - 34 * D, x)), qy = Math.max(34 * D, Math.min(ch - 34 * D, y));
       g.save(); g.translate(qx, qy); g.rotate(a); g.fillStyle = '#e8b93a'; g.strokeStyle = WM_INK; g.lineWidth = 1.6 * D; g.beginPath(); g.moveTo(15 * D, 0); g.lineTo(-8 * D, -10 * D); g.lineTo(-3 * D, 0); g.lineTo(-8 * D, 10 * D); g.closePath(); g.fill(); g.stroke(); g.restore();
       wmTag(g, 'Goal · ' + m + ' m ' + WM_DIR2[dir], Math.max(70 * D, Math.min(cw - 70 * D, qx - Math.cos(a) * 46 * D)), Math.max(26 * D, Math.min(ch - 26 * D, qy - Math.sin(a) * 30 * D)), f, WM_RED, D); } }
+  if (typeof owBodies === 'function') for (const b of owBodies()) { const o = surfaceOf(b.x, b.y), [x, y] = mapPt(o.x, o.y); g.fillStyle = '#7a1a12'; g.strokeStyle = WM_HALO; g.lineWidth = 2 * D; g.beginPath(); g.arc(x, y, 5 * D, 0, 7); g.fill(); g.stroke(); wmTag(g, 'Your body', x, y - 18 * D, f, '#7a1a12', D); }   // above its mark: a body in a dungeon lies on the dungeon's own badge and name
   if (WM.sel && GT - WM.sel.t < 6) { const [x, y] = mapPt(WM.sel.x, WM.sel.y); g.strokeStyle = WM_RED; g.lineWidth = 2.5 * D; g.globalAlpha = .9 - pulse * .6; g.beginPath(); g.arc(x, y, (13 + pulse * 12) * D, 0, 7); g.stroke(); g.globalAlpha = 1; wmTag(g, WM.sel.n, x, y - 26 * D, f, WM_INK, D); }
   if (has) { const [x, y] = px, [ux, uy] = you.below || you.up ? [0, -1] : mapHeading(P), R2 = 10 * D;
     g.strokeStyle = WM_RED; g.lineWidth = 2 * D; g.globalAlpha = 1 - pulse; g.beginPath(); g.arc(x, y, (12 + pulse * 16) * D, 0, 7); g.stroke(); g.globalAlpha = 1;

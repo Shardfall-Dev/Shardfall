@@ -13,8 +13,8 @@
    button or ?gear=new (and force it off with ?gear=old). */
 const GEARV = { q: null };
 try { const v = new URLSearchParams(location.search).get('gear'); if (v === 'new' || v === 'old') GEARV.q = v; } catch (_) { }
-function gearOn() { return GEARV.q ? GEARV.q === 'new' : !!SETTINGS.gearArt; }
-function setGearArt(on) { GEARV.q = null; SETTINGS.gearArt = !!on; saveSettings(); GR.strips.clear(); GR.px = 0; DOLLG.key = ''; if (typeof renderEqWin === 'function') renderEqWin(true); if (PANEL === 'bag' || PANEL === 'gear') renderPanel(); }
+function gearOn() { return GEARV.q === 'new'; }   // no player switch (owner, 2026-12-23): ?gear=new and the test hook only; an old saved gearArt is ignored
+function setGearArt(on) { GEARV.q = on ? 'new' : null; GR.strips.clear(); GR.px = 0; DOLLG.key = ''; if (typeof renderEqWin === 'function') renderEqWin(true); if (PANEL === 'bag' || PANEL === 'gear') renderPanel(); }
 const GEAR = SF.GEAR, RIG = globalThis.HUMAN_RIG;
 
 /* ---------------- painted pieces: the atlas, its masks and per-channel recolouring ---------------- */

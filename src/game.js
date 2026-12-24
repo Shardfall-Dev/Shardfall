@@ -106,6 +106,8 @@ function npRel(e) {
 
 /* ---------- log ---------- */
 function log(t, c, kind) { LOG.push({ t, c: c || '#e8e2d2', at: GT, kind: kind || 'sys' }); if (LOG.length > 300) LOG.shift(); renderLog(); }
+/* a line a newcomer has to have time to read (the first errand, how to walk): it stays for `keep` seconds instead of the usual 12 */
+function logKeep(t, c, keep) { log(t, c); LOG[LOG.length - 1].keep = keep; }
 function floater(x, y, t, c) { FX.push({ k: 'txt', x, y, t, c, t0: GT, dur: 1.1 }); }
 const CHATR = SF_CHAT;
 function say(e, t, secs, spoken) { e.say = { t, until: GT + (secs || 3), spoken: !!spoken }; }   // NPC barks (3 s) and spoken lines (SF_CHAT.seconds)
@@ -372,6 +374,36 @@ function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d
   return !SF_COLLISION.sightCut(W, SCOL, DOORS_SHUT > 0 ? losShutAt : null, a.x, a.y, b.x, b.y, SMASK); }   // O-01: town walls and shut doors (the server's Population.los asks the same)
 /* the closed doors' leaves on tile k (los), or null */
 function losShutAt(k) { const ds = DOORK.get(k); if (!ds) return null; let o = null; for (const d of ds) if (!d.open) (o || (o = [])).push(d.col); return o; }
+/* phones (a finger, and a short side under 500 CSS px): the slim target bar, walk-then-talk and windows kept off the stick's side */
+const phoneUI = () => Math.min(innerWidth, innerHeight) <= 500 && matchMedia('(pointer: coarse)').matches;
+/* Talk on a phone walks you there first. Only your own walk intent is steered, so online the server moves you as ever; the
+   stick, a key or another target ends it */
+const WALKTO = { t: null };
+function walkToTalk(t, reach, run) {
+  const s0 = navSnap(Math.floor(P.x), Math.floor(P.y)), g0 = navSnap(Math.floor(t.x), Math.floor(t.y)), pad = 30;
+  const r = SIM.findPath({ sx: s0[0], sy: s0[1], gx: g0[0], gy: g0[1], passable: navPass({ doors: false }), canStep: navCanStep({ doors: false }), cost: navCost, minCost: .7, maxNodes: 8000, goalR: 1.5,
+    bounds: [Math.min(P.x, t.x) - pad, Math.min(P.y, t.y) - pad, Math.max(P.x, t.x) + pad, Math.max(P.y, t.y) + pad] });
+  if (r.status !== 'found') return false;
+  Object.assign(WALKTO, { t, reach, run, path: r.path, i: 0, at: GT, x: P.x, y: P.y }); return true;
+}
+function walkToStep() {
+  const w = WALKTO, t = w.t; if (!t) return null;
+  if (P.sel !== t || t.gone || P.dead || P.ghost) { w.t = null; return null; }
+  const d = dist(t, P); if (d <= w.reach - .3 && los(P, t)) { w.t = null; setTimeout(w.run, 0); return null; }
+  if (Math.hypot(P.x - w.x, P.y - w.y) > .4) { w.x = P.x; w.y = P.y; w.at = GT; }
+  else if (GT - w.at > 1.5) { w.t = null; log('Walk closer to ' + String(t.name).split(',')[0] + '.', '#ffb070'); return null; }
+  while (w.i < w.path.length - 1 && Math.hypot(w.path[w.i][0] + .5 - P.x, w.path[w.i][1] + .5 - P.y) < .6) w.i++;
+  const last = w.i >= w.path.length - 1, p = w.path[w.i], tx = (last ? t.x : p[0] + .5) - P.x, ty = (last ? t.y : p[1] + .5) - P.y, m = Math.hypot(tx, ty) || 1;
+  return { vx: tx / m, vy: ty / m };
+}
+/* the target bar's Talk / Trade / Bank. On a phone: walk up first if need be, and put the bar away once the talk starts, so it
+   never lies over what is said */
+function phoneTact(reach, run) {
+  const t = P.sel; if (!phoneUI() || !t || t.kind !== 'npc' || P.ghost) return run();
+  const R = reach(t); if ((dist(t, P) > R || !los(P, t)) && walkToTalk(t, R, () => phoneTact(reach, run))) return;
+  const close = dist(t, P) <= R && los(P, t);
+  run(); if (close && P.sel === t && !P.armed) tgtClear('talk');
+}
 function moveIntent() {
   let vx = 0, vy = 0, want = 0;
   if (SCREEN) return { vx, vy, want, sprint: false };   // QA 2026-12-18 UX-10: nobody walks blind behind the full-screen world map (keys, stick, right mouse); online the world goes on
@@ -381,6 +413,8 @@ function moveIntent() {
     const ps = { x: (SX(P.x, P.y) - CAM.x) / CAM.f, y: (SY(P.x, P.y) - CAM.y) / CAM.f }, jx = RMB.x - ps.x, jy = RMB.y - ps.y, m = Math.hypot(jx, jy);
     if (m > RMB_DEAD) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.sprint || !!P.sprintOn; } }
   else if (KEYS.any) { const sx = (KEYS.r ? 1 : 0) - (KEYS.l ? 1 : 0), sy = (KEYS.d ? 1 : 0) - (KEYS.u ? 1 : 0); if (sx || sy) { const tx = sx + sy, ty = sy - sx, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.sprint || !!P.sprintOn; } }   // the eight key directions follow the tile grid, as in the classic client: W+D walks straight along a street (it walked the 45° screen diagonal, a third of a step sideways, so doorways caught the jamb; QA 2026-12-18); one key is unchanged
+  if (want > 0) WALKTO.t = null;
+  else { const to = walkToStep(); if (to) return { vx: to.vx, vy: to.vy, want: 1, sprint: false }; }
   return { vx, vy, want, sprint: JOY.sprint && want > 0 && !P.ghost };
 }
 function playerMove(dt) {
@@ -438,7 +472,7 @@ function playerDies(src) {
   simEmit('ActorKilled', { actor: aidOf(P), killer: aidOf(src), x: P.x, y: P.y }); lawPlayerDied(src);   // an unlawful killer can be reported from the ghost window
   P.hp = 0; P.ghost = true; P.ghostAt = GT; P.opening = 0; if (P.lootOpen || PANEL === 'loot') { closePanel(); P.lootOpen = null; } P.armed = false; P.war = false; P.drawn = false; P.sel = null; P.prep = null; P.held = null; P.task = null; if (P.bandage) { P.bandDone = P.bandage.id; P.bandage = null; } P.hidden = false; P.poison = null; P.meditating = null; AIM = null; P.batch = null; if (PANEL === 'craft') closePanel();
   const gh = ghActive(), protectedRoad = protAt(P.x, P.y) || gh; P.deathSafe = !!protectedRoad;   // a Greenhand keeps the belongings (src/greenhand.js)
-  if (!protectedRoad) { const look = SF.GEAR.snapshot(P), corpse = SF.deathTransaction(P, GT, { x: P.x, y: P.y });   // the look is taken before the items move
+  if (!protectedRoad) { const look = SF.GEAR.snapshot({ look: P.look, equip: Object.fromEntries(Object.entries(P.equip).filter(([, i]) => i && !i.blessed)) }), corpse = SF.deathTransaction(P, GT, { x: P.x, y: P.y });   // the look is taken before the items move; blessed clothes stay on their owner
   addEnt({ kind: 'corpse', mine: true, name: 'your body', x: P.x, y: P.y, cont: corpse, expires: corpse.expires, gear: look, t0: GT, sect: P.sect || 0 }); }
   for (const e of ents) if (e.target === P) { e.target = null; e.state = 'return'; }
   log(`You have died${diedTo(src && (src.name || 'foe'))}. ${gh ? 'Your belongings stay with you.' : protectedRoad ? 'Your belongings stay with you on this protected road.' : 'Your tradeable belongings stay on your body for 12 minutes.'}`, '#ff6a5a'); SFXA.cancelPending(); snd('player.death');
@@ -461,7 +495,12 @@ function surfaceOf(x, y) {
   return SF_COLLISION.surface(SURF_ST, SURF_BOX, x, y);
 }
 /* nearestRes(o): the nearest shrine or healer to o, a place above ground */
-function nearestRes(o = surfaceOf(P.x, P.y)) { let best = null, bd = 1e9; for (const s of SHRINES) { const d = Math.hypot(s.x + .5 - o.x, s.y + .5 - o.y); if (d < bd) { bd = d; best = { x: s.x + .5, y: s.y + .5, n: s.n } } } for (const e of ents) if (e.kind === 'npc' && e.role === 'healer') { const d = dist(e, o); if (d < bd) { bd = d; best = { x: e.x, y: e.y, n: 'healer' } } } return best; }
+let SHRINE_ISLES = null;
+function nearestRes(o = surfaceOf(P.x, P.y)) {
+  const spots = SHRINES.map(s => ({ x: s.x + .5, y: s.y + .5, n: s.n }));
+  if (!SHRINE_ISLES || SHRINE_ISLES.length !== spots.length) SHRINE_ISLES = SF_GREENHAND.islands((x, y) => canStand(P, x, y), spots);   // never across water
+  const reach = SF_GREENHAND.sameLand(spots, SHRINE_ISLES, o.x, o.y);
+  let best = null, bd = 1e9; for (const s of reach) { const d = Math.hypot(s.x - o.x, s.y - o.y); if (d < bd) { bd = d; best = s; } } for (const e of ents) if (e.kind === 'npc' && e.role === 'healer' && SF_GREENHAND.sameSide(SHRINE_ISLES, o.x, o.y, e.x, e.y)) { const d = dist(e, o); if (d < bd) { bd = d; best = { x: e.x, y: e.y, n: 'healer' } } } return best; }
 /* a legal place to wake up (QA B02-004): open ground a body can stand on, no creature or townsperson underfoot, off the shrine
    stone itself and, at a shrine, inside the 2.5 m reach so the ghost can still be restored again. Nearest to the wanted spot first. */
 function restSpot(cx, cy, prefX, prefY, minD, maxD) {
@@ -531,7 +570,7 @@ function legalAttack(a, t, w) {
   return null;
 }
 function provoke(t, a) { if (t.kind !== 'mon' || !alive(t)) return; t.lastHitBy = a; if (!t.target) { t.target = a; if (t.state === 'idle') t.state = 'chase'; } t.hidden = false; }
-function missFx(t, a) { floater(t.x, t.y, t === P ? 'dodge' : 'miss', '#c8c8c8'); if (t && t.kind === 'mon' && a && a !== t) monProvoked(t, a); }
+function missFx(t, a) { try { FEEL.miss(a, t); } catch (e) { }   /* the over-reach and the sway aside (src/fightfeel.js) */ floater(t.x, t.y, t === P ? 'dodge' : 'miss', '#c8c8c8'); if (t && t.kind === 'mon' && a && a !== t) monProvoked(t, a); }
 /* v0.43.1: any attack on a creature, hit or miss, is aggression. A creature heading home turns and fights from where it stands
    (its pursuit is measured from here, not from its old chase start), and it does not heal while someone is attacking it. */
 function monProvoked(m, src) {
@@ -769,6 +808,12 @@ function armOn(t) {
   }
   setWar(true, 'quiet'); P.sel = t; P.armT = t; P.armConfirm = null; P.calmOn = null; P.armed = true; log(armedLine(t)); return true;
 }
+/* a newcomer hammers the attack key (first ten minutes, 2026-12-23): every second press stood the attack down again, so they stood
+   two steps from their first rat pressing Space and nothing ever happened. A press of the key or the button that follows another
+   within ARM_MASH seconds never stands the attack down; one press after a pause does, as before. Escape, Cancel, × and Peace are
+   untouched, and so is code that calls toggleArm itself. */
+const ARM_MASH = 1.2; let armPressAt = -9;
+function armMash() { const t = performance.now() / 1000, fast = t - armPressAt < ARM_MASH; armPressAt = t; return fast && !!P.armed; }
 /* Attack (Space, the HUD button): in peace mode it takes the combat stance first, then engages */
 function toggleArm() {
   if (P.ghost) return;
@@ -2367,7 +2412,7 @@ const TASKS = {
     if (R() >= SKD.vetChance(vet)) return log('You fail to stop the bleeding.');
     const [lo, hi] = SKD.vetRange(vet, lore), b = p.hp; p.hp = Math.min(p.max, p.hp + lo + Math.floor(R() * (hi - lo + 1))); floater(p.x, p.y, '+' + Math.round(p.hp - b), '#7ee08a'); log(`You treat ${p.name} for ${Math.round(p.hp - b)}.`, '#7ee08a'); },
   steal: t => { const e = t.e; if (e.gone || (e.kind === 'mon' && !alive(e)) || dist(e, P) > SKD.STEAL.range + .3) return log('Your mark slips away.');
-    const pack = npcPack(e), items = pack.items.filter(i => SF.ITEMS[i.id].trade);
+    const pack = npcPack(e), items = pack.items.filter(i => SF.ITEMS[i.id].trade && !i.blessed);   // blessed clothes cannot be stolen (SF.BLESS)
     const it = t.uid ? items.find(i => i.uid === t.uid) : items[Math.floor(R() * items.length)];
     if (!it) return log(t.uid ? 'That is no longer there.' : 'Their pack is empty.');
     const unitW = SF.unitWt(it); let qty = 1;   // GA2-01: the item's own weight (material, contents)
@@ -2912,7 +2957,7 @@ function questMarkers(g, S) {
   if (qw && (s === 0 || s === 2 || (s === 1 && !hasWick()) || beaconOwed())) mk(qw.x, qw.y, s === 2 || beaconOwed() ? '?' : '!', 80);
   if (s === 1 && hasWick()) mk(LM.beacon.x + .5, LM.beacon.y + .5, '!', 70);
   for (const G of GUILDS) { if (!G.npc) continue; const n = gqNpc(GQD[G.q[0]]); if (!n || n.gone || n.far) continue; let ch = null;
-    for (const id of G.q) { const q = gq(id), d = GQD[id]; if (gqSeasonOff(id)) continue; if (gqReady(id) || (q.s === 'done' && gqOwed(id))) { ch = '?'; break; } if (!ch && q.s === 'none' && sv(d.skill) >= d.min && (!d.after || gq(d.after).s === 'done')) ch = '!'; }
+    for (const id of G.q) { const q = gq(id), d = GQD[id]; if (gqSeasonOff(id)) continue; if (gqReady(id) || (q.s === 'done' && gqOwed(id))) { ch = '?'; break; } if (!ch && q.s === 'none' && sv(d.skill) >= d.min && (!d.after || gq(d.after).s === 'done') && !gqShut(id)) ch = '!'; }
     if (ch) mk(n.x, n.y, ch, 94); }
   const lead = o && (o.id || o.lead);   // lead: an errand that is no quest (the court) has the arrow too: its line said to follow one and there was none
   if (!lead || !o.at || P.ghost) return;
@@ -2921,9 +2966,22 @@ function questMarkers(g, S) {
     const a = Math.atan2(ty - py, tx - px), rad = Math.min(VW, VH) * .34, cx = VW / 2 + Math.cos(a) * rad, cy = VH / 2 + Math.sin(a) * rad, t = (name ? name + ' · ' : '') + Math.round(d) + ' m';
     g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = '#ffd23a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -12); g.lineTo(-4, 0); g.lineTo(-10, 12); g.closePath(); g.fill(); g.stroke(); g.restore();
     g.font = `bold 12px ${PXF}`; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(t, cx, cy + 26); g.fillStyle = '#ffd23a'; g.fillText(t, cx, cy + 26); };
+  /* underground or upstairs, with the errand out in the open: the stairs that lead there. The straight line pointed at a dungeon's wall */
+  const T1 = o.way || (o.at.kind ? o.at : { x: o.at.x + .5, y: o.at.y + .5 }), up = surfaceOf(P.x, P.y).stair; if (up && !surfaceOf(T1.x, T1.y).stair) { mk(up[0] + .5, up[1] + .5, '!', 54); arrow(up[0] + .5, up[1] + .5, 'the way out'); return; }
   if (o.way) { mk(o.way.x, o.way.y, '!', 54); arrow(o.way.x, o.way.y, o.way.n); }   // a way in to find first (the castle gate, then the hall's door): the straight line ended at a wall
-  else if (!o.at.kind) { mk(o.at.x + .5, o.at.y + .5, '!', 54); arrow(o.at.x + .5, o.at.y + .5, ''); }
-  else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 80); arrow(o.at.x, o.at.y, o.at.name.split(',')[0]); }
+  else { const via = arrowVia(o.at.kind ? o.at.x : o.at.x + .5, o.at.kind ? o.at.y : o.at.y + .5);
+    if (via) { mk(via.x, via.y, '!', 54); arrow(via.x, via.y, via.n); }
+    else if (!o.at.kind) { mk(o.at.x + .5, o.at.y + .5, '!', 54); arrow(o.at.x + .5, o.at.y + .5, ''); }
+    else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 80); arrow(o.at.x, o.at.y, o.at.name.split(',')[0]); } }
+}
+/* the arrow's way through a doorway (first ten minutes, 2026-12-23). Straight at its goal it led a newcomer into the wall of the room
+   they stood in (from the throne to the barracks: into the Great Hall's corner) or to the back wall of the house the goal is in.
+   Inside a building the goal is not in: that building's door first. Outside the building the goal is in: its door. Else null. */
+function arrowVia(tx, ty) {
+  const here = insideBuild(P.x, P.y), there = insideBuild(tx, ty); if (here === there) return null;
+  const b = here || there, d = b && b.door; if (!d || !d.side) return null;
+  const o = here ? 1.7 : -1, s = d.side;   // on the way out a step past the doorway, on the way in a step inside it, so the next leg starts on the far side of the wall
+  return { x: d.x + .5 + (s === 'E' ? o : s === 'W' ? -o : 0), y: d.y + .5 + (s === 'S' ? o : s === 'N' ? -o : 0), n: here ? 'The door' : (b.n || 'The door') };
 }
 
 /* ================= RENDERING: low-res isometric buffer, fixed camera (yaw 45°, ~2:1 pitch) ================= */
@@ -3163,8 +3221,12 @@ function h3Sheet(body, job, clip, ghost) {
   let im = H3.img[k]; if (!im) { im = H3.img[k] = SF_ART.img(SF_ART.sheet(HERO3D.base, k)); }
   if (!im.complete || !im.naturalWidth) { H3.miss++; return null; } if (!ghost) return im;
   let c = H3.ghost[k]; if (c) return c; c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+  h3Shade(g, c); H3.ghost[k] = c; return c;
+}
+/* a drawn figure turned into a ghost: pale blue and half see-through (your own, and other people's in src/npc3d.js) */
+function h3Shade(g, c) {
   const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 60; a[i + 1] = l * .8 + 80; a[i + 2] = l + 110; a[i + 3] = 150; }
-  g.putImageData(d, 0, 0); H3.ghost[k] = c; return c;
+  g.putImageData(d, 0, 0);
 }
 /* gait (v0.118, animation overhaul): the walk and run cycles advance with the ground an actor covers, not with the clock, so the
    feet stay planted at any speed (slowed, encumbered, sprinting, a hasted NPC). HERO3D.clips[c].stride is the tiles one full
@@ -3204,7 +3266,7 @@ function drawPlayer3D(g, e, x, y, still) {
   const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', 0] : playerClip(), [clip, fr] = e.clipAt ? e.clipAt : still ? ['Idle', 0] : h3Clip(k, f);   // e.clipAt = [clip, frame]: the graphics sweep (tests/gm-smoke/clips.py) draws any clip frame
   const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + wj + pcs + (whj ? whj.job : '');
   const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '') + (q0.cloak ? q0.cloak.id : '');
-  if (H3.pre !== pk2) { H3.pre = pk2; for (const j of [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id), P.ghost ? null : capeJob(q0.cloak && q0.cloak.id)].concat(pcs || [])) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
+  if (H3.pre !== pk2 && !(SF_ART.remote && e.clipAt)) { H3.pre = pk2; const js = [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id), P.ghost ? null : capeJob(q0.cloak && q0.cloak.id)].concat(pcs || []), all = () => { for (const j of js) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }; if (SF_ART.st.quiet) all(); else SF_ART.whenQuiet(all); }   // load every clip of this look at once: no Scout flicker on the first swing. Packed page: only for your own figure in the world, once the town's pictures are in; a character on the list asks for the one clip it stands in
   const hs = h3HitShift(body, clip, e.sect, fr); if (hs) { x += hs[0]; y += hs[1]; }   // a flinch stays on its shadow
   const B = h3Box(clip), C = B.w, row = (e.sect || 0) * B.h, X = Math.round(x - B.x), Y = Math.round(y - B.y); g.imageSmoothingEnabled = false;
   const wh = P.ghost ? null : h3Whole(), whim = wh && h3Sheet(body, wh.job, clip, false);
@@ -3340,13 +3402,24 @@ const hairBoxes = (im, clip, sect) => { const k = 'hb' + im.src + sect; let b = 
   for (let f = 0; f < n; f++) { let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (let y = 0; y < H; y++) for (let x = f * C; x < f * C + C; x++) if (a[(y * im.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } b.push(x1 < 0 ? null : [x0 - f * C, x1 - f * C, y0, y1]); }
   return b; };
 function h3Unhair(entry, hairIm, clip, sect) {
-  const src = entry.tint || entry; if (!hairIm.complete && !hairIm.width) return entry; const k = 'uh' + sect, key = entry.tint ? src : src; if (!H3.uh) H3.uh = new WeakMap(); let m = H3.uh.get(key); if (m && m[k]) return m[k];
+  const src = entry.tint || entry; if (!hairIm.complete && !hairIm.width) return entry; const k = 'uh' + sect, key = entry.tint ? src : src; if (!H3.uh) H3.uh = new WeakMap(); let m = H3.uh.get(key); if (m && m[k]) { m[k].t = performance.now(); return m[k]; }
   const B = h3Box(clip), C = B.w, H = B.h, boxes = hairBoxes(hairIm, clip, sect), w = src.width, c = document.createElement('canvas'); c.width = w; c.height = H; const g = c.getContext('2d');
   g.drawImage(src, 0, entry.tint ? 0 : sect * H, w, H, 0, 0, w, H); const d = g.getImageData(0, 0, w, H), a = d.data;
   boxes.forEach((bx, f) => { if (!bx) return; const xa = Math.max(0, bx[0] - 5), xb = Math.min(C - 1, bx[1] + 5), ya = Math.max(0, bx[2] - 9), yb = bx[3] - 6;
     for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { const i = (y * w + f * C + x) * 4; if (!a[i + 3]) continue; const r = a[i], gg = a[i + 1], b = a[i + 2], L = .299 * r + .587 * gg + .114 * b;
       if (L < 62 && y <= bx[2] + 6 || r >= gg && gg >= b * .9 && L < 150 && r - b >= (L < 90 ? 7 : 14)) a[i + 3] = 0; } });   // L < 62: the very dark edge of the extra head, above the shoulders
-  g.putImageData(d, 0, 0); const out = { tint: c }; if (!m) H3.uh.set(key, m = {}); m[k] = out; return out;
+  g.putImageData(d, 0, 0); const out = { tint: c, t: performance.now() }; if (!m) H3.uh.set(key, m = {}); m[k] = out; h3UnhairKeep(m, k, out); return out;
+}
+/* Closed beta review, 2026-12-23: these copies were kept for as long as their sheet, one for every sheet and facing ever drawn:
+   89 MB after two and a half minutes in Abeerdoom on a phone-sized page, and rising with every new outfit in view. A phone's
+   browser ends a page that holds too much. Past H3_UH_MAXPX the copies not drawn for longest go (never one drawn in the last
+   few seconds, so a full screen of figures is not made again every frame); a copy that is wanted again is made again. */
+const H3_UH_MAXPX = (() => { try { return matchMedia('(pointer:coarse)').matches ? 8e6 : 24e6; } catch (_) { return 12e6; } })(), H3_UH_FRESH = 4000;
+function h3UnhairKeep(m, k, out) {
+  const L = H3.uhL || (H3.uhL = []); L.push({ m, k, out }); H3.uhPx = (H3.uhPx || 0) + out.tint.width * out.tint.height; if (H3.uhPx <= H3_UH_MAXPX) return;
+  const now = performance.now(); L.sort((a, b) => a.out.t - b.out.t); let n = 0;
+  while (n < L.length && H3.uhPx > H3_UH_MAXPX * .75 && now - L[n].out.t > H3_UH_FRESH) { const e = L[n++], c = e.out.tint; if (e.m[e.k] === e.out) delete e.m[e.k]; H3.uhPx -= c.width * c.height; setTimeout(() => { c.width = c.height = 0; }, 0); }   // emptied after this frame's drawing: Safari frees a canvas late otherwise
+  if (n) L.splice(0, n);
 }
 /* the stacked figure, kept: the last 64 pictures by exactly which pieces they were made of (a piece's sheet or tinted strip is never redrawn in place) and
    which frame, so standing and walking stack each frame once instead of 60 times a second */
@@ -3477,7 +3550,9 @@ function bsVariantOf(e) { const hue = e.hue && SF_RAREHUES.ok(e.type || e.mon, e
    at embed time (BESTIARY.maskRef); a sheet embedded without it is measured here the first time. */
 const BSC = new Map(), BSREF = {};
 /* a variant's record: one of the species' ordinary coats (an index), or a rare coat ('h:<hue>', shared/rarehues.js), painted in its colour */
-const bsVr = (type, v) => typeof v === 'string' ? (v.startsWith('h:') && SF_RAREHUES.colour(v.slice(2)) ? { id: v, primary: SF_RAREHUES.colour(v.slice(2)), rare: 1, a: SF_RAREHUES.alpha(v.slice(2)) } : null) : v && BMOB[type] && BMOB[type].variants ? BMOB[type].variants[v] : null;
+const bsSpirit = v => { const [, c, a] = v.split(':'); return { id: v, primary: c, rare: 1, a: +a }; };   // 's:#rrggbb:alpha', a conjured elemental (src/magic.js SUMMON_ART)
+const bsVr = (type, v) => typeof v === 'string' && v.startsWith('s:') ? bsSpirit(v) : typeof v === 'string' ? (v.startsWith('h:') && SF_RAREHUES.colour(v.slice(2)) ? { id: v, primary: SF_RAREHUES.colour(v.slice(2)), rare: 1, a: SF_RAREHUES.alpha(v.slice(2)) } : null) : v && BMOB[type] && BMOB[type].variants ? BMOB[type].variants[v] : null;
+const bsAlpha = vr => !vr ? 1 : vr.a != null ? vr.a : (cmMat(vr.id) || {}).a || 1;   // how solid a variant is drawn: a rare coat's own, else its material's
 function bsRef(type) {
   type = BALIAS[type] || type;
   if (BSREF[type] != null) return BSREF[type];
@@ -3494,15 +3569,42 @@ function bsCell(type, v, row, col) {
   let M = null; if (mk) { g.drawImage(mk, col * W, row * H, W, H, 0, 0, W, H); M = g.getImageData(0, 0, W, H).data; g.clearRect(0, 0, W, H); }
   g.drawImage(BSR[type][row], col * W, 0, W, H, 0, 0, W, H); const d = g.getImageData(0, 0, W, H), A = d.data;
   let rf = ref; if (!M) { let ls = 0, n = 0; for (let i = 0; i < A.length; i += 4) if (A[i + 3] > 128) { ls += .299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]; n++; } rf = n ? ls / n : 128; }   // a sheet with no colour mask (a rare coat only): the whole body, by this cell's own mean
-  for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || (M && !M[i])) continue; const wp = M ? M[i] / 255 : .72, t = (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) / rf;
-    for (let j = 0; j < 3; j++) A[i + j] = A[i + j] * (1 - wp) + bsTone(Pc[j], t) * wp; }
+  const mt = cmMat(vr.id), gl = mt && mt.gloss || 1, Sc = mt && mt.shade ? [1, 3, 5].map(j => parseInt(mt.shade.slice(j, j + 2), 16)) : null;   // a painted boss's material (src/creature-motion.js CMAT): deeper shadows of their own colour
+  for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || (M && !M[i])) continue; const wp = M ? M[i] / 255 : .72; let t = (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) / rf; if (gl !== 1) t = Math.pow(t, gl);
+    if (Sc && t < 1) { const k = Math.sqrt(t); for (let j = 0; j < 3; j++) A[i + j] = A[i + j] * (1 - wp) + (Sc[j] + (Pc[j] - Sc[j]) * t) * k * wp; }
+    else for (let j = 0; j < 3; j++) A[i + j] = A[i + j] * (1 - wp) + bsTone(Pc[j], t) * wp; }
   g.putImageData(d, 0, 0); BSC.set(key, c); if (BSC.size > 500) BSC.delete(BSC.keys().next().value); return c;
 }
-function bsBlit(g, type, v, row, col, dx, dy, dw, dh) {   // one cell of a species' sheet, recoloured by the variant when it has one
+/* A creature drawn larger or smaller than its art (artScale: the great bosses at up to 2.3, the lesser wolves at .86) was stretched pixel by
+   pixel on every draw, which leaves blocks of uneven size on a big body and drops pixels on a small one. Each cell is now resampled once to
+   the size it is drawn at (smooth, then its inner detail sharpened again; edges keep their own softness) and kept in a cache bounded by
+   memory, oldest out first. A phone on low detail (src/detail.js) skips the sharpening, which is the only read-back. */
+const BSS = new Map(), BSSM = { bytes: 0, max: Math.min(innerWidth, innerHeight) < 600 ? 16e6 : 40e6 };
+function bsScaled(type, v, row, col, dw, dh) {
+  const key = type + '#' + v + '#' + row + '#' + col + '#' + dw + 'x' + dh; let c = BSS.get(key); if (c) { BSS.delete(key); BSS.set(key, c); return c; }
+  const F = BESTIARY.frame, vr = bsVr(type, v), low = typeof detlMode === 'function' && (detlMode() === 'low' || DETL.lv >= 2);
+  c = document.createElement('canvas'); c.width = dw; c.height = dh; const g = c.getContext('2d', low ? undefined : { willReadFrequently: true }); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) g.drawImage(bsCell(type, v, row, col), 0, 0, F.width, F.height, 0, 0, dw, dh);
+  else g.drawImage(BSR[type][row], col * F.width, 0, F.width, F.height, 0, 0, dw, dh);
+  if (!low) { const d = g.getImageData(0, 0, dw, dh), A = d.data, B = new Uint8ClampedArray(A), w4 = dw * 4, k = dw > F.width ? .9 : .45;
+    for (let y = 1; y < dh - 1; y++) for (let i = y * w4 + 4, e = (y + 1) * w4 - 4; i < e; i += 4) { if (B[i + 3] < 200 || B[i - 1] < 200 || B[i + 7] < 200 || B[i + 3 - w4] < 200 || B[i + 3 + w4] < 200) continue;
+      for (let j = 0; j < 3; j++) A[i + j] = B[i + j] + (B[i + j] - (B[i + j - 4] + B[i + j + 4] + B[i + j - w4] + B[i + j + w4]) / 4) * k; }
+    g.putImageData(d, 0, 0); }
+  BSS.set(key, c); BSSM.bytes += dw * dh * 4;
+  while (BSSM.bytes > BSSM.max && BSS.size > 1) { const k0 = BSS.keys().next().value, c0 = BSS.get(k0); BSSM.bytes -= c0.width * c0.height * 4; BSS.delete(k0); }
+  return c;
+}
+/* where one cell of a species' sheet is drawn from, at the size asked for: [image, x of the cell in it]; recoloured by the variant when it has one */
+function bsSrc(type, v, row, col, dw, dh) {
   const F = BESTIARY.frame, vr = bsVr(type, v);
-  const a0 = g.globalAlpha; if (vr && vr.a < 1) g.globalAlpha = a0 * vr.a;   // owner 12-19: the ultra-rare spectral coat is half see-through
-  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) g.drawImage(bsCell(type, v, row, col), 0, 0, F.width, F.height, dx, dy, dw, dh);
-  else g.drawImage(BSR[type][row], col * F.width, 0, F.width, F.height, dx, dy, dw, dh);
+  if (dw !== F.width || dh !== F.height) return [bsScaled(type, v, row, col, dw, dh), 0];
+  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) return [bsCell(type, v, row, col), 0];
+  return [BSR[type][row], col * F.width];
+}
+function bsBlit(g, type, v, row, col, dx, dy, dw, dh) {   // one cell of a species' sheet, recoloured by the variant when it has one
+  const vr = bsVr(type, v), src = bsSrc(type, v, row, col, dw, dh), al = bsAlpha(vr);
+  const a0 = g.globalAlpha; if (al < 1) g.globalAlpha = a0 * al;   // owner 12-19: the ultra-rare spectral coat is half see-through
+  g.drawImage(src[0], src[1], 0, dw, dh, dx, dy, dw, dh);
   g.globalAlpha = a0;
 }
 function bsTimed(an, ms, hold) { let f = 0; for (; f < an.frames.length - 1; f++) { if (ms < an.durationMs[f]) break; ms -= an.durationMs[f]; } return hold || ms < an.durationMs[f] ? an.frames[f] : null; }
@@ -3517,22 +3619,24 @@ function bsLayoutPose(e, L) {
     const f = w.strideTiles ? Math.floor((((e._wd || 0) / w.strideTiles) % 1) * n) % n : Math.floor(((GT * 1000 + (e.id || 0) * 37) % w.durationMs.reduce((a, b) => a + b, 0)) / (w.durationMs[0] || 100)) % n;
     return { row, col: w.frames[f], ph: run ? 'run' : 'walk', step: f }; }
   const I = (war && (A.stance || A.ready)) || A.idle || { frames: [0], durationMs: [1000] }, tot = I.durationMs.reduce((a, b) => a + b, 0);
-  return { row, col: bsTimed(I, (GT * 1000 + (e.id || 0) * 53) % tot, true), ph: war && I !== A.idle ? 'stance' : 'idle' };
+  const q = cmIdle(I, (GT * 1000 + (e.id || 0) * 53) % tot);   // the frame, and how far it has melted into the next (src/creature-motion.js)
+  return { row, col: q.col, nx: q.nx, mix: q.mix, ph: war && I !== A.idle ? 'stance' : 'idle' };
 }
-function bestiaryPose(e) {
+function bestiaryPose(e) { return cmTurn(e, bestiaryPose0(e)); }   // a creature turns through the facings between (src/creature-motion.js)
+function bestiaryPose0(e) {
   const L = bsLayout(e.type);
-  if (L) { if (e._wx != null) e._wd = (e._wd || 0) + Math.min(1, Math.hypot(e.x - e._wx, e.y - e._wy)); e._wx = e.x; e._wy = e.y;   // distance walked, for stride-locked walks
+  if (L) { if (e._wx != null) e._wd = (e._wd || 0) + cmStride(e, L, Math.min(1, Math.hypot(e.x - e._wx, e.y - e._wy))); e._wx = e.x; e._wy = e.y;   // distance walked, for stride-locked walks (a charge keeps a pace its legs can have: src/creature-motion.js)
     return bsLayoutPose(e, L); }
   const atk = BA.attack, ci = atk.contactIndex, row = e.sect || 0;
   if (e.state === 'tele') return { row: e.atkSt === e.st ? e.atkRow : row, col: atk.frames[ci - 1], ph: 'windup' };
   if (e.impactT != null) { let ms = (GT - e.impactT) * 1000; for (let i = ci; i < atk.frames.length; i++) { if (ms < atk.durationMs[i]) return { row: e.atkRow ?? row, col: atk.frames[i], ph: i === ci ? 'impact' : 'recover' }; ms -= atk.durationMs[i]; } }
-  if (e.speed > .3) { let ms = (GT * 1000 + (e.id || 0) * 37) % BWALK; for (let i = 0; i < BA.walk.frames.length; i++) { if (ms < BA.walk.durationMs[i]) return { row, col: BA.walk.frames[i], ph: 'walk' }; ms -= BA.walk.durationMs[i]; } }
-  return { row, col: BA.idle.frames[0], ph: 'idle' };
+  return cmPose(e, row);   // walking and standing: src/creature-motion.js (steps follow the ground covered; a standing creature breathes)
 }
 function drawBestiary(g, e, x, y) {
   if (!BSR[e.type]) return false; const F = BESTIARY.frame, s = MON[e.type].artScale || 1;
   const p = bestiaryPose(e); e.pose = p;
-  g.imageSmoothingEnabled = false; bsBlit(g, e.type, bsVariantOf(e), p.row, p.col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
+  g.imageSmoothingEnabled = false;
+  if (!cmDraw(g, e, p, x, y, s)) bsBlit(g, e.type, bsVariantOf(e), p.row, p.col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
   if (e.rooted > GT && !VFX.stateReady(e)) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); }
   return true;
 }
@@ -3558,7 +3662,7 @@ function drawBestiaryCorpse(g, e, x, y) {
 function drawEnt(e) {
   if (e.towing && typeof mynocTow === 'function') mynocTow(e, false);   // a towed cart behind its puller (not part of the puller's name height)
   const c0 = ctx; NPM.on = ctx === lbx; NPM.minY = Infinity; try { drawEnt0(e); } finally { NPM.on = false; ctx = c0; }
-  e._npF = NPM.frame; if (NPM.minY === Infinity) return;
+  e._npF = NPM.frame; if (NPM.minY === Infinity) return; if (e._flF === NPM.frame && e._nh) return;   // a knocked body keeps its name where it was (src/fightfeel.js)
   const h = cl(pxOf(e.x, e.y)[1] - CAM.y - NPM.minY, 6, 420); e._nh = e._nh ? e._nh + (h - e._nh) * (h > e._nh ? .5 : .08) : h;
 }
 /* the creature or person you are attacking (armed on it) gets a red outline around its sprite (v0.82); a target you only selected
@@ -3573,8 +3677,10 @@ function olBegin(g0, x, y) {
   const g = O.g; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, O.W, O.H);
   g.setTransform(m.a, m.b, m.c, m.d, m.e - O.ox, m.f - O.oy); g.globalAlpha = g0.globalAlpha; g.imageSmoothingEnabled = false; O.my = NPM.minY; NPM.minY = Infinity; return g;
 }
-function olEnd(g0) {
+function olEnd(g0, bare, flash) {   // bare: no outline, only the sprite; flash: 0-1, the sprite whitened for the instant a blow lands (src/fightfeel.js)
   const O = OUTL, s = O.sg; O.g.setTransform(1, 0, 0, 1, 0, 0);
+  if (flash > 0) { O.g.globalCompositeOperation = 'source-atop'; O.g.globalAlpha = Math.min(1, flash); O.g.fillStyle = '#fff6e0'; O.g.fillRect(0, 0, O.W, O.H); O.g.globalAlpha = 1; O.g.globalCompositeOperation = 'source-over'; }
+  if (bare) { g0.save(); g0.setTransform(1, 0, 0, 1, 0, 0); g0.globalAlpha = 1; g0.imageSmoothingEnabled = false; npDraw.call(g0, O.c, O.ox, O.oy); g0.restore(); NPM.minY = Math.min(O.my, NPM.minY === Infinity ? Infinity : NPM.minY + O.oy); return; }
   s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, O.W, O.H); s.drawImage(O.c, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = O.col; s.fillRect(0, 0, O.W, O.H); s.globalCompositeOperation = 'source-over';
   g0.save(); g0.setTransform(1, 0, 0, 1, 0, 0); g0.globalAlpha = 1; g0.imageSmoothingEnabled = false;
   for (const [dx, dy] of OUTL.k) npDraw.call(g0, O.s, O.ox + dx, O.oy + dy);
@@ -3595,7 +3701,8 @@ function drawEnt0(e) {
   if (e.kind === 'pet') { g.strokeStyle = '#5aa8ff'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, 14 * big, 7 * big, 0, 0, 7); g.stroke(); }
   if (P.sel === e && !P.ghost) { g.strokeStyle = relColor(e); g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 20 * big, 10 * big, 0, 0, 7); g.stroke(); }
   else if (!P.ghost && typeof tgtIsLast === 'function' && tgtIsLast(e)) { g.save(); g.strokeStyle = relColor(e); g.globalAlpha = .7; g.lineWidth = 1.5; g.setLineDash([4, 4]); g.beginPath(); g.ellipse(x, y, 20 * big, 10 * big, 0, 0, 7); g.stroke(); g.restore(); }   // controls C8: your last target, a dashed ring
-  const ol = attackOutlined(e) && ctx === lbx; if (ol) { g = ctx = olBegin(g0, x, y); }   // the attacked target: sprite into the scratch canvas (ctx too: some renderers draw on ctx)
+  const fp = FEEL.pose(e), fla = fp && ctx === lbx && big <= 3 ? fp.flash : 0; if (fp) { FEEL.apply(g, fp, x, y); e._flF = NPM.frame; }   // the weight of a blow: knocked, stepping in, giving under it (src/fightfeel.js); the shadow and the rings stay
+  const ol = attackOutlined(e) && ctx === lbx; if (ol || fla > 0) { g = ctx = olBegin(g0, x, y); }   // the attacked target: sprite into the scratch canvas (ctx too: some renderers draw on ctx)
   const rt = (e === P || e.kind === 'remote') && typeof rideTypeOf === 'function' ? rideTypeOf(e) : null, rs = rt ? rideSeat(g, e, rt, x, y) : null;   // UOR-5c: a rider: the horse, then the rider in its saddle (src/mounts.js)
   if ((e.kind === 'player' || e.kind === 'remote') && drawForm(g, e, x, y)) { }
   else if (drawGearActor(g, e, x, y)) { }                                            // layered equipment renderer (src/gear-render.js), when on
@@ -3612,12 +3719,17 @@ function drawEnt0(e) {
   else if (e.summon) drawSummon(g, e, x, y);
   else if (e.kind === 'pet') { g.globalAlpha = .85; g.fillStyle = '#7ab060'; g.beginPath(); g.ellipse(x, y - 14, 8, 12, 0, 0, 7); g.fill(); g.fillStyle = '#c8e890'; g.fillRect(x - 4, y - 20, 2, 2); g.fillRect(x + 2, y - 20, 2, 2); g.strokeStyle = '#5a8a40'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, y - 24); g.lineTo(x - 10, y - 36); g.moveTo(x + 5, y - 24); g.lineTo(x + 9, y - 38); g.stroke(); }
   if (rs) rideSeatEnd(g, e, rs);
-  if (ol) { ctx = lbx; olEnd(g0); }
+  if (ol || fla > 0) { ctx = lbx; olEnd(g0, !ol, fla); }
   if ((e === P || e.kind === 'remote') && typeof owStdDraw === 'function') owStdDraw(g0, e, x, y);   // BW-06: a town's standard over the bearer's shoulder
   if (e.ward > 0 || e.rooted > GT) VFX.state(g0, e, x, y, big);                       // a ward that stands, roots that hold
   g0.restore(); if (e.towing && typeof mynocTow === 'function') mynocTow(e, true);   // a towed cart in front of its puller (src/mynoc.js)
 }
-function drawCorpse(e) {
+function drawCorpse(e) {   // a fresh body still carries its last blow: knocked along it, lit by it (src/fightfeel.js)
+  if (!e.pile && !e.chestKey && !e.online && GT - (e.t0 || -9) < .4) FEEL.fell(e, corpseIsPerson(e) && !corpseIsScout(e));
+  const fp = e._flC ? FEEL.corpse(e) : null; if (!fp) return drawCorpse0(e);
+  const g = ctx; g.save(); g.translate(fp.dx, fp.dy); try { drawCorpse0(e); } finally { g.restore(); }
+}
+function drawCorpse0(e) {
   const g = ctx, x = SX(e.x, e.y), y = SY(e.x, e.y);
   if (!e.pile && !e.chestKey && !e._pxFell && !e.online && GT - (e.t0 || -9) < .4) VFX.fell(e, corpseIsPerson(e) && !corpseIsScout(e));   // dust, and a person's soul (online: the death event does it)
   if (!e.pile && !e.chestKey) drawBlood(g, e, x, y);                                // a pool under every body (src/corpses.js)
@@ -3750,7 +3862,7 @@ function render() {
   /* upstairs (src/storeys.js) the camera looks at the place over the host building, a storey up: the town is drawn in its own frame (camX, camY);
      the pocket's people in theirs (CAM, which input, names and effects use), so a pocket point lands exactly over its host point */
   const ST = VIEW = storeyView(), sox = ST ? ST.dx : 0, soy = ST ? ST.dy : 0, slift = ST ? STOREY_PX : 0, pvx = P.x - sox, pvy = P.y - soy;
-  let camX = SX(pvx, pvy) - vw / 2, camY = SY(pvx, pvy) - slift - 34 - vh / 2; camX = Math.round(camX); camY = Math.round(camY); CAM.x = camX + SX(sox, soy); CAM.y = camY + SY(sox, soy) + slift; CAM.f = DPR / DP; NPM.frame++;
+  let camX = SX(pvx, pvy) - vw / 2, camY = SY(pvx, pvy) - slift - 34 - vh / 2; camX = Math.round(camX); camY = Math.round(camY); { const fk = FEEL.cam(); if (fk) { camX += fk[0]; camY += fk[1]; } }   /* the camera's kick when a blow lands (src/fightfeel.js) */ CAM.x = camX + SX(sox, soy); CAM.y = camY + SY(sox, soy) + slift; CAM.f = DPR / DP; NPM.frame++;
   const inDun = levelAt(Math.floor(pvx), Math.floor(pvy)); ctx.setTransform(1, 0, 0, 1, 0, 0); if (!ENVOK || !GCACHE.on || GCACHE.moves.has(inDun)) { ctx.fillStyle = inDun ? '#000' : '#0a1a30'; ctx.fillRect(0, 0, LW, LH); }   /* the ground cache covers every pixel itself */
   ctx.setTransform(1, 0, 0, 1, -camX, -camY); ctx.imageSmoothingEnabled = false;
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2]; const cs = [inv(camX, camY), inv(camX + vw, camY), inv(camX, camY + vh), inv(camX + vw, camY + vh)];
@@ -3765,6 +3877,7 @@ function render() {
   if (!inDun && !ST && typeof hwGround === 'function') hwGround(ctx, x0, x1, y0, y1, camX, camY, vw, vh);   // Hearthwake: snow on the ground in towns (src/hearthwake.js)
   }
   if (ENVOK && inDun && !(gc && !GCACHE.moves.has(inDun))) dunfGround(ctx, inDun, camX, camY, vw, vh);   // what lies on a dungeon's floor (src/dungeonfurnish.js)
+  if (inDun) DMOOD.ground(ctx, camX, camY, vw, vh);   // the mist on a dungeon's floor (src/dungeonmood.js)
   if (!inDun && !ST && typeof wxGround === 'function') wxGround(ctx, camX, camY, vw, vh);   // wet ground, puddles, settled snow, grass tufts (src/weather-fx.js); the surf runs over it
   if (ENVOK && !inDun && !ST) waterDraw(ctx, camX, camY, vw, vh);   // moving surf over the still water (src/water.js)
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); else if (inDun && t === T.SU) vis.push({ d: x + y + .3, x, y, t }); const k = y * W + x, pc = PIECES.get(k); if (pc) { const inF = ST && ST.foot.has(k); for (const p of pc) if (!inDun || p.dun) { if (ST && !p.up && (inF || storeyUnder(ST, p))) { if (p.stair === ST) vis.push({ d: ST.host.x + ST.host.y - 2.5, p }); continue; } vis.push({ d: p.d, p }); } } }   // underground: only a level's own props (p.dun), and nothing outside the level
@@ -3829,6 +3942,7 @@ function npOverlay(g, S) {
     lb.pri = sel ? 0 : self ? 1 : (tele || (e.kind === 'mon' && e.target === P)) ? 2 : isC ? 4 : 3; lb.d = Math.round(Math.hypot(e.x - P.x, e.y - P.y) * 100); lb.key = String(e.actorId || e.aid || e.id || e.name || ''); lb.oy = 0; lb.crowded = false;
   }
   L.length = n; NPL.layout(L, { gap: 1, maxShift: 10 }); NPM.shown = n;
+  if (L.some(l => l.say) && phoneUI()) speechClear(L);
   g.textAlign = 'center'; g.lineJoin = 'round';
   for (const lb of L) {
     const e = lb.e; let b = lb.y - lb.oy; g.globalAlpha = lb.dim ? .6 : lb.crowded ? .8 : 1;
@@ -3841,6 +3955,18 @@ function npOverlay(g, S) {
       const ls = e.say._l, lh = 16, tw = lb.sw, th = lb.sh, ty = b - 6 - th + 18; g.fillStyle = sp ? 'rgba(20,16,6,.9)' : 'rgba(14,20,36,.88)'; g.fillRect(lb.x - tw / 2, ty - 13, tw, th); g.strokeStyle = sp ? '#ffd060' : '#c8a860'; g.lineWidth = 1; g.strokeRect(lb.x - tw / 2 + .5, ty - 12.5, tw - 1, th - 1); g.fillStyle = sp ? '#fff2b8' : '#f2ecdc'; ls.forEach((l, i) => g.fillText(l, lb.x, ty + i * lh)); }
   }
   g.globalAlpha = 1; g.textBaseline = 'alphabetic';
+}
+/* on a phone nothing covers what is being said: a bubble is moved below (or beside) the top bar, the status panel, the errand
+   line, the minimap and the target bar, and kept on the screen */
+function speechClear(L) {
+  const boxes = []; for (const q of ['#owbar', '#me', '#obj', '#topr', '#tgt']) { const el = $(q); if (!el || el.hidden) continue; const r = el.getBoundingClientRect(); if (r.width && r.height && r.top < VH / 2) boxes.push(r); }
+  for (const lb of L) { if (!lb.say) continue;
+    const hw = lb.sw / 2; lb.x = Math.round(cl(lb.x, hw + 4, VW - hw - 4));
+    let top = lb.y - lb.oy - lb.h; const was = top;
+    for (let k = 0; k < 2; k++) for (const r of boxes) if (lb.x + hw > r.left && lb.x - hw < r.right && top < r.bottom + 2 && top + lb.sh > r.top) top = r.bottom + 2;
+    if (top < 4) top = 4;
+    lb.y += Math.round(top - was);
+  }
 }
 /* crisp text overlay in CSS pixels. Ghosts get no names, health or enemy information (§4). */
 function drawOverlay(camX, camY) {
@@ -3930,7 +4056,7 @@ function refreshHud() {
   P.hbPage = P.hbPage || 0; $('#b-page').textContent = 'Bar ' + (P.hbPage + 1) + '/' + HOTBAR_PAGES;
   document.querySelectorAll('.slot').forEach((b, i0) => { const i = i0 + P.hbPage * 3; const s = P.hotbar[i]; const [a, c] = slotLabel(s); b.querySelector('b').textContent = a; b.querySelector('small').textContent = c; const held = s && s.k === 'spell' && P.held && P.held.sp.id === s.id, prep = s && s.k === 'spell' && P.prep && P.prep.sp.id === s.id; b.classList.toggle('held', !!held); b.classList.toggle('prep', !!prep); let cd = 0; if (s && s.k === 'item' && SF.CONSUMABLES[s.id] && P.cd) cd = Math.max(0, (P.cd[SF.CONSUMABLES[s.id].fam] || 0) - GT); b.querySelector('em').textContent = cd ? Math.ceil(cd) : ''; }); magicSlots();
   const g = $('#ghost'); g.hidden = !P.ghost;
-  if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(); g.querySelector('p').textContent = (body ? `Your body is ${Math.round(dist(body, P))} m away, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'; const b = g.querySelector('button'); b.disabled = left > 0; b.textContent = left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`;  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) rb.textContent = 'Report murder by ' + P.report.name; }
+  if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(), away = !body && typeof owBodies === 'function' && owBodies()[0]; g.querySelector('p').textContent = (away ? `Your body lies ${owBodyWhere(away)}, crumbling in ${Math.ceil((away.until - GT) / 60)} min. ` : body ? `Your body is ${Math.round(dist(body, P))} m away, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'; const b = g.querySelector('button'); b.disabled = left > 0; b.textContent = left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`;  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) rb.textContent = 'Report murder by ' + P.report.name; }
   $('#b-int').hidden = !canInteract(); $('#b-cancel').hidden = !((AIM && !P.held) || P.task);
   const o = questObjective(), ob = $('#obj'), jl = !o && document.body.classList.contains('online'); ob.hidden = !o && !jl; if (o || jl) ob.querySelector('span').textContent = o ? o.t : 'Journal';   // online there is no menu button, so with nothing tracked this line stays as the way into the journal (a phone has no L key)
   document.body.classList.toggle('pan-open', !!PANEL && !['loot', 'picker', 'quest'].includes(PANEL));
@@ -3953,7 +4079,7 @@ function renderTarget() {
   const html = `<div class="trow">${body}<button class="x" data-a="desel" aria-label="Clear target">×</button></div>${btns ? '<div class="acts">' + btns + '</div>' : ''}`; if (el._h !== html) { el.innerHTML = html; el._h = html; }
 }
 const cap1 = s => s[0].toUpperCase() + s.slice(1);
-function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG.filter(l => GT - l.at < (l.kind === 'gm' ? 60 : 12)).slice(-6).map(l => `<div style="color:${l.c}">${esc(l.t)}</div>`).join(''); }
+function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12))).slice(-6).map(l => `<div style="color:${l.c}">${esc(l.t)}</div>`).join(''); }
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
@@ -4060,7 +4186,7 @@ function skillsPanel() {
       const s = P.skills[k], D = SF.SKILL[k], lk = s.lock === 'raise' ? '▲' : s.lock === 'hold' ? '■' : '▼', v = SKUI.real ? s.v / 10 : sv(k), ab = SKILL_ABIL[k];
       const badge = D.state === 'pending' ? ' <span class="badge pend">pending</span>' : D.state === 'partial' ? ' <span class="badge part">partial</span>' : '';
       const req = SF.SK.REQUIRES[k] && !SF.SK.meetsReq(P, k) ? ` <span class="badge req">needs ${esc(SF.SK.reqText(k))}</span>` : '';
-      h += `<div class="row ${D.live ? '' : 'na'}" title="${esc(D.help)}"><span class="nm">${n}${badge}${req}<br><span class="note">${esc(D.help)}</span></span><span class="v">${v.toFixed(1)}</span>${P.skillPool > 0 && s.v < SF.SKILL_MAX ? btn('pool', '+1.0', { k }) : ''}${D.live && ab && (ABIL[ab] || ['hide', 'track', 'meditate'].includes(ab)) ? btn('skuse', 'Use', { k }) : ''}${btn('lock', lk, { k })}</div>`;
+      h += `<div class="row ${D.live ? '' : 'na'}" title="${esc(D.help)}">${D.live && typeof tuSquare === 'function' ? tuSquare(k) : ''}<span class="nm">${n}${badge}${req}<br><span class="note">${esc(D.help)}</span></span><span class="v">${v.toFixed(1)}</span>${P.skillPool > 0 && s.v < SF.SKILL_MAX ? btn('pool', '+1.0', { k }) : ''}${D.live && ab && (ABIL[ab] || ['hide', 'track', 'meditate'].includes(ab)) ? btn('skuse', 'Use', { k }) : ''}${btn('lock', lk, { k })}</div>`;
     }
   }
   h += '<div class="sec">Recent skill checks</div>' + (SKLOG.slice(-14).reverse().map(l => `<div class="note">${SF.SKILL[l.k].n}: ${esc(l.r)}</div>`).join('') || '<p class="note">None yet.</p>');
@@ -4109,6 +4235,12 @@ function startRecs(k, quiet) {
   const fight = TUT_MELEE.filter(s => k[s] > 0); if (fight.length) { recs.push({ q: 'BW1', skills: fight.map(s => SF.SKILL[s].n) }); say(`You chose ${fight.map(s => SF.SKILL[s].n).join(' and ')}. Sergeant-at-arms Roderic Hale drills recruits at the Royal Barracks in the castle courtyard: A Blade for the Watch. Open the journal to track him.`); }
   if (k.blacksmithy > 0) { recs.push({ q: 'ED1', skills: ['Blacksmithy'] }); say('You chose Blacksmithy. Tobias Ironhand at the mine forge offers An Edge for Hammer & Mail. Open the journal to track him.'); }
   if (k.magery > 0) { recs.push({ q: 'MG1', skills: ['Magery'] }); say('You chose Magery. Magister Vell Arrant at the Azure Spire offers A First Spell. Open the journal to track him.'); }
+  /* everyone else is sent to one person too (2026-12-23): the giver for their strongest skill that has starter work, else the banker,
+     whose lesson every newcomer in a full-loot land needs. Before, an archer, a tamer, a rogue or a bard left the court with no one to go to. */
+  if (!recs.length) { const more = { animaltaming: 'TM1', archery: 'WM1', healing: 'BD1', hiding: 'HD1', stealing: 'HD1', lockpicking: 'HD1', lumberjacking: 'TJ1', carpentry: 'TJ1', fishing: 'FS1', camping: 'CF1' };
+    const top = Object.keys(more).filter(s => k[s] > 0 && GQD[more[s]]).sort((a, b) => k[b] - k[a])[0], q = top ? more[top] : (GQD.BK1 ? 'BK1' : null);
+    if (q) { const d = GQD[q], G = GUILDS.find(g => g.k === d.guild) || {}, who = (G.giver || G.who || 'A keeper').split(',')[0];
+      recs.push({ q, skills: top ? [SF.SKILL[top].n] : [] }); say(`${top ? 'You chose ' + SF.SKILL[top].n + '. ' : ''}${who} ${G.where || 'in the city'} offers ${d.n}. Open the journal to track ${top ? 'them' : 'the bank'}, or ignore it: the whole realm stays open.`); } }
   if (recs.length) P.cx.recs = recs;
   return recs;
 }
@@ -4143,7 +4275,7 @@ function trainerPanel() { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4
   if (!work.length) return [n.name, gold + stab + trainerRows(n)];
   const tab = PTAB === 'work' || PTAB === 'learn' ? PTAB : (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id)) || (id === (P.cx && P.cx.track) && gq(id).s === 'none')) ? 'work' : 'learn');   // the work you were sent here for opens first; online sets PTAB 'buy' for every counter
   PTAB = tab;   // sticky: after a hand-in the next task (or the pay-out) stays on screen instead of the panel flipping back to the lessons
-  return [n.name, `<div class="tabs">${btn('tab', stab ? 'Stable' : 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '')}${btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !(GQD[id].after && gq(GQD[id].after).s !== 'done')) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '')}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold</span></div>` + (tab === 'work' ? work.map(gqBlock).join('') : stab + trainerRows(n))]; }
+  return [n.name, `<div class="tabs">${btn('tab', stab ? 'Stable' : 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '')}${btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !(GQD[id].after && gq(GQD[id].after).s !== 'done') && !gqShut(id)) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '')}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold</span></div>` + (tab === 'work' ? work.map(gqBlock).join('') : stab + trainerRows(n))]; }
 /* natural attributes with their locks (src/stats.js). Effective values (spells, equipment) show beside when they differ. */
 function statRowsHtml() { const b = SF.STATS.natural(P), L = P.statLocks || SF.STATS.newLocks(), sym = { raise: '▲', hold: '■', lower: '▼' };
   return SF.STATS.KEYS.map(k => { const eff = k === 'dex' ? P.dex + (P.eqDex || 0) : P[k]; const tip = SF.STATS.NAME[k] + ' is trained by ' + SF.STATS.trainedBy(k).join(', ');
@@ -4172,13 +4304,13 @@ const PANELS = {
     for (const it of c.cont.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('take', 'Take', { u: it.uid })}${it.qty > 1 ? btn('take', 'Half', { u: it.uid, half: 1 }) : ''}</div>`;
     if (c.mon && !c.skinned) h += '<p>' + btn('skin', 'Carve the remains', {}) + '</p>';
     return [cap1(c.name), h]; },
-  bank: () => { let h = `<div class="note">Bank storage is safe when you die. One account at every bank: the Quay, Mynoc, Vespar, Brackenwold, Moonglen and the camp strongbox.</div>${btn('depgold', 'Deposit all gold', {}, 'ac')}${P.talkTo && npcAvail(P.talkTo) ? gqHere(P.talkTo).map(gqBlock).join('') : ''}<div class="sec">Bank (${SF.count(P.bank, 'gold')} gold)</div>`;
+  bank: () => { let h = `<div class="note">Bank storage is safe when you die. One account at every bank in Anniabreen, and at a camp's strongbox.</div>${btn('depgold', 'Deposit all gold', {}, 'ac')}${P.talkTo && npcAvail(P.talkTo) ? gqHere(P.talkTo).map(gqBlock).join('') : ''}<div class="sec">Bank (${SF.count(P.bank, 'gold')} gold)</div>`;
     h += noteRow();   // UOR-1a: write a bank note
     if (!P.bank.items.length) h += '<p class="note">Empty.</p>'; for (const it of P.bank.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${it.qty > 1 && SF.ITEMS[it.id].stack ? `<input id="bankq-${it.uid}" type="number" inputmode="numeric" min="1" max="${it.qty}" step="1" value="${Math.max(1, Math.floor(it.qty / 2))}" style="width:5em" aria-label="How many to take out">${btn('wd', 'Take', { u: it.uid, part: 1 })}` : ''}${btn('wd', it.qty > 1 ? 'Take all' : 'Withdraw', { u: it.uid })}</div>`;
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
-  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = mktShopIds(n), work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id)) || (id === (P.cx && P.cx.track) && gq(id).s === 'none')) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${SF.NPC_REPAIR.roles[n.role] ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}${typeof woCraft === 'function' && woCraft(n) ? btn('tab', 'Orders', { t: 'orders' }, tab === 'orders' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
+  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = mktShopIds(n), work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id)) || (id === (P.cx && P.cx.track) && gq(id).s === 'none')) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !gqShut(id)) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${SF.NPC_REPAIR.roles[n.role] ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}${typeof woCraft === 'function' && woCraft(n) ? btn('tab', 'Orders', { t: 'orders' }, tab === 'orders' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
     { const tn = (tab === 'buy' || tab === 'sell') && typeof mktTradeNote === 'function' ? mktTradeNote(n) : ''; if (tn) h += `<div class="note">${esc(tn)}</div>`; }   // SBX-5: what this town has plenty of and lacks (shared/towntrade.js)
     if (tab === 'work') h += work.map(gqBlock).join('');
     else if (tab === 'learn') h += trainerRows(n);
@@ -4210,7 +4342,7 @@ function optionsPanel() {
   h += row('Controls hint', onoff('opthint', SETTINGS.ctrlHint !== false), 'A small box on the left that shows which key or controller button does what, for the window you have open.');
   h += row('Winter snow', onoff('optsnow', SETTINGS.snow !== false), 'During Hearthwake (18 December to 6 January): falling snow, and snow on the ground in towns. Turn it off on a slow phone; the festive lights stay.');
   h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Blood becomes dark water everywhere, Wyrmhold\'s severed heads carved wooden effigies, its carcasses sacks. Nothing else changes.');
-  h += row('Reduced effects', onoff('optfx', SETTINGS.fx === 'reduced'), 'Fewer sparks and no bursts of light: calmer for the eyes, and lighter work for a slow phone.');
+  h += row('Reduced effects', onoff('optfx', SETTINGS.fx === 'reduced'), 'Fewer sparks, no bursts of light and no camera shake when a blow lands: calmer for the eyes, and lighter work for a slow phone.');
   if (typeof wxOptionRow === 'function') h += wxOptionRow(row, seg);   // UOR-9a (src/weather.js)
   if (typeof ONW !== 'undefined' && ONW && ONW.ignores) {   // MP-08a: online, the players whose speech you do not hear
     h += '<div class="sec">Ignored players</div>' + (ONW.ignores.length ? ONW.ignores.map(e => `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span>${btn('ignore', 'Hear again', { id: e.id, op: 'remove' })}</div>`).join('') : '<p class="note">Nobody. Choose another player, press ⋯ and Ignore to stop hearing what they say.</p>');
@@ -4240,7 +4372,7 @@ const ACT = {
   qturn: () => { if (Q().beacon !== 2) return; if (!atBrann()) return; const q = Q(); q.beacon = 3; q.owed = Object.assign({}, BEACON_REWARD);   // done before paying: one reward only; what does not fit waits with Brann
     snd('quest.complete'); log('Quest complete: A Light for the Quay.', '#7ee08a'); payBeacon(true); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); save(); renderPanel(true); },
   qpay: () => { if (!atBrann()) return; payBeacon(); save(); renderPanel(true); },
-  atk: toggleArm, war: () => toggleWar(), interact, tact: () => targetAction(P.sel), bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
+  atk: () => { if (!armMash()) toggleArm(); }, war: () => toggleWar(), interact, tact: () => phoneTact(tgtActReach, () => targetAction(P.sel)), bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
   pool: d => { const n = SF.assignPool(P, d.k, 10); if (n) { log(`${SF.SKILL[d.k].n} +${f1(n)} from the skill reform (${f1(P.skillPool)} left).`, '#7fd4ff'); save(); } else log('That skill or your total is at its cap.', '#ffb070'); renderPanel(); }, cancel: () => { if (P.armed) P.calmOn = P.armT || P.sel; P.armed = false; P.armT = null; if (P.prep || P.held) cancelCast(); AIM = null; if (PICKT) { PICKT = null; log("Targeting cancelled."); } P.batch = null; if (P.task) { log(P.task.label + ' cancelled.'); P.task = null; } P.meditating = null; },
   cycle: () => { const L = ents.filter(e => e.kind === 'mon' && alive(e) && dist(e, P) < 16 && los(P, e)).sort((a, b) => dist(a, P) - dist(b, P)); if (!L.length) return log('No creatures in sight.'); const i = L.indexOf(P.sel); P.sel = L[(i + 1) % L.length]; },
   slot: d => useSlot(+d.i + (P.hbPage || 0) * 3), page: () => { P.hbPage = ((P.hbPage || 0) + 1) % HOTBAR_PAGES; },
@@ -4429,7 +4561,7 @@ function finishStroke(n) {
     if (mat !== SF.commonOf(sk)) win = SF.SK.HARVEST.rare(SF.gateFor(sk, mat));   // a coloured ore or rare wood teaches from its gate − 40
     st.n--; if (st.n <= 0) st.t = GT + nodeRegion(n.x, n.y).refill;
     SF.bankTake(bk, GT, SF.bankRefill(sk, R, nodeRegion(n.x, n.y).refill));   // the square's shared bank (SF.BANK)
-    log(`You ${sk === 'mining' ? 'break loose' : 'fell'} ${q} ${SF.ITEMS[id].n.toLowerCase()}${mat !== SF.commonOf(sk) ? '!' : '.'}`, mat !== SF.commonOf(sk) ? '#ffe08a' : undefined);
+    log(`You ${sk === 'mining' ? 'break loose' : 'fell'} ${q} ${SF.ITEMS[id].n.toLowerCase()}${sk !== 'mining' && q > 1 ? 's' : ''}${mat !== SF.commonOf(sk) ? '!' : '.'}`, mat !== SF.commonOf(sk) ? '#ffe08a' : undefined);
     if (sk === 'mining' && R() < .12) { const r2 = SF.addItem(P.pack, SF.newItem('ironshard', 2), cap()); if (r2.ok) log('Two iron shards come away with it.'); else log('Two iron shards fell away: no room.', '#a8a8a8'); }
     questEvent({ type: 'harvest', skill: sk, mat, qty: q, quay: isQuayNode(n.x, n.y), mine: abMineAt(n.x, n.y) > 0 }); simEmit('ResourceGathered', { actor: aidOf(P), skill: sk, item: id, qty: q, node: n.y * W + n.x, x: n.x, y: n.y });
   } else log({ lumberjacking: 'You chop but get nothing usable.', mining: 'You break loose rock but no ore.' }[sk]);
@@ -4462,10 +4594,10 @@ const GUILDS = [
   { k: 'abmine', n: 'The King’s Mine', npc: 'miner', town: 'abeerdoom', who: 'Greta Delve, mine foreman', where: 'at the King’s Mine', buys: 'Teaches mining. Her miners work the mountain face by the mine mouth and smelt at the mine forge.', q: ['FI1'] },
   { k: 'abbarracks', n: 'The Royal Barracks', npc: 'trainer', town: 'abeerdoom', who: 'Sergeant-at-arms Roderic Hale', where: 'in the Royal Barracks, in the castle courtyard', buys: 'Teaches the weapon skills. Drills recruits for the watch in the yard by the barracks.', q: ['BW1', 'CG1', 'WM1', 'LW1', 'PT1', 'FT1'] },
   { k: 'abforgeyard', n: 'The Mine Forge', npc: 'smith', town: 'abeerdoom', who: 'Tobias Ironhand, mine-forge smith', where: 'at the mine forge, west of the King’s Mine mouth', buys: 'Teaches smithing. Forges blades for Hammer & Mail.', q: ['ED1', 'RP1'] },
-  { k: 'abbank', n: 'The West Bank', npc: 'banker', town: 'abeerdoom', who: 'Aldous Penwright, West Bank banker', where: 'at the West Bank, on the Exchange', buys: 'Keeps your gold and goods safe, at every bank in Anniabreen.', q: ['BK1', 'NT1', 'NB1', 'ES1', 'GD1'] },
+  { k: 'abbank', n: 'The West Bank', npc: 'banker', town: 'abeerdoom', who: 'Aldous Penwright, West Bank banker', where: 'at the West Bank, on the Exchange', buys: 'Keeps your gold and goods safe, at every bank in Anniabreen.', q: ['BK1', 'NT1', 'NB1', 'ES1', 'GD1', 'WL6K'] },
   { k: 'abprov', n: 'Brightwater Provisions', npc: 'provisioner', town: 'abeerdoom', who: 'Hal Brightwater, provisioner', where: 'at Brightwater Provisions, by the Exchange', buys: 'Sells tools and supplies, and buys what you carry in.', q: ['FP1', 'VD1'] },
   { k: 'abwhite', n: 'House of the White Hand', npc: 'healer', town: 'abeerdoom', who: 'Brother Cael, healer', where: 'at the House of the White Hand', buys: 'Teaches healing and tends the hurt.', q: ['BD1'] },
-  { k: 'abmercy', n: 'Mercy House', npc: 'healer', town: 'abeerdoom', who: 'Sister Ilse, healer', where: 'at Mercy House', buys: 'Teaches healing, and speaks for the dead.', q: ['LS1'] },
+  { k: 'abmercy', n: 'Mercy House', npc: 'healer', town: 'abeerdoom', who: 'Sister Ilse, healer', where: 'at Mercy House', buys: 'Teaches healing, and speaks for the dead.', q: ['LS1', 'DS1', 'WL1', 'WL6C'] },
   { k: 'abspire', n: 'The Azure Spire', npc: 'mage', town: 'abeerdoom', who: 'Magister Vell Arrant, mage', where: 'at the Azure Spire', buys: 'Teaches Magery, Evaluating Intelligence and Meditation.', q: ['MG1', 'VY1'] },
   { k: 'abmews', n: 'The King’s Mews', npc: 'stable', town: 'abeerdoom', who: 'Rolf Tanager, stablemaster', where: 'at the King’s Mews', buys: 'Teaches taming, lore, veterinary and herding.', q: ['TM1', 'ST1'] },
   { k: 'abjoinery', n: 'Hartwood’s Joinery', npc: 'carpenter', town: 'abeerdoom', who: 'Edwin Hartwood, joiner', where: 'at Hartwood’s Joinery', buys: 'Sells hatchets, boards and shields, and wants good timber.', q: ['TJ1', 'CR1', 'HS1'] },
@@ -4475,15 +4607,28 @@ const GUILDS = [
   { k: 'abdock', n: 'The Docks', npc: 'rogue', town: 'abeerdoom', who: 'Nell Cutter, dock fixer', where: 'on the Silver Net quay', buys: 'Teaches hiding, lockpicking and stealing, no questions asked.', q: ['HD1'] },
   /* Road quests, batch 6 (mid-level work in the other towns, using the newer systems): Mynoc, Vespar, Brackenwold, Moonglen, and the outer fields round Abeerdoom */
   { k: 'myforge', n: 'The Mynoc Forge', npc: 'smith', town: 'mynoc', who: 'Brega, forgemistress', where: 'at the Mynoc forge', buys: 'Sells and mends metalwork, and wants iron for the rail-gang.', q: ['MY1'], road: true },
-  { k: 'mystores', n: 'Mine Stores', npc: 'miner', town: 'mynoc', who: 'Tollin, mine stores', where: 'at the Mynoc mine stores', buys: 'Sells picks and lamps, and keeps the old workings in his ledger.', q: ['MY2'], road: true },
+  { k: 'mystores', n: 'Mine Stores', npc: 'miner', town: 'mynoc', who: 'Tollin, mine stores', where: 'at the Mynoc mine stores', buys: 'Sells picks and lamps, and keeps the old workings in his ledger.', q: ['MY2', 'WL3', 'WL6T'], road: true },
   { k: 'mytable', n: 'The Kettleby Table', npc: 'innkeeper', town: 'mynoc', who: 'Bess Kettleby, publican', where: 'at the Mynoc inn', buys: 'Feeds the shift: meals, ale and a bed.', q: ['MY3'], road: true },
   { k: 'mystable', n: 'Mynoc Stable Yard', npc: 'stable', town: 'mynoc', who: 'Wat, stablehand', where: 'at the Mynoc stable yard', buys: 'Teaches taming and boards animals.', q: ['TM2'], road: true },
   { k: 'vsstable', n: 'Vespar Stables', npc: 'stable', town: 'vespar', who: 'Bree Holloway, stablemistress', where: 'at the Vespar stables', buys: 'Teaches taming, sells riding horses and boards pets.', q: ['RD1'], road: true },
-  { k: 'vssupply', n: 'Adda’s Supplies', npc: 'provisioner', town: 'vespar', who: 'Adda, supplies', where: 'at Adda’s supplies in Vespar', buys: 'Sells tools and supplies, and buys what you carry in.', q: ['VS1'], road: true },
+  { k: 'vssupply', n: 'Adda’s Supplies', npc: 'provisioner', town: 'vespar', who: 'Adda, supplies', where: 'at Adda’s supplies in Vespar', buys: 'Sells tools and supplies, and buys what you carry in.', q: ['VS1', 'VS4'], road: true },
   { k: 'vstailor', n: 'Merrin’s Needle', npc: 'tailor', town: 'vespar', who: 'Merrin, tailor', where: 'at Merrin’s shop in Vespar', buys: 'Sells cloth goods and teaches Tailoring.', q: ['VS2'], road: true },
   { k: 'vshouse', n: 'Brother Lune’s House', npc: 'healer', town: 'vespar', who: 'Brother Lune, healer', where: 'at the Vespar healing house', buys: 'Teaches healing and tends the hurt.', q: ['VS3'], road: true },
   { k: 'brfletch', n: 'Ash the Fletcher', npc: 'fletcher', town: 'skara', who: 'Ash, fletcher', where: 'at Ash’s fletchery in Brackenwold', buys: 'Sells bows, arrows and feathers for fletching.', q: ['BR1'], road: true },
   { k: 'mgorrin', n: 'The Moonglen College', npc: 'mage', town: 'moonglen', who: 'Magister Orrin, mage', where: 'at the Moonglen college', buys: 'Teaches Magery and sells spell scrolls.', q: ['ML1'], road: true },
+  /* Road quests, batch 7 (players past their first hours): Brackenwold, Moonglen and a few neighbours, and one story for each dungeon */
+  { k: 'brinn', n: 'Maeve’s Inn', npc: 'innkeeper', town: 'skara', who: 'Maeve, innkeeper', where: 'at the Brackenwold inn', buys: 'Feeds the rangers and hears everything that crosses the strait.', q: ['BN1'], road: true },
+  { k: 'brrangers', n: 'The Ranger Post', npc: 'ranger', town: 'skaraland', who: 'Ranger-captain Hale', where: 'on the mainland side of the Brackenwold ferry', buys: 'Sells bows and trap kits, and keeps the forest road.', q: ['BN2'], road: true },
+  { k: 'brheal', n: 'Old Rowan’s Hut', npc: 'healer', town: 'skara', who: 'Old Rowan, healer', where: 'in Brackenwold', buys: 'Teaches healing and tends the rangers.', q: ['BN3', 'WL5'], road: true },
+  { k: 'brstable', n: 'The Landing Paddock', npc: 'stable', town: 'skaraland', who: 'Dorn, stablehand', where: 'at the paddock across the Brackenwold ferry', buys: 'Teaches taming and boards animals.', q: ['BN4'], road: true },
+  { k: 'mgsky', n: 'The Observatory', npc: 'scholar', town: 'moonglen', who: 'Astronomer Iska', where: 'at the Moonglen observatory (up by night, asleep through the morning)', buys: 'Teaches what the sky and the tides will let you learn.', q: ['MO1'], road: true },
+  { k: 'mgnettle', n: 'Nettle’s Reagents', npc: 'reagents', town: 'moonglen', who: 'Nettle, reagent seller', where: 'at the Moonglen reagent stall', buys: 'Sells reagents, fresh from the marsh.', q: ['MO2'], road: true },
+  { k: 'mginn', n: 'The College Inn', npc: 'innkeeper', town: 'moonglen', who: 'Pell, innkeeper', where: 'at the Moonglen inn', buys: 'Feeds students who forget to eat.', q: ['MO3'], road: true },
+  { k: 'mglibrary', n: 'The Tower Library', npc: 'scholar', town: 'moonglen', who: 'Archivist Venn', where: 'at the Moonglen tower library', buys: 'Keeps the college’s books, and some of its keys.', q: ['DL1', 'WL2'], road: true },
+  { k: 'mgheal', n: 'Sister Moira’s House', npc: 'healer', town: 'moonglen', who: 'Sister Moira, healer', where: 'at the Moonglen healing house', buys: 'Teaches healing and tends the hurt.', q: ['DW1'], road: true },
+  { k: 'abdocktavern', n: 'Salt Hanna’s', npc: 'innkeeper', town: 'abeerdoom', giver: 'Salt Hanna', who: 'Salt Hanna, tavern keeper', where: 'at the tavern by the royal docks', buys: 'Pours for sailors and dockers.', q: ['DB1'], road: true },
+  { k: 'myward', n: 'The Quiet Ward', npc: 'healer', town: 'mynoc', who: 'Sister Ewe, healer', where: 'at the Mynoc ward', buys: 'Teaches healing and tends the hurt.', q: ['DH1'], road: true },
+  { k: 'vsbank', n: 'The Vespar Bank', npc: 'banker', town: 'vespar', who: 'Quill, Vespar banker', where: 'at the Vespar bank', buys: 'Keeps your gold and goods safe, at every bank in Anniabreen.', q: ['DG1', 'WL4'], road: true },
   { k: 'mining', n: 'Mining', npc: 'assay', who: 'Dena, assaymaster', buys: 'Buys named ore and ingots, and pays for prospecting.', q: ['M1'] },
   { k: 'smithing', n: 'Blacksmithing', npc: 'qsmith', who: 'Mara, quay smith', buys: 'Buys fittings and arms, and orders repairs.', q: ['S1'] },
   { k: 'woodworking', n: 'Woodworking', who: 'Elin, timber scaler', buys: 'Buys boards, handles and seasoned stock.', later: true },
@@ -4822,6 +4967,189 @@ const GQD = {
       { t: 'Defeat 3 footpads in the outer fields (230 to 285 m out from Abeerdoom’s gates)', short: 'Defeat 3 footpads', need: 3, ev: e => e.type === 'kill' && e.mon === 'footpad' ? 1 : 0, at: () => gqNpc(GQD.FT1) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Roads quieter already. The watch owes you one, and so do the farmers.”',
     next: 'More road work opens in a later build.' },
+  BN1: { id: 'BN1', guild: 'brinn', npc: 'innkeeper', town: 'skara', giver: 'Maeve', skill: 'tactics', min: 0, plain: true, n: 'The Rope Across the Strait',
+    say: '“Don’t tell Wenna I said so, but that ferry rope is more knot than rope. She will not hear it from me. Go over on the ferry and look at it, then ask Dorn at the far paddock what it needs. He splices it every spring and grumbles about it till summer. It will be sinew, I expect. Deer and wolves have it, if you carry a skinning knife.”',
+    grant: [{ id: 'knife', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Ride the ferry across the strait', short: 'Cross on the ferry', need: 1, ev: e => e.type === 'voyage' && e.kind === 'ferry' ? 1 : 0, at: () => gqNpc(GQD.BN1) },
+      { t: 'Ask Dorn, the stablehand across the water, what the rope needs', short: 'Speak to Dorn', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Dorn') ? 1 : 0, at: () => gqNpc({ npc: 'stable', town: 'skaraland', giver: 'Dorn' }) },
+      { t: 'Bring Maeve 4 sinew (carve deer, boar or wolves with a knife; a knife is lent if you have none)', short: 'Bring Maeve 4 sinew', deliver: { id: 'sinew', n: 4 }, at: () => gqNpc(GQD.BN1) }],
+    reward: { gold: 40 }, done: '“Good long strands. I shall say a traveller left them, and Wenna can be grateful to nobody in particular.”',
+    next: 'The strait will hold another season.' },
+  BN2: { id: 'BN2', guild: 'brrangers', npc: 'ranger', town: 'skaraland', giver: 'Ranger-captain Hale', skill: 'tactics', min: 20, n: 'Wolves Past the Fields',
+    say: '“A woodcutter’s girl came in last night without her basket and with all her fingers, which is luck. The pack has grown bold past the fields. You can thin it, with your own weapon, three wolves. Or, if you have the gift, win one over: a wolf that follows a person teaches the rest to keep off. Either will do me. I do not care how the road gets quiet.”',
+    grant: [],
+    steps: [
+      { t: 'Defeat 3 wolves with your own weapon, or tame 1 wolf instead', short: 'Defeat 3 wolves or tame 1', need: 3, ev: e => e.type === 'kill' && ['grey_wolf', 'timber_wolf', 'dire_wolf'].includes(e.mon) ? 1 : e.type === 'tame' && ['grey_wolf', 'timber_wolf', 'dire_wolf'].includes(e.mon) ? 3 : 0, at: () => gqNpc(GQD.BN2) }],
+    reward: { gold: 40, items: [{ id: 'arrow', qty: 20, n: '20 arrows' }] }, done: '“The girl has gone back for her basket. I told her to take her father. Here, something for the road.”',
+    next: 'The rangers will remember who helped.' },
+  BN3: { id: 'BN3', guild: 'brheal', npc: 'healer', town: 'skara', giver: 'Old Rowan', skill: 'alchemy', min: 0, plain: true, n: 'Rowan’s Winter Shelf',
+    say: '“The shelf is bare and the rangers will not stop falling out of trees. I had a better draught than mine once, from Sister Moira at Moonglen. Go and ask how she brews it, then brew two for me. A marshroot and a vial each, at a still; there are stills in Abeerdoom. Spoil one and you try again. I did, for years.”',
+    grant: [{ id: 'vial', qty: 2, ifNone: true }],
+    steps: [
+      { t: 'Ask Sister Moira at Moonglen how she brews it', short: 'Speak to Sister Moira', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Sister Moira') ? 1 : 0, at: () => gqNpc({ npc: 'healer', town: 'moonglen', giver: 'Sister Moira' }) },
+      { t: 'Brew 2 lesser healing draughts at a still (1 marshroot and 1 vial each)', short: 'Brew 2 lesser draughts', need: 2, ev: e => e.type === 'make' && e.out === 'draught_lesser' ? e.qty : 0, at: () => gqNpc(GQD.BN3) },
+      { t: 'Give Old Rowan 2 lesser healing draughts', short: 'Give Rowan 2 draughts', deliver: { id: 'draught_lesser', n: 2 }, at: () => gqNpc(GQD.BN3) }],
+    reward: { gold: 35, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Moira always did stir it widdershins. Take these linens; I have more cloth than sense.”',
+    next: 'The shelf will last till the thaw.' },
+  BN4: { id: 'BN4', guild: 'brstable', npc: 'stable', town: 'skaraland', giver: 'Dorn', skill: 'tracking', min: 0, plain: true, n: 'The Mule Called Turnip',
+    say: '“You have heard the criers: lost, one grey mule, answers to Turnip. He is mine. Every town says it saw him, which cannot all be true. Ask at Vespar first, Old Cray at the fish hall or Adda at the supplies, whichever you like. Then try Mynoc, Wat at the stables or Bess at the inn. Somebody is selling grey mules and calling them mine.”',
+    grant: [],
+    steps: [
+      { t: 'Ask about Turnip in Vespar: Old Cray or Adda', short: 'Ask in Vespar', need: 1, ev: e => e.type === 'talk' && (e.npc.startsWith('Old Cray') || e.npc.startsWith('Adda')) ? 1 : 0, at: () => gqNpc({ npc: 'fishmonger', town: 'vespar', giver: 'Old Cray' }) },
+      { t: 'Ask about Turnip in Mynoc: Wat or Bess Kettleby', short: 'Ask in Mynoc', need: 1, ev: e => e.type === 'talk' && (e.npc.startsWith('Wat,') || e.npc.startsWith('Bess Kettleby')) ? 1 : 0, at: () => gqNpc({ npc: 'stable', town: 'mynoc', giver: 'Wat' }) }],
+    reward: { gold: 30 }, done: '“Sold twice in Vespar, lent once in Mynoc, and this morning he walked into my own paddock and ate my hat. Your pay, for the boot leather.”',
+    next: 'He will wander again. He always does.' },
+  MO1: { id: 'MO1', guild: 'mgsky', npc: 'scholar', town: 'moonglen', giver: 'Astronomer Iska', skill: 'cartography', min: 0, plain: true, n: 'The Tide That Keeps Its Own Time',
+    say: '“An astronomer before me swore the causeway tide does not follow the moon. She walked out to measure it and did not come back, and her tables still do not match. I want a fresh reading. Draw a chart of where you stand, sit out a while by a fire of your own, and then take the chart to Archivist Venn, who has her tables.”',
+    grant: [{ id: 'mappen', qty: 1, ifNone: true }, { id: 'blankmap', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Draw a local map (Cartography; a mapping pen and a blank map are lent if you have none)', short: 'Draw a local map', need: 1, ev: e => e.type === 'make' && e.out === 'map_local' ? 1 : 0, at: () => gqNpc(GQD.MO1) },
+      { t: 'Light a campfire and make camp with a bedroll while you watch the water', short: 'Make camp', need: 1, ev: e => e.type === 'camp' && e.op === 'made' ? 1 : 0, at: () => gqNpc(GQD.MO1) },
+      { t: 'Compare your chart with her tables: speak to Archivist Venn', short: 'Speak to Venn', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Archivist Venn') ? 1 : 0, at: () => gqNpc({ npc: 'scholar', town: 'moonglen', giver: 'Archivist Venn' }) }],
+    reward: { gold: 35 }, done: '“It is out by the same hour hers was. Forty years apart. I shall sleep badly, and thank you for it.”',
+    next: 'The college will keep your reading beside hers.' },
+  MO2: { id: 'MO2', guild: 'mgnettle', npc: 'reagents', town: 'moonglen', giver: 'Nettle', skill: 'tactics', min: 0, plain: true, n: 'Wings Over the Marsh Path',
+    say: '“My marshroot comes off the low ground, and my gatherer will not go since the harpies started calling to him by name. Put three of them down yourself, or if you are no fighter, practise going unseen until you can slip past them: hide three times where you stand. Then bring me the roots he did not.”',
+    grant: [],
+    steps: [
+      { t: 'Defeat 3 harpies with your own weapon, or hide successfully 3 times instead', short: 'Defeat 3 harpies or hide 3 times', need: 3, ev: e => e.type === 'hide' || (e.type === 'kill' && (e.mon === 'harpy' || e.mon === 'stone_harpy')) ? 1 : 0, at: () => gqNpc(GQD.MO2) },
+      { t: 'Bring Nettle 4 marshroot (gathered in the fens, or bought from an apothecary)', short: 'Bring Nettle 4 marshroot', deliver: { id: 'marshroot', n: 4 }, at: () => gqNpc(GQD.MO2) }],
+    reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Muddy, whole, and nobody carried off. That is better than he ever managed.”',
+    next: 'The stall is stocked again.' },
+  MO3: { id: 'MO3', guild: 'mginn', npc: 'innkeeper', town: 'moonglen', giver: 'Pell', skill: 'fishing', min: 0, plain: true, n: 'Fish Night at the College',
+    say: '“Once a week the students eat something that is not bread and argument. The boat has not brought fish, so it falls to whoever will stand on the shore. Land four, cook them at a fire, and bring them hot. The observatory eats last and complains first.”',
+    grant: [{ id: 'rod', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Land 4 fish (select open water with a rod in your pack; a rod is lent if you have none)', short: 'Land 4 fish', need: 4, ev: e => e.type === 'harvest' && e.skill === 'fishing' ? e.qty : 0, at: () => gqNpc(GQD.MO3) },
+      { t: 'Give Pell 4 cooked fish (cook them at any fire)', short: 'Give Pell 4 cooked fish', deliver: { id: 'cookedfish', n: 4 }, at: () => gqNpc(GQD.MO3) }],
+    reward: { gold: 35 }, done: '“Listen to that: nobody is disputing anything. Sit, there is a plate for you.”',
+    next: 'Come by on fish night.' },
+  VS4: { id: 'VS4', guild: 'vssupply', npc: 'provisioner', town: 'vespar', giver: 'Adda', skill: 'tactics', min: 0, plain: true, n: 'Nobody Walks Alone',
+    say: '“Three carts left short of hands this week and I will not lose a fourth. Find company before you set out: join a party, or if there is nobody about, pin a notice on a bank’s board so the next one knows there is work. Then take on a traveller from the board and see them all the way to the town they ask for.”',
+    grant: [],
+    steps: [
+      { t: 'Join a party, or pin a notice on a bank’s notice board', short: 'Join a party or pin a notice', need: 1, ev: e => (e.type === 'party' && e.op === 'join') || (e.type === 'board' && e.op === 'pin') ? 1 : 0, at: () => gqNpc(GQD.VS4) },
+      { t: 'Take on a traveller at a bank’s notice board (Notice board, Escort)', short: 'Take on a traveller', need: 1, ev: e => e.type === 'escort' && e.op === 'take' ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'vespar', giver: 'Quill' }) },
+      { t: 'Bring the traveller safely to the bank of the town they asked for, then claim the fee there', short: 'Bring the traveller safely', need: 1, ev: e => e.type === 'escort' && e.op === 'done' ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'vespar', giver: 'Quill' }) }],
+    reward: { gold: 35 }, done: '“Arrived with both boots. You would be surprised how seldom I hear that. Here, on top of their fee.”',
+    next: 'Adda will ask for you by name.' },
+  DB1: { id: 'DB1', guild: 'abdocktavern', npc: 'innkeeper', town: 'abeerdoom', giver: 'Salt Hanna', skill: 'tactics', min: 40, n: 'The Bell Under the Boats',
+    say: '“My Coll heard the bell three nights running, and a man who hears it does not sail. He has not earned a coin since. The stair is on the shore south-west of the West Gate. Go down and quiet what guards it: two of the bell sentinels on the second floor, or one drowned captain below them if you are that sort. Then I can tell him it has stopped, and not be lying.”',
+    grant: [],
+    steps: [
+      { t: 'In the Sunken Bell, defeat 2 bell sentinels, or 1 drowned captain instead, with your own weapon', short: 'Quiet the bell’s guard', need: 2, ev: e => e.type === 'kill' ? (e.mon === 'captain' ? 2 : e.mon === 'sentinel' ? 1 : 0) : 0, at: () => ({ x: 244.5, y: 1165 }) }],
+    reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“He slept. Snored, even. I had forgotten how loud he is. Bless you, and take these for your own bruises.”',
+    next: 'The boats go out tomorrow.' },
+  DL1: { id: 'DL1', guild: 'mglibrary', npc: 'scholar', town: 'moonglen', giver: 'Archivist Venn', skill: 'tactics', min: 45, n: 'Mind the Mirrors',
+    say: '“The founders sealed a man in that tower who called himself King of Anniabreen, and we have kept the key ever since. Lately the pages about him turn themselves. Go to Liar’s Keep, at the north tip, and put down three of the wrapped dead on the mirror stair. Do not believe anything said to you there. Then tell Astronomer Iska what you saw; she doubts me.”',
+    grant: [],
+    steps: [
+      { t: 'Defeat 3 mummies with your own weapon (Liar’s Keep, second floor)', short: 'Defeat 3 mummies', need: 3, ev: e => e.type === 'kill' && e.mon === 'mummy' ? 1 : 0, at: () => ({ x: 2348.5, y: 597.5 }) },
+      { t: 'Tell Astronomer Iska what you saw', short: 'Speak to Iska', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0, at: () => gqNpc({ npc: 'scholar', town: 'moonglen', giver: 'Astronomer Iska' }) }],
+    reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“She believes it, coming from you. That is mildly insulting. The pages have stopped, for now.”',
+    next: 'The key stays with the college.' },
+  DH1: { id: 'DH1', guild: 'myward', npc: 'healer', town: 'mynoc', giver: 'Sister Ewe', skill: 'tactics', min: 55, n: 'The Lantern That Came Back',
+    say: '“Twelve went down Hollowdeep to learn why the ore moved, and the lantern came up the shaft alone. My grandmother held it. I would have someone answer for them. Break two of the earth elementals, the ones that walk like the hill got up, then tell Tollin at the mine stores. He keeps the ledger and there is a line in it still open.”',
+    grant: [],
+    steps: [
+      { t: 'Defeat 2 earth elementals with your own weapon (Hollowdeep, or the high ridges)', short: 'Defeat 2 earth elementals', need: 2, ev: e => e.type === 'kill' && e.mon === 'earth_elemental' ? 1 : 0, at: () => ({ x: 1699.5, y: 260.5 }) },
+      { t: 'Tell Tollin at the Mynoc mine stores, for his ledger', short: 'Speak to Tollin', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Tollin') ? 1 : 0, at: () => gqNpc({ npc: 'miner', town: 'mynoc', giver: 'Tollin' }) }],
+    reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“He drew the line through. Then he sat a long while. So did I.”',
+    next: 'Mynoc will not forget it.' },
+  DG1: { id: 'DG1', guild: 'vsbank', npc: 'banker', town: 'vespar', giver: 'Quill', skill: 'tactics', min: 65, n: 'Count What You Take',
+    say: '“My family’s strongroom went into the Maw with half of Vespar’s. I do not ask for it back; we swear by it now. I ask that the nest be thinned before it comes up the road. Alligators and great serpents, in the cliffs north-east of town. Serpents count double. Whatever you carry out, count it, and put some in the bank where I can see it.”',
+    grant: [],
+    steps: [
+      { t: 'Thin the Maw’s nest with your own weapon: alligators count 1, giant serpents count 2', short: 'Thin the nest', need: 4, ev: e => e.type === 'kill' ? (e.mon === 'giant_serpent' ? 2 : e.mon === 'alligator' ? 1 : 0) : 0, at: () => ({ x: 1923.5, y: 606.5 }) },
+      { t: 'Deposit gold at any bank', short: 'Deposit gold', need: 1, ev: e => e.type === 'trade' && e.op === 'deposit' && e.gold > 0 ? 1 : 0, at: () => gqNpc(GQD.DG1) }],
+    reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Counted, entered and witnessed. A man who takes one heap is lucky. You seem to have taken none you cannot account for.”',
+    next: 'The bank remembers its friends.' },
+  DS1: { id: 'DS1', guild: 'abmercy', npc: 'healer', town: 'abeerdoom', giver: 'Sister Ilse', skill: 'tactics', min: 70, n: 'Names in the Keeper’s Book',
+    say: '“A woman came to me with a dream and a name her family had not said in a hundred years. It is written in Sorrowstone, they say, with those who wronged the dead. Go to the crypt in Mirefen. Lay three of its mourners to rest: a pale wraith counts once, a grave knight twice. Rob no tomb. Then ask Brother Cael to light a candle for her.”',
+    grant: [],
+    steps: [
+      { t: 'In Sorrowstone, lay the mourners to rest with your own weapon: pale wraiths count 1, grave knights 2', short: 'Lay the mourners to rest', need: 3, ev: e => e.type === 'kill' ? (e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0, at: () => ({ x: 842.5, y: 1428.5 }) },
+      { t: 'Ask Brother Cael to light a candle', short: 'Speak to Brother Cael', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Brother Cael') ? 1 : 0, at: () => gqNpc({ npc: 'healer', town: 'abeerdoom', giver: 'Brother Cael' }) }],
+    reward: { gold: 45, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“She says she did not dream last night. I did not ask what that means to her. Bind yourself; you look as if you carried it back.”',
+    next: 'The candle is still burning.' },
+  DW1: { id: 'DW1', guild: 'mgheal', npc: 'healer', town: 'moonglen', giver: 'Sister Moira', skill: 'tactics', min: 80, n: 'Those Who Asked for Bread',
+    say: '“Two students went east to the old fortress in Greyspine because someone told them it feeds the hungry. It does, and it takes a tithe for it. I cannot swear to either banner, but I can ask you. Break three of the Tithe, acolytes or worse. Bring bandages: bind three wounds, yours or anyone’s you find.”',
+    grant: [],
+    steps: [
+      { t: 'In Wyrmhold, defeat 3 of the Crimson Tithe with your own weapon', short: 'Defeat 3 of the Tithe', need: 3, ev: e => e.type === 'kill' && e.mon.startsWith('tithe_') ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) },
+      { t: 'Bind 3 wounds with bandages, your own or another’s', short: 'Bind 3 wounds', need: 3, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => gqNpc(GQD.DW1) }],
+    reward: { gold: 45, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“One of them has written. He is coming home, thin and ashamed, which is the best way to come home. Thank you.”',
+    next: 'The road east is a little safer.' },
+  /* The Winter Ledger (docs/lore/THE_WINTER_LEDGER.md): one story in six chapters, through Abeerdoom, Moonglen, Mynoc, Vespar and
+     Brackenwold and all six dungeons, each chapter after the one before. The last chapter is a choice of three (not: the other
+     two): the crown, the charter towns or the dead. Whichever is taken first shuts the others for good, and each ends differently. */
+  WL1: { id: 'WL1', guild: 'abmercy', npc: 'healer', town: 'abeerdoom', giver: 'Sister Ilse', skill: 'tactics', min: 0, plain: true, n: 'The Winter Ledger: A Clerk’s Last Breath',
+    say: '“Eustace Hewett died in my care last night. A lifetime an under-clerk at the Exchange, and nobody came to sit with him. The dead name those who wronged them. He named himself. ‘The winter was paid for twice,’ he said, ‘and the second time is my doing. Ask Penwright for the Winter Ledger. Ask my brother for the ring.’ His brother Padrig was a fisher, and the bell took his boat years ago. Aldous Penwright keeps the ledger at the West Bank. Padrig you will find under the harbour, south-west of the West Gate, and the drowned will not speak while the bell’s guard walks.”',
+    grant: [],
+    steps: [
+      { t: 'Ask Aldous Penwright at the West Bank about the Winter Ledger', short: 'Speak to Aldous Penwright', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Aldous Penwright') ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright' }) },
+      { t: 'In the Sunken Bell, quiet the bell’s guard so the drowned can speak: a bell sentinel counts 1, a drowned captain 2, the Bellkeeper 3', short: 'Quiet the bell’s guard', need: 3, ev: e => e.type === 'kill' ? (e.mon === 'bellkeeper' ? 3 : e.mon === 'captain' ? 2 : e.mon === 'sentinel' ? 1 : 0) : 0, at: () => ({ x: 244.5, y: 1165 }) }],
+    reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Penwright told you a leaf is cut from the book, then. He has known for years and asked nobody. And Padrig kept the ring; I heard him say so. It is no clerk’s ring. The face is cut backwards, like a thing copied in a glass. I know one place that ever dealt in such work, and the college keeps its key.”',
+    next: 'Next chapter: Archivist Venn, at the Moonglen tower library.' },
+  WL2: { id: 'WL2', guild: 'mglibrary', npc: 'scholar', town: 'moonglen', giver: 'Archivist Venn', after: 'WL1', skill: 'tactics', min: 0, plain: true, n: 'The Winter Ledger: A Seal Seen in a Glass',
+    say: '“A backwards seal. Yes. The man in the tower had a seal-cutter, and it is written that no writ under his seal was ever doubted, whoever’s name it carried. A clerk from Abeerdoom came to read those pages the spring after the Long Winter. I let him. I let anyone. Go up the mirror stair in Liar’s Keep and see what he saw; the wrapped dead will object. Then take the date on the clerk’s writ to Astronomer Iska. She will know what the sky was doing that night, and she will not care what it means.”',
+    grant: [],
+    steps: [
+      { t: 'In Liar’s Keep, at Moonglen’s north tip, clear the mirror stair: a mummy counts 1, the False King 3', short: 'Clear the mirror stair', need: 3, ev: e => e.type === 'kill' ? (e.mon === 'false_king' ? 3 : e.mon === 'mummy' ? 1 : 0) : 0, at: () => ({ x: 2348.5, y: 597.5 }) },
+      { t: 'Ask Astronomer Iska about the night the writ was sealed (she keeps the stars’ hours)', short: 'Speak to Iska', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0, at: () => gqNpc({ npc: 'scholar', town: 'moonglen', giver: 'Astronomer Iska' }) }],
+    reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“So he copied the levy seal in a mirror and wrote himself a second weighing. And Iska says the causeway ice broke three nights before the date on his writ. I do not know what to do with that, so I shall file it. The writ was false. The carts it moved were real, and Mynoc’s ore went first. Tollin weighs every cart that leaves the hill.”',
+    next: 'Next chapter: Tollin, at the Mynoc mine stores.' },
+  WL3: { id: 'WL3', guild: 'mystores', npc: 'miner', town: 'mynoc', giver: 'Tollin', after: 'WL2', skill: 'tactics', min: 0, plain: true, n: 'The Winter Ledger: Twice Weighed',
+    say: '“The Winter Levy. Mynoc paid in ore, and I have the receipt from the Exchange, every cart. Then there is the second weighing, every season since, under the same seal. No receipt. My father marked those carts ‘for the hill’ and would not say which hill. Paper was dear, so the carters’ tallies are cut in the wall of the old camp in Hollowdeep, down the first stair. The hill does not like being read. And ask Bess Kettleby where those carters went when they had drunk their pay. She forgets nothing that owes her.”',
+    grant: [],
+    steps: [
+      { t: 'In Hollowdeep, under the Northern Ridge, break what guards the old camp: an earth elemental counts 1, the Hollow Mother 3', short: 'Reach the camp wall', need: 3, ev: e => e.type === 'kill' ? (e.mon === 'hollow_mother' ? 3 : e.mon === 'earth_elemental' ? 1 : 0) : 0, at: () => ({ x: 1699.5, y: 260.5 }) },
+      { t: 'Ask Bess Kettleby at the Mynoc inn about the carters', short: 'Speak to Bess Kettleby', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Bess Kettleby') ? 1 : 0, at: () => gqNpc({ npc: 'innkeeper', town: 'mynoc', giver: 'Bess Kettleby' }) }],
+    reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“East. The tallies say east and Bess says east, by Vespar, with a factor’s man riding the tailboard. Ore does not go east. There is nothing east but Greyspine and what sits in it. We dug that out of the hill and sent it there, and never asked, because the seal was good. Quill at the Vespar bank knows every factor’s house and what it swears by.”',
+    next: 'Next chapter: Quill, at the Vespar bank.' },
+  WL4: { id: 'WL4', guild: 'vsbank', npc: 'banker', town: 'vespar', giver: 'Quill', after: 'WL3', skill: 'tactics', min: 0, plain: true, n: 'The Winter Ledger: By the Maw',
+    say: '“A house that carries for a forged seal keeps two sets of books, and the old families kept their second books where they kept their gold: in the counting rooms, in the cliff. The house is gone into the Maw with the rest. The books may not be. Thin the serpents on the way down and read what you can; I want the account, not the gold. Then ask Old Cray at the fish hall what the bargemen say. A factor lies in ink. A bargeman only lies about fish.”',
+    grant: [],
+    steps: [
+      { t: 'In the Gilt Maw, in the cliffs north-east of Vespar, reach the counting rooms’ books: a giant serpent counts 1, the Gilded Wyrm 3', short: 'Reach the second books', need: 3, ev: e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 3 : e.mon === 'giant_serpent' ? 1 : 0) : 0, at: () => ({ x: 1923.5, y: 606.5 }) },
+      { t: 'Ask Old Cray at the Vespar fish hall what the bargemen say', short: 'Speak to Old Cray', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Old Cray') ? 1 : 0, at: () => gqNpc({ npc: 'fishmonger', town: 'vespar', giver: 'Old Cray' }) }],
+    reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Every season: ore sold here for coin, coin by barge to the east landing, a cart into Greyspine. And the entry, in a Vespar hand, is one word. Tithe. No house of ours writes that word unless it is the plain truth and they are afraid to write another. The surety on the account is a Brackenwold name. Hewett. Go and ask the island who the Hewetts were.”',
+    next: 'Next chapter: Old Rowan, the healer at Brackenwold.' },
+  WL5: { id: 'WL5', guild: 'brheal', npc: 'healer', town: 'skara', giver: 'Old Rowan', after: 'WL4', skill: 'tactics', min: 0, plain: true, n: 'The Winter Ledger: The Name She Wrote',
+    say: '“I buried the Hewetts. Mother and daughter, in the Long Winter, with the strait frozen and the king’s sledges not yet come. They came, mind. Four days after. Eustace was clerking in the city and walked in at the thaw with a sack of grain on his back and nobody left to eat it. We kept the old custom: the daughter was buried with the name of the one who wronged her, and such names go to the keeper in Mirefen. I never asked whose she wrote. Go down into Sorrowstone and find out. Rob nothing. And Maeve has a letter he left at the inn, for whoever came asking.”',
+    grant: [],
+    steps: [
+      { t: 'In Sorrowstone, in Mirefen, lay its mourners to rest until the keeper’s book lies open: a pale wraith counts 1, a grave knight 2, the Lich of Sorrowstone 4', short: 'Read the keeper’s book', need: 4, ev: e => e.type === 'kill' ? (e.mon === 'sorrow_lich' ? 4 : e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0, at: () => ({ x: 842.5, y: 1428.5 }) },
+      { t: 'Ask Maeve at the Brackenwold inn for the letter Eustace Hewett left', short: 'Speak to Maeve', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0, at: () => gqNpc({ npc: 'innkeeper', town: 'skara', giver: 'Maeve' }) }],
+    reward: { gold: 50, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“She wrote his. Eustace. For leaving. And here is his own hand: that winter, not knowing they were dead, he walked to Greyspine and asked the Red Altar to lift the snow. It said yes. It named a tithe. He would not pay in blood, so he forged the second weighing and paid in the towns’ coin, every season since, for a thaw the astronomer says had already begun. Now he is dead, the coin has stopped, and the Tithe is taking its due off the eastern road the way it always has. The cut leaf is folded in the letter. It is yours now, and so is what becomes of it.”',
+    next: 'Three people will take the leaf, and you can give it to only one. Aldous Penwright at the West Bank would put it before the crown. Tollin at Mynoc would read it to the charter towns. Sister Ilse at Mercy House would burn it.' },
+  WL6K: { id: 'WL6K', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', after: 'WL5', not: ['WL6T', 'WL6C'], skill: 'tactics', min: 0, plain: true, n: 'The Winter Ledger: The Crown’s Leaf',
+    say: '“So that is what was cut out of my book. A leaf of the Winter Ledger belongs in the ledger, and the ledger is the crown’s. Take it up to Chamberlain Aldric Vane in the Great Hall. The king will strike the second weighing, and he will do it quietly; the towns need never learn their coin went to Greyspine, and the song about the Long Winter can stay as it is. Then the crown will want the Tithe’s collectors answered. If you choose this, you choose it for good: the towns will not hear it from you, and the leaf will not burn.”',
+    grant: [],
+    steps: [
+      { t: 'Bring the leaf to Chamberlain Aldric Vane in the Great Hall (the court sits from nine bells until six)', short: 'Speak to the Chamberlain', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Chamberlain Aldric Vane') ? 1 : 0, at: () => gqNpc({ npc: 'chamberlain', town: 'abeerdoom', giver: 'Chamberlain Aldric Vane' }) },
+      { t: 'In Wyrmhold, in Greyspine, answer the Tithe’s collectors in the king’s name: an acolyte or flayer counts 1, a priest 2, the high priest 4, the Archdaemon 5', short: 'Answer the Tithe’s collectors', need: 5, ev: e => e.type === 'kill' ? (e.mon === 'archdaemon' ? 5 : e.mon === 'tithe_high_priest' ? 4 : e.mon === 'tithe_priest' ? 2 : e.mon.startsWith('tithe_') ? 1 : 0) : 0, at: () => ({ x: 1985.5, y: 1206.5 }) }],
+    reward: { gold: 60, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“The leaf is back in the book, under the royal seal this time, the right way round. The second weighing is struck from the rolls and no reason given. The towns will find the next levy lighter and thank the weather. The Chamberlain asked your name and wrote it down himself. He said only what the king says: a crown is a promise kept every day. This one was a long time late, and it was kept.”',
+    next: 'The crown remembers. Nobody else will ever know what for.' },
+  WL6T: { id: 'WL6T', guild: 'mystores', npc: 'miner', town: 'mynoc', giver: 'Tollin', after: 'WL5', not: ['WL6K', 'WL6C'], skill: 'tactics', min: 0, plain: true, n: 'The Winter Ledger: Read at the Charter Hall',
+    say: '“Give it here. No. Read it to me. … All these years of our ore, to that place, under the king’s seal, and the king not knowing. I will read this out at the Charter Hall with the shift standing. But the other towns must hear it the same day, or it is only Mynoc grumbling again. Carry word to Quill at Vespar and Maeve at Brackenwold. Then go east. There are people in those cages because our coin stopped coming, and that is on us too. If you choose this, you choose it for good: it cannot be made quiet again, and the song about the Long Winter will not sound the same.”',
+    grant: [],
+    steps: [
+      { t: 'Carry word to Quill at the Vespar bank', short: 'Speak to Quill', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Quill') ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'vespar', giver: 'Quill' }) },
+      { t: 'Carry word to Maeve at the Brackenwold inn', short: 'Speak to Maeve', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0, at: () => gqNpc({ npc: 'innkeeper', town: 'skara', giver: 'Maeve' }) },
+      { t: 'In Wyrmhold, in Greyspine, break 2 of the Crimson Tithe to reach the cages', short: 'Break 2 of the Tithe', need: 2, ev: e => e.type === 'kill' && (e.mon.startsWith('tithe_') || e.mon === 'archdaemon') ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) },
+      { t: 'Bind 3 wounds with bandages, the captives’ or your own', short: 'Bind 3 wounds', need: 3, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) }],
+    reward: { gold: 45, items: [{ id: 'arrow', qty: 20, n: '20 arrows' }] }, done: '“Read out in four towns on one day. Vespar wants its tolls back, Brackenwold its timber, and nobody sang about the Long Winter in Bess’s tonight. The crown has struck the second weighing; it could hardly do less. I am told the king read the leaf twice and asked who brought it, and was not angry. The shift passed a hat for you. It is not much. It is ours, and for once we know where it is going.”',
+    next: 'The charter towns know what they paid, and who told them.' },
+  WL6C: { id: 'WL6C', guild: 'abmercy', npc: 'healer', town: 'abeerdoom', giver: 'Sister Ilse', after: 'WL5', not: ['WL6K', 'WL6T'], skill: 'healing', min: 0, plain: true, n: 'The Winter Ledger: A Candle for a Clerk',
+    say: '“He named himself. That is a confession, and a confession is made to be forgiven, not filed. Put this before the crown and it is a line in a ledger again. Read it in the towns and they will hate a dead man, and doubt a winter’s kindness that was real: the sledges did come. I would burn the leaf at a mourning candle and let the keeper have his name with the rest. The forgery dies with the forger; nobody will collect a second weighing now. But the cages are still full. Go to Wyrmhold and spill nothing more on that floor: pass unseen, and bind whoever you find. If you choose this, you choose it for good, and nobody living will ever thank you.”',
+    grant: [],
+    steps: [
+      { t: 'In Wyrmhold, in Greyspine, pass unseen: hide successfully 3 times', short: 'Hide 3 times', need: 3, ev: e => e.type === 'hide' ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) },
+      { t: 'Bind 4 wounds with bandages, the captives’ or your own', short: 'Bind 4 wounds', need: 4, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) }],
+    reward: { gold: 20, items: [{ id: 'bandage', qty: 15, n: '15 bandages' }] }, done: '“The leaf is ash, and I lit the candle from it. Penwright’s book is a page short, as it has been since the thaw, and he will go on not asking. The towns will keep their song. Eustace Hewett has a candle in the Hall of Lanterns with his mother’s and his sister’s on either side, and that is all the judgment he gets. I have nothing to pay you with but linen. Take it. You will use it on someone.”',
+    next: 'Nobody living knows. The dead do.' },
   /* Hearthwake (the winter launch event, shared/hearthwake.js, docs/design/HEARTHWAKE.md): Maud Ashgrove's three errands, in order,
      offered only while the feast runs (season); once taken they can be finished after it. Deliveries leave the pack (a sink), the
      greetings count 'talk', the restless dead count 'kill' by your own weapon (server/src/world/quests.ts too). */
@@ -4897,7 +5225,7 @@ function stepDone(d, q, i) {
   if (s.deliver) return dlvCount(s.deliver) >= s.deliver.n;
   return false;
 }
-const dlvOk = (v, it) => it.id === v.id && (!v.mat || SF.matOf(it) === v.mat) && !(v.fresh && it.starter) && !(v.own && (gq(v.own).own || []).length && !gq(v.own).own.includes(it.sid || it.uid));   // online the server keeps its own item ids (sid): comparing the page's uid never matched, and An Edge for Hammer & Mail could not be handed in   // own: only the piece this quest saw you make (an older save with none recorded keeps the fresh rule)   // fresh: never the starter kit's own copy
+const dlvOk = (v, it) => it.id === v.id && !it.blessed && (!v.mat || SF.matOf(it) === v.mat) && !(v.fresh && it.starter) && !(v.own && (gq(v.own).own || []).length && !gq(v.own).own.includes(it.sid || it.uid));   // online the server keeps its own item ids (sid): comparing the page's uid never matched, and An Edge for Hammer & Mail could not be handed in   // own: only the piece this quest saw you make (an older save with none recorded keeps the fresh rule)   // fresh: never the starter kit's own copy
 const dlvCount = v => P.pack.items.reduce((a, it) => a + (dlvOk(v, it) ? it.qty : 0), 0);
 function dlvTake(v) { if (dlvCount(v) < v.n) return false; let n = v.n; const c = P.pack; for (let i = c.items.length - 1; i >= 0 && n > 0; i--) { const it = c.items[i]; if (!dlvOk(v, it)) continue; const t = Math.min(n, it.qty); it.qty -= t; n -= t; if (it.qty <= 0) c.items.splice(i, 1); } c.ver++; return true; }
 function gqStep(id) { const d = GQD[id], q = gq(id); if (q.s !== 'active') return -1; for (let i = 0; i < d.steps.length; i++) if (!stepDone(d, q, i)) return i; return d.steps.length; }
@@ -4916,6 +5244,7 @@ function gqAt(id) { const d = GQD[id], n = P.talkTo; if (d && npcAvail(n) && !P.
 function gqAccept(id) {
   const d = GQD[id]; if (gq(id).s !== 'none') return; if (gqSeasonOff(id)) return log(`${SF_HEARTHWAKE.NAME} is over. ${d.giver || 'The giver'} has that work again from ${SF_HEARTHWAKE.opensText()}.`, '#ffb070'); if (sv(d.skill) < d.min) return log(`Needs ${SF.SKILL[d.skill].n} ${d.min}.`, '#ffb070');
   if (d.after && gq(d.after).s !== 'done') return log(`Finish ${GQD[d.after].n} first.`, '#ffb070');
+  if (gqShut(id)) return log(gqShutText(id), '#ffb070');
   if (gqOnlineOnly(id)) return log(GQ_ONLINE_ONLY, '#ffb070');
   if (!gqGrant(gqGrantList(d))) return log('Your pack is too full to take the practice materials. Make room first.', '#ffb070');
   gqAll()[id] = { s: 'active', p: [], at: GT }; P.cx.track = id; snd('quest.accept');
@@ -4961,6 +5290,7 @@ function gqBlock(id) {
   if (gqSeasonOff(id)) return '';
   const d = GQD[id], q = gq(id); let h = `<div class="sec">${esc(d.n)}${d.plain ? '' : ` <span class="note">· ${SF.SKILL[d.skill].n} ${d.min}</span>`}</div>`;
   if (q.s === 'none' && d.after && gq(d.after).s !== 'done') return h + `<p class="note">After ${esc(GQD[d.after].n)}.</p>`;
+  if (q.s === 'none' && gqShut(id)) return h + `<p class="note">${esc(gqShutText(id))}</p>`;
   if (q.s === 'none') { h += `<p>${d.say}</p>`; if (d.town) h += `<p class="note">Steps: ${d.steps.map(s => esc(stepShort(s))).join('; ')}. Reward: ${esc(gqRewardText(d))}.</p>`; h += gqOnlineOnly(id) ? `<p class="note">${esc(GQ_ONLINE_ONLY)}</p>` : sv(d.skill) >= d.min ? `<div class="row">${btn('gqacc', 'Accept: ' + d.n, { q: id }, 'ac')}</div>` : `<p class="note">${d.under ? esc(d.under) + ' ' : ''}Come back at ${SF.SKILL[d.skill].n} ${d.min} (you have ${sv(d.skill).toFixed(1)}).</p>`; }
   else if (q.s === 'active') { h += stepList(id); h += gqReady(id) ? `<div class="row">${btn('gqclaim', d.steps.some(s => s.deliver) ? 'Hand over and claim' : 'Show and claim', { q: id }, 'ac')}</div>` : `<p class="note">${esc(npcTip(id))}</p>`; if (gqMoreOk(id)) h += `<div class="row">${btn('gqmore', 'Ask for more practice iron', { q: id })}</div>`; }
   else { h += `<p>${d.done}</p>`; if (gqOwed(id)) h += `<div class="row">${btn('gqpay', 'Collect ' + (q.pending ? q.pending + ' gold' : 'your reward') + ((q.pendingItems || []).length ? ' and ' + q.pendingItems.map(i => i.n || SF.ITEMS[i.id].n.toLowerCase()).join(', ') : ''), { q: id }, 'ac')}</div>`; h += `<p class="note">${esc(d.next)}</p>`; }
@@ -4977,6 +5307,10 @@ const gqHere = n => Object.keys(GQD).filter(id => GQD[id].town && gqGiver(GQD[id
 /* Hearthwake (shared/hearthwake.js): a seasonal quest not yet taken is offered only while its feast runs (src/hearthwake.js hwOn) */
 /* batch 5: parties, guilds, houses and hired vendors live only in the online realm; offline their work is shown, never taken */
 const GQ_ONLINE_ONLY = 'This work is given in the online realm only.';
+/* a choice (GQD[id].not): work that is shut for good once any of the quests it names has been taken, so two givers can ask for
+   opposite things and the character's word, once given, holds (server quests.ts accept) */
+function gqShut(id) { const d = GQD[id]; return !!(d && d.not && gq(id).s === 'none' && d.not.some(o => gq(o).s !== 'none')); }
+function gqShutText(id) { const o = GQD[id].not.find(k => gq(k).s !== 'none'); return `You gave your word elsewhere (${GQD[o].n}). This road is closed to you.`; }
 function gqOnlineOnly(id) { const d = GQD[id]; return !!(d && d.online && !(typeof ONW !== 'undefined' && ONW)); }
 function gqSeasonOff(id) { const d = GQD[id]; return !!(d && d.season && gq(id).s === 'none' && !(typeof hwOn === 'function' && hwOn())); }
 /* Tobias tops up the practice iron once, when every bar or strap he gave is spent and no dagger came of it */
@@ -5014,7 +5348,7 @@ function ledgerHtml() {
 function gqRecHtml() {
   const rc = (P.cx.recs || []).filter(r => GQD[r.q] && gq(r.q).s === 'none'); if (!rc.length || P.cx.recHide) return '';
   return '<div class="sec">Suggested for you</div>' + rc.map(r => { const d = GQD[r.q], n = gqNpc(d), who = n ? n.name.split(',')[0] : 'the mentor', G = GUILDS.find(g => g.k === d.guild);
-    return `<p>You chose ${esc(r.skills.join(' and '))}. ${esc(who)} offers <b>${esc(d.n)}</b>: ${esc(gqRewardText(d))}. Walk to ${esc(who)} ${esc(G.where || '')}, read the work and decide.</p><div class="row">${btn('gqtrack', P.cx.track === r.q ? 'Tracking ' + esc(who) : 'Track ' + esc(who), { q: r.q }, P.cx.track === r.q ? 'ac' : '')}</div>`; }).join('') + `<div class="row">${btn('gqrechide', 'Later')}</div>`;
+    return `<p>${r.skills.length ? 'You chose ' + esc(r.skills.join(' and ')) + '. ' : ''}${esc(who)} offers <b>${esc(d.n)}</b>: ${esc(gqRewardText(d))}. Walk to ${esc(who)} ${esc(G.where || '')}, read the work and decide.</p><div class="row">${btn('gqtrack', P.cx.track === r.q ? 'Tracking ' + esc(who) : 'Track ' + esc(who), { q: r.q }, P.cx.track === r.q ? 'ac' : '')}</div>`; }).join('') + `<div class="row">${btn('gqrechide', 'Later')}</div>`;
 }
 function guildJournal() {
   const home = P.created && P.created.town === 'abeerdoom', gl = GUILDS.filter(G => !G.town || G.town === 'abeerdoom' || G.road).sort((a, b) => (home ? !!b.town - !!a.town : 0));
@@ -5027,6 +5361,7 @@ function guildJournal() {
     for (const id of G.q) { if (gqSeasonOff(id)) continue; const d = GQD[id], q = gq(id), tr = P.cx.track === id;
       const tb = q.s !== 'done' ? btn('gqtrack', tr ? 'Tracking' : 'Track', { q: id }, tr ? 'ac' : '') : '';
       if (q.s === 'none' && d.after && gq(d.after).s !== 'done') h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> <span class="note">after ${esc(GQD[d.after].n)}</span></span></div>`;
+      else if (q.s === 'none' && gqShut(id)) h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> <span class="note">the road not taken</span></span></div>`;
       else if (q.s === 'none') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b> <span class="note">${d.plain ? '' : SF.SKILL[d.skill].n + ' ' + d.min + ' · '}${gqOnlineOnly(id) ? 'online realm only' : 'speak to ' + esc(G.who.split(',')[0])}</span></span>${gqOnlineOnly(id) ? '' : tb}</div>`;
       else if (q.s === 'active') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b>${gqReady(id) ? ' <span class="note">ready to hand in</span>' : ''}</span>${tb}</div>` + stepList(id);
       else h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> · complete</span></div><p class="note">${esc(d.next)}</p>`; } }
@@ -5318,13 +5653,22 @@ function tapWorld(sx, sy) {
 let PT = null;
 cv.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button === 2) { e.preventDefault(); if (!P || CHAT.open) return; RMB.on = true; RMB.x = e.clientX; RMB.y = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; }   // right button: UO mouse walking, never a tap
-  if (!P || PT) return; const leftZone = SETTINGS.mirror ? e.clientX > VW * .55 : e.clientX < VW * .45;
+  if (!P || PT) return; const leftZone = (SETTINGS.mirror ? e.clientX > VW * .55 : e.clientX < VW * .45) || (e.pointerType !== 'mouse' && phoneUI() && !!(PANEL || SETTINGS.eqOpen));   // a phone with a window open: a drag on any free ground walks, whichever side
   PT = { id: e.pointerId, x: e.clientX, y: e.clientY, joy: leftZone, moved: false }; if (leftZone) { JOY.x0 = e.clientX; JOY.y0 = e.clientY; JOY.x = e.clientX; JOY.y = e.clientY; }
   try { cv.setPointerCapture(e.pointerId); } catch (_) { } e.preventDefault();
 });
 cv.addEventListener('pointermove', e => { if (!PT || e.pointerId !== PT.id) return; if (PT.joy) { JOY.x = e.clientX; JOY.y = e.clientY; if (!PT.moved && Math.hypot(e.clientX - PT.x, e.clientY - PT.y) > 10) { PT.moved = true; JOY.on = true; } } else if (AIM) { const w = screenToWorld(e.clientX, e.clientY); AIM.pt = { x: w.x, y: w.y }; } });
 const pend = e => { if (!PT || e.pointerId !== PT.id) return; if (!PT.moved) tapWorld(PT.x, PT.y); PT = null; JOY.on = false; JOY.sprint = false; refreshHud(); };
 cv.addEventListener('pointerup', pend); cv.addEventListener('pointercancel', () => { PT = null; JOY.on = false; });
+/* a phone: the paper doll lies where the walking thumb is, so a drag that starts on its figure or bare parts is the stick too (its
+   slots, buttons and title bar keep their own touches) */
+document.addEventListener('pointerdown', e => {
+  if (!P || PT || e.pointerType === 'mouse' || !phoneUI() || !e.target.closest('#eqwin') || e.target.closest('button,[data-a],.eqs,.eqh,input,summary,.eqdet')) return;
+  PT = { id: e.pointerId, x: e.clientX, y: e.clientY, joy: true, moved: false, doll: true }; JOY.x0 = JOY.x = e.clientX; JOY.y0 = JOY.y = e.clientY;
+  e.preventDefault();
+});
+document.addEventListener('pointermove', e => { if (!PT || !PT.doll || e.pointerId !== PT.id) return; JOY.x = e.clientX; JOY.y = e.clientY; if (!PT.moved && Math.hypot(e.clientX - PT.x, e.clientY - PT.y) > 10) { PT.moved = true; JOY.on = true; } });
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { if (PT && PT.doll && e.pointerId === PT.id) { PT = null; JOY.on = false; JOY.sprint = false; } });
 /* the right button walks for as long as it is held, wherever the pointer goes; any release (or losing the window) stops; the browser menu never opens over the world */
 addEventListener('pointermove', e => { if (!RMB.on || e.pointerType !== 'mouse') return; RMB.x = e.clientX; RMB.y = e.clientY; if (!(e.buttons & 2)) RMB.on = false; }, true);
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && (e.button === 2 || !(e.buttons & 2))) RMB.on = false; }, true);
@@ -5582,7 +5926,7 @@ function boot(saved, fresh) {
   WS = SIM.create({ clock: () => GT, saved: saved && saved.sim, onError: e => console.error(e) }); simAdopt(P);   // actor ids continue from the save
   if (!saved) simEmit('CharacterCreated', { actor: aidOf(P), charId: P.charId, template: P.created.template, town: P.created.town, body: P.look.body });
   if (saved && !(saved.sim && saved.sim.clock)) WS.clock.setHour(GT, (GT / 60 + 9) % 24);   // older saves keep the hour they were at; from now on a day lasts 120 minutes
-  NAV.walk = null; NAV.edge = null; NAV.graph = null; devInit();
+  NAV.walk = null; NAV.edge = null; NAV.graph = null; NAV.build = null; devInit();
   ents.unshift(P); hotbarFill(P); P.sect = P.sect || 0; P.drawn = false; P.war = false; P.sw = SF.newSwing(); P.procCd = SF.PROC.cdLoad(saved && saved.char && saved.char.procCd, GT); { const cc = SF.consumeCdLoad(saved && saved.char && saved.char.consumeCd, GT); P.cd = cc.cd; P.consumeGap = cc.gap; delete P.consumeCd; } P.wfx = null; P.ccr = null; P.movedAt = -99; while (P.hotbar.length < 9) P.hotbar.push(null); Q(); ecoLoad(saved && saved.eco); populate(); lifeLoad(saved && saved.life); advLoad(saved && saved.adv); npcPacksLoad(saved && saved.npcPacks); remainsLoad(saved && saved.remains); seedTraps();
   { const al = makeAlly(saved && saved.ally); const bd = saved && saved.ally && saved.ally.body; if (bd && bd.left > 0) { const cont = SF.newContainer('corpse', al.aid); cont.items = bd.items; cont.diedAt = GT - (bd.diedAgo ?? 999); cont.expires = GT + bd.left; addEnt({ kind: 'corpse', allyBody: al.aid, name: al.name + "'s body", x: bd.x, y: bd.y, cont, expires: GT + bd.left }); } }
   P.bandage = null; if (saved) bandageLoad(saved.char.bandage); P.prep = null; P.held = null; if (saved) statusLoad(saved.char);          // an application in flight resumes once, never twice
@@ -5626,6 +5970,7 @@ function loop(t) { const dt = Math.min(.5, (t - last) / 1000); last = t;
   try { if (!SIMPAUSE) { const r = STEPPER.advance(dt, s => { simStep(s); DEV.steps++; }); ALPHA = r.alpha; } frameOk('sim'); } catch (e) { frameErr('sim', e); }
   try { if (DEV.on) devFrame(dt); renderInterp(); if (DEV.open && t - (DEV.panelT || 0) > 300) { DEV.panelT = t; devRender(); } frameOk('draw'); } catch (e) { frameErr('draw', e); }
   try { if (P && t - hudT > 120) { hudT = t; refreshHud(); drawMini(); if (PANEL === 'loot' || PANEL === 'shop') renderPanel(); renderLog(); } frameOk('hud'); } catch (e) { frameErr('hud', e); }
+  try { if (P && !NAV.graph && !(typeof ONW !== 'undefined' && ONW)) navWarm(2); frameOk('nav'); } catch (e) { frameErr('nav', e); }   // the travel graph a little per frame: built whole when the first traveller set out, it stopped the game for a second or more (src/living.js)
   requestAnimationFrame(loop); }
 addEventListener('visibilitychange', () => { if (document.hidden) { resetInput(); save(); } else { last = performance.now(); STEPPER.reset(); resetInput(); } });   // the world pauses while the game is hidden; held keys and the stick are released (their key-up never arrives)
 addEventListener('blur', () => resetInput());
@@ -5635,13 +5980,13 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)
 window.__SF.petGrowDev = { petGrow, petGrowFight, loreUse };   // tests: pets that grow (SK.PET_GROW, tests/pet-smoke)
 Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName, rlNearestTown });   // Living World part 2 (src/roadlife.js)
-Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate, VFX, WFX });   
+Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate, VFX, WFX, FEEL });   
 Object.assign(window.__SF, { ACT, dropPile, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, tameStart, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, TIER_DOZE, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)

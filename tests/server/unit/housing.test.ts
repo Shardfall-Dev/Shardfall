@@ -524,6 +524,7 @@ test('MP-08h-04 review fixes: lock downs shown only inside; a co-owner cannot ma
   assert.equal(w.house('Coo', { op: 'secure', id: h.id, item: box.sid, access: 'coowner' }), null);
   assert.ok(lastHouse(out, c, 'things'), 'the co-owner inside sees it'); assert.equal(lastHouse(out, far, 'things'), undefined, 'someone far away is never told');
   const bd = giveItem(c, 'dagger'); assert.equal(w.house('Coo', { op: 'put', id: h.id, box: box.sid, item: bd.sid }), null);
+  out.length = 0; w.sendHouseThings('Coo'); assert.ok(lastHouse(out, c, 'things'), 'a page reloaded inside is shown the furniture again'); w.sendHouseThings('Far'); assert.equal(lastHouse(out, far, 'things'), undefined);
   await commit(env, 'Coo');
   assert.equal(w.house('Coo', { op: 'take', id: h.id, item: bd.sid }), null);   // the take is not written yet
   assert.match(w.house('Lord', { op: 'release', id: h.id, item: box.sid })!, /still being saved/, 'the box waits for the co-owner\'s take to be written');

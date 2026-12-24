@@ -8,6 +8,7 @@ import fs = require('node:fs');
 import path = require('node:path');
 import type { FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
+import { gamePage } from './gamepage';
 
 const YEAR = 31536000, HERO = '/assets/art/blender/hero3d/';
 export interface PackInfo { dir: string; html: Buffer; br: Buffer; gz: Buffer; etag: string }
@@ -29,13 +30,20 @@ export async function registerGame(app: FastifyInstance, root: string, build: st
   if (build) {
     const file = path.join(root, build), sha = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); pack = loadPack(root, build, sha);
     if (!pack && fs.existsSync(path.join(root, 'web', 'pack.json'))) app.log.warn({ build }, 'web/ was packed from another build; serving the single file');
-    const etag = pack ? pack.etag : sha.slice(0, 24);
+    const page = pack ? null : gamePage(file, build, m => app.log.warn(m));
+    /* Weak: Cloudflare compresses the page again and drops a strong tag when it does (seen on the test realm, 2026-12-23). An online-only
+       realm has a tag of its own, so a page kept from before the realm was switched, without the header below, is never confirmed. */
+    const etag = (pack ? pack.etag : page!.tag) + (onlineOnly ? '-online' : '');
     const send = async (req: any, reply: any) => {
       if (onlineOnly) reply.header('server-timing', 'sf-online-only');   // ONLINE_ONLY: the title offers Play Online only (src/online.js onProbeMode)
-      reply.header('cache-control', 'no-cache').header('etag', `"${etag}"`).header('vary', 'accept-encoding');
+      reply.header('cache-control', 'no-cache').header('etag', `W/"${etag}"`).header('vary', 'accept-encoding');
       if (notModified(req.headers['if-none-match'], etag)) return reply.code(304).send();
-      reply.type('text/html; charset=utf-8'); if (!pack) return reply.send(fs.createReadStream(file));
-      const enc = String(req.headers['accept-encoding'] || '');
+      reply.type('text/html; charset=utf-8'); const enc = String(req.headers['accept-encoding'] || '');
+      if (!pack) {
+        const gz = /\bgzip\b/.test(enc) ? page!.gzip() : null;   // made in the background on the first visit
+        if (gz) return reply.header('content-encoding', 'gzip').header('content-length', gz.size).send(fs.createReadStream(gz.file));
+        return reply.header('content-length', page!.size).send(fs.createReadStream(file));
+      }
       if (/\bbr\b/.test(enc)) return reply.header('content-encoding', 'br').send(pack.br);
       if (/\bgzip\b/.test(enc)) return reply.header('content-encoding', 'gzip').send(pack.gz);
       return reply.send(pack.html);

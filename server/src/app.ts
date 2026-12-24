@@ -75,12 +75,13 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const auth = new SupabaseAuth(cfg.authUrl, cfg.authAnonKey, cfg.authServiceKey, 10_000, cfg.authSecretKey);
   const sessions = new Sessions(db, cfg, auth);
   const guards = makeGuards(cfg, sessions);
-  const chars = new Characters(db, rules, cfg.characterPurgeDays, cfg.startTown);
+  const chars = new Characters(db, rules, cfg.characterPurgeDays, cfg.startTown, cfg.newCharactersPerDay);
   const terrain = loadTerrain(cfg.repoRoot); const sim = adapter.loadSim();
   const world = new World(terrain, { viewRadius: cfg.viewRadius, creatures: cfg.creatures ? { data: loadPopulation(cfg.repoRoot, terrain, cfg.dragons), sim, clock: worldClock(sim), busyRespawn: cfg.busyRespawn } : null,
     combat: cfg.creatures ? { SF: rules.SF } : null, economy: cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null, resources: cfg.creatures ? loadResources(cfg.repoRoot, terrain.hash) : null,
     townsfolk: cfg.creatures ? loadTownsfolk(cfg.repoRoot, terrain.hash) : null });   // MP-04-02
   world.rescueOn = cfg.roadRescue;   // ROAD_RESCUE (docs/server/ROAD_RESCUE.md)
+  world.witnessOn = cfg.roadWitness;   // ROAD_WITNESS (docs/server/ROAD_WITNESS.md)
   world.setHearthwake(cfg.hearthwake);   // the Hearthwake winter event's mode at start (shared/hearthwake.js)
   world.aftermathOn = cfg.roadAftermath;   // ROAD_AFTERMATH (docs/server/ROAD_AFTERMATH.md)
   world.metrics.watchDb(db);   // MP-03-02: every query, from the boot reads on, is timed
@@ -179,7 +180,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   registerAuthRoutes(app, cfg, db, sessions, guards, endSessions, watch, captcha);
   registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id));
   chars.sworn = id => world.bannerHolds(id);   // BW-03: a sworn character is not deleted
-  registerCharacterRoutes(app, chars, rules, guards, id => gateway.closeCharacter(id), id => gateway.deleteRefusal(id));
+  registerCharacterRoutes(app, chars, rules, guards, id => { gateway.closeCharacter(id); world.characterDeleted(id); }, id => gateway.deleteRefusal(id));
   const pages = new HelpPages(db); gateway.attachHelp(pages);   // MP-08d: the help queue
   const guides = new GuideBook(db); gateway.attachGuides(guides);   // UOR-9c: Greenhand guides
   registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : [], pages, guides);
@@ -233,7 +234,10 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   world.metrics.start();
   const metricsLog = cfg.metricsLogSeconds > 0 ? setInterval(() => { try { app.log.info({ metrics: world.metrics.summary() }, 'server metrics'); world.metrics.resetWindow(); } catch { /* never stops the server */ } }, cfg.metricsLogSeconds * 1000) : null; metricsLog?.unref();
   world.start(); if (living) living.start();
-  const purge = setInterval(() => { chars.purge().catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); purgeSuspicions(db).catch(() => {}); watch.prune(); }, 3600_000); purge.unref();
+  /* a guild roll still naming a deleted character (deleted before a crash could save the guild, or purged since) is put right */
+  const guildSweep = async () => { for (const g of await chars.deletedOf(world.guildRoll())) world.characterDeleted(g.id, g.purged); };
+  if (living) void guildSweep().catch(e => app.log.error({ err: e && e.message }, 'guild sweep failed'));
+  const purge = setInterval(() => { chars.purge().then(guildSweep).catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); purgeSuspicions(db).catch(() => {}); watch.prune(); }, 3600_000); purge.unref();
   return {
     app, cfg, db, sessions, chars, gateway, world, living, captcha,
     async close() { clearInterval(purge); if (metricsLog) clearInterval(metricsLog); world.stop(); world.metrics.stop(); await gateway.shutdown(); if (living) { living.stop(); await living.flush(); } await app.close(); if (!opts.db) await db.end(); },

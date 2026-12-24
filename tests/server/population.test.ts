@@ -94,9 +94,10 @@ test('LV11 restock loops, 6 bots, 75 s: a crafter with no iron or pine mines, sm
   const srv = await startServer({ LOG_LEVEL: 'error', METRICS_LOG_SECONDS: '0', WS_MAX_PER_ACCOUNT: '10' });
   const sessions = srv.app.sessions;
   const mix = Object.fromEntries(ROLES.map(r => [r, 0])) as typeof MIX; Object.assign(mix, { crafter: 2 / 6, miner: 2 / 6, mage: 2 / 6 });
-  /* stakes with the work's inputs already gone (as after an hour of play): only tools and gold; mages keep the starter kit's few reagents;
+  /* stakes with the work's inputs already gone (as after an hour of play): only tools and gold; mages have used up the black pearl of
+     their starter kit (30 of each reagent since 2026-12-23);
      miners mine beside them (rock faces shared with the crafters' iron) */
-  const tools = { crafter: [['tongs', 1], ['pickaxe', 1], ['gold', 150]] as [string, number][], miner: [['gold', 120]] as [string, number][], mage: [['gold', 150]] as [string, number][] };
+  const tools = { crafter: [['tongs', 1], ['pickaxe', 1], ['gold', 150]] as [string, number][], miner: [['gold', 120]] as [string, number][], mage: [['gold', 150], ['black_pearl', 0]] as [string, number][] };
   const pop = new Population({ base: srv.base, db: srv.db,
     async newSession(i: number) { const s = await sessions.create({ access_token: 'load', refresh_token: 'load', expires_in: 86400, user: { id: crypto.randomUUID(), email: `lv${i}@load.test`, app_metadata: { provider: 'email' } } } as any); return { token: s.token, csrf: s.csrf }; } },
     { seed: 11, mix, tools });

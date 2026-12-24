@@ -1,6 +1,6 @@
 # What a robbery leaves on the cart road
 
-`ROAD_AFTERMATH=on` turns it on; off by default. Server `server/src/world/aftermath.ts`, client `src/roadscene.js`. It is the first
+On by default (Asmax, 2026-12-23); `ROAD_AFTERMATH=off` turns it off. Server `server/src/world/aftermath.ts`, client `src/roadscene.js`. It is the first
 slice of the Living Wilderness plan's broken wagon (W53), with the robbers' way out of W25.
 
 ## What players meet

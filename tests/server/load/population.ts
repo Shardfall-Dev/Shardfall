@@ -1535,6 +1535,7 @@ export class Population {
     for (const [d, q] of extra) { const k = tools.findIndex(t => t[0] === d); if (k >= 0) tools[k] = [d, Math.max(tools[k][1], q)]; else tools.push([d, q]); }
     for (const [def, qty] of tools) {
       pos++;
+      if (!qty) { await tg.db.query(`delete from game.items where character_id = $1 and container = 'pack' and item_def = $2`, [id, def]); continue; }   // a stake of 0: the starter kit's own stack is used up
       if (SINGLES.has(def)) {   // GA2: an item that never stacks (a dagger) goes in one to a row, topped up to the stake
         const have = (await tg.db.query(`select count(*)::int as n from game.items where character_id = $1 and container = 'pack' and item_def = $2`, [id, def])).rows[0].n;
         for (let k = have; k < qty; k++) await tg.db.query(`insert into game.items (character_id, container, slot, position, item_def, qty, props) values ($1, 'pack', null, $2, $3, 1, '{}')`, [id, pos + k, def]);

@@ -24,6 +24,7 @@ export const SHIPS = {
   wearEveryTicks: 100,   // wear and sinking are looked at every 5 s
   carryPad: .6,          // someone counts as aboard while within this of the hull (a spell or a shrine took them off past it)
   landReach: 40,         // a ship that sinks or is gone puts those aboard on land within this, else at their town
+  crashReach: 300,       // after a crash the crew goes back aboard a ship within this: more than she sails between two ground saves
   bodyReach: 8,          // a ship carries bodies and piles lying within her hull (and pets standing there)
   shipwrightReach: 4,    // the counter's reach (economy.json reach)
   maxPerRealm: 2000,     // ships a realm's ground row holds at most (a bound on the saved row, not a game rule)
