@@ -61,7 +61,6 @@ def weight(h, rel):
   total = len(h); seen = set(); d = os.path.dirname(os.path.join(out, rel))
   # what the browser fetches: stylesheets, scripts and fonts by href, pictures by src (a link to the full-size picture is not loaded)
   for u in re.findall(r'href="([^"#:]+\.(?:css|js|woff2))"', h) + re.findall(r'src="([^"#:]+\.(?:js|webp|svg|jpg|png))"', h):
-    if 'media/launch/trailer' in u: continue
     f = os.path.normpath(os.path.join(d, u))
     if f not in seen and os.path.exists(f): seen.add(f); total += os.path.getsize(f)
   return total
@@ -137,7 +136,7 @@ check(ways and len(re.findall(r'class="way-foot"><a href=', ways.group(1))) == 4
 check(all(len(re.findall(r'<h1[ >]', h)) == 1 for h in pages.values()), 'every site page has exactly one h1')
 check(not any(re.search(r'<title>([^<]*) · \1</title>', h) or h.count('Anniabreen Online Wiki · Anniabreen Online Wiki') for h in allhtml), 'no doubled page titles')
 check('class="side-close"' in home and 'aria-expanded="false"' in home, 'the contents drawer has a close control and an expanded state')
-check('aspect-ratio:16/9' in open(os.path.join(root, 'site/src/css/site.css')).read(), 'the trailer box keeps its 16:9 shape while loading')
+check('aspect-ratio:9/16' in open(os.path.join(root, 'site/src/css/site.css')).read(), 'the video box keeps its 9:16 shape while loading')
 # Release gate fixtures: the open state is built from a throwaway file, never by changing site/content/release.json.
 def build_fixture(rel):
   fx = tempfile.mkdtemp(); fp = os.path.join(fx, 'release.json'); json.dump(rel, open(fp, 'w'))

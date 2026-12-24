@@ -474,3 +474,9 @@ press and Add to bar stay. A drag only writes the shortcut; nothing is used or m
 "Menu for talking etc is way too big for mobile. No need for that. Should be one bar name talk that's it." On phones the
 target window is one slim bar, and nothing covers what somebody is saying. Walking by touch works while a window is open.
 The paper doll has no "New art" button (the painted doll is the only look) and no weather is drawn inside buildings.
+
+## Website video and pictures (owner, 2026-12-24)
+
+"Update webdite with our viral video on top. Then screenshots are outdated use the new ones and delete old ones. They could go to
+archive for now." The beta reel ("You got into the beta") sits at the top of the home page (click to play, never autoplay). The site
+shows only pictures taken in the current look; the older ones are kept in `docs/archive/website-media-2026-12-24/`.

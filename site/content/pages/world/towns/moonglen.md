@@ -15,7 +15,7 @@ standfirst: The college town of mages, its library and its observatory. Mind the
 
 *A scholar of the college, to a visitor who asked how much they would be expected to know.*
 
-:::figure A street in Moonglen. Captured in the single-player game, v0.309.
+:::figure A street in Moonglen. Captured in the single-player game, v0.330.
 ![A street in Moonglen, the college town](media/shots/moonglen-street-800.webp)
 :::
 
