@@ -35,7 +35,7 @@ export async function startServer(env: Record<string, string> = {}, reuse: { dbU
   if (!reuse.dbUrl) { const admin = new pg.Client({ connectionString: ADMIN_DB }); await admin.connect(); await admin.query(`create database ${name}`); await admin.end(); }
   const dbUrl = ADMIN_DB.replace(/\/[^/]*$/, '/' + name);
   const mc = new pg.Client({ connectionString: dbUrl }); await mc.connect(); await migrate(mc); await mc.end();
-  const port = await freePort(); const origin = `http://localhost:${port}`;
+  const port = Number(env.PORT) || await freePort(); const origin = `http://localhost:${port}`;
   const cfg = loadConfig(Object.assign({
     NODE_ENV: 'test', PORT: String(port), HOST: '127.0.0.1', PUBLIC_URL: origin, DATABASE_URL: dbUrl, DATABASE_SSL: 'off',
     SUPABASE_AUTH_URL: AUTH_URL, SUPABASE_ANON_KEY: devJwt('anon'), SUPABASE_SERVICE_ROLE_KEY: devJwt('service_role'),

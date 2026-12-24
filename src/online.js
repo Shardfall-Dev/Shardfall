@@ -2006,7 +2006,7 @@ function owGain(p) {
     if (e && e.keeper) say(e, L.full ? 'That is all I can teach thee.' : 'Practise what I have shown thee.');
     log(`${String(L.keeper || 'Your teacher').split(',')[0]} teaches you ${SF.SKILL[k].n}: ${f1(L.from)} → ${f1(p.value)} for ${L.price} gold.`, '#7fd4ff'); try { snd('loot.coin'); } catch (x) { }
     if (PANEL) renderPanel(); return;
-  } if (P.skills[k] && Number.isFinite(p.value) && !p.stat) { const d = p.value - P.skills[k].v; P.skills[k].v = p.value; if (d > 0) { log(`${SF.SKILL[k].n} +${f1(d)} (${f1(p.value)})`, '#7fd4ff', 'skill'); if (skillTen(p.value - d, p.value)) { try { snd('skill.gain'); } catch (e) { } } } else if (d < 0) log(`${SF.SKILL[k].n} −${f1(-d)} (${f1(p.value)}): it is set to Lower.`, '#a8a8a8', 'skill'); }
+  } if (P.skills[k] && Number.isFinite(p.value) && !p.stat) { const d = p.value - P.skills[k].v; P.skills[k].v = p.value; if (d > 0) { log(`${SF.SKILL[k].n} +${f1(d)} (${f1(p.value)})`, '#7fd4ff', 'skill'); if (skillTen(p.value - d, p.value)) { try { snd('skill.gain'); } catch (e) { } } } else if (d < 0) log(`${SF.SKILL[k].n} −${f1(-d)} (${f1(p.value)})${P.skills[k].lock === 'lower' ? ': it is set to Lower' : ''}.`, '#a8a8a8', 'skill'); }
   if (p.stat && Number.isFinite(p.statValue)) { const fell = p.statValue < P[p.stat]; P[p.stat] = p.statValue; log(`Your ${STAT_NAME[p.stat]} ${fell ? 'falls' : 'rises'} to ${p.statValue}.`, '#ffe08a', 'skill'); ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); refreshHud(); }
 }
 /* ---------- online magic (MP-05-06): the server prepares, holds and releases; the client shows it and asks ----------
@@ -2546,7 +2546,7 @@ function owBannerNews(p) {
   if (p.ask && typeof p.ask === 'object') { const a = p.ask, d = Array.isArray(a.drop) ? a.drop.slice(0, 100) : []; log(`Swear ${String(a.guild || 'your guild')} to the ${a.side === 'pact' ? 'Scarlet Pact' : "Crown's Oath"}? ${d.length ? 'These cannot follow and leave the guild: ' + d.map(x => String(x.name || 'someone') + ' (' + String(x.why || '') + ')').join(', ') + '. ' : ''}${a.later ? a.later + ' away will be asked when they return. ' : ''}Swear again to confirm.`, '#e0c070'); }
   if (p.ask && typeof p.ask === 'object') W.bannerAsk = p.ask; else if (p.b) W.bannerAsk = null;
   if (p.msg) log(String(p.msg), '#e0c070');
-  if (PANEL === 'bannerstone') renderPanel(true);
+  if (PANEL === 'bannerstone' || PANEL === 'bwstd') renderPanel(true);
   refreshHud();
 }
 /* BW-02: the banner stone's window (docs/design/BANNER_WAR.md §3). Use a side's stone in its stronghold (E or the Interact button):
@@ -2568,7 +2568,7 @@ function owStdNews(p) {
 /* the town whose standard this character bears, or '' */
 function owStdCarrier(e) { if (typeof ONW === 'undefined' || !ONW) return ''; if (e === P) return ONW.banner && OW_STD_TOWN[ONW.banner.carry] ? ONW.banner.carry : ''; return e && e.kind === 'remote' && e.sc ? e.sc : ''; }
 function owStdDraw(g, e, x, y) { const t = owStdCarrier(e); if (!t || typeof bwCarryDraw !== 'function') return; const s = (ONW.standards || []).find(o => o.town === t); bwCarryDraw(g, x, y, s && s.holder); }
-function owStdTime(ms) { ms = Math.max(0, ms | 0); const h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000); return h ? `${h} h ${m} min` : `${m} min`; }
+function owStdTime(ms) { const n = Math.ceil(Math.max(0, ms | 0) / 60000), h = Math.floor(n / 60), m = n % 60; return h ? `${h} h ${m} min` : `${m} min`; }
 /* one standard's line: where it is and what its clock says (ms counts down from when the list came) */
 function owStdLine(s) {
   const W = ONW, el = Math.max(0, (GT - (W.standardsAt || GT)) * 1000), side = x => x === 'oath' ? "Crown's Oath" : x === 'pact' ? 'Scarlet Pact' : '';
@@ -2628,7 +2628,7 @@ function owTrapPanel() {
   return ['Side traps', h];
 }
 PANELS.bwtraps = owTrapPanel;
-Object.assign(window.__SF, { owTrapPanel, owTrapNews, owTrapNear });
+Object.assign(window.__SF, { owGuildStanding, owTrapPanel, owTrapNews, owTrapNear });
 Object.assign(window.__SF, { owRecAgain, owInventory, owCounterAct, owBar, owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; }, owHotbarSync, ONP });   // for the browser suites (a page only fools itself: the server decides)
 function owStdOpen(at) { const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070'); W.stdAt = at; openPanel('bwstd'); }
 function owBannerOpen(stone) {
@@ -2691,7 +2691,7 @@ function owBannerOffices(b, far) {
   const sel = P && P.sel && P.sel.kind === 'remote' && P.sel.bs === b.side ? P.sel : null;
   for (const t of towns.slice(0, 4)) {
     const T = OW_TOWNS_N[t.town] || t.town;
-    h += `<div class="row"><span class="nm">${esc(T)} <small>sheriff ${t.sheriff ? esc(String(t.sheriff)) : 'none'} · steward ${t.steward ? esc(String(t.steward)) : 'none'} · tax ${(t.tax > 0 ? '+' : '') + (t.tax | 0)} % · ${t.guards | 0} guards</small></span></div>`;
+    h += `<div class="row"><span class="nm">${esc(T)} <small>sheriff ${t.sheriff ? esc(String(t.sheriff)) : 'none'} · steward ${t.steward ? esc(String(t.steward)) : 'none'} · tax ${(t.tax > 0 ? '+' : '') + (t.tax | 0)} % · ${t.guards | 0} guard${(t.guards | 0) === 1 ? '' : 's'}</small></span></div>`;
     if (far) continue;
     let acts = '';
     if (o.me) { acts += sel ? btn('bwappoint', 'Make ' + esc(String(sel.name || 'them')) + ' sheriff', { town: t.town, office: 'sheriff' }) + btn('bwappoint', '… steward', { town: t.town, office: 'steward' }) : '';

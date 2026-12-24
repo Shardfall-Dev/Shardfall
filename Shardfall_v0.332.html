@@ -10175,7 +10175,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     tax: (t, p) => `The tax in ${t} is now ${p > 0 ? '+' : ''}${p} %.`,
     hired: (t, n) => `${n} guard${n === 1 ? '' : 's'} of your side now keep the standard of ${t}.`,
     unpaid: (t, n) => `The treasury could not pay the guards of ${t}: ${n} went home.`,
-    guardSlain: (t, n) => `A guard of your side fell at the standard of ${t}. ${n ? n + ' still keep' + (n === 1 ? 's' : '') + ' it' : 'None keep it now'}: the steward may hire another.`,
+    guardSlain: (t, n) => `A guard of your side fell at the standard of ${t}. ${n ? n + ' still keep' + (n === 1 ? 's' : '') + ' it' : 'None keep it now'}: the sheriff may hire another.`,
     /* BW-08 */
     swornGear: (n, s, c) => `The ${n} is sworn to the ${B.SIDE[s].name} for 21 days (${c} war marks).`,
     restored: s => `The healer of the ${B.SIDE[s].name} restores you.`,
@@ -33269,7 +33269,7 @@ renderPanel = function (top) {
   baseRender(top);
   if (PANEL === 'bag' && bagMeasure()) baseRender();                       // first open: measure, then draw the right window
   if (PANEL === 'bag') bagMeasureArea();
-  if (id) { const el = document.getElementById(id); if (el && el !== document.activeElement) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) { } } }
+  if (id) { const el = document.getElementById(id); if (el && el !== document.activeElement) { el.focus(); if (el.type === 'number') el.select();   /* a number box tells no caret: left alone it stood before the 0, and 300 typed there became 3000 gold (#734) */ else try { el.setSelectionRange(pos, pos); } catch (_) { } } }
 };
 document.addEventListener('input', e => { if (e.target && e.target.id === 'bagq') { BAG.q = e.target.value; BAG.rows = [0, BAG.rows[1] - BAG.rows[0]]; renderPanel(); } });
 
@@ -42176,7 +42176,7 @@ function owGain(p) {
     if (e && e.keeper) say(e, L.full ? 'That is all I can teach thee.' : 'Practise what I have shown thee.');
     log(`${String(L.keeper || 'Your teacher').split(',')[0]} teaches you ${SF.SKILL[k].n}: ${f1(L.from)} → ${f1(p.value)} for ${L.price} gold.`, '#7fd4ff'); try { snd('loot.coin'); } catch (x) { }
     if (PANEL) renderPanel(); return;
-  } if (P.skills[k] && Number.isFinite(p.value) && !p.stat) { const d = p.value - P.skills[k].v; P.skills[k].v = p.value; if (d > 0) { log(`${SF.SKILL[k].n} +${f1(d)} (${f1(p.value)})`, '#7fd4ff', 'skill'); if (skillTen(p.value - d, p.value)) { try { snd('skill.gain'); } catch (e) { } } } else if (d < 0) log(`${SF.SKILL[k].n} −${f1(-d)} (${f1(p.value)}): it is set to Lower.`, '#a8a8a8', 'skill'); }
+  } if (P.skills[k] && Number.isFinite(p.value) && !p.stat) { const d = p.value - P.skills[k].v; P.skills[k].v = p.value; if (d > 0) { log(`${SF.SKILL[k].n} +${f1(d)} (${f1(p.value)})`, '#7fd4ff', 'skill'); if (skillTen(p.value - d, p.value)) { try { snd('skill.gain'); } catch (e) { } } } else if (d < 0) log(`${SF.SKILL[k].n} −${f1(-d)} (${f1(p.value)})${P.skills[k].lock === 'lower' ? ': it is set to Lower' : ''}.`, '#a8a8a8', 'skill'); }
   if (p.stat && Number.isFinite(p.statValue)) { const fell = p.statValue < P[p.stat]; P[p.stat] = p.statValue; log(`Your ${STAT_NAME[p.stat]} ${fell ? 'falls' : 'rises'} to ${p.statValue}.`, '#ffe08a', 'skill'); ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); refreshHud(); }
 }
 /* ---------- online magic (MP-05-06): the server prepares, holds and releases; the client shows it and asks ----------
@@ -42716,7 +42716,7 @@ function owBannerNews(p) {
   if (p.ask && typeof p.ask === 'object') { const a = p.ask, d = Array.isArray(a.drop) ? a.drop.slice(0, 100) : []; log(`Swear ${String(a.guild || 'your guild')} to the ${a.side === 'pact' ? 'Scarlet Pact' : "Crown's Oath"}? ${d.length ? 'These cannot follow and leave the guild: ' + d.map(x => String(x.name || 'someone') + ' (' + String(x.why || '') + ')').join(', ') + '. ' : ''}${a.later ? a.later + ' away will be asked when they return. ' : ''}Swear again to confirm.`, '#e0c070'); }
   if (p.ask && typeof p.ask === 'object') W.bannerAsk = p.ask; else if (p.b) W.bannerAsk = null;
   if (p.msg) log(String(p.msg), '#e0c070');
-  if (PANEL === 'bannerstone') renderPanel(true);
+  if (PANEL === 'bannerstone' || PANEL === 'bwstd') renderPanel(true);
   refreshHud();
 }
 /* BW-02: the banner stone's window (docs/design/BANNER_WAR.md §3). Use a side's stone in its stronghold (E or the Interact button):
@@ -42738,7 +42738,7 @@ function owStdNews(p) {
 /* the town whose standard this character bears, or '' */
 function owStdCarrier(e) { if (typeof ONW === 'undefined' || !ONW) return ''; if (e === P) return ONW.banner && OW_STD_TOWN[ONW.banner.carry] ? ONW.banner.carry : ''; return e && e.kind === 'remote' && e.sc ? e.sc : ''; }
 function owStdDraw(g, e, x, y) { const t = owStdCarrier(e); if (!t || typeof bwCarryDraw !== 'function') return; const s = (ONW.standards || []).find(o => o.town === t); bwCarryDraw(g, x, y, s && s.holder); }
-function owStdTime(ms) { ms = Math.max(0, ms | 0); const h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000); return h ? `${h} h ${m} min` : `${m} min`; }
+function owStdTime(ms) { const n = Math.ceil(Math.max(0, ms | 0) / 60000), h = Math.floor(n / 60), m = n % 60; return h ? `${h} h ${m} min` : `${m} min`; }
 /* one standard's line: where it is and what its clock says (ms counts down from when the list came) */
 function owStdLine(s) {
   const W = ONW, el = Math.max(0, (GT - (W.standardsAt || GT)) * 1000), side = x => x === 'oath' ? "Crown's Oath" : x === 'pact' ? 'Scarlet Pact' : '';
@@ -42798,7 +42798,7 @@ function owTrapPanel() {
   return ['Side traps', h];
 }
 PANELS.bwtraps = owTrapPanel;
-Object.assign(window.__SF, { owTrapPanel, owTrapNews, owTrapNear });
+Object.assign(window.__SF, { owGuildStanding, owTrapPanel, owTrapNews, owTrapNear });
 Object.assign(window.__SF, { owRecAgain, owInventory, owCounterAct, owBar, owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; }, owHotbarSync, ONP });   // for the browser suites (a page only fools itself: the server decides)
 function owStdOpen(at) { const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070'); W.stdAt = at; openPanel('bwstd'); }
 function owBannerOpen(stone) {
@@ -42861,7 +42861,7 @@ function owBannerOffices(b, far) {
   const sel = P && P.sel && P.sel.kind === 'remote' && P.sel.bs === b.side ? P.sel : null;
   for (const t of towns.slice(0, 4)) {
     const T = OW_TOWNS_N[t.town] || t.town;
-    h += `<div class="row"><span class="nm">${esc(T)} <small>sheriff ${t.sheriff ? esc(String(t.sheriff)) : 'none'} · steward ${t.steward ? esc(String(t.steward)) : 'none'} · tax ${(t.tax > 0 ? '+' : '') + (t.tax | 0)} % · ${t.guards | 0} guards</small></span></div>`;
+    h += `<div class="row"><span class="nm">${esc(T)} <small>sheriff ${t.sheriff ? esc(String(t.sheriff)) : 'none'} · steward ${t.steward ? esc(String(t.steward)) : 'none'} · tax ${(t.tax > 0 ? '+' : '') + (t.tax | 0)} % · ${t.guards | 0} guard${(t.guards | 0) === 1 ? '' : 's'}</small></span></div>`;
     if (far) continue;
     let acts = '';
     if (o.me) { acts += sel ? btn('bwappoint', 'Make ' + esc(String(sel.name || 'them')) + ' sheriff', { town: t.town, office: 'sheriff' }) + btn('bwappoint', '… steward', { town: t.town, office: 'steward' }) : '';
@@ -44890,7 +44890,7 @@ if (window.__SF) Object.assign(window.__SF, { HLK, HLU, hlArt: k => !!ENVI[k], h
    tiles green or paints the blocked ones red with the reason. Turn (R) swaps the door side, Place (Enter) sends house { op:
    'place' } with the deed, Cancel (Esc) closes it; with the rod, ◀ ▶ cycle the plans. The ghost is drawn in code (no art). */
 const HSU = { houses: new Map(), on: false, plan: null, side: 'S', deed: null, rod: false, pin: null, fx: 0, fy: 1, lx: 0, ly: 0,
-  key: '', sentKey: '', ans: null, lastOp: 0, placing: false, demolishArm: false, giveArm: null, offer: null, offerT: 0 };
+  key: '', sentKey: '', ans: null, lastOp: 0, placing: false, q: [], lastAsk: '', demolishArm: false, giveArm: null, offer: null, offerT: 0 };
 const hsKey = (plan, x, y, side) => plan + '|' + x + '|' + y + '|' + side;
 const hsTiles = l => Array.isArray(l) ? l.filter(t => Array.isArray(t) && Number.isInteger(t[0]) && Number.isInteger(t[1])).slice(0, 400) : [];
 
@@ -44982,7 +44982,7 @@ function hsDeedTrack(back) {
    things put away as still in the bag) */
 function hsBack() {
   const op = PANEL === 'hstore' ? 'storage' : PANEL === 'hsign' ? 'sign' : '', id = op === 'sign' ? HSU.signFor : HSU.storeFor; if (!op || !id) return;
-  if (!hsSend('house', { op, id })) setTimeout(() => hsSend('house', { op, id }), SF_HOUSING.OP_PACE_MS + 60);
+  hsPress({ op, id });   // waits its turn: the Decorate button asks at the same moment
 }
 /* where the footprint stands now: its corner tile, from the point 4 m ahead (or the tap) */
 function hsSpot() {
@@ -44991,11 +44991,21 @@ function hsSpot() {
   const c = HSU.pin || { x: P.x + HSU.fx * 4, y: P.y + HSU.fy * 4 };
   return { x: Math.round(c.x - b[2] / 2), y: Math.round(c.y - b[3] / 2) };
 }
+const hsWait = () => HSU.lastOp + SF_HOUSING.OP_PACE_MS + 30 - Date.now();   // ms until the next house command may go
 function hsSend(type, p) {
-  const now = Date.now(), wait = HSU.lastOp + SF_HOUSING.OP_PACE_MS + 30 - now;
-  if (wait > 0) return false;
-  HSU.lastOp = now; return owSend(type, p);
+  if (hsWait() > 0) return false;
+  HSU.lastOp = Date.now(); HSU.lastAsk = JSON.stringify(p); return owSend(type, p);
 }
+/* a button pressed while the last request (the page asks for things by itself too) still holds the pace waits its turn, a few of them in
+   order (#734: it was lost). The same press over again is a double tap: that one is dropped (no()), so nothing is paid or given twice.
+   Without no() it is the page's own question, asked again because the answer changed */
+function hsPress(p, no) {
+  const Q = HSU.q, k = JSON.stringify(p), wait = hsWait() > 0;
+  if (!Q.length && !wait) { if (!hsSend('house', p) && no) no(); return; }
+  if (Q.length > 3 || k === (Q.length ? JSON.stringify(Q[Q.length - 1]) : no ? HSU.lastAsk : '')) { if (no) no(); return; }
+  Q.push(p); if (Q.length === 1) hsPump();
+}
+function hsPump() { setTimeout(() => { const Q = HSU.q; if (hsWait() <= 0) hsSend('house', Q.shift()); if (Q.length) hsPump(); }, Math.max(20, hsWait())); }   // the line lost meanwhile: hsSend drops it
 function hsTurn() { const S = SF_HOUSING.SIDES; HSU.side = S[(S.indexOf(HSU.side) + 1) % S.length]; HSU.ans = null; hsBarRender(); }
 function hsPlan(step) {
   if (!HSU.rod) return; const plans = Object.keys(SF_HOUSING.PLANS).filter(k => !SF_HOUSING.PLANS[k].later);
@@ -45047,7 +45057,7 @@ function hsTap(sx, sy) {
    owner of a house was still a visitor to the Decorate button until they came back another day), so it is asked again */
 function hsStandingNew(id) {
   if (HSU.store && HSU.store.id === id) HSU.store = null; if (typeof DEC !== 'undefined') DEC.asked.delete(id);
-  if (typeof PANEL !== 'undefined' && PANEL === 'hstore' && HSU.storeFor === id) hsSend('house', { op: 'storage', id });
+  if (typeof PANEL !== 'undefined' && (PANEL === 'hstore' && HSU.storeFor === id || PANEL === 'hsign' && HSU.signFor === id)) hsBack();   // #734: the open sign too (it went on saying "You own this house" after the house was given away)
 }
 /* combat { k: 'house' } from the server */
 function hsNews(p) {
@@ -45067,7 +45077,7 @@ function hsNews(p) {
   if (p.op === 'things') { if (typeof p.id === 'string' && Array.isArray(p.t)) { HSU.things.set(p.id, p.t.slice(0, 600)); if (typeof fnShow === 'function') fnShow('on:' + p.id, HSU.things.get(p.id), p.w === 1); if (p.t.some(t => t && t.d === SF_HOUSING.LIBRARY.TOME)) hsLibAsk(p.id); } return; }   // SBX-2: a rune library stands here: ask what it holds   // SBX-1a: its furniture stands as itself   // shown on coming in (may come before the house itself)
   if (p.op === 'storage') { if (!p.s || typeof p.s.id !== 'string') return; HSU.store = p.s; HSU.storeErr = ''; hsLibSet(p.s); if (typeof PANEL !== 'undefined' && PANEL === 'mtome') renderPanel(true); if (typeof PANEL !== 'undefined' && PANEL === 'hstore') renderPanel(true); return; }
   /* MP-08h-05: a week paid, a week that could not be paid, a warning at login, the fall */
-  if (p.op === 'upkeep') { if (p.msg) log(String(p.msg), p.warn || /fallen|owes|could not|not seen/.test(String(p.msg)) ? '#ffb070' : '#e8d8b0'); if (typeof PANEL !== 'undefined' && PANEL === 'hsign' && HSU.signFor === p.id) hsSend('house', { op: 'sign', id: p.id }); return; }
+  if (p.op === 'upkeep') { if (p.msg) log(String(p.msg), p.warn || /fallen|owes|could not|not seen/.test(String(p.msg)) ? '#ffb070' : '#e8d8b0'); if (typeof PANEL !== 'undefined' && PANEL === 'hsign' && HSU.signFor === p.id) hsBack(); return; }
   if (p.op === 'listed') hsStandingNew(p.id);
   if (p.op === 'listed' || p.op === 'ejected') { log(p.msg || '', p.op === 'listed' && p.list !== 'bans' ? '#7ee08a' : '#ffb070'); if (p.op === 'ejected' && typeof PANEL !== 'undefined' && PANEL === 'hsign') closePanel(); return; }
 }
@@ -45228,7 +45238,7 @@ function hsStoreHtml(s) {
   return h;
 }
 PANELS.hstore = hsStorePanel;
-const hsStoreGo = p => { const s = hsStoreCur(); if (!s) return; HSU.storeErr = ''; if (!hsSend('house', Object.assign({ id: s.id }, p))) { HSU.storeErr = 'A moment…'; renderPanel(true); } };
+const hsStoreGo = p => { const s = hsStoreCur(); if (!s) return; HSU.storeErr = ''; hsPress(Object.assign({ id: s.id }, p), () => { HSU.storeErr = 'A moment…'; renderPanel(true); }); };
 ACT.hsstore = () => { const s = hsCur(); if (s) hsOpenStore(s.id); };
 /* MP-08h-05: the upkeep (owner and co-owners): the weekly fee, the purse and what it covers, arrears, the visit clock */
 function hsUpkeepHtml(u) {
@@ -45257,7 +45267,7 @@ ACT.hstake = d => hsStoreGo({ op: 'take', item: String(d.s) });
    hsDrawThings is kept for the hook in game.js drawOverlay and draws nothing now */
 function hsDrawThings() { }
 const hsCur = () => HSU.sign && HSU.sign.id === HSU.signFor ? HSU.sign : null;
-const hsGo = p => { HSU.signErr = ''; if (!hsSend('house', p)) { HSU.signErr = 'A moment…'; renderPanel(true); } };
+const hsGo = p => { HSU.signErr = ''; hsPress(p, () => { HSU.signErr = 'A moment…'; renderPanel(true); }); };
 ACT.hsdoor = () => { const s = hsCur(), r = s && HSU.houses.get(s.id); if (!r) return; if (r.door && Math.hypot(hsDoorMid(r.door)[0] - P.x, hsDoorMid(r.door)[1] - P.y) <= 2.2) hsUseDoor(r); else log('Walk up to the door.'); };
 ACT.hsname = () => { const s = hsCur(), el = $('#hsname'); if (s && el) hsGo({ op: 'name', id: s.id, name: el.value.slice(0, 64) }); };
 ACT.hsdoors = d => { const s = hsCur(); if (s) hsGo({ op: 'doors', id: s.id, open: d.o === '1' }); };
