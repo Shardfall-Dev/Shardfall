@@ -96,6 +96,19 @@ or canary, which run two processes on one realm). Fly's health check only takes 
 restart it, so a stalled tick (503) still needs `fly machine restart` (RUNBOOKS.md). On shutdown
 the server tells connected clients it is restarting (`kicked: server_restart`) and they reconnect.
 
+**Warning players before a deploy.** `deploy.sh deploy` and `deploy.sh settings` (so the *Deploy server* workflow too) tell everyone
+online "The server restarts for an update in 5 minutes.", four minutes later "… in 1 minute.", and restart a minute after that.
+The image is built first, so the time given holds (the migration then adds up to about a minute); a build that fails warns nobody.
+
+- Nobody online: no wait. Everyone left after the first notice: the rest of the wait is skipped.
+- Nothing to set up. The script asks on the Machine itself (`fly ssh console`, with the `FLY_API_TOKEN` the deploy already has) and
+  `server/src/ops/restart-notice.ts` answers only calls from the Machine that carry a key derived there from `SESSION_ENCRYPTION_KEY`.
+  From outside, the address is a 404. All it can do is say those two sentences and count the players connected.
+- A notice that cannot be sent never stops a deploy: the run shows a warning and goes on. If only the second one fails, the time
+  the players were given is still waited out. A running server from before this feature is deployed as it always was, without a warning.
+- An urgent fix: tick **skip_warning** in the workflow (or `SKIP_WARNING=true`), which also goes back to the one-step build and deploy.
+- Test: `tests/server/restart-notice.test.ts` runs the real `deploy.sh`, with a stand-in for flyctl, against a real server and players.
+
 **The living world (step 1, [LIVING_WORLD.md](LIVING_WORLD.md)).** The server keeps the world's own state in
 `game.world_state` and restores it at start, so:
 

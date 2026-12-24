@@ -110,7 +110,8 @@ and add yourself, so a production deploy waits for your click. In each environme
 - Variable `PUBLIC_URL` (optional): `https://staging.<domain>` or `https://play.<domain>`. The deploy checks that address.
 - Variable `FLY_APP` (optional): only if you renamed the app.
 
-From then on: **Actions → Deploy server → Run workflow → staging or production**.
+From then on: **Actions → Deploy server → Run workflow → staging or production**. Players online are told 5 minutes and 1 minute
+before the restart, so a run with players takes about 5 minutes longer (DEPLOYMENT.md, *Warning players before a deploy*).
 
 ## 5. Production
 
