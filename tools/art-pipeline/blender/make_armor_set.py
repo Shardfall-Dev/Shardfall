@@ -512,6 +512,7 @@ def ludo_piece(rig, S, key, layer_override=None):
     for p in me.polygons: p.use_smooth = True
     for m in mats: soften_metal(m, S['ludo_items'].get('metal_scale', 0.35))
     ob['sf_bone'] = D['bone']; link(ob, layer_override or D['slot'])
+    if fit == 'sword': ob['sf_grip'], ob['sf_blade'] = [float(x) for x in hand], [float(x) for x in blade]   # where the fist closes and which way the head is, for sf_render's upright carry
     return ob, dict(fitinfo, sf_bone=D['bone'], faces_per_class=counts, source=D['glb'])
 
 

@@ -6,6 +6,14 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 
 
+## vNEXT — Polearms and staves are held in the hand
+
+Standing, walking and running, all 20 polearms and staves floated about a metre away from whoever carried them (guards with a bardiche, for example), on both bodies.
+
+- **Cause:** the render script turned an upright weapon about a point given in the skeleton's own scaled units, not about the fist. It now turns it about the point where the fist closes on the shaft (`sf_grip`).
+- A long weapon slides along the shaft, through the fist, so its head is not cut off at the edge of the sprite. The one-handed axe is now carried head up.
+- Art only: the `Idle`, `Walk` and `Run` sheets of those 20 weapons under `assets/art/blender/hero3d/v1.1.0/`. Attack and war-stance sheets are unchanged.
+
 ## vNEXT — The Winter Ledger: a long story with a choice of three endings
 
 One connected story in six chapters, through Abeerdoom, Moonglen, Mynoc, Vespar and Brackenwold and all six dungeons, on the ordinary quest system, offline and online alike. It starts with Sister Ilse at Mercy House. The story and its lore notes are in `docs/lore/THE_WINTER_LEDGER.md`.
