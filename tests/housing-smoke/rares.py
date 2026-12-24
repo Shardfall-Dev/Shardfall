@@ -29,7 +29,7 @@ with sync_playwright() as p:
       return { n: RA.LIST.length + RA.MORE.length, ids: RA.LIST.concat(RA.MORE).map(r => r[0]), bad }; }""")
     rects = json.loads(re.search(r'const BAG_ICONS = (\{.*?\});\n', open(f, encoding='utf-8').read()).group(1))['rect']
     r['bad'] += ['icon ' + i for i in r['ids'] if i not in rects]; del r['ids']
-    check(r['n'] == 73 and not r['bad'], 'every rare has a backpack icon and art for each facing, no recipe, no keeper sells it', r)
+    check(r['n'] == 89 and not r['bad'], 'every rare has a backpack icon and art for each facing, no recipe, no keeper sells it', r)
     # the old rolls, which play again if the tiered roll is ever switched off
     shipped = pg.evaluate("() => { const D = __SF.SF.RARES.DROPS, on = D.ON; D.ON = false; return on; }")
     got = pg.evaluate(KILL, 'bellkeeper')

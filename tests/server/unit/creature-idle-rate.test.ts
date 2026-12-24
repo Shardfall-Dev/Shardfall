@@ -67,7 +67,10 @@ test('between its steps an idle creature sends nothing (changed is false); it st
   for (let i = 0; i < 180; i++) { const x0 = sheep.s.x, y0 = sheep.s.y; w.step(); if (sheep.s.x === x0 && sheep.s.y === y0 && (p as any).ticks % 2 !== sheep.nid % 2) { off++; assert.equal(sheep.changed, false); } }
   assert.ok(off > 50, 'ticks between its steps: ' + off);
   const every = Math.round((9 * MV.STEP + (sheep.nid % 10) * .01) / MV.STEP + .4999);   // its beat: 0.45 s and its own offset, as before
-  assert.ok(Math.abs(p.stats.thinks - t0 - 180 / every) <= 1, `a look every ${every} ticks: ${p.stats.thinks - t0} in 180`);
+  /* up to one look more: the first comes early, at a tick of the creature's own number (nextLook), so which number the world hands out
+     (it moves with every new spawner) must not decide the test */
+  const n = p.stats.thinks - t0 - 180 / every;
+  assert.ok(n >= -1 && n < 2, `a look every ${every} ticks: ${p.stats.thinks - t0} in 180`);
 });
 
 test('an idle creature notices a character as soon as before: at its next look, on either tick, then steps every tick', () => {

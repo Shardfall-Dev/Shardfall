@@ -16,17 +16,19 @@ const REALM = {
   spread: [.30, .45, .20, .05],       // kills by difficulty band (DROPS.BANDS); inside a band, by how many creatures each of the world's spawners keeps
   chests: [0, .5, .25],               // opened an hour by each fighter, by chest tier (not in the plan)
   digs: 40,                           // treasure chests dug a day, evenly over map levels 1-5 (not in the plan)
+  caches: 1,                          // share of the wild places' caches (shared/wildplaces.js) taken the moment they are full: 1 is the most the world can give
   bossUp: 1                           // share of the day a boss is killed the moment it is back: 1 is the most the world can give
 };
 const BANDS = { 1: [.2, .5], 2: [.02, .05], 3: [0, .002] };   // finds an hour of fighting, by tier (plan §3.3)
 /* most of one item a realm may see a month, over every source. Ultra is the plan's; the others are twice the plan's estimate. */
 const LIMIT = { 1: 400, 2: 60, 3: 5 };
+const WP = require('../../shared/wildplaces');   // the wild places: their named foes and caches
 const POWER = ['slot', 'dmg', 'ar', 'arm', 'fam', 'heal', 'charges', 'spell', 'wear', 'stack'];
 
 function model(SF, pop, R) {
   R = R || REALM; const D = SF.RARES.DROPS, day = R.fighters * R.kills * 24, who = 'player';
   const bandOf = d => D.BANDS.findIndex(b => d.diff < b[0]), total = [0, 0, 0, 0];
-  const live = pop.spawners.filter(s => s.max > 0 && pop.species[s.type]), wild = live.filter(s => !pop.species[s.type].boss);
+  const live = pop.spawners.filter(s => s.max > 0 && pop.species[s.type]), wild = live.filter(s => !pop.species[s.type].boss && !WP.FOES[s.type]);
   for (const s of wild) total[bandOf(pop.species[s.type])] += s.max;
   const sources = [], put = (name, n, src, ctx) => sources.push({ name, n, src, ctx: Object.assign({ who }, ctx) });
   for (const { type, max, x, y } of wild) {
@@ -35,6 +37,8 @@ function model(SF, pop, R) {
   }
   const bosses = [];
   for (const { type, max, x, y } of live) { const d = pop.species[type]; if (d.boss && d.resp > 0) { const n = 86400 / d.resp * max * R.bossUp; bosses.push({ type, n }); put('bosses', n, 'kill', { type, d, x, y }); } }
+  /* a named foe is counted as a boss is, by how often it can be killed at all, not by a share of the hour's kills */
+  for (const { type, max, x, y } of live) if (WP.FOES[type]) put('named foes', 86400 / pop.species[type].resp * max * R.bossUp, 'kill', { type, d: pop.species[type], x, y });
   R.chests.forEach((n, tier) => put('chests', n * R.fighters * 24, 'chest', { tier }));
   for (let level = 1; level <= 5; level++) put('dug treasure', R.digs / 5, 'treasure', { level });
   const items = {}, by = {}, short = { 2: [0, 0], 3: [0, 0] };   // short: the rolls a month of each tier, and those whose pool has nothing of it
@@ -43,6 +47,9 @@ function model(SF, pop, R) {
     const o = D.odds(s.src, s.ctx), w = by[s.name] = by[s.name] || { n: 0, finds: 0 }; w.n += s.n;
     for (const id of Object.keys(o)) { items[id] = (items[id] || 0) + s.n * o[id] * 30; w.finds += s.n * o[id]; }
   }
+  /* the wild places' caches: now and then one of their region's plain rares (WP.items) */
+  { const n = 86400 / ((WP.CFG.again[0] + WP.CFG.again[1]) / 2) * R.caches, w = by["wild places' caches"] = { n: 0, finds: 0 };
+    for (const s of WP.SITES) { const l = (D.REGIONS[D.place(s.x, s.y).region] || []).filter(id => D.grade(id) === 1); w.n += n; if (l.length) w.finds += n * WP.CACHE.rare; for (const id of l) items[id] = (items[id] || 0) + n * WP.CACHE.rare * 30 / l.length; } }
   /* an hour's fighting, by tier: the bands' own chances, whether or not the item exists yet */
   const hour = { 1: 0, 2: 0, 3: 0 }; D.BANDS.forEach((b, i) => b[1].forEach((c, g) => { hour[g + 1] += R.kills * R.spread[i] * c; }));
   return { D, day, hour, items, by, bosses, sources, short };
