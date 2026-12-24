@@ -10,6 +10,9 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 On phones every button now answers a second finger while the first one walks. The skill gain sound plays only when a skill
 passes a full ten. The Gear window shows STR, DEX and INT without opening Details.
+## vNEXT — Townsfolk keep out of the market stalls
+
+A townsperson's stroll could end inside one of the new market pieces, drawn overlapping the goods. Spots are now chosen clear of every piece; the server's townsfolk days are re-exported.
 
 ## vNEXT — The Winter Ledger: a long story with a choice of three endings
 
