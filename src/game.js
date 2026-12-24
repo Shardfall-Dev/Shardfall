@@ -3129,7 +3129,9 @@ function playerClip() {
    the Scout sheets below. ?hero3d=0 turns it off. */
 // Off with ?hero3d=0, and when the page is opened from disk (file://): there every loaded sheet counts as cross-origin and
 // would taint the game canvas, so getImageData (nameplates, picking) would throw. Served builds (Pages, http.server) use it.
-const H3 = { img: {}, ghost: {}, face: {}, miss: 0, off: (() => { try { return location.protocol === 'file:' || new URLSearchParams(location.search).get('hero3d') === '0'; } catch (_) { return false; } })() };
+/* when each species and each figure sheet was last needed, by the clock of artNear (below) */
+const BSU = {}, BSMEM = { max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 64e6 : 192e6; } catch (_) { return 96e6; } })(), idle: 30000, next: 0, gone: 0 }; let bsNow = 0;
+const H3 = { img: {}, use: {}, rec: null, mine: null, ghost: {}, face: {}, miss: 0, off: (() => { try { return location.protocol === 'file:' || new URLSearchParams(location.search).get('hero3d') === '0'; } catch (_) { return false; } })() };
 function h3Outfit() {
   const q = P.equip || {}, ch = (q.chest && q.chest.id) || '';
   if (/^plate/.test(ch)) return 'plate'; if (/^(chain|ringmail)/.test(ch)) return 'chain'; if (/^(leather|studded|bone|dragon)/.test(ch)) return 'leather';
@@ -3199,7 +3201,7 @@ function artMine() {
   return H3.off || typeof HERO3D === 'undefined' || ['Idle', 'Walk', 'Run'].map(artOwn).every(Boolean);
 }
 function h3Sheet(body, job, clip, ghost) {
-  const H = HERO3D.have[body]; if (!H || !H[job] || H[job].indexOf(clip) < 0) return null; const k = body + '/' + job + '/' + clip;
+  const H = HERO3D.have[body]; if (!H || !H[job] || H[job].indexOf(clip) < 0) return null; const k = body + '/' + job + '/' + clip; H3.use[k] = bsNow; if (H3.rec) H3.rec.add(job);
   let im = H3.img[k]; if (!im) { im = H3.img[k] = SF_ART.img(SF_ART.sheet(HERO3D.base, k)); }
   if (!im.complete || !im.naturalWidth) { H3.miss++; return null; } if (!ghost) return im;
   let c = H3.ghost[k]; if (c) return c; c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
@@ -3243,12 +3245,15 @@ function h3Clip(k, f) {
 }
 /* a looping clip by the clock at its own frame rate, offset per actor (idles breathe out of step) */
 function h3Loop(c, e) { const C = HERO3D.clips[c] || { n: 1, fps: 4 }; return Math.floor(GT * (C.fps || 4) + gaitSeed(e) * C.n) % C.n; }
+const H3_CORE = ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', 'Hit', 'Death'];
 function drawPlayer3D(g, e, x, y, still) {
   if (H3.off || typeof HERO3D === 'undefined') return false;
   const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', 0] : playerClip(), [clip, fr] = e.clipAt ? e.clipAt : still ? ['Idle', 0] : h3Clip(k, f);   // e.clipAt = [clip, frame]: the graphics sweep (tests/gm-smoke/clips.py) draws any clip frame
   const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + wj + pcs + (whj ? whj.job : '');
-  const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '') + (q0.cloak ? q0.cloak.id : '');
-  if (H3.pre !== pk2 && !(SF_ART.remote && e.clipAt)) { H3.pre = pk2; const js = [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id), P.ghost ? null : capeJob(q0.cloak && q0.cloak.id)].concat(pcs || []), all = () => { for (const j of js) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }; if (SF_ART.st.quiet) all(); else SF_ART.whenQuiet(all); }   // load every clip of this look at once: no Scout flicker on the first swing. Packed page: only for your own figure in the world, once the town's pictures are in; a character on the list asks for the one clip it stands in
+  const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '') + (q0.cloak ? q0.cloak.id : '') + (still ? clip : '');
+  if (H3.pre !== pk2 && !(SF_ART.remote && e.clipAt)) { H3.pre = pk2; const js = [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id), P.ghost ? null : capeJob(q0.cloak && q0.cloak.id)].concat(pcs || []), atk = HERO3D.families[(SF.WEAPONS[q0.weapon && q0.weapon.id] || {}).fam] || 'Bash1h';   // still: another person's picture (n3FigureFrame): the clips people use, not the bow and spell clips of everyone in sight
+    if (!still && e === P) H3.mine = [body, js];
+    const all = () => { for (const j of js) for (const c of (j && HERO3D.have[body][j]) || []) if (!still || H3_CORE.includes(c) || c === atk || c === clip) h3Sheet(body, j, c, false); }; if (SF_ART.st.quiet) all(); else SF_ART.whenQuiet(all); }   // load every clip of this look at once: no Scout flicker on the first swing. Packed page: only for your own figure in the world, once the town's pictures are in; a character on the list asks for the one clip it stands in
   const hs = h3HitShift(body, clip, e.sect, fr); if (hs) { x += hs[0]; y += hs[1]; }   // a flinch stays on its shadow
   const B = h3Box(clip), C = B.w, row = (e.sect || 0) * B.h, X = Math.round(x - B.x), Y = Math.round(y - B.y); g.imageSmoothingEnabled = false;
   const wh = P.ghost ? null : h3Whole(), whim = wh && h3Sheet(body, wh.job, clip, false);
@@ -3505,12 +3510,45 @@ function bsRows(src) {
   for (let r = 0; r < n; r++) { const c = document.createElement('canvas'); c.width = W; c.height = F.height; c.getContext('2d').drawImage(src, 0, r * F.height, W, F.height, 0, 0, W, F.height); rows.push(c); }
   return rows;
 }
+/* Phone memory pass, 2026-12-24 (docs/qa/PHONE_MEMORY_PASS.md): one wide sheet is 26 to 37 MB of pixels, about 85 % of them empty, and with its rows
+   and its colour mask a species held three times that for as long as the page was open; a walk through the wilds left 570 MB of canvases behind.
+   Now only the painted part of each cell is kept (BESTIARY.box, measured by tools/embed_bestiary.py), side by side in one canvas per facing,
+   and the mask the same way; the sheet itself is let go as soon as they are cut. row.ix = where each column's part starts in the canvas,
+   row.bx = its box in the cell [left, top, width, height] four by four. BSI[k] of such a species only says that it is there, and its size. */
+const BSBOX = {};
+function bsBoxes(k) { if (BSBOX[k] !== undefined) return BSBOX[k]; const b = BESTIARY.box && BESTIARY.box[k]; return (BSBOX[k] = b ? Uint8Array.from(atob(b), ch => ch.charCodeAt(0)) : null); }
+function bsPack(src, B) {
+  const F = BESTIARY.frame, sw = src.naturalWidth || src.width, n = Math.round((src.naturalHeight || src.height) / F.height), N = Math.round(sw / F.width), rows = [];
+  for (let r = 0; r < n; r++) {
+    const bx = B.subarray(r * N * 4, (r + 1) * N * 4), ix = new Int32Array(N); let w = 0, h = 1; for (let q = 0; q < N; q++) { ix[q] = w; w += bx[q * 4 + 2]; h = Math.max(h, bx[q * 4 + 3]); }
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.ix = ix; c.bx = bx; const g = c.getContext('2d');
+    for (let q = 0; q < N; q++) { const [x, y, bw, bh] = bx.subarray(q * 4, q * 4 + 4); g.drawImage(src, q * F.width + x, r * F.height + y, bw, bh, ix[q], 0, bw, bh); }
+    rows.push(c); }
+  return rows;
+}
+const bsShut = im => ({ naturalWidth: im.naturalWidth || im.width, naturalHeight: im.naturalHeight || im.height, width: im.width, height: im.height, packed: true });
+/* a species' rows in another colour (b2TintSheet, src/bestiary2.js): a small sheet as a whole, a packed one row by row */
+function bsTintAs(id, k, tint) {
+  if (BSI[k].packed) { BSI[id] = bsShut(BSI[k]); BSR[id] = BSR[k].map(r => { const c = b2TintSheet(r, tint); c.ix = r.ix; c.bx = r.bx; return c; }); }
+  else { BSI[id] = b2TintSheet(BSI[k], tint); BSR[id] = bsRows(BSI[id]); }
+}
+/* one cell out of a species' rows (or its mask's), at ox, oy, as if the whole frame were drawn there */
+function bsPart(g, row, col, ox, oy) {
+  const F = BESTIARY.frame; if (!row.ix) { g.drawImage(row, col * F.width, 0, F.width, F.height, ox, oy, F.width, F.height); return; }
+  const [x, y, w, h] = row.bx.subarray(col * 4, col * 4 + 4); g.drawImage(row, row.ix[col], 0, w, h, ox + x, oy + y, w, h);
+}
+/* ... on a frame of its own: what is drawn at another size is resampled from the whole frame, so its edges stay as they were */
+let bsFullC = null;
+function bsFull(img, col, ox, oy) {
+  const F = BESTIARY.frame, c = bsFullC || (bsFullC = document.createElement('canvas')); if (c.width !== F.width) { c.width = F.width; c.height = F.height; }
+  const g = c.getContext('2d'); g.clearRect(0, 0, F.width, F.height); if (col == null) g.drawImage(img, ox, oy); else bsPart(g, img, col, 0, 0); return c;
+}
 function bsSync(k) { for (const a in BALIAS) if (BALIAS[a] === k) { if (BSR[k]) BSR[a] = BSR[k]; if (BSI[k]) BSI[a] = BSI[k]; if (BSM[k]) BSM[a] = BSM[k]; } }   // a variant shares its base's decoded sheet rows, sheet and mask
 function bsLoad(k) {
   if (BALIAS[k]) { bsLoad(BALIAS[k]); bsSync(BALIAS[k]); return; }
   if (BSL[k] || !BESTIARY.src[k]) return; BSL[k] = 1;
-  const im = SF_ART.img(BESTIARY.src[k]); im.onload = () => { BSR[k] = bsRows(im); BSI[k] = im; bsSync(k); }; im.onerror = () => { BSF[k] = 1; console.warn('bestiary sheet failed to load:', k); };
-  if (BESTIARY.mask && BESTIARY.mask[k]) { const mk = SF_ART.img(BESTIARY.mask[k]); mk.onload = () => { BSM[k] = mk; bsSync(k); }; mk.onerror = () => { BSF[k] = 1; console.warn('bestiary mask failed to load:', k); }; }
+  BSU[k] = performance.now(); const box = bsBoxes(k), im = SF_ART.img(BESTIARY.src[k]); im.onload = () => { BSR[k] = box ? bsPack(im, box) : bsRows(im); BSI[k] = box ? bsShut(im) : im; bsSync(k); }; im.onerror = () => { BSF[k] = 1; console.warn('bestiary sheet failed to load:', k); };
+  if (BESTIARY.mask && BESTIARY.mask[k]) { const mk = SF_ART.img(BESTIARY.mask[k]); mk.onload = () => { BSM[k] = box ? bsPack(mk, box) : mk; bsSync(k); }; mk.onerror = () => { BSF[k] = 1; console.warn('bestiary mask failed to load:', k); }; }
 }
 /* packed page: a creature whose sheet (or colour mask) is still on its way over the network is its shadow for that moment, never older art or the wrong colour; one that is lost for good falls back as before */
 const BSF = {}, bsComing = t => { if (!SF_ART.remote) return false; const k = BALIAS[t] || t; return !!(BESTIARY.src[k] && BSL[k] && !BSF[k] && (!BSI[k] || (BESTIARY.mask && BESTIARY.mask[k] && !BSM[k]))); };
@@ -3547,9 +3585,10 @@ function bsRef(type) {
 function bsCell(type, v, row, col) {
   const key = type + '#' + v + '#' + row + '#' + col; let c = BSC.get(key); if (c) { BSC.delete(key); BSC.set(key, c); return c; }
   const F = BESTIARY.frame, W = F.width, H = F.height, vr = bsVr(type, v), mk = BSM[type], ref = mk ? bsRef(type) : 0, Pc = [1, 3, 5].map(j => parseInt(vr.primary.slice(j, j + 2), 16));
-  c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
-  let M = null; if (mk) { g.drawImage(mk, col * W, row * H, W, H, 0, 0, W, H); M = g.getImageData(0, 0, W, H).data; g.clearRect(0, 0, W, H); }
-  g.drawImage(BSR[type][row], col * W, 0, W, H, 0, 0, W, H); const d = g.getImageData(0, 0, W, H), A = d.data;
+  const R0 = BSR[type][row], [ox, oy, w, h] = R0.ix ? R0.bx.subarray(col * 4, col * 4 + 4) : [0, 0, W, H];   // only the painted part (c.ox, c.oy: where it sits in the frame)
+  c = document.createElement('canvas'); c.width = w; c.height = h; c.ox = ox; c.oy = oy; const g = c.getContext('2d', { willReadFrequently: true });
+  let M = null; if (mk) { if (mk[row]) bsPart(g, mk[row], col, -ox, -oy); else g.drawImage(mk, col * W, row * H, W, H, 0, 0, W, H); M = g.getImageData(0, 0, w, h).data; g.clearRect(0, 0, w, h); }
+  bsPart(g, R0, col, -ox, -oy); const d = g.getImageData(0, 0, w, h), A = d.data;
   let rf = ref; if (!M) { let ls = 0, n = 0; for (let i = 0; i < A.length; i += 4) if (A[i + 3] > 128) { ls += .299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]; n++; } rf = n ? ls / n : 128; }   // a sheet with no colour mask (a rare coat only): the whole body, by this cell's own mean
   const mt = cmMat(vr.id), gl = mt && mt.gloss || 1, Sc = mt && mt.shade ? [1, 3, 5].map(j => parseInt(mt.shade.slice(j, j + 2), 16)) : null;   // a painted boss's material (src/creature-motion.js CMAT): deeper shadows of their own colour
   for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || (M && !M[i])) continue; const wp = M ? M[i] / 255 : .72; let t = (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) / rf; if (gl !== 1) t = Math.pow(t, gl);
@@ -3568,6 +3607,7 @@ const bsPlain = (type, vr) => { const k = BALIAS[type] || type; return !!(vr && 
 const BSBX = new Map();
 function bsBox(type, row, col) {
   type = BALIAS[type] || type; const key = type + '#' + row + '#' + col; let b = BSBX.get(key); if (b) return b;
+  const R0 = BSR[type][row]; if (R0.ix) { const [x, y, w, h] = R0.bx.subarray(col * 4, col * 4 + 4); BSBX.set(key, b = [x, y, x + w - 1, y + h - 1]); return b; }
   const F = BESTIARY.frame, W = F.width, H = F.height, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(BSR[type][row], col * W, 0, W, H, 0, 0, W, H); const A = g.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1;
   for (let y = 0, i = 3; y < H; y++) for (let x = 0; x < W; x++, i += 4) if (A[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
@@ -3581,8 +3621,8 @@ function bsScaled(type, v, row, col, dw, dh, whole) {
   let ox = 0, oy = 0, w = dw, h = dh;
   if (!whole) { const b = bsBox(type, row, col), k = dw / F.width, m = Math.ceil(2 * k) + 2; ox = Math.max(0, Math.floor(b[0] * k) - m); oy = Math.max(0, Math.floor(b[1] * k) - m); w = Math.min(dw, Math.ceil((b[2] + 1) * k) + m) - ox; h = Math.min(dh, Math.ceil((b[3] + 1) * k) + m) - oy; }   // the smoothing reaches two source pixels out
   c = document.createElement('canvas'); c.width = w; c.height = h; c.ox = ox; c.oy = oy; const g = c.getContext('2d', low ? undefined : { willReadFrequently: true }); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) g.drawImage(bsCell(type, v, row, col), 0, 0, F.width, F.height, -ox, -oy, dw, dh);
-  else g.drawImage(BSR[type][row], col * F.width, 0, F.width, F.height, -ox, -oy, dw, dh);
+  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) { const q = bsCell(type, v, row, col); g.drawImage(bsFull(q, null, q.ox, q.oy), 0, 0, F.width, F.height, -ox, -oy, dw, dh); }
+  else g.drawImage(bsFull(BSR[type][row], col), 0, 0, F.width, F.height, -ox, -oy, dw, dh);
   if (!low) { const d = g.getImageData(0, 0, w, h), A = d.data, B = new Uint8ClampedArray(A), w4 = w * 4, k = dw > F.width ? .9 : .45;
     for (let y = 1; y < h - 1; y++) for (let i = y * w4 + 4, e = (y + 1) * w4 - 4; i < e; i += 4) { if (B[i + 3] < 200 || B[i - 1] < 200 || B[i + 7] < 200 || B[i + 3 - w4] < 200 || B[i + 3 + w4] < 200) continue;
       for (let j = 0; j < 3; j++) A[i + j] = B[i + j] + (B[i + j] - (B[i + j - 4] + B[i + j + 4] + B[i + j - w4] + B[i + j + w4]) / 4) * k; }
@@ -3594,9 +3634,10 @@ function bsScaled(type, v, row, col, dw, dh, whole) {
 }
 /* where one cell of a species' sheet is drawn from, at the size asked for: [image, x of the part kept, its offset in the cell (x, y), its size]; recoloured by the variant when it has one */
 function bsSrc(type, v, row, col, dw, dh, whole) {
-  const F = BESTIARY.frame, vr = bsVr(type, v);
+  const F = BESTIARY.frame, vr = bsVr(type, v), R0 = BSR[type][row]; BSU[BALIAS[type] || type] = bsNow;
   if (dw !== F.width || dh !== F.height) { const c = bsScaled(type, v, row, col, dw, dh, whole); return [c, 0, c.ox, c.oy, c.width, c.height]; }
-  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) return [bsCell(type, v, row, col), 0, 0, 0, dw, dh];
+  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) { const c = bsCell(type, v, row, col); return [c, 0, c.ox, c.oy, c.width, c.height]; }
+  if (R0.ix) { const [x, y, w, h] = R0.bx.subarray(col * 4, col * 4 + 4); return [R0, R0.ix[col], x, y, w, h]; }
   return [BSR[type][row], col * F.width, 0, 0, dw, dh];
 }
 function bsBlit(g, type, v, row, col, dx, dy, dw, dh) {   // one cell of a species' sheet, recoloured by the variant when it has one
@@ -3646,7 +3687,7 @@ function bsDeadKey(id) {
   if (base === id || !md.tint) { bsLoad(k); return k; }
   const own = id + '~dead'; if (BSI[own]) return own;
   bsLoad(k); if (!BSI[k]) return k;
-  BSI[own] = b2TintSheet(BSI[k], md.tint); BSR[own] = bsRows(BSI[own]); BMOB[own] = BMOB[k]; BSL[own] = 1; return own;
+  bsTintAs(own, k, md.tint); BMOB[own] = BMOB[k]; BSL[own] = 1; return own;
 }
 function drawBestiaryCorpse(g, e, x, y) {
   const key = bsDeadKey(e.mon); bsLoad(key);
@@ -3655,6 +3696,35 @@ function drawBestiaryCorpse(g, e, x, y) {
   bsBlit(g, key, bsVariantOf(e), e.sect || 0, col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
   if (e.cont && (e.cont.items.length || e.full)) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x + 9), Math.round(y - 12), 2, 2); }
   return true;
+}
+/* what is far away is let go (phone memory pass, 2026-12-24). Once a second everything near the screen (well past its edge, a few seconds' walk)
+   says which species it needs: those are loaded before they are seen and kept. Past a budget the species nobody near has needed for half a
+   minute go, the longest unused first; they come back the same way. A body, a mount and its rider's half count like the creature. */
+const bsBytes = k => [BSR[k], BSM[k]].reduce((n, R) => n + (Array.isArray(R) ? R.reduce((a, c) => a + c.width * c.height * 4, 0) : 0), 0);
+function bsNeed(t) { const k = BALIAS[t] || t; if (k.endsWith('~dead')) { if (BSI[k]) BSU[k] = bsNow; return; } if (!BESTIARY.src[k] || !bsLayout(k)) return; BSU[k] = bsNow; if (!BSL[k]) bsLoad(k); }
+function bsDrop(k) {
+  const all = [BSR[k], BSM[k]].filter(Array.isArray).flat(); for (const a of [k, ...Object.keys(BALIAS).filter(a => BALIAS[a] === k)]) { delete BSR[a]; delete BSI[a]; delete BSM[a]; } delete BSL[k]; delete BSU[k]; BSMEM.gone++;
+  setTimeout(() => { for (const c of all) c.width = c.height = 0; }, 0);   // emptied after this frame's drawing: Safari frees a canvas late otherwise
+}
+function artNear() {
+  bsNow = performance.now(); if (bsNow < BSMEM.next || !P) return; BSMEM.next = bsNow + 1000;
+  const x0 = CAM.x - 500, y0 = CAM.y - 400, x1 = CAM.x + LB.width + 500, y1 = CAM.y + LB.height + 500;
+  for (const e of ents) { if (e.gone || !(e === P || e.type || e.mon || e.mount || e.form || e.actorId || e.kind === 'remote')) continue; const [x, y] = pxOf(e.x, e.y); if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    if (e.kind === 'corpse') { if (e.mon) bsNeed(BMOB[e.mon + '~dead'] ? e.mon + '~dead' : e.mon); } else if ((e.kind === 'mon' || e.kind === 'pet') && e.type) bsNeed(e.type);
+    const m = e === P ? P.mount && P.mount.type : e.mount; if (typeof m === 'string') { bsNeed(m); if (RIDE_ART.over[m]) bsNeed(RIDE_ART.over[m]); } if (typeof e.form === 'string') bsNeed(e.form);
+    if (typeof n3Near === 'function') n3Near(e); }
+  if (P.mount && P.mount.type) { bsNeed(P.mount.type); if (RIDE_ART.over[P.mount.type]) bsNeed(RIDE_ART.over[P.mount.type]); } if (P.mg && P.mg.form) bsNeed(P.mg.form.type);
+  let sum = 0; const old = []; for (const k in BSR) { if (BALIAS[k]) continue; const n = bsBytes(k); if (!n || !(bsLayout(k) || BESTIARY.src[k])) continue; if (!BSR[k][0].ix) continue; sum += n; if (bsNow - (BSU[k] || 0) > BSMEM.idle && (BESTIARY.src[k] || k.endsWith('~dead'))) old.push([BSU[k] || 0, k, n]); }
+  old.sort((a, b) => a[0] - b[0]); for (const [, k, n] of old) { if (sum <= BSMEM.max) break; bsDrop(k); sum -= n; }
+  h3Far();
+}
+/* the figure sheets the same way: every clip of every piece anybody ever wore stayed loaded (975 sheets, 90 MB before decoding, after seven
+   minutes). Past H3FAR.max those that nobody near has worn for a minute go; people coming near have theirs asked for again (n3Near, src/npc3d.js). */
+const H3FAR = { max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 360 : 1400; } catch (_) { return 700; } })(), idle: 60000, gone: 0 };
+function h3Far() {
+  if (H3.mine) for (const j of H3.mine[1]) for (const c of (j && HERO3D.have[H3.mine[0]][j]) || []) H3.use[H3.mine[0] + '/' + j + '/' + c] = bsNow;   // your own: never
+  const ks = Object.keys(H3.img); let over = ks.length - H3FAR.max; if (over <= 0) return;
+  for (const [t, k] of ks.map(k => [H3.use[k] || 0, k]).sort((a, b) => a[0] - b[0])) { if (over <= 0 || bsNow - t < H3FAR.idle) break; delete H3.img[k]; delete H3.ghost[k]; delete H3.use[k]; H3FAR.gone++; over--; }
 }
 /* draws one actor and records its real height above the feet for its overhead name (e._nh, back-buffer px; rises fast, settles slowly) */
 function drawEnt(e) {
@@ -3856,7 +3926,7 @@ function groundCached(g0, camX, camY, vw, vh, up, dun) {
   g0.drawImage(C.c, camX - C.x, camY - C.y, vw, vh, camX, camY, vw, vh);
 }
 function render() {
-  if (!P) return; if (DETL.dirty) detlApply(); const LW = LB.width, LH = LB.height, vw = LW, vh = LH;
+  if (!P) return; if (DETL.dirty) detlApply(); artNear(); const LW = LB.width, LH = LB.height, vw = LW, vh = LH;
   /* upstairs (src/storeys.js) the camera looks at the place over the host building, a storey up: the town is drawn in its own frame (camX, camY);
      the pocket's people in theirs (CAM, which input, names and effects use), so a pocket point lands exactly over its host point */
   const ST = VIEW = storeyView(), sox = ST ? ST.dx : 0, soy = ST ? ST.dy : 0, slift = ST ? STOREY_PX : 0, pvx = P.x - sox, pvy = P.y - soy;
@@ -5955,7 +6025,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)

@@ -160,15 +160,17 @@ function n3Figure(e) {
 /* finished figures, one strip per figure × clip × direction holding every frame of the clip (composed in one go while the piece
    tints are fresh), least recently used first out, bounded in pixels (less on touch devices); at most PER_FRAME new strips a frame.
    A crowd then costs one drawImage per person, as the whole-outfit sheets did. */
-const N3F = { cv: null, strips: new Map(), px: 0, MAXPX: (() => { try { return matchMedia('(pointer:coarse)').matches ? 6e6 : 14e6; } catch (_) { return 8e6; } })(), frame: -1, built: 0, PER_FRAME: 2, waits: 0, waitF: -1 };
+const N3F = { cv: null, jobs: new Map(), strips: new Map(), px: 0, MAXPX: (() => { try { return matchMedia('(pointer:coarse)').matches ? 6e6 : 14e6; } catch (_) { return 8e6; } })(), frame: -1, built: 0, PER_FRAME: 2, waits: 0, waitF: -1 };
 function n3FigureFrame(e, F, clip, fr, dir) {
   const C = HERO3D.cell[0] + 2, k = F.key + '#' + (e.downed ? 'd' : '') + clip + '#' + dir; let s = N3F.strips.get(k);
   if (s) { N3F.strips.delete(k); N3F.strips.set(k, s); }
   else {
     if (N3F.frame !== NPM.frame) { N3F.frame = NPM.frame; N3F.built = 0; }
     if (N3F.built >= N3F.PER_FRAME) { N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }   // over this frame's budget: the last frame drawn, else (a first sight) the whole-outfit sheet for a moment
+    H3.rec = N3F.jobs.get(F.key) || new Set(); N3F.jobs.set(F.key, H3.rec); if (N3F.jobs.size > 400) N3F.jobs.delete(N3F.jobs.keys().next().value);   // which sheets this figure is made of (n3Near)
     N3F.built++; const n = (HERO3D.clips[clip] || { n: 1 }).n; s = document.createElement('canvas'); s.width = C * n; s.height = C; const g = s.getContext('2d'); let miss = 0;
-    for (let f = 0; f < n; f++) { const cell = n3FigureCell(F, clip, f, dir, e.downed); miss += H3.miss; if (!cell) return null; g.drawImage(cell, f * C, 0); }
+    for (let f = 0; f < n; f++) { const cell = n3FigureCell(F, clip, f, dir, e.downed); miss += H3.miss; if (!cell) { H3.rec = null; return null; } g.drawImage(cell, f * C, 0); }
+    H3.rec = null;
     if (!miss) { N3F.strips.set(k, s); N3F.px += s.width * C; while (N3F.px > N3F.MAXPX && N3F.strips.size > 1) { const [k0, s0] = N3F.strips.entries().next().value; N3F.strips.delete(k0); N3F.px -= s0.width * s0.height; } }   // a sheet still loading: drawn now, composed again later
   }
   e._figKey = F.key; return e._figCell = [s, Math.min(fr, s.width / C - 1) * C];   // [strip, x]: also what is shown while over budget
@@ -186,6 +188,12 @@ const N3_GHOST = new WeakMap();
 function n3Ghost(im) {
   let c = N3_GHOST.get(im); if (c) return c; c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
   const g = c.getContext('2d'); g.drawImage(im, 0, 0); h3Shade(g, c); N3_GHOST.set(im, c); return c;
+}
+/* a person near the screen keeps their sheets, or has them fetched again before they are seen (artNear in src/game.js; only people drawn before) */
+function n3Near(e) {
+  if (!e._n3 || !e._n3Pre || H3.off) return; const L = e._n3, F = e._fig, fj = F && N3F.jobs.get(F.key), body = L.body, fb = F && F.look && F.look.body === 'female' && HERO3D.have.female ? 'female' : F ? 'male' : body, atk = HERO3D.families[L.fam] || 'Bash1h';
+  const ask = (b, j) => { const have = j && HERO3D.have[b] && HERO3D.have[b][j]; if (have) for (const c of have) if (H3_CORE.includes(c) || c === atk) h3Sheet(b, j, c, false); };
+  for (const j of [L.job, L.job0, L.wj, L.hj, L.sj, L.nj, L.bj]) ask(body, j); if (fj) for (const j of fj) ask(fb, j);
 }
 const N3_SIT = { drop: 14, top: 30, hip: 70, legs: 16 };   // sitting pose: rows of the 128-px cell (head from row 30, hips at row 70), how far the body drops, the folded leg height
 /* draw a human NPC from the 3D sheets; false → the caller draws the previous sprite */

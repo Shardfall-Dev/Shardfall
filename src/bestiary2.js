@@ -169,7 +169,7 @@ function b2Art() {
       if (BESTIARY.src[a] && BESTIARY.mask && BESTIARY.mask[a] && BMOB[a]) {
         if (!BALIAS[id]) { BALIAS[id] = a; BMOB[id] = Object.assign({}, BMOB[a], { id, name: d.n, variants: d.paint ? [{ id: 'natural' }, { id, primary: d.paint }] : undefined }); d.bsVari = d.paint ? 1 : 0; }
       } else if (d.tint && BESTIARY.src[a]) {
-        if (!BSI[id]) { if (BSI[a]) { BSI[id] = b2TintSheet(BSI[a], d.tint); BSR[id] = bsRows(BSI[id]); } else pending++; } }
+        if (!BSI[id]) { if (BSI[a]) bsTintAs(id, a, d.tint); else pending++; } }
       else if (d.tint && MON_SHEETS[a]) { if (!MON_SHEETS[id]) MON_SHEETS[id] = MON_SHEETS[a]; if (!MSI[id]) { if (MSI[a]) MSI[id] = b2TintSheet(MSI[a], d.tint); else pending++; } }
     } catch (err) { console.warn('bestiary2: could not recolour', id, err); }
   }

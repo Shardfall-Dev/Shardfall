@@ -6,21 +6,22 @@
   // wait for the embedded sheets to decode (layout sheets decode on first sight in the game, so ask for them all)
   for (const m of B.mobs) S.bsLoad(m.id);
   for (let i = 0; i < 100 && ids.some(id => !S.BSI[id]); i++) await new Promise(r => setTimeout(r, 50));
+  const full = {}; for (const id of ids) { const im = new Image(); im.src = B.src[id]; await im.decode(); full[id] = im; }   // the whole sheets: the game keeps only the painted parts of the wide ones (bsPack)
   for (const id of ids) { const im = S.BSI[id]; out.loaded[id] = im ? [im.naturalWidth, im.naturalHeight] : null; }
 
   // 1) every cell, drawn through the game's own draw path, matches the source pixels exactly (no outline, tint or alpha threshold)
   const src = document.createElement('canvas'), dst = document.createElement('canvas'); src.width = dst.width = F.width; src.height = dst.height = F.height;
   const sg = src.getContext('2d', { willReadFrequently: true }), dg = dst.getContext('2d', { willReadFrequently: true });
   const drawVia = (id, row, col) => { // reproduce drawBestiary's maths into a cell-sized canvas
-    const s = 1; /* native scale: the cell contents are checked, not the giants' artScale (v0.72) */ dg.clearRect(0, 0, F.width, F.height); dg.imageSmoothingEnabled = false;
-    dg.drawImage(S.BSI[id], col * F.width, row * F.height, F.width, F.height, Math.round(F.pivot[0] - F.pivot[0] * s), Math.round(F.pivot[1] - F.pivot[1] * s), F.width * s, F.height * s); };
+    /* native scale: the cell contents are checked, not the giants' artScale (v0.72) */ dg.clearRect(0, 0, F.width, F.height); dg.imageSmoothingEnabled = false;
+    S.bsBlit(dg, id, 0, row, col, 0, 0, F.width, F.height); };
   for (const id of ids) { let diff = 0, cells = 0;
     const nc = ((B.mobs.find(m => m.id === id) || {}).layout || { columns: [0, 1, 2, 3, 4] }).columns.length;
-    for (let r = 0; r < 8; r++) for (let c = 0; c < nc; c++) { sg.clearRect(0, 0, F.width, F.height); sg.drawImage(S.BSI[id], c * F.width, r * F.height, F.width, F.height, 0, 0, F.width, F.height); drawVia(id, r, c);
+    for (let r = 0; r < 8; r++) for (let c = 0; c < nc; c++) { sg.clearRect(0, 0, F.width, F.height); sg.drawImage(full[id], c * F.width, r * F.height, F.width, F.height, 0, 0, F.width, F.height); drawVia(id, r, c);
       const a = sg.getImageData(0, 0, F.width, F.height).data, b = dg.getImageData(0, 0, F.width, F.height).data; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { diff++; } cells++; }
     out.pixelExact[id] = { cells, diffBytes: diff }; }
   // Lich Lord rim: count turquoise-ish and semi-transparent rim pixels in its S neutral cell
-  { sg.clearRect(0, 0, F.width, F.height); sg.drawImage(S.BSI.lich_lord, F.width, 0, F.width, F.height, 0, 0, F.width, F.height); const a = sg.getImageData(0, 0, F.width, F.height).data; let teal = 0, semi = 0;
+  { sg.clearRect(0, 0, F.width, F.height); sg.drawImage(full.lich_lord, F.width, 0, F.width, F.height, 0, 0, F.width, F.height); const a = sg.getImageData(0, 0, F.width, F.height).data; let teal = 0, semi = 0;
     for (let i = 0; i < a.length; i += 4) { if (a[i + 3] && a[i + 2] > 150 && a[i + 1] > 150 && a[i] < 120) teal++; if (a[i + 3] > 0 && a[i + 3] < 255) semi++; } out.lichRim = { teal, semi }; }
 
   // find open, unprotected ground with room around it
