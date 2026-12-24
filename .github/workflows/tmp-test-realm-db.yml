@@ -50,6 +50,25 @@ jobs:
           SQL
           flyctl logs -a "$APP" --no-tail 2>/dev/null | grep -iE "signup|sign-up|auth service|smtp|mail|register" | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/<address>/g' | tail -15 || true
           psql "$PGURL" -At -F ' ' -c "select relname, n_live_tup from pg_stat_user_tables where schemaname='game' order by n_live_tup desc" | head -60
+      - name: backup (machine running; game schema and auth.users copied to backup_<day> in one snapshot)
+        if: contains(github.event.head_commit.message, '[backup]')
+        run: |
+          set -euo pipefail
+          head -1 tmp-test-realm-db.txt | grep -qx 'backup' || { echo "mode is not backup"; exit 1; }
+          b=backup_$(date -u +%Y%m%d_%H%M)
+          psql "$PGURL" -v ON_ERROR_STOP=1 -v b="$b" <<'SQL'
+          begin isolation level repeatable read;
+          select set_config('tmp.b', :'b', true);
+          do $$ declare t record; b text := current_setting('tmp.b'); begin
+            execute format('create schema %I', b);
+            for t in select table_name from information_schema.tables where table_schema='game' and table_type='BASE TABLE' loop
+              execute format('create table %I.%I as table game.%I', b, t.table_name, t.table_name);
+            end loop;
+            execute format('create table %I.auth_users as table auth.users', b);
+          end $$;
+          commit;
+          SQL
+          psql "$PGURL" -At -F ' ' -c "select 'backup $b tables:', count(*) from information_schema.tables where table_schema='$b'" -c "select 'backup accounts / characters / items / auth users:', (select count(*) from $b.accounts), (select count(*) from $b.characters), (select count(*) from $b.items), (select count(*) from $b.auth_users)"
       - name: wipe (machine stopped, game schema copied to backup_20261223, then emptied, machine started)
         if: startsWith(hashFiles('tmp-test-realm-db.txt'), '') && contains(github.event.head_commit.message, '[wipe]')
         run: |
