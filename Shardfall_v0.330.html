@@ -937,6 +937,52 @@ html .abs{background:radial-gradient(circle at 50% 38%,rgba(160,120,78,.45),rgba
 .mnk .k-goal{height:0;border-top:3px dashed #9a2a1c}
 .mnk .k-safe{background:#e2cd8c;border:2px solid #a8321f}
 .mnk .k-loot{background:#9aa672;border:1px solid #5c4128}
+/* ---- the quest journal (src/journal.js): the tracked work as a card, then all work by what you can do about it ---- */
+#panel[data-kind=journal] .jnow{display:flex;gap:10px;align-items:flex-start;margin:9px 0 7px;padding:9px 10px;border:1px solid #8a6a34;border-radius:4px;background:linear-gradient(rgba(255,251,236,.6),rgba(232,208,150,.34));box-shadow:inset 0 0 0 1px rgba(255,248,225,.6),0 1px 3px rgba(60,35,5,.28)}
+#panel[data-kind=journal] .jn-seal{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 18px/1 var(--wserif);font-style:normal;color:#3a2208;background:radial-gradient(circle at 38% 32%,#f6d577,#bb8a2c 62%,#7a5416);box-shadow:0 0 0 1px #5d4217,0 1px 2px rgba(0,0,0,.4)}
+#panel[data-kind=journal] .jnow.none .jn-seal{background:radial-gradient(circle at 38% 32%,#ddd2b4,#a99b78 62%,#7c7054)}
+#panel[data-kind=journal] .jn-main{flex:1;min-width:0}
+#panel[data-kind=journal] .jn-k{margin:0 0 1px;font:600 11px var(--wserif);letter-spacing:.09em;text-transform:uppercase;color:#6b4a22}
+#panel[data-kind=journal] .jn-line{margin:0;font-size:16px;line-height:1.28;font-weight:600;color:#2b1c0e}
+#panel[data-kind=journal] .jn-line b{font-weight:600;font-size:12px;color:#6b4a22}
+#panel[data-kind=journal] .jnow.none .jn-line{font-size:14px;font-weight:400}
+#panel[data-kind=journal] .jn-sub{margin:3px 0 0;font-size:13px;line-height:1.3;color:#553d1c}
+#panel[data-kind=journal] .jn-prog{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#panel[data-kind=journal] .jn-pips{display:inline-flex;gap:3px}
+#panel[data-kind=journal] .jn-pips i{width:14px;height:6px;border-radius:3px;background:#cdb98c;box-shadow:inset 0 0 0 1px #8a744a}
+#panel[data-kind=journal] .jn-pips i.ok{background:#3f7a2c;box-shadow:inset 0 0 0 1px #24501a}
+#panel[data-kind=journal] .jn-pips i.cur{background:#e0a41c;box-shadow:inset 0 0 0 1px #8a5a00}
+#panel[data-kind=journal] .jnow.rdy .jn-seal{background:radial-gradient(circle at 35% 30%,#8fd070,#3f7a2c 62%,#24501a);color:#fff}
+#panel[data-kind=journal] .jn-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#panel[data-kind=journal] ol.steps{margin:6px 0 4px;padding-left:24px}
+#panel[data-kind=journal] ol.steps li{margin:3px 0;line-height:1.3}
+#panel[data-kind=journal] ol.steps li.cur{color:#5e3600;font-weight:700}
+#panel[data-kind=journal] ol.steps li.ok{opacity:.6}
+#panel[data-kind=journal] .jsum{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 4px}
+#panel[data-kind=journal] .jsum span{padding:2px 9px;border-radius:10px;border:1px solid rgba(100,64,22,.42);background:rgba(255,250,232,.45);font:600 12px var(--wsans);color:#553d1c}
+#panel[data-kind=journal] .jsum .rdy{background:#e9c96a;border-color:#8a6424;color:#3a2208}
+#panel[data-kind=journal] .jq{padding:7px 2px 7px 9px;border-bottom:1px solid rgba(100,64,22,.24);border-left:3px solid transparent}
+#panel[data-kind=journal] .jq.trk{border-left-color:#b8862a;background:rgba(232,200,120,.2)}
+#panel[data-kind=journal] .jq.ready{border-left-color:#3d7a2a}
+#panel[data-kind=journal] .jq:is(.after,.shut,.online,.skill,.done){opacity:.78}
+#panel[data-kind=journal] .jq-h{display:flex;align-items:center;gap:8px}
+#panel[data-kind=journal] .jq-h b{flex:1;min-width:0;font-size:15px;line-height:1.25}
+#panel[data-kind=journal] .jq-tag{flex:none;padding:1px 8px;border-radius:9px;border:1px solid rgba(100,64,22,.42);font:600 11.5px var(--wsans);color:#553d1c}
+#panel[data-kind=journal] .jq-tag.rdy{background:#3d7a2a;border-color:#24561a;color:#f4f8e6}
+#panel[data-kind=journal] .jq-tag.sug{background:#e9c96a;border-color:#8a6424;color:#3a2208}
+#panel[data-kind=journal] .row.jrl{border-bottom:0;justify-content:flex-end;margin-top:2px}
+#panel[data-kind=journal] .row.jrl .btn{min-height:30px;font-size:12px;opacity:.9}
+#panel[data-kind=journal] .jq-m{margin-top:1px;font-size:13px;line-height:1.3;color:#553d1c}
+#panel[data-kind=journal] .jq-r{font-size:12.5px;line-height:1.3;color:#6b4a22}
+#panel[data-kind=journal] .jfold{display:flex;align-items:center;gap:8px;width:100%;min-height:38px;margin:10px 0 0;padding:2px 2px 3px;background:none;border:0;border-bottom:1px solid rgba(100,64,22,.45);border-radius:0;color:#5a300a;font:600 13px var(--wserif);letter-spacing:.05em;text-align:left;cursor:pointer}
+#panel[data-kind=journal] .jfold span{flex:1}
+#panel[data-kind=journal] .jfold em{font:600 12px var(--wsans);font-style:normal;color:#6b4a22}
+#panel[data-kind=journal] .jfold::after{content:"▸";font-size:13px;color:#6b4a22}
+#panel[data-kind=journal] .jfold.open::after{content:"▾"}
+#panel[data-kind=journal] .jfb[hidden]{display:none}
+#panel[data-kind=journal] .jbox{margin:10px 0 4px;padding:8px 10px;border:1px dashed rgba(100,64,22,.5);border-radius:4px;background:rgba(255,250,232,.3)}
+#panel[data-kind=journal] .jbox b{font:600 12px var(--wserif);letter-spacing:.06em;color:#5a300a}
+#panel[data-kind=journal] .jbox p{margin:3px 0 0;font-size:13px;line-height:1.35;color:#3c2a14}
 @media (max-width:900px),(max-height:500px){
   #mapScr .scrbar{gap:6px;padding:5px 8px;margin-bottom:7px}#mapScr .scrbar .note{display:none}#mapScr .btn{min-height:40px;padding:3px 10px}
   #mapNear{position:absolute;right:0;top:0;bottom:0;width:min(270px,78%);z-index:2}
@@ -24986,26 +25032,7 @@ function questPanel() {
    three never disagree. An Abeerdoom character gets an Abeerdoom tab (court, what next, where the guard protects you); the Saltmarsh
    errand stays in its own tab and is only "now" for a character who took it. */
 const abHome = () => !!(P.created && P.created.town === 'abeerdoom');
-function journalNow() { const o = questObjective(); return `<p class="jnow"><b>Tracked:</b> ${o ? esc(o.t) : 'nothing. Pick a quest below and press Track, or go where you like.'}</p>`; }
-function capitalJournal() {
-  const aud = ((P.cx || {}).abAud || {}).n > 0;
-  let h = '<h3>Abeerdoom, the royal capital</h3><p class="dim">Every newcomer to the capital presents themselves to the king first. After that the city sets you no errand: the realm is yours to make.</p>';
-  h += `<ol><li style="${aud ? 'opacity:.5;text-decoration:line-through' : 'color:#ffe08a'}">Present yourself at court: speak to Lord Scottish in the Great Hall, through the castle gate west of Crown Green</li></ol>`;
-  if (aud) h += '<p>You have been received at court (it sits from nine bells to six, if you wish to return). From here: take work in the city (see Guilds), learn a trade from the keepers, or leave by the east or west gate into the Crownlands to hunt.</p>';
-  h += gqRecHtml();
-  h += '<p class="dim">Protected: Abeerdoom’s streets, squares, castle and docks. The guard keeps the peace there, and if you fall you keep your belongings. Unguarded: the cemetery north of the city. Outside the walls and gates (the outskirts and the Crownlands) is full-loot wilderness: die there and everything you carry stays on your body. The place name beside your character’s name always says which you are in.</p>';
-  return h + `<div class="row">${btn('map', 'Open map')}</div>`;
-}
-function journalPanel() {
-  const home = abHome(), def = home ? (P.cx && P.cx.track ? 'guilds' : 'capital') : (Object.keys(gqAll()).length || Q().beacon >= 3 ? 'guilds' : 'quay');
-  const tab = PTAB && (PTAB !== 'capital' || home) ? PTAB : def;
-  const tabs = `<div class="tabs">${home ? btn('jtab', 'Abeerdoom', { t: 'capital' }, tab === 'capital' ? 'ac' : '') : ''}${btn('jtab', 'Guilds', { t: 'guilds' }, tab === 'guilds' ? 'ac' : '')}${btn('jtab', 'A Light for the Quay', { t: 'quay' }, tab === 'quay' ? 'ac' : '')}</div>` + journalNow();
-  if (tab === 'capital') return ['Journal', tabs + capitalJournal()];
-  if (tab === 'guilds') return ['Journal', tabs + guildJournal()];
-  const s = Q().beacon, o = beaconObjective(), far = home && s === 0;   // an Abeerdoom newcomer has not met the Quaywarden: the errand is on offer at Saltmarsh, not "now"
-  const steps = ['Speak to Quaywarden Brann at Saltmarsh Quay', 'Take the wick up Lantern Road and light the Shore Beacon', 'Return to the Quaywarden', 'Done'];
-  return ['Journal', tabs + `<h3>A Light for the Quay</h3><p class="dim">${QW_TEXT}</p><ol>${steps.map((t, i) => `<li style="${i < Math.min(s, 3) ? 'opacity:.5;text-decoration:line-through' : i === Math.min(s, 3) && !far ? 'color:#ffe08a' : ''}">${t}</li>`).join('')}</ol>${far ? '<p class="note">An errand at Saltmarsh Quay, for when your travels take you there. Not started.</p>' : o ? `<p><b>Next step:</b> ${o.t}</p>` : '<p>Quest complete. The Brine Roads are open to you.</p>'}<p class="dim">At Saltmarsh, protected ground is the Quay, Lantern Road, the beacon headland and Brine Road up to the gate. Beyond them is full-loot wilderness.</p><div class="row">${btn('map', 'Open map')}</div>`];
-}
+/* journalNow, capitalJournal, quayJournal and journalPanel live in src/journal.js, with the list of all work (guildJournal) */
 
 /* ---------- screens: menu and area map ---------- */
 let SCREEN = null;
@@ -27444,30 +27471,7 @@ function stepList(id) {
 function ledgerHtml() {
   return `<div class="sec">Supply ledger</div><div class="kv"><span>Iron bar</span><span>Harl, smith · ${SF.PRICES.ironbar} g</span><span>Leather strap</span><span>Pell, bowyer · ${SF.PRICES.strap} g</span><span>Pickaxe</span><span>Gus, provisioner · ${SF.PRICES.pickaxe} g</span><span>Smith tongs</span><span>Gus, provisioner · ${SF.PRICES.tongs} g</span><span>Repair kit</span><span>Gus or Pell · ${SF.PRICES.repairkit} g</span><span>Coloured ore</span><span>Miners only. No shop sells it.</span></div>`;
 }
-/* creator recommendations (P.cx.recs, written once at creation from the chosen skills): they only suggest; nothing is accepted until the player speaks to the giver and presses Accept */
-function gqRecHtml() {
-  const rc = (P.cx.recs || []).filter(r => GQD[r.q] && gq(r.q).s === 'none'); if (!rc.length || P.cx.recHide) return '';
-  return '<div class="sec">Suggested for you</div>' + rc.map(r => { const d = GQD[r.q], n = gqNpc(d), who = n ? n.name.split(',')[0] : 'the mentor', G = GUILDS.find(g => g.k === d.guild);
-    return `<p>${r.skills.length ? 'You chose ' + esc(r.skills.join(' and ')) + '. ' : ''}${esc(who)} offers <b>${esc(d.n)}</b>: ${esc(gqRewardText(d))}. Walk to ${esc(who)} ${esc(G.where || '')}, read the work and decide.</p><div class="row">${btn('gqtrack', P.cx.track === r.q ? 'Tracking ' + esc(who) : 'Track ' + esc(who), { q: r.q }, P.cx.track === r.q ? 'ac' : '')}</div>`; }).join('') + `<div class="row">${btn('gqrechide', 'Later')}</div>`;
-}
-function guildJournal() {
-  const home = P.created && P.created.town === 'abeerdoom', gl = GUILDS.filter(G => !G.town || G.town === 'abeerdoom' || G.road).sort((a, b) => (home ? !!b.town - !!a.town : 0));
-  let h = home ? '<p class="note">Work is on offer in Abeerdoom, and four guilds work by the Saltmarsh Quay bank. Anyone may take any path, in any order, at any time.</p>' : '<p class="note">Four guilds work within a short walk of the Quay bank. Paths run in order; start any of them at any time.</p>';
-  h += gqRecHtml();
-  for (const G of gl) {
-    if (G.season && G.q.every(gqSeasonOff)) continue;   // Hearthwake: out of season and never taken, the inn's errands are not listed
-    h += `<div class="sec">${G.n} <span class="note">· ${esc(G.who)}</span></div>`;
-    if (G.later) { h += '<p class="note">This guild opens in a later build.</p>'; continue; }
-    for (const id of G.q) { if (gqSeasonOff(id)) continue; const d = GQD[id], q = gq(id), tr = P.cx.track === id;
-      const tb = q.s !== 'done' ? btn('gqtrack', tr ? 'Tracking' : 'Track', { q: id }, tr ? 'ac' : '') : '';
-      if (q.s === 'none' && d.after && gq(d.after).s !== 'done') h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> <span class="note">after ${esc(GQD[d.after].n)}</span></span></div>`;
-      else if (q.s === 'none' && gqShut(id)) h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> <span class="note">the road not taken</span></span></div>`;
-      else if (q.s === 'none') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b> <span class="note">${d.plain ? '' : SF.SKILL[d.skill].n + ' ' + d.min + ' · '}${gqOnlineOnly(id) ? 'online realm only' : 'speak to ' + esc(G.who.split(',')[0])}</span></span>${gqOnlineOnly(id) ? '' : tb}</div>`;
-      else if (q.s === 'active') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b>${gqReady(id) ? ' <span class="note">ready to hand in</span>' : ''}</span>${tb}</div>` + stepList(id);
-      else h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> · complete</span></div><p class="note">${esc(d.next)}</p>`; } }
-  if (P.cx.ledger) h += ledgerHtml();
-  return h;
-}
+/* the creator's recommendations (P.cx.recs, written once at creation from the chosen skills) are shown by gqRecHtml in src/journal.js */
 
 /* ---------- crafting: category → recipe → detail with the full preview (§4.1, §10 compact mobile) ---------- */
 let CUI = null;
@@ -28327,6 +28331,100 @@ function mapGo(i) { const e = WM.near[+i]; if (!e) return; WM.sel = { x: e.x, y:
 function mapOpened() { if (WM.open === null) WM.open = !matchMedia('(max-width:900px), (max-height:500px)').matches; WM.sel = null; WM.where = ''; mapNearToggle(WM.open); }
 /* the first view: you and your goal together when there is one, else the country round you; the old whole-land view is the Fit button */
 function mapStart() { const y = wmYou(), go = wmGoal(); if (y.x === undefined) { mapFit(); return; } if (go && Math.hypot(go.x - y.x, go.y - y.y) < 1500) mapShowGoal(3.2 * DPR); else wmCentre(y.x, y.y, 2.2 * DPR); }
+/* ================= The quest journal (src/journal.js, docs/design/MAP_AND_JOURNAL.md) =================
+   The journal (L, or a tap on the errand line) answers one question first: what do I do next. So every tab opens with the same card:
+   the tracked objective (questObjective, the one the HUD chip, the map and the guide arrow show, so they never disagree), whose
+   work it is, how far and which way, the steps of that work with the current one marked, and a button to the map.
+   Under it "All work" is sorted by what you can do about it, not by guild: in hand (ready to hand in first), on offer (the giver
+   nearest to you first), not yet open (why), done. The last two are folded. Nothing here changes a quest, a reward or the save:
+   it reads GUILDS, GQD and gq() as the old list did, and lists exactly the same work. */
+const JR = { fold: { later: true, done: true, offer: true } };
+/* metres and compass point from where you stand above ground to a place above ground */
+function jrFar(x, y) { const a = surfaceOf(P.x, P.y), b = surfaceOf(x, y), m = Math.round(Math.hypot(b.x - a.x, b.y - a.y)); return { m, t: m <= 4 ? 'right here' : m + ' m ' + WM_DIRS[wmDir(b.x - a.x, b.y - a.y)] }; }
+const jrGiver = d => { const n = gqNpc(d); return n && !n.gone && Number.isFinite(n.x) ? n : null; };
+function journalNow() {
+  const o = questObjective();
+  if (!o) return '<div class="jnow none"><i class="jn-seal"></i><div class="jn-main"><p class="jn-line"><b>Tracked:</b> nothing. Pick a quest below and press Track, or go where you like.</p></div></div>';
+  const g = guildObjective(), d = g && GQD[g.id], q = d && gq(g.id), go = wmGoal(), far = go ? jrFar(go.x, go.y) : null;
+  const kick = d ? d.n : abHome() && o !== beaconObjective() ? 'Abeerdoom' : 'A Light for the Quay';
+  const rdy = d && gqReady(g.id);
+  let h = `<div class="jnow${rdy ? ' rdy' : ''}"><i class="jn-seal">${rdy ? '?' : '!'}</i><div class="jn-main"><p class="jn-k">${esc(kick)}</p><p class="jn-line"><b>Tracked:</b> ${esc(o.t)}</p>`;
+  if (far) h += `<p class="jn-sub">${go.n ? esc(go.n) + ' · ' : ''}${far.t}</p>`;
+  if (d && q.s === 'active') { const n = d.steps.length, cur = gqStep(g.id), pips = d.steps.map((_, i) => `<i class="${i < cur ? 'ok' : i === cur ? 'cur' : ''}"></i>`).join('');   // the card says where you are in the quest; its row under In hand has every step
+    h += `<p class="jn-sub jn-prog"><span class="jn-pips">${pips}</span>${cur >= n ? `All ${n} step${n > 1 ? 's' : ''} done. Hand it in for ${esc(gqRewardText(d))}.` : `Step ${cur + 1} of ${n}`}</p>`; }
+  else if (d && q.s === 'none') h += `<p class="jn-sub">Not taken yet: read the work there and decide. Reward: ${esc(gqRewardText(d))}.</p>`;
+  return h + `<div class="jn-btns">${btn('map', 'Show on map', null, 'ac')}${d ? btn('gqtrack', 'Stop tracking', { q: g.id }) : ''}</div></div></div>`;
+}
+/* every listed piece of work with what can be done about it */
+function jrWork() {
+  const home = abHome(), gl = GUILDS.filter(G => !G.town || G.town === 'abeerdoom' || G.road).sort((a, b) => (home ? !!b.town - !!a.town : 0)), out = [], shut = [];
+  for (const G of gl) {
+    if (G.season && G.q.every(gqSeasonOff)) continue;   // Hearthwake: out of season and never taken, the inn's errands are not listed
+    if (G.later) { shut.push(G); continue; }
+    for (const id of G.q) { if (gqSeasonOff(id)) continue; const d = GQD[id], q = gq(id), n = jrGiver(d);
+      const st = q.s === 'active' ? (gqReady(id) ? 'ready' : 'active') : q.s === 'done' ? 'done' : d.after && gq(d.after).s !== 'done' ? 'after' : gqShut(id) ? 'shut' : gqOnlineOnly(id) ? 'online' : !d.plain && sv(d.skill) < d.min ? 'skill' : 'offer';
+      out.push({ id, d, q, G, st, far: n ? jrFar(n.x, n.y) : null, i: out.length }); } }
+  return { all: out, shut };
+}
+/* creator recommendations (P.cx.recs, written once at creation from the chosen skills): they only suggest; nothing is accepted until the
+   player speaks to the giver and presses Accept. Shown as the first rows of work, marked "suggested", until taken or hidden. */
+const jrRecs = () => P.cx.recHide ? [] : (P.cx.recs || []).filter(r => GQD[r.q] && gq(r.q).s === 'none');
+function gqRecHtml() {
+  const rc = jrRecs(); if (!rc.length) return ''; const W = jrWork();
+  return '<div class="sec">Suggested for you</div>' + rc.map(r => { const w = W.all.find(x => x.id === r.q); return w ? jrRow(w, r) : ''; }).join('') + `<div class="row jrl">${btn('gqrechide', 'Hide suggestions')}</div>`;
+}
+function jrRow(w, rec) {
+  const { id, d, G, st, far } = w, tr = P.cx.track === id, who = esc(G.who.split(',')[0]);
+  const tb = st === 'done' || st === 'after' || st === 'shut' || st === 'online' ? '' : btn('gqtrack', tr ? 'Tracking' : 'Track', { q: id }, tr ? 'ac' : '');
+  const sug = rec || jrRecs().find(r => r.q === id);
+  const tag = st === 'ready' ? '<span class="jq-tag rdy">ready to hand in</span>' : st === 'done' ? '<span class="jq-tag">complete</span>' : sug ? '<span class="jq-tag sug">suggested</span>' : '';
+  const meta = st === 'after' ? 'after ' + esc(GQD[d.after].n) : st === 'shut' ? 'the road not taken' : st === 'online' ? 'online realm only' : st === 'skill' ? `needs ${SF.SKILL[d.skill].n} ${d.min} (you have ${sv(d.skill).toFixed(1)})`
+    : st === 'done' ? '' : `${st === 'offer' ? 'Speak to ' : ''}${who}${G.where ? ' ' + esc(G.where) : ''}${far ? ' · ' + far.t : ''}`;
+  let h = `<div class="jq ${st}${tr ? ' trk' : ''}"><div class="jq-h"><b>${esc(d.n)}</b>${tag}${tb}</div>`;
+  if (meta) h += `<div class="jq-m">${rec && rec.skills.length ? 'You chose ' + esc(rec.skills.join(' and ')) + ': ' : ''}${meta}</div>`;
+  if (st === 'offer' || st === 'skill') h += `<div class="jq-r">${d.plain || st === 'skill' ? '' : SF.SKILL[d.skill].n + ' ' + d.min + ' · '}Reward: ${esc(gqRewardText(d))}</div>`;
+  if (st === 'active' || st === 'ready') h += stepList(id);
+  if (st === 'done' && d.next) h += `<div class="jq-m">${esc(d.next)}</div>`;
+  return h + '</div>';
+}
+const jrFold = (k, title, n, body) => `<button class="jfold${JR.fold[k] ? '' : ' open'}" data-a="jfold" data-k="${k}"><span>${title}</span><em>${n}</em></button><div class="jfb"${JR.fold[k] ? ' hidden' : ''}>${body}</div>`;
+/* the counts under the card: the whole state of your work in one line */
+function jrSum(W) { const c = s => W.all.filter(w => w.st === s).length, r = c('ready'), a = c('active'), o = c('offer'), dn = c('done');
+  return `<div class="jsum">${r ? `<span class="rdy">${r} ready to hand in</span>` : ''}<span>${a + r} in hand</span><span>${o} on offer</span><span>${dn} done</span></div>`; }
+function guildJournal() {
+  const W = jrWork(), home = abHome(), by = s => W.all.filter(w => w.st === s), sug = jrRecs().map(r => r.q);
+  const hand = by('ready').concat(by('active')), offer = by('offer').sort((a, b) => sug.includes(b.id) - sug.includes(a.id) || (a.far ? a.far.m : 1e9) - (b.far ? b.far.m : 1e9) || a.i - b.i), later = W.all.filter(w => ['after', 'skill', 'online', 'shut'].includes(w.st)), done = by('done');
+  let h = jrSum(W);
+  h += '<div class="sec">In hand</div>' + (hand.length ? hand.map(w => jrRow(w)).join('') : '<p class="note">Nothing taken yet. The work below is on offer: Track one, walk to its giver and read it.</p>');
+  if (offer.length) { const first = offer.slice(0, 5), rest = offer.slice(5);
+    h += `<div class="sec">On offer <span class="note">· nearest first</span></div>` + first.map(w => jrRow(w)).join('') + (rest.length ? jrFold('offer', 'More work on offer', rest.length, rest.map(w => jrRow(w)).join('')) : '') + (sug.length ? `<div class="row jrl">${btn('gqrechide', 'Hide suggestions')}</div>` : ''); }
+  if (later.length || W.shut.length) h += jrFold('later', 'Not yet open to you', later.length + W.shut.length, later.map(w => jrRow(w)).join('') + W.shut.map(G => `<div class="jq after"><div class="jq-h"><b>${esc(G.n)}</b></div><div class="jq-m">This guild opens in a later build.</div></div>`).join(''));
+  if (done.length) h += jrFold('done', 'Done', done.length, done.map(w => jrRow(w)).join(''));
+  h += `<p class="note">${home ? 'Work is on offer in Abeerdoom, and four guilds work by the Saltmarsh Quay bank. Anyone may take any path, in any order, at any time.' : 'Four guilds work within a short walk of the Quay bank. Paths run in order; start any of them at any time.'}</p>`;
+  if (P.cx.ledger) h += ledgerHtml();
+  return h;
+}
+function capitalJournal() {
+  const aud = ((P.cx || {}).abAud || {}).n > 0;
+  let h = '<h3>Abeerdoom, the royal capital</h3><p class="note">Every newcomer to the capital presents themselves to the king first. After that the city sets you no errand: the realm is yours to make.</p>';
+  h += `<ol class="steps"><li class="${aud ? 'ok' : 'cur'}">Present yourself at court: speak to Lord Scottish in the Great Hall, through the castle gate west of Crown Green</li></ol>`;
+  if (aud) h += '<p>You have been received at court (it sits from nine bells to six, if you wish to return). From here: take work in the city (see All work), learn a trade from the keepers, or leave by the east or west gate into the Crownlands to hunt.</p>';
+  h += gqRecHtml();
+  h += '<div class="jbox"><b>Where the guard protects you</b><p>Protected: Abeerdoom’s streets, squares, castle and docks. The guard keeps the peace there, and if you fall you keep your belongings. Unguarded: the cemetery north of the city. Outside the walls and gates (the outskirts and the Crownlands) is full-loot wilderness: die there and everything you carry stays on your body. The place name beside your character’s name always says which you are in.</p></div>';
+  return h;
+}
+function quayJournal() {
+  const s = Q().beacon, o = beaconObjective(), far = abHome() && s === 0;   // an Abeerdoom newcomer has not met the Quaywarden: the errand is on offer at Saltmarsh, not "now"
+  const steps = ['Speak to Quaywarden Brann at Saltmarsh Quay', 'Take the wick up Lantern Road and light the Shore Beacon', 'Return to the Quaywarden'];
+  return `<h3>A Light for the Quay</h3><p class="note">${QW_TEXT}</p><ol class="steps">${steps.map((t, i) => `<li class="${i < Math.min(s, 3) ? 'ok' : i === s && !far ? 'cur' : ''}">${t}</li>`).join('')}</ol>${far ? '<p class="note">An errand at Saltmarsh Quay, for when your travels take you there. Not started.</p>' : o ? `<p><b>Next step:</b> ${esc(o.t)}</p>` : '<p>Quest complete. The Brine Roads are open to you.</p>'}<div class="jbox"><b>Where the guard protects you</b><p>At Saltmarsh, protected ground is the Quay, Lantern Road, the beacon headland and Brine Road up to the gate. Beyond them is full-loot wilderness.</p></div>`;
+}
+function journalPanel() {
+  const home = abHome(), def = home ? (P.cx && P.cx.track ? 'guilds' : 'capital') : (Object.keys(gqAll()).length || Q().beacon >= 3 ? 'guilds' : 'quay');
+  const tab = PTAB && (PTAB !== 'capital' || home) ? PTAB : def;
+  const tabs = `<div class="tabs">${home ? btn('jtab', 'Abeerdoom', { t: 'capital' }, tab === 'capital' ? 'ac' : '') : ''}${btn('jtab', 'All work', { t: 'guilds' }, tab === 'guilds' ? 'ac' : '')}${btn('jtab', 'A Light for the Quay', { t: 'quay' }, tab === 'quay' ? 'ac' : '')}</div>` + journalNow();
+  return ['Journal', tabs + (tab === 'capital' ? capitalJournal() : tab === 'guilds' ? guildJournal() : quayJournal())];
+}
+ACT.jfold = d => { JR.fold[d.k] = !JR.fold[d.k]; renderPanel(); };
 /* ================= DUNGEON STONE (kit dungeon-v1, docs/art/DUNGEON_TEXTURES_V1.md) =================
    Each dungeon's own floor, walls and stairs, and Hollowdeep's water. Drawing only: tiles, blocking, sight and saves are untouched.
    Art: src/envkit-art-dungeon.js (tools/envkit/dungeon_kit.py). A missing sprite falls back to the older tile. */

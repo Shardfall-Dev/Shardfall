@@ -2886,26 +2886,7 @@ function questPanel() {
    three never disagree. An Abeerdoom character gets an Abeerdoom tab (court, what next, where the guard protects you); the Saltmarsh
    errand stays in its own tab and is only "now" for a character who took it. */
 const abHome = () => !!(P.created && P.created.town === 'abeerdoom');
-function journalNow() { const o = questObjective(); return `<p class="jnow"><b>Tracked:</b> ${o ? esc(o.t) : 'nothing. Pick a quest below and press Track, or go where you like.'}</p>`; }
-function capitalJournal() {
-  const aud = ((P.cx || {}).abAud || {}).n > 0;
-  let h = '<h3>Abeerdoom, the royal capital</h3><p class="dim">Every newcomer to the capital presents themselves to the king first. After that the city sets you no errand: the realm is yours to make.</p>';
-  h += `<ol><li style="${aud ? 'opacity:.5;text-decoration:line-through' : 'color:#ffe08a'}">Present yourself at court: speak to Lord Scottish in the Great Hall, through the castle gate west of Crown Green</li></ol>`;
-  if (aud) h += '<p>You have been received at court (it sits from nine bells to six, if you wish to return). From here: take work in the city (see Guilds), learn a trade from the keepers, or leave by the east or west gate into the Crownlands to hunt.</p>';
-  h += gqRecHtml();
-  h += '<p class="dim">Protected: Abeerdoom’s streets, squares, castle and docks. The guard keeps the peace there, and if you fall you keep your belongings. Unguarded: the cemetery north of the city. Outside the walls and gates (the outskirts and the Crownlands) is full-loot wilderness: die there and everything you carry stays on your body. The place name beside your character’s name always says which you are in.</p>';
-  return h + `<div class="row">${btn('map', 'Open map')}</div>`;
-}
-function journalPanel() {
-  const home = abHome(), def = home ? (P.cx && P.cx.track ? 'guilds' : 'capital') : (Object.keys(gqAll()).length || Q().beacon >= 3 ? 'guilds' : 'quay');
-  const tab = PTAB && (PTAB !== 'capital' || home) ? PTAB : def;
-  const tabs = `<div class="tabs">${home ? btn('jtab', 'Abeerdoom', { t: 'capital' }, tab === 'capital' ? 'ac' : '') : ''}${btn('jtab', 'Guilds', { t: 'guilds' }, tab === 'guilds' ? 'ac' : '')}${btn('jtab', 'A Light for the Quay', { t: 'quay' }, tab === 'quay' ? 'ac' : '')}</div>` + journalNow();
-  if (tab === 'capital') return ['Journal', tabs + capitalJournal()];
-  if (tab === 'guilds') return ['Journal', tabs + guildJournal()];
-  const s = Q().beacon, o = beaconObjective(), far = home && s === 0;   // an Abeerdoom newcomer has not met the Quaywarden: the errand is on offer at Saltmarsh, not "now"
-  const steps = ['Speak to Quaywarden Brann at Saltmarsh Quay', 'Take the wick up Lantern Road and light the Shore Beacon', 'Return to the Quaywarden', 'Done'];
-  return ['Journal', tabs + `<h3>A Light for the Quay</h3><p class="dim">${QW_TEXT}</p><ol>${steps.map((t, i) => `<li style="${i < Math.min(s, 3) ? 'opacity:.5;text-decoration:line-through' : i === Math.min(s, 3) && !far ? 'color:#ffe08a' : ''}">${t}</li>`).join('')}</ol>${far ? '<p class="note">An errand at Saltmarsh Quay, for when your travels take you there. Not started.</p>' : o ? `<p><b>Next step:</b> ${o.t}</p>` : '<p>Quest complete. The Brine Roads are open to you.</p>'}<p class="dim">At Saltmarsh, protected ground is the Quay, Lantern Road, the beacon headland and Brine Road up to the gate. Beyond them is full-loot wilderness.</p><div class="row">${btn('map', 'Open map')}</div>`];
-}
+/* journalNow, capitalJournal, quayJournal and journalPanel live in src/journal.js, with the list of all work (guildJournal) */
 
 /* ---------- screens: menu and area map ---------- */
 let SCREEN = null;
@@ -5344,30 +5325,7 @@ function stepList(id) {
 function ledgerHtml() {
   return `<div class="sec">Supply ledger</div><div class="kv"><span>Iron bar</span><span>Harl, smith · ${SF.PRICES.ironbar} g</span><span>Leather strap</span><span>Pell, bowyer · ${SF.PRICES.strap} g</span><span>Pickaxe</span><span>Gus, provisioner · ${SF.PRICES.pickaxe} g</span><span>Smith tongs</span><span>Gus, provisioner · ${SF.PRICES.tongs} g</span><span>Repair kit</span><span>Gus or Pell · ${SF.PRICES.repairkit} g</span><span>Coloured ore</span><span>Miners only. No shop sells it.</span></div>`;
 }
-/* creator recommendations (P.cx.recs, written once at creation from the chosen skills): they only suggest; nothing is accepted until the player speaks to the giver and presses Accept */
-function gqRecHtml() {
-  const rc = (P.cx.recs || []).filter(r => GQD[r.q] && gq(r.q).s === 'none'); if (!rc.length || P.cx.recHide) return '';
-  return '<div class="sec">Suggested for you</div>' + rc.map(r => { const d = GQD[r.q], n = gqNpc(d), who = n ? n.name.split(',')[0] : 'the mentor', G = GUILDS.find(g => g.k === d.guild);
-    return `<p>${r.skills.length ? 'You chose ' + esc(r.skills.join(' and ')) + '. ' : ''}${esc(who)} offers <b>${esc(d.n)}</b>: ${esc(gqRewardText(d))}. Walk to ${esc(who)} ${esc(G.where || '')}, read the work and decide.</p><div class="row">${btn('gqtrack', P.cx.track === r.q ? 'Tracking ' + esc(who) : 'Track ' + esc(who), { q: r.q }, P.cx.track === r.q ? 'ac' : '')}</div>`; }).join('') + `<div class="row">${btn('gqrechide', 'Later')}</div>`;
-}
-function guildJournal() {
-  const home = P.created && P.created.town === 'abeerdoom', gl = GUILDS.filter(G => !G.town || G.town === 'abeerdoom' || G.road).sort((a, b) => (home ? !!b.town - !!a.town : 0));
-  let h = home ? '<p class="note">Work is on offer in Abeerdoom, and four guilds work by the Saltmarsh Quay bank. Anyone may take any path, in any order, at any time.</p>' : '<p class="note">Four guilds work within a short walk of the Quay bank. Paths run in order; start any of them at any time.</p>';
-  h += gqRecHtml();
-  for (const G of gl) {
-    if (G.season && G.q.every(gqSeasonOff)) continue;   // Hearthwake: out of season and never taken, the inn's errands are not listed
-    h += `<div class="sec">${G.n} <span class="note">· ${esc(G.who)}</span></div>`;
-    if (G.later) { h += '<p class="note">This guild opens in a later build.</p>'; continue; }
-    for (const id of G.q) { if (gqSeasonOff(id)) continue; const d = GQD[id], q = gq(id), tr = P.cx.track === id;
-      const tb = q.s !== 'done' ? btn('gqtrack', tr ? 'Tracking' : 'Track', { q: id }, tr ? 'ac' : '') : '';
-      if (q.s === 'none' && d.after && gq(d.after).s !== 'done') h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> <span class="note">after ${esc(GQD[d.after].n)}</span></span></div>`;
-      else if (q.s === 'none' && gqShut(id)) h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> <span class="note">the road not taken</span></span></div>`;
-      else if (q.s === 'none') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b> <span class="note">${d.plain ? '' : SF.SKILL[d.skill].n + ' ' + d.min + ' · '}${gqOnlineOnly(id) ? 'online realm only' : 'speak to ' + esc(G.who.split(',')[0])}</span></span>${gqOnlineOnly(id) ? '' : tb}</div>`;
-      else if (q.s === 'active') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b>${gqReady(id) ? ' <span class="note">ready to hand in</span>' : ''}</span>${tb}</div>` + stepList(id);
-      else h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> · complete</span></div><p class="note">${esc(d.next)}</p>`; } }
-  if (P.cx.ledger) h += ledgerHtml();
-  return h;
-}
+/* the creator's recommendations (P.cx.recs, written once at creation from the chosen skills) are shown by gqRecHtml in src/journal.js */
 
 /* ---------- crafting: category → recipe → detail with the full preview (§4.1, §10 compact mobile) ---------- */
 let CUI = null;
