@@ -1,7 +1,7 @@
 # An adventurer or outlaw going back for its own body never stands at whatever lies between (the 24-hour soak of 24 December: Mott the
 # cutpurse walked straight at the rock in his own camp, five metres from his body, until the body decayed). He finds the way round,
 # and a body nobody can reach is given up although the stuck watchdog turns his mode away and back every minute.
-# usage: python3 tests/world-smoke/bodyreclaim.py Shardfall_v0.332.html [/path/to/chrome]   (also run by world-smoke/run.py)
+# usage: python3 tests/world-smoke/bodyreclaim.py Shardfall_v0.333.html [/path/to/chrome]   (also run by world-smoke/run.py)
 import sys, json, os
 from playwright.sync_api import sync_playwright
 f = os.path.abspath(sys.argv[1])

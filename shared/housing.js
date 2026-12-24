@@ -174,7 +174,7 @@
   /* a house's name on its sign: printable, at most NAME_MAX, never empty (the plan's name with the owner's) */
   /* PL-05-02: the same characters go as from a vendor's text (lone surrogates, control, bidi and zero-width marks), so a sign cannot
      be spoofed with a right-to-left override or hidden characters */
-  H.cleanName = (s, fallback) => { const t = Array.from(String(s == null ? '' : s).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '').normalize('NFC')
+  H.cleanName = (s, fallback) => { const t = Array.from(String(s == null ? '' : s).replace(/[\uD800-\uDFFF]/gu, '').normalize('NFC')
     .replace(/[\u0000-\u001f\u007f-\u009f<>\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, '').replace(/\s+/g, ' ').trim()).slice(0, H.NAME_MAX).join('').trim(); return t || String(fallback || 'A house').slice(0, H.NAME_MAX); };
   /* a house's default name ("Halden's timber cottage", what placing gives it) */
   H.defaultName = (ownerName, planId) => { const p = H.plan(planId); return p ? H.cleanName(String(ownerName || '') + '\'s ' + p.n.toLowerCase(), p.n) : null; };
@@ -585,7 +585,7 @@
   H.vendorPriceOk = n => Number.isSafeInteger(n) && n >= 1 && n <= H.VENDOR.PRICE_MAX;
   /* text a player writes: lone surrogate halves (which PostgreSQL's jsonb refuses), control, bidi and zero-width characters go;
      the cut counts code points, so it never splits a character in two */
-  const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+  const LONE = /[\uD800-\uDFFF]/gu;
   const clean = (s, max) => Array.from(String(s == null ? '' : s).replace(LONE, '').normalize('NFC')
     .replace(/[\u0000-\u001f\u007f-\u009f<>\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, '').replace(/\s+/g, ' ').trim())
     .slice(0, max).join('').trim();
@@ -599,7 +599,7 @@
     return String(fallback || H.VENDOR.NAMES[0]).slice(0, H.VENDOR.NAME_MAX);
   };
   /* is this text well formed (no lone surrogate halves)? the protocol refuses text that is not */
-  H.wellFormed = s => typeof s === 'string' && !new RegExp(LONE.source).test(s);
+  H.wellFormed = s => typeof s === 'string' && !new RegExp(LONE.source, 'u').test(s);
   /* a first name for a new vendor, steady for its id */
   H.vendorFirstName = id => { let h = 0; const s = String(id || ''); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return H.VENDOR.NAMES[h % H.VENDOR.NAMES.length]; };
   /* whether an item (as the game holds it: { id, qty, items? }, and its definition) may be put up for sale: tradeable, not coin

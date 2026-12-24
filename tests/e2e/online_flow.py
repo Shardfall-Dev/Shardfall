@@ -4,7 +4,7 @@
 # register, confirm their email from the Mailpit inbox, create a character with the existing creator, enter the alpha lobby and
 # see each other; one signs out and the other sees the leave. The offline save made before is byte-identical afterwards.
 # usage: python3 tests/e2e/online_flow.py   (env: E2E_SHOTS=dir for screenshots, E2E_BASE to use an already running server)
-import asyncio, base64, json, os, re, secrets, subprocess, sys, time, urllib.request
+import asyncio, base64, glob, json, os, re, secrets, subprocess, sys, time, urllib.request
 from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -161,6 +161,9 @@ async def main():
     for fd in (1, 2):
         try: os.set_blocking(fd, True)
         except Exception: pass
+    if os.environ.get('E2E_WEBKIT'):   # what only Safari's engine gets wrong, on the offline page, while WebKit is installed here anyway
+        game = sorted(glob.glob(os.path.join(ROOT, 'Shardfall_v*[0-9].html')), key=os.path.getmtime)[-1]
+        check(subprocess.run([sys.executable, os.path.join(ROOT, 'tests/webkit-smoke/run.py'), game]).returncode == 0, 'the game in WebKit (tests/webkit-smoke/run.py)')
     srv = None if os.environ.get('E2E_BASE') else start_server()
     try:
         async with async_playwright() as p:

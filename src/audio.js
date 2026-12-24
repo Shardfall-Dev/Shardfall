@@ -48,9 +48,18 @@ function create() {
   ambBus.gain.value = VOL.amb; musicBus.gain.value = VOL.music;
   return ctx;
 }
+/* An iPhone that was locked, or took a call, can come back with a context that says 'running' while its clock stands still, and nothing
+   sounds. Each tap looks at the clock; if it has not moved since a tap a second or more ago, the context is stopped and started again. */
+let clk = null;
+function unstick() {
+  if (ctx.state !== 'running' || document.hidden) { clk = null; return; }
+  const now = Date.now(), at = ctx.currentTime; if (!clk || at !== clk.at) { clk = { at, t: now }; return; }
+  if (now - clk.t < 1000 || !ctx.suspend) return; clk = null; const c = ctx; c.suspend().then(() => c.resume()).catch(() => { });
+}
 /* unlock or resume from a trusted gesture anywhere on the page, including HUD taps and keys */
 function ensure() {
   if (!create()) return;
+  unstick();
   if (ctx.state !== 'running' && !document.hidden) { const p = ctx.resume && ctx.resume(); if (p && p.then) p.then(onRunning, () => { }); else onRunning(); }
   else onRunning();
 }
