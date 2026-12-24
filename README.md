@@ -15,6 +15,7 @@ Until now every dungeon had the same blue-black dark and the same warm lamps. Ea
 - **Wyrmhold:** red-black; the fires waver hard, embers rise, skulls and reliquaries glow, and on the last two levels the Red Altar's light beats.
 - In every dungeon the boss's hall is lit in the dungeon's own colour, and the stairs down glow with it, so the way down shows from across a hall.
 - One great piece on the far wall of each boss's hall, modelled in Blender (0 Ludo), pictures only: the Maw's golden serpent head, Sorrowstone's Weeper, Wyrmhold's furnace idol, the Liar's Great Glass and the Sunken Bell's great bell. Hollowdeep has none.
+- One smaller piece near each dungeon's stairs down, on every level that has them (rendered in Blender on the owner's PC, 0 Ludo): the Bell's three drowned bells, the Liar's wall of masks, the Maw's gilded robber, Sorrowstone's walled skulls and Wyrmhold's oath stone.
 
 Pictures only, and only under Options → Light: Full: how dark a dungeon is for creatures, hiding, Night Sight and the server is unchanged, and nothing is added to the world. Reduced effects keeps the colours and holds everything still; under Reduced gore Wyrmhold's channels do not glow. No new pass over the screen: the dark, the lamps and the mist are in the light map that was drawn already (about 2 ms a frame more at phone size with the processor slowed four times, within the noise; not measured on a real phone).
 Code `src/dungeonmood.js`, notes `docs/art/DUNGEON_MOOD.md`, test `tests/world-smoke/dungeonmood.py`; `?mood=old` shows the dungeons as before.
