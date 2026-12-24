@@ -21,6 +21,10 @@ Offline, in your browser on that device. Clearing the browser's site data delete
 
 Yes. The game is also the phone version: drag for a joystick, tap to select and act. On a phone use Share, then Add to Home Screen for an app icon. See [Controls](controls.html).
 
+## The game stutters on my PC. What can I do?
+
+A laptop often has two graphics chips, and on Windows the browser usually draws on the slower one built into the processor. A web page cannot change that, but you can: open Windows Settings, System, Display, Graphics, choose your browser, set it to High performance, then close the browser and open it again. The game also draws less by itself when a computer cannot keep up; Options, Detail lets you decide.
+
 ## Does it work with a controller or a Steam Deck?
 
 Controller support and a Handheld interface size are in the game and pass their tests; they have not yet been tried on real handheld hardware. See [Controls](controls.html).

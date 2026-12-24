@@ -20,7 +20,7 @@ const DAYL = (() => {
      the long shadows and the day's tint. What is left costs about what the older light cost (lamps, windows, dawn and dusk all stay). It
      stays shed until the page is opened again or Light is chosen anew. Automated browsers keep everything (the same picture every run) ---- */
   const G = { off: 0, ms: 16, t: 0 };
-  function pace(dt) { if (!(dt > 2 && dt < 250)) return; G.ms += (dt - G.ms) * .03; G.t += dt; if (G.ms < 25) G.t = 0; else if (G.t > 3000 && detlMode() !== 'full') { if (!detlStep(1)) { if (G.off < 2) G.off++; else detlStep(2); } G.t = 0; G.ms = 16; } }   // src/detail.js: a coarser screen canvas first, and last of all
+  function pace(dt) { if (!(dt > 2 && dt < 250) || !detlPhone()) return; G.ms += (dt - G.ms) * .03; G.t += dt; if (G.ms < 25) G.t = 0; else if (G.t > 3000 && detlMode() !== 'full') { if (!detlStep(1)) { if (G.off < 2) G.off++; else detlStep(2); } G.t = 0; G.ms = 16; } }   // src/detail.js: a coarser screen canvas first, and last of all
   let paceAt = 0;
 
   /* ---- the hour's colour: what is left of white light where it is fully "dark" (0..1 a channel) ---- */

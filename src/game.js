@@ -2108,9 +2108,11 @@ function envTall(g, t, x, y) {
   return false;
 }
 function insideQuayBox(x, y) { const q = ZONES.quay; return x >= q.x0 - 1 && x <= q.x1 + 1 && y >= q.y0 - 1 && y <= q.y1 + 1; }
+const PIECE_IN = { f: -1, x: 0, y: 0, b: null };   // the building the player stands in, looked up once a frame, not once for every wall in view
 function drawPiece(g, p) {
   if (p.draw) return p.draw(g, p);
-  const ST = VIEW, inB = P && (ST ? ST.host : insideBuild(P.x, P.y)), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block; upstairs you are in the storey's host
+  if (P && (PIECE_IN.f !== NPM.frame || PIECE_IN.x !== P.x || PIECE_IN.y !== P.y)) { PIECE_IN.f = NPM.frame; PIECE_IN.x = P.x; PIECE_IN.y = P.y; PIECE_IN.b = insideBuild(P.x, P.y); }
+  const ST = VIEW, inB = P && (ST ? ST.host : PIECE_IN.b), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block; upstairs you are in the storey's host
   if (G && G.storey && storeyHides(p, G, inB, ST)) return;   // two storeys (src/storeys.js): the floor you are not on stays hidden
   if (p.roof) { const inside = inB === G, lift = G.storey ? STOREY_H : 0; if (inside && lift) return; for (const [id, x, y] of p.grp.roof) envDraw(g, id, x, y, lift, inside ? .12 : roofTileHides(p.grp, x, y, lift) ? .3 : 1); return; }
   const al = p.part ? (wallHides(p) ? .3 : 1) : p.near && inB === G && (!ST || p.up) ? .35 : p.grp && inB !== G && wallHides(p) ? .3 : 1;
@@ -3045,7 +3047,7 @@ function npTrack(g, a) {
 let CAM = { x: 0, y: 0, f: 1 };
 function resize() {
   DPR = Math.min(3, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; const pw = Math.round(VW * DPR), ph = Math.round(VH * DPR);
-  DP = SIM.backBuffer(VW, VH, DPR, ZOOM, { budget: BB_BUDGET, phone: Math.min(VW, VH) < 600 }); LB.width = Math.ceil(pw / DP); LB.height = Math.ceil(ph / DP);
+  DP = SIM.backBuffer(VW, VH, DPR, ZOOM, { budget: BB_BUDGET, phone: Math.min(VW, VH) < 600 }); DP = detlDivisor(DP, pw, ph); LB.width = Math.ceil(pw / DP); LB.height = Math.ceil(ph / DP);
   CVK = detlScale(DPR, DP); cv.width = Math.round(pw * CVK); cv.height = Math.round(ph * CVK);   // CVK: a slow phone's coarser screen canvas (src/detail.js); the back buffer, and so the view, never changes
   lc.width = Math.ceil(LB.width / LIGHT_Q); lc.height = Math.ceil(LB.height / LIGHT_Q);
   document.body.classList.toggle('portrait', VH > VW);
@@ -6127,7 +6129,8 @@ function frameErr(stage, e) {
   if (b.streak === 120 && !FRAME_ERR.shown && P) { FRAME_ERR.shown = true; try { log('The game keeps hitting an error (' + m + '). Your last save is safe; reloading the page usually clears it.', '#ff6a5a'); } catch (x) { } }
 }
 const frameOk = stage => { const b = FRAME_ERR.by[stage]; if (b) b.streak = 0; };
-function loop(t) { const dt = Math.min(.5, (t - last) / 1000); last = t;
+function loop(t) { if (detlSkip(t)) { requestAnimationFrame(loop); return; }   // a fast screen: not every refresh is drawn (src/detail.js)
+  const dt = Math.min(.5, (t - last) / 1000); last = t;
   NAV.until = performance.now() + NAV_FRAME_MS;
   try { if (!SIMPAUSE) { const r = STEPPER.advance(dt, s => { simStep(s); DEV.steps++; }); ALPHA = r.alpha; } frameOk('sim'); } catch (e) { frameErr('sim', e); }
   NAV.until = Infinity;
