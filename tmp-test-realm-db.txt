@@ -1,4 +1,2 @@
-selftest
-Thu Dec 24 16:37:31 UTC 2026
-confirm anniabreen+beta-selftest-1224e@gmail.com
-confirm anniabreen+beta-selftest-1224f@gmail.com
+inspect
+Thu Dec 24 18:18:29 UTC 2026
