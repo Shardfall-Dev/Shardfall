@@ -21,9 +21,10 @@ jobs:
           set -euo pipefail
           while read -r op kv; do
             case "$op" in
-              set) flyctl secrets set -a anniabreen-test "$kv" ;;
+              set) flyctl secrets set -a anniabreen-test --stage "$kv" ;;
               unset) flyctl secrets unset -a anniabreen-test $kv || true ;;
             esac
           done < tmp-node-settings.txt
+          grep -q "^set " tmp-node-settings.txt && flyctl secrets deploy -a anniabreen-test || true
           flyctl secrets list -a anniabreen-test | grep -E "NODE_|NAME|BETA_|WS_MAX|SUPABASE_SERVICE|WARBAND|CF_ORIGIN|RATE_LIMIT" | awk "{print \$1, \$3, \$4}" || true
           flyctl machine list -a anniabreen-test
