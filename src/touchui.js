@@ -23,7 +23,7 @@ const TU = { swallow: false, touching: false, sheet: null, lp: null, kbd: 0 };
 @media (max-height:520px){body.padon:has(#abar.fold) #log{max-height:calc(100dvh - env(safe-area-inset-bottom) - 312px)}}   /* with a controller, Say stands above the folded bar's left end: the log ends above it */   /* a controller's diamonds and their badges own the corners: the log ends above them */
 body:has(#abar.two) #qb{bottom:calc(env(safe-area-inset-bottom) + 8px + var(--abh,99px) + 26px)}   /* Quick Bind's strip sits above the two-row bar, never over it */
 body:has(#abar.two) #log{max-height:calc(100dvh - env(safe-area-inset-bottom) - 316px);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;-webkit-mask-image:linear-gradient(transparent,#000 16px);mask-image:linear-gradient(transparent,#000 16px)}   /* the two-row bar and its tabs own the strip above the bottom edge */
-html.kbd-open #panel{top:4px!important;max-height:calc(var(--kbvh,100vh) - 8px)!important;transform:none!important}
+html.kbd-open #panel{top:4px!important;max-height:calc(var(--kbvh,calc(100*var(--vh))) - 8px)!important;transform:none!important}
 @media (pointer:coarse){#abmenu .abl button,#abmenu .abset button{min-height:44px}#abmenu input{min-height:44px}#panel .kbtools{position:sticky;top:0;z-index:3;background:linear-gradient(#2e2015,#2a1d13);padding:4px 0}}`;
   document.head.appendChild(c);
 })();
@@ -181,6 +181,14 @@ for (const ev of ['dragend', 'drop']) addEventListener(ev, () => { if (!TUD.d &&
 
 if (window.__SF) Object.assign(window.__SF, { TU, TUD, tuSquare, tuAddSheet, tuSheetClose, tuKb, tuEntryOf });
 
+/* Safari makes a click only for something it takes for clickable: a button, or an element with a click listener of its own or on a parent
+   below the page itself. The game listens on the document, so a tap on the minimap or on your own frame did nothing there
+   (tests/webkit-smoke). A listener that does nothing on each top-level box is enough; the world's canvas has its own touch handling. */
+if (window.CSS && CSS.supports('-webkit-nbsp-mode', 'space')) {
+  const nop = () => { }, arm = n => { if (n.nodeType === 1 && n.id !== 'c') n.addEventListener('click', nop); };
+  for (const n of document.body.children) arm(n);
+  new MutationObserver(l => { for (const m of l) m.addedNodes.forEach(arm); }).observe(document.body, { childList: true });
+}
 /* A second finger (owner, 2026-12-24: "when u walk there is no multitouch"). A browser makes a click only from a single finger, so with
    one thumb on the walking stick no button answered. A touch that shared the screen with another and lifts on the button it
    pressed is clicked here; preventDefault keeps a browser that does make its own click from doing it twice. */

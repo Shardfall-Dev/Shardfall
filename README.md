@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The game in iPhone Safari
+
+Played in Safari's own engine for the first time (WebKit on Linux, iPhone size; no real iPhone yet). What it found, fixed for Safari and
+with nothing changed in how Chrome looks or plays, except that sideways on a phone with a notch the Skills window is wider:
+- tapping the minimap or your own frame did nothing; it opens the map and your window now
+- drawing in town went from about 17 to 27 frames a second there, because the HUD is only written when something on it changed
+- pages no longer zoom on a pinch, a double tap or a small text field, and windows fit above Safari's bars
+- iPhones older than iOS 16.4 refused the whole script; sound that comes back stuck after a lock or a call starts again at a tap
+
+What was played, what was only reasoned, and what still needs a real iPhone: docs/qa/IPHONE_SAFARI.md. Check: `tests/webkit-smoke/run.py`.
+
 ## v0.332 — Sign-up: the person who opens the e-mail chooses the password
 
 - An address that was signed up more than once before it was confirmed now ends on **Choose a new password**: the e-mail is opened, the password is chosen there, and only that one works. Signing up once, or again with the same password, is as it was.

@@ -20,6 +20,17 @@
 :root{color-scheme:dark;--bg:#07101c;--ink:#efe9dc;--dim:#a9b2c2;--p1:rgba(16,24,42,.9);--p2:rgba(9,14,26,.92);--edge:#b89a5a;--acc:#5fc4c0;--hp:#5fd068;--st:#f0c040;--mp:#6a8cff;--warn:#ff9a6a;--px:"Anniabreen Digits","Pixelify Sans",ui-monospace,monospace}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 "Alegreya Sans",system-ui,sans-serif;font-variant-numeric:lining-nums;overflow:hidden;position:fixed;inset:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+/* Safari only (docs/qa/IPHONE_SAFARI.md); no other engine knows -webkit-nbsp-mode, so nothing here reaches Chrome.
+   --vh: an iPhone's vh is the screen without Safari's own bars, taller than what you see, so windows ran under them; dvh is what you see.
+   Pinching and double tapping zoomed the page (Safari ignores user-scalable=no), a text field under 16 px zoomed it as well, and a drop-down
+   box drew its own dark face under our dark ink. */
+:root{--vh:1vh}
+@supports (-webkit-nbsp-mode:space){
+html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
+#cc select,#panel select,#gmw select{-webkit-appearance:none;appearance:none;padding-right:28px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239a7a48' stroke-width='2'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 10px center!important}
+}
+@supports (-webkit-nbsp-mode:space) and (height:1dvh){:root{--vh:1dvh}}
+@supports (-webkit-nbsp-mode:space){@media (pointer:coarse){#chatin,#panel input:not([type=range]):not([type=checkbox]),#panel textarea,#panel select,#eqwin input,#gmw input,#gmw select,#gml input,#qbcat input,#menuScr input:not([type=range]):not([type=checkbox]),.pdwin input,.sfwin input:not([type=range]):not([type=checkbox]){font-size:16px!important}}}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -66,7 +77,7 @@ body.warmode #me{border-color:#b8452e}
 .x{min-width:40px;min-height:40px;border:0;background:none;font-size:22px;color:var(--dim)}
 #ghost{text-align:center}
 #ghost b{font:700 16px var(--px);color:#cfe0ff}#ghost p{margin:4px 0 8px;font-size:14px;color:var(--dim)}
-#panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,94vw);max-height:min(88vh,calc(100vh - 20px));display:flex;flex-direction:column;z-index:10}
+#panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,94vw);max-height:min(calc(88*var(--vh)),calc(calc(100*var(--vh)) - 20px));display:flex;flex-direction:column;z-index:10}
 #panel[hidden],#tgt[hidden],#ghost[hidden],#rot[hidden],#cc[hidden]{display:none}
 #unsaved{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:25;display:flex;align-items:center;gap:8px;padding:6px 10px;background:rgba(60,12,10,.92);border:1px solid #ff6a5a;border-radius:6px;color:#ffd8d0;font-size:13px;max-width:96vw}#unsaved[hidden]{display:none}#unsaved .btn{min-height:44px;min-width:44px}
 .ph{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 4px 14px;border-bottom:1px solid var(--edge)}.ph b{font:700 17px var(--px);color:#f2dfa8}
@@ -292,7 +303,7 @@ body.online:not(.online-items) .slot, body.online:not(.online-items) #b-page, bo
 #tgtcast{bottom:calc(112px + env(safe-area-inset-bottom,0px))}
 @media (max-width:620px) and (orientation:portrait){#tgtcast{bottom:calc(140px + env(safe-area-inset-bottom,0px) + var(--pb,0px) + var(--abh,99px))}}   /* upright, the strip lay over the action bar's slots */
 body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 56px)}   /* below the online bar */
-body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}   /* panels (backpack, loot) clear the online bar */
+body.online #panel{top:calc(50% + 26px);max-height:min(calc(88*var(--vh)),calc(calc(100*var(--vh)) - 76px))}   /* panels (backpack, loot) clear the online bar */
 #owbar .owghost{padding:1px 6px;border-radius:4px;background:#3a4a5a;color:#dfefff;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 #owbar .owalpha{padding:1px 6px;border-radius:4px;background:#4a2e12;color:#f0c94a;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 #owend,#owline{--parch:#eadcbc;--parch2:#d6c296;--inkp:#2b1f14;--gothic:"Cinzel","Trajan Pro",Georgia,serif;position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(5,4,2,.6)}
@@ -392,7 +403,7 @@ body.portrait #ghost{left:8px;top:calc(env(safe-area-inset-top) + 112px);width:c
 @media(max-height:420px){#me{width:180px}#tgt,#ghost{left:calc(env(safe-area-inset-left) + 196px)}}
 
 /* v0.25 equipment: paper doll window, item tooltips, context menu, drag and drop, backpack tools */
-#eqwin{position:fixed;z-index:12;background:linear-gradient(#162139,#0a1122);width:min(318px,calc(100vw - 16px));max-height:calc(100vh - 12px);display:flex;flex-direction:column}
+#eqwin{position:fixed;z-index:12;background:linear-gradient(#162139,#0a1122);width:min(318px,calc(100vw - 16px));max-height:calc(calc(100*var(--vh)) - 12px);display:flex;flex-direction:column}
 #eqwin[hidden],#itip[hidden],#ctxm[hidden]{display:none}
 .eqh{display:flex;align-items:center;gap:8px;padding:2px 2px 2px 10px;border-bottom:1px solid var(--edge);cursor:move;touch-action:none}
 .eqh b{font:700 15px var(--px);color:#f2dfa8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.eqh .note{flex:1;font:11px var(--px);text-align:right;white-space:nowrap}
@@ -493,7 +504,7 @@ ol.steps{margin:4px 0 6px;padding-left:22px}ol.steps li{margin:3px 0}ol.steps li
 .baghead span{font:bold 16px Georgia;color:#f3d89f}
 
 /* v0.29 item tooltip and popup: compact, WoW-style, in the field-kit colours; fixed overlays, so the backpack never moves */
-#ipop{position:fixed;z-index:42;width:262px;max-width:calc(100vw - 12px);max-height:calc(100vh - 12px);overflow:auto;padding:8px 10px 9px;background:linear-gradient(#162139,#0a1122);font-size:13px;overscroll-behavior:contain}
+#ipop{position:fixed;z-index:42;width:262px;max-width:calc(100vw - 12px);max-height:calc(calc(100*var(--vh)) - 12px);overflow:auto;padding:8px 10px 9px;background:linear-gradient(#162139,#0a1122);font-size:13px;overscroll-behavior:contain}
 #ipop[hidden]{display:none}
 #ipop .ipx{position:absolute;right:0;top:0;width:44px;height:44px;min-width:44px;min-height:44px;font-size:24px;line-height:1;color:#e8d8b0}
 #ipop .baghead{padding-right:34px}
@@ -561,7 +572,7 @@ body.hh #gph{zoom:1.25}
 /* Handheld interface size (Steam Deck, 7-inch 1280 × 800): the HUD grows with the windows; controller highlight (src/gamepad.js) */
 body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,body.hh #chips,body.hh #owbar{zoom:1.25}
 .gpf{outline:3px solid #ffd060!important;outline-offset:2px;box-shadow:0 0 12px rgba(255,208,96,.6)!important}
-#panel{left:8px;top:8px;width:min(480px,calc((100vw - 16px) / var(--uis)));max-height:calc((100vh - 16px) / var(--uis))}
+#panel{left:8px;top:8px;width:min(480px,calc((100vw - 16px) / var(--uis)));max-height:calc((calc(100*var(--vh)) - 16px) / var(--uis))}
 #panel:focus,#eqwin:focus,#menuScr:focus{outline:none}
 #panel[data-kind=bag]{width:min(352px,calc((100vw - 12px) / var(--uis)))}
 #panel[data-kind=skills],#panel[data-kind=log]{width:min(440px,calc((100vw - 16px) / var(--uis)))}
@@ -668,7 +679,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #panel .bagcell[aria-pressed=true],#panel .bagcell:focus-visible{outline:2px solid var(--wsel);outline-offset:-2px}
 #panel .bagv .baggroup{height:20px;margin:6px 0 0;font:600 12px/18px var(--wserif);letter-spacing:.06em;color:#d9bd86;border-bottom-color:#5e4a2c}
 /* Classic: a leather bag (CSS stand-in art), items where they were put, the last touched on top */
-#panel .bagarea{position:relative;margin-top:2px;height:clamp(150px,calc(100vh / var(--uis) - 182px),268px);overflow:hidden;touch-action:none;border-radius:20px 20px 40px 40px / 16px 16px 46px 46px;
+#panel .bagarea{position:relative;margin-top:2px;height:clamp(150px,calc(calc(100*var(--vh)) / var(--uis) - 182px),268px);overflow:hidden;touch-action:none;border-radius:20px 20px 40px 40px / 16px 16px 46px 46px;
   background:radial-gradient(ellipse 58% 15% at 50% 5%,rgba(10,5,2,.75),transparent 72%),repeating-radial-gradient(circle at 30% 40%,rgba(255,255,255,.018) 0 1px,transparent 1px 4px),radial-gradient(ellipse at 50% 46%,#6c4b2c,#523720 58%,#3a2616);
   box-shadow:inset 0 0 0 2px #2a1a0e,inset 0 0 0 4px rgba(214,170,100,.22),inset 0 -12px 26px rgba(0,0,0,.45),inset 0 10px 18px rgba(0,0,0,.5);outline:1px dashed rgba(232,192,122,.34);outline-offset:-9px}
 #panel .bagitem{position:absolute;width:44px;height:44px;padding:2px;margin:0;background:none;border:0;border-radius:7px;cursor:grab;touch-action:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.65))}
@@ -808,7 +819,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #eqwin .pdpaint{display:block;width:100%;height:auto;max-height:100%;object-fit:contain;pointer-events:none;user-select:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.55))}
 #eqwin .pdmini{position:absolute;right:3px;bottom:3px;width:40px;height:60px;border:1px solid rgba(60,40,20,.6);border-radius:3px;background:rgba(30,20,10,.28);image-rendering:pixelated;pointer-events:none}
 .pdwin[hidden]{display:none!important}
-.pdwin{position:fixed;z-index:13;right:max(8px,env(safe-area-inset-right));top:72px;width:min(270px,calc(100vw - 16px));max-height:calc(100vh - 84px);display:flex;flex-direction:column;overflow:auto;background:linear-gradient(#2c2016,#1a120b);border:1px solid #6f5631;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.6);color:#e8d8b4}
+.pdwin{position:fixed;z-index:13;right:max(8px,env(safe-area-inset-right));top:72px;width:min(270px,calc(100vw - 16px));max-height:calc(calc(100*var(--vh)) - 84px);display:flex;flex-direction:column;overflow:auto;background:linear-gradient(#2c2016,#1a120b);border:1px solid #6f5631;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.6);color:#e8d8b4}
 .pdwin .pdh{cursor:move;touch-action:none;display:flex;align-items:center;gap:4px;min-height:40px;padding:0 0 0 12px;background:linear-gradient(#3e2d1f,#2a1d13);border-bottom:1px solid #6f5631;border-radius:6px 6px 0 0}
 .pdwin .pdh b{font:600 15px/1.15 var(--wserif);color:#ecd6a0;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pdwin .x{width:40px;height:40px;font-size:23px;color:#dcc79c;background:none;border:0;cursor:pointer}
@@ -8148,9 +8159,18 @@ function create() {
   ambBus.gain.value = VOL.amb; musicBus.gain.value = VOL.music;
   return ctx;
 }
+/* An iPhone that was locked, or took a call, can come back with a context that says 'running' while its clock stands still, and nothing
+   sounds. Each tap looks at the clock; if it has not moved since a tap a second or more ago, the context is stopped and started again. */
+let clk = null;
+function unstick() {
+  if (ctx.state !== 'running' || document.hidden) { clk = null; return; }
+  const now = Date.now(), at = ctx.currentTime; if (!clk || at !== clk.at) { clk = { at, t: now }; return; }
+  if (now - clk.t < 1000 || !ctx.suspend) return; clk = null; const c = ctx; c.suspend().then(() => c.resume()).catch(() => { });
+}
 /* unlock or resume from a trusted gesture anywhere on the page, including HUD taps and keys */
 function ensure() {
   if (!create()) return;
+  unstick();
   if (ctx.state !== 'running' && !document.hidden) { const p = ctx.resume && ctx.resume(); if (p && p.then) p.then(onRunning, () => { }); else onRunning(); }
   else onRunning();
 }
@@ -9268,7 +9288,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   /* a house's name on its sign: printable, at most NAME_MAX, never empty (the plan's name with the owner's) */
   /* PL-05-02: the same characters go as from a vendor's text (lone surrogates, control, bidi and zero-width marks), so a sign cannot
      be spoofed with a right-to-left override or hidden characters */
-  H.cleanName = (s, fallback) => { const t = Array.from(String(s == null ? '' : s).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '').normalize('NFC')
+  H.cleanName = (s, fallback) => { const t = Array.from(String(s == null ? '' : s).replace(/[\uD800-\uDFFF]/gu, '').normalize('NFC')
     .replace(/[\u0000-\u001f\u007f-\u009f<>\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, '').replace(/\s+/g, ' ').trim()).slice(0, H.NAME_MAX).join('').trim(); return t || String(fallback || 'A house').slice(0, H.NAME_MAX); };
   /* a house's default name ("Halden's timber cottage", what placing gives it) */
   H.defaultName = (ownerName, planId) => { const p = H.plan(planId); return p ? H.cleanName(String(ownerName || '') + '\'s ' + p.n.toLowerCase(), p.n) : null; };
@@ -9679,7 +9699,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   H.vendorPriceOk = n => Number.isSafeInteger(n) && n >= 1 && n <= H.VENDOR.PRICE_MAX;
   /* text a player writes: lone surrogate halves (which PostgreSQL's jsonb refuses), control, bidi and zero-width characters go;
      the cut counts code points, so it never splits a character in two */
-  const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+  const LONE = /[\uD800-\uDFFF]/gu;
   const clean = (s, max) => Array.from(String(s == null ? '' : s).replace(LONE, '').normalize('NFC')
     .replace(/[\u0000-\u001f\u007f-\u009f<>\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, '').replace(/\s+/g, ' ').trim())
     .slice(0, max).join('').trim();
@@ -9693,7 +9713,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     return String(fallback || H.VENDOR.NAMES[0]).slice(0, H.VENDOR.NAME_MAX);
   };
   /* is this text well formed (no lone surrogate halves)? the protocol refuses text that is not */
-  H.wellFormed = s => typeof s === 'string' && !new RegExp(LONE.source).test(s);
+  H.wellFormed = s => typeof s === 'string' && !new RegExp(LONE.source, 'u').test(s);
   /* a first name for a new vendor, steady for its id */
   H.vendorFirstName = id => { let h = 0; const s = String(id || ''); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return H.VENDOR.NAMES[h % H.VENDOR.NAMES.length]; };
   /* whether an item (as the game holds it: { id, qty, items? }, and its definition) may be put up for sale: tradeable, not coin
@@ -26954,24 +26974,27 @@ SFXA.setVolume('music', SETTINGS.musicVol === undefined ? 1 : SETTINGS.musicVol 
 
 document.addEventListener('input', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.vol) return; const v = Math.max(0, Math.min(100, +t.value || 0)); SETTINGS[t.dataset.vol === 'amb' ? 'ambVol' : 'musicVol'] = v; saveSettings(); SFXA.setVolume(t.dataset.vol, v / 100); });
 /* ---------- HUD ---------- */
-function bar(id, v, m, lbl) { const el = $(id); el.querySelector('i').style.width = cl(v / m * 100, 0, 100) + '%'; el.querySelector('span').textContent = lbl + ' ' + Math.floor(v) + '/' + m; }
+/* the HUD is refreshed eight times a second and mostly says what it said before. Writing the same words again still makes the browser lay
+   the box out and paint it, and Safari's engine paid for every one (docs/qa/IPHONE_SAFARI.md): write only what changed. */
+function setTxt(el, v) { v = String(v ?? ''); if (el.textContent !== v) el.textContent = v; }
+function bar(id, v, m, lbl) { const el = $(id), w = cl(v / m * 100, 0, 100) + '%', i = el.querySelector('i'); if (i._w !== w) i.style.width = i._w = w; setTxt(el.querySelector('span'), lbl + ' ' + Math.floor(v) + '/' + m); }
 function refreshHud() {
   if (!P) return; eqTick(); bar('#hp', P.hp, SF.maxHp(P), 'HP'); bar('#sp', P.stam, SF.maxStam(P), 'ST'); bar('#mp', P.mana, SF.maxMana(P), 'MP');
   { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : (disguiseWorn() ? ' · as ' + P.mg.disguise.name : '') + lawNameTag()); if (pn.textContent !== tag) { pn.textContent = tag; pn.classList.toggle('long', tag.length > 16); } pn.style.color = P.ghost ? '' : notoOf(P) !== 'criminal' && notoOf(P) !== 'murderer' && ghActive() ? SF_GREENHAND.COLOR : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
   const chips = []; if (P.hidden) chips.push(`hidden ${Math.max(0, P.stepBudget)} steps`); if (P.poison) chips.push('poisoned'); if (P.skillPool > 0) chips.push(f1(P.skillPool) + ' skill points to place'); if (P.meditating) chips.push('meditating'); if (P.war) chips.push('war mode'); if (P.veil && P.veil.until > GT && P.veil.left > 0) chips.push('stoneveil ' + Math.round(P.veil.left)); if (P.fed > GT) chips.push('fed'); { const en = encumb(); if (en.stage) chips.push(en.n.toLowerCase()); } if (inCombat() && !P.ghost) chips.push('in combat'); if (!P.ghost) chips.push(...magicChips());
-  $('#chips').textContent = chips.join(' · ');
-  { const z = zoneAt(Math.floor(P.x), Math.floor(P.y)); $('#zone').textContent = (z === 'abeerdoom' && !protAt(P.x, P.y) ? 'Abeerdoom outskirts · wilderness' : ZONE_NAME[z]) || ''; }   // the city's box reaches past its walls and gates: only guarded ground says protected
-  { const ck = $('#clock'); ck.textContent = clockText(); ck.title = PERIOD_NAME[SIM.periodOf(hourOfDay())] + ' · day ' + (WS ? WS.clock.dayAt(GT) : 1); }
-  const sb = $('#b-run'); sb.classList.toggle('on', !!P.sprintOn); sb.textContent = P.sprintOn ? 'Sprint on' : 'Sprint';
+  setTxt($('#chips'), chips.join(' · '));
+  { const z = zoneAt(Math.floor(P.x), Math.floor(P.y)); setTxt($('#zone'), (z === 'abeerdoom' && !protAt(P.x, P.y) ? 'Abeerdoom outskirts · wilderness' : ZONE_NAME[z]) || ''); }   // the city's box reaches past its walls and gates: only guarded ground says protected
+  { const ck = $('#clock'); setTxt(ck, clockText()); ck.title = PERIOD_NAME[SIM.periodOf(hourOfDay())] + ' · day ' + (WS ? WS.clock.dayAt(GT) : 1); }
+  const sb = $('#b-run'); sb.classList.toggle('on', !!P.sprintOn); setTxt(sb, P.sprintOn ? 'Sprint on' : 'Sprint');
   if (typeof rideHud === 'function') rideHud();   // UOR-5c: Dismount shows only while riding
-  { const wb = $('#b-war'); if (wb) { wb.classList.toggle('on', !!P.war); wb.textContent = P.war ? 'War' : 'Peace'; wb.setAttribute('aria-pressed', P.war ? 'true' : 'false'); } document.body.classList.toggle('warmode', !!P.war); }
-  const ab = $('#b-atk'); ab.classList.toggle('on', !!P.armed); ab.querySelector('b').textContent = P.armed ? 'Armed' : 'Attack'; { const w = wDef(), left = SF.swingLeft(P.sw, GT, P.stam, w, dexOf(P), maxStamOf(P)); ab.querySelector('small').textContent = weaponLabel(P) + (left > 0 ? ' · ' + left.toFixed(1) + ' s' : ' · ready'); }
-  P.hbPage = P.hbPage || 0; $('#b-page').textContent = 'Bar ' + (P.hbPage + 1) + '/' + HOTBAR_PAGES;
-  document.querySelectorAll('.slot').forEach((b, i0) => { const i = i0 + P.hbPage * 3; const s = P.hotbar[i]; const [a, c] = slotLabel(s); b.querySelector('b').textContent = a; b.querySelector('small').textContent = c; const held = s && s.k === 'spell' && P.held && P.held.sp.id === s.id, prep = s && s.k === 'spell' && P.prep && P.prep.sp.id === s.id; b.classList.toggle('held', !!held); b.classList.toggle('prep', !!prep); let cd = 0; if (s && s.k === 'item' && SF.CONSUMABLES[s.id] && P.cd) cd = Math.max(0, (P.cd[SF.CONSUMABLES[s.id].fam] || 0) - GT); b.querySelector('em').textContent = cd ? Math.ceil(cd) : ''; }); magicSlots();
+  { const wb = $('#b-war'); if (wb) { wb.classList.toggle('on', !!P.war); setTxt(wb, P.war ? 'War' : 'Peace'); wb.setAttribute('aria-pressed', P.war ? 'true' : 'false'); } document.body.classList.toggle('warmode', !!P.war); }
+  const ab = $('#b-atk'); ab.classList.toggle('on', !!P.armed); setTxt(ab.querySelector('b'), P.armed ? 'Armed' : 'Attack'); { const w = wDef(), left = SF.swingLeft(P.sw, GT, P.stam, w, dexOf(P), maxStamOf(P)); setTxt(ab.querySelector('small'), weaponLabel(P) + (left > 0 ? ' · ' + left.toFixed(1) + ' s' : ' · ready')); }
+  P.hbPage = P.hbPage || 0; setTxt($('#b-page'), 'Bar ' + (P.hbPage + 1) + '/' + HOTBAR_PAGES);
+  document.querySelectorAll('.slot').forEach((b, i0) => { const i = i0 + P.hbPage * 3; const s = P.hotbar[i]; const [a, c] = slotLabel(s); setTxt(b.querySelector('b'), a); setTxt(b.querySelector('small'), c); const held = s && s.k === 'spell' && P.held && P.held.sp.id === s.id, prep = s && s.k === 'spell' && P.prep && P.prep.sp.id === s.id; b.classList.toggle('held', !!held); b.classList.toggle('prep', !!prep); let cd = 0; if (s && s.k === 'item' && SF.CONSUMABLES[s.id] && P.cd) cd = Math.max(0, (P.cd[SF.CONSUMABLES[s.id].fam] || 0) - GT); setTxt(b.querySelector('em'), cd ? Math.ceil(cd) : ''); }); magicSlots();
   const g = $('#ghost'); g.hidden = !P.ghost;
-  if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(), away = !body && typeof owBodies === 'function' && owBodies()[0]; g.querySelector('p').textContent = (away ? `Your body lies ${owBodyWhere(away)}, crumbling in ${Math.ceil((away.until - GT) / 60)} min. ` : body ? `Your body is ${Math.round(dist(body, P))} m away, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'; const b = g.querySelector('button'); b.disabled = left > 0; b.textContent = left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`;  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) rb.textContent = 'Report murder by ' + P.report.name; }
+  if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(), away = !body && typeof owBodies === 'function' && owBodies()[0]; setTxt(g.querySelector('p'), (away ? `Your body lies ${owBodyWhere(away)}, crumbling in ${Math.ceil((away.until - GT) / 60)} min. ` : body ? `Your body is ${Math.round(dist(body, P))} m away, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'); const b = g.querySelector('button'); b.disabled = left > 0; setTxt(b, left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`);  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) setTxt(rb, 'Report murder by ' + P.report.name); }
   $('#b-int').hidden = !canInteract(); $('#b-cancel').hidden = !((AIM && !P.held) || P.task);
-  const o = questObjective(), ob = $('#obj'), jl = !o && document.body.classList.contains('online'); ob.hidden = !o && !jl; if (o || jl) ob.querySelector('span').textContent = o ? o.t : 'Journal';   // online there is no menu button, so with nothing tracked this line stays as the way into the journal (a phone has no L key)
+  const o = questObjective(), ob = $('#obj'), jl = !o && document.body.classList.contains('online'); ob.hidden = !o && !jl; if (o || jl) setTxt(ob.querySelector('span'), o ? o.t : 'Journal');   // online there is no menu button, so with nothing tracked this line stays as the way into the journal (a phone has no L key)
   document.body.classList.toggle('pan-open', !!PANEL && !['loot', 'picker', 'quest'].includes(PANEL));
   if (SCREEN === 'map') drawMap();
   renderTarget();
@@ -26992,7 +27015,7 @@ function renderTarget() {
   const html = `<div class="trow">${body}<button class="x" data-a="desel" aria-label="Clear target">×</button></div>${btns ? '<div class="acts">' + btns + '</div>' : ''}`; if (el._h !== html) { el.innerHTML = html; el._h = html; }
 }
 const cap1 = s => s[0].toUpperCase() + s.slice(1);
-function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12))).slice(-6).map(l => `<div style="color:${l.c}">${esc(l.t)}</div>`).join(''); }
+function renderLog() { const el = $('#log'); if (!el) return; const html = LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12))).slice(-6).map(l => `<div style="color:${l.c}">${esc(l.t)}</div>`).join(''); if (el._h !== html || (html && !el.firstChild)) { el.innerHTML = html; el._h = html; } }
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
@@ -28580,9 +28603,9 @@ const KM = { ArrowUp: 'u', w: 'u', W: 'u', ArrowDown: 'd', s: 'd', S: 'd', Arrow
 const CHAT = { open: false, lim: SF_CHAT.limiter(), net: null };
 function chatOpen() {
   if (!P || P.dead || CHAT.open || SCREEN) return; CHAT.open = true; resetInput(); const f = $('#chatbox'), i = $('#chatin'); f.hidden = false; i.value = ''; i.focus({ preventScroll: true });
-  if (window.visualViewport) { const k = () => f.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'); CHAT.kb = k; visualViewport.addEventListener('resize', k); k(); }
+  if (window.visualViewport) { const k = () => f.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'); CHAT.kb = k; for (const ev of ['resize', 'scroll']) visualViewport.addEventListener(ev, k); k(); }   // Safari moves the view up after it has opened the keyboard, which is a scroll
 }
-function chatClose() { if (!CHAT.open) return; CHAT.open = false; const i = $('#chatin'); i.blur(); $('#chatbox').hidden = true; if (window.visualViewport && CHAT.kb) { visualViewport.removeEventListener('resize', CHAT.kb); CHAT.kb = null; } resetInput(); }
+function chatClose() { if (!CHAT.open) return; CHAT.open = false; const i = $('#chatin'); i.blur(); $('#chatbox').hidden = true; if (window.visualViewport && CHAT.kb) { for (const ev of ['resize', 'scroll']) visualViewport.removeEventListener(ev, CHAT.kb); CHAT.kb = null; } resetInput(); }
 function chatSay(raw) {
   const t = SF_CHAT.clean(raw); if (!t) return;
   if (P.ghost) { say(P, 'Ooo…', 3, true); return; }      // a ghost only moans, as in UO
@@ -28625,6 +28648,9 @@ addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; keyMove(
 /* QA-434 W3: the turn-sideways gate is for phones in portrait, and once the player has chosen to play on it stays away (it came back on every entry, and on tablets) */
 const rotNeeded = () => VH > VW && Math.min(VW, VH) < 600 && !ROTOK;
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } $('#rot').hidden = !(P && rotNeeded()); });
+/* Safari can report the old size while a phone is being turned, and can leave the page pushed up after its keyboard has gone */
+addEventListener('orientationchange', () => { for (const ms of [250, 800]) setTimeout(() => { if (innerWidth !== VW || innerHeight !== VH) dispatchEvent(new Event('resize')); }, ms); });
+addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement, v = window.visualViewport; if (a && a.matches && a.matches('input,textarea,select')) return; if (scrollY || (v && v.scale === 1 && v.offsetTop > 0)) scrollTo(0, 0); }, 120));
 
 /* ---------- persistence: one atomic write per save ---------- */
 /* What persists (v0.28.2): the character (pack, bank, equipment), your body, your dropped piles (with their time left), chests
@@ -34493,11 +34519,12 @@ function placePanel(fresh) {
   if (hbr && hbr.height && hbr.top > VH / 2 && px < hbr.right && px + w > hbr.left && VH - hbr.top + 2 > bot) {
     bot = VH - hbr.top + 2; el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - top - bot - 12) / k)) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k;
   }
-  /* QA-434 W4: on a landscape phone a window never covers the player frame (HP, stamina, mana): it starts right of it and narrows to stay left of the action buttons */
+  /* QA-434 W4: on a landscape phone a window never covers the player frame (HP, stamina, mana): it starts right of it and narrows to stay left of the action buttons.
+     A phone with a notch loses about 47 px at each side as well: 250 px were left, which broke the Skills list into bits of words, so there a window keeps 330 px and lies over Sprint and Peace while it is open */
   const me = VH < 520 && kind !== 'bag' && kind !== 'journal' && $('#me') && $('#me').getBoundingClientRect();
   if (me && me.width && p.x < me.right + 6 && top + 4 < me.bottom) { let lim = VW - SAFE.r - 4; const act = $('#act');
     if (act) for (const bt of act.querySelectorAll('button')) { const r = bt.getBoundingClientRect(); if (r.width && r.height && r.bottom > top && r.left > me.right && r.left - 6 < lim) lim = r.left - 6; }
-    p.x = me.right + 6; el.style.maxWidth = Math.max(220, (lim - p.x) / k) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; }
+    p.x = me.right + 6; el.style.maxWidth = Math.max(SAFE.l + SAFE.r > 40 ? 330 : 220, (lim - p.x) / k) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; }
   /* a first place (auto) keeps its top, which clears the minimap: a window too tall for the room down to the hotbar gets shorter (its
      content scrolls) rather than sliding up under the minimap (1280x800, the 190 px computer minimap) */
   if (p.auto && p.y > top + 4 && p.y + h > VH - bot - 4) { const room = VH - bot - 4 - p.y;
@@ -34633,7 +34660,8 @@ if (window.__SF) Object.assign(window.__SF, { PANELS, renderPanel: t => renderPa
    - A short window stands the controls panel in two columns, which gives the log about 90 px more.
    - Where the column has no room at all (a phone held sideways), the log goes beside the player frame, above the player’s head and name.
    A phone held upright anchors the log to the bottom (src/head.html) and is left to that. */
-const HF = { at: 0 };
+const HF = { at: 0, sig: '', n: 0 };
+const HF_ABOVE = ['#me', '#obj', '#chips', '#topr', '#tgt', '#ghost'], HF_BELOW = ['#gph', '#b-say', '#abar', '#abar .abtg', '#abar .qbtab', '#abar .pftab', '#act'];
 function hfRect(sel) { const e = document.querySelector(sel); if (!e || e.hidden) return null; const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden') return null; const r = e.getBoundingClientRect(); return r.width && r.height ? r : null; }
 function hfZoom(e) { return e.currentCSSZoom || parseFloat(getComputedStyle(e).zoom) || 1; }
 /* the free height for a box spanning x0..x1 that starts at or below `from`: it moves down past what already covers that line,
@@ -34652,6 +34680,13 @@ function hfLift(gph) {
   const hit = ['#abar', '#abar .qbtab', '#abar .pftab'].map(hfRect).filter(r => r && r.left < g.right && r.right > g.left && r.top < g.bottom && r.bottom > g.top);
   if (hit.length) gph.style.bottom = Math.round((innerHeight - Math.min(...hit.map(r => r.top)) + 6) / hfZoom(gph)) + 'px';
 }
+/* fitting measures the log unfitted, so the page is laid out twice; done six times a second for the same answer, that was a good part of
+   what Safari's engine spent on the HUD. The loop fits again only when something it reads has changed, and every two seconds anyway. */
+function hfSig() {
+  const log = document.getElementById('log'); return [innerWidth, innerHeight, document.body.className, log ? [log._h, log.childElementCount, log.scrollHeight, log.className, log.style.cssText].join() : '', playerKeepOut().top | 0,
+    ...[...HF_ABOVE, ...HF_BELOW, '#owbar'].map(s => { const r = hfRect(s); return r ? [r.left | 0, r.top | 0, r.right | 0, r.bottom | 0].join() : '-'; })].join(';');
+}
+function hfTick() { if (++HF.n % 13 && hfSig() === HF.sig) return; hudFit(); HF.sig = hfSig(); }
 function hudFit() {
   const log = document.getElementById('log'), gph = document.getElementById('gph');
   if (gph) { gph.classList.toggle('two', innerHeight < 900 && !document.body.classList.contains('padon')); hfLift(gph); }
@@ -34660,8 +34695,7 @@ function hudFit() {
   const z = hfZoom(log);
   log.style.top = log.style.left = log.style.right = log.style.width = ''; log.classList.remove('side');
   const own = log.getBoundingClientRect(), css = getComputedStyle(log), home = own.top, x0 = own.left, x1 = own.left + own.width;
-  const above = ['#me', '#obj', '#chips', '#topr', '#tgt', '#ghost'], below = ['#gph', '#b-say', '#abar', '#abar .abtg', '#abar .qbtab', '#abar .pftab', '#act'];
-  const rects = [...above, ...below].map(hfRect);
+  const rects = [...HF_ABOVE, ...HF_BELOW].map(hfRect);
   let q = hfRoom(x0, x1, home, innerHeight - 8, rects), side = null;
   if (q.h < 60) {   // no room in the column: beside the player frame, clear of the minimap and the player
     const me = hfRect('#me'), map = hfRect('#topr'), obj = hfRect('#obj'), mirror = document.body.classList.contains('mirror');
@@ -34687,7 +34721,7 @@ body.portrait.online #wnote{bottom:calc(env(safe-area-inset-bottom) + 62px)}
 @media (max-height:360px){#obj{margin-top:2px;padding-top:2px;padding-bottom:2px}}
 #gph.two{width:auto;display:grid;grid-template-columns:auto auto;column-gap:12px}#gph.two[hidden]{display:none}#gph.two .gph-t{grid-column:1/-1}`;
   document.head.appendChild(css); }
-{ const hfLoop = t => { if (t - HF.at > 150) { HF.at = t; try { hudFit(); } catch (e) { console.error(e); } } requestAnimationFrame(hfLoop); }; requestAnimationFrame(hfLoop); }
+{ const hfLoop = t => { if (t - HF.at > 150) { HF.at = t; try { hfTick(); } catch (e) { console.error(e); } } requestAnimationFrame(hfLoop); }; requestAnimationFrame(hfLoop); }
 /* a phone's windows cover the message log: what the forge made, why the shop refused, what a quest paid all went unread. While a window
    is open the newest two lines also show for a moment along the bottom, over the window; they never take a tap */
 const WN = { ms: 3600, max: 2 };
@@ -35656,8 +35690,8 @@ body.online:not(.online-items) #abar{display:none}
 .abtool button.grip{cursor:grab;touch-action:none}.abtool button[aria-pressed=true]{background:#5a4a1a;box-shadow:0 0 0 1px #ffd060}
 #abtip{position:fixed;z-index:60;max-width:240px;padding:6px 9px;border-radius:5px;background:rgba(18,11,5,.96);border:1px solid #8c6b33;color:#efe3c3;font:12px/1.35 var(--wsans,system-ui);pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.7)}
 #abtip b{display:block;font:700 13px var(--wserif,Georgia,serif);color:#f0d8a0}#abtip kbd{font:700 11px var(--px);color:#ffd060}#abtip .w{color:#ff9a6a}
-#abmenu{position:fixed;z-index:61;width:min(300px,92vw);max-height:min(360px,70vh);display:flex;flex-direction:column;padding:8px;border-radius:7px;background:linear-gradient(rgba(30,18,8,.96),rgba(12,7,3,.98));border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33,0 0 0 3px #1e1209,0 8px 20px rgba(0,0,0,.75);color:#efe3c3}
-#abmenu{overflow:auto;box-sizing:border-box}@media (max-height:500px){#abmenu{max-height:calc(100vh - 16px)}}   /* the bar settings are taller than a phone held sideways: their last rows and the note hung out of the box */
+#abmenu{position:fixed;z-index:61;width:min(300px,92vw);max-height:min(360px,calc(70*var(--vh)));display:flex;flex-direction:column;padding:8px;border-radius:7px;background:linear-gradient(rgba(30,18,8,.96),rgba(12,7,3,.98));border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33,0 0 0 3px #1e1209,0 8px 20px rgba(0,0,0,.75);color:#efe3c3}
+#abmenu{overflow:auto;box-sizing:border-box}@media (max-height:500px){#abmenu{max-height:calc(calc(100*var(--vh)) - 16px)}}   /* the bar settings are taller than a phone held sideways: their last rows and the note hung out of the box */
 #abmenu h4{margin:0 0 6px;font:700 13px var(--wserif,Georgia,serif);color:#f0d8a0}
 #abmenu input{width:100%;box-sizing:border-box;padding:6px 8px;margin-bottom:6px;border-radius:4px;border:1px solid #6b5230;background:#120b05;color:#efe3c3;font:14px var(--wsans,system-ui)}
 #abmenu .abl{overflow:auto;flex:1;display:flex;flex-direction:column;gap:2px}
@@ -37375,7 +37409,7 @@ function pwCss() {
 #petwin .pwh{display:flex;align-items:center;gap:4px;min-height:36px;padding:0 0 0 10px;background:linear-gradient(#3e2d1f,#2a1d13);border-bottom:1px solid #6f5631;border-radius:6px 6px 0 0;cursor:move;user-select:none;-webkit-user-select:none}
 #petwin .pwh b{font:600 15px/1.15 var(--wserif,serif);color:#ecd6a0;letter-spacing:.04em;margin-right:auto}
 #petwin .pwh .x{width:36px;height:36px;font-size:22px;line-height:1;color:#dcc79c;background:none;border:0;border-radius:5px;cursor:pointer}
-#petwin .pwb{padding:8px;display:flex;flex-direction:column;gap:7px;max-height:min(70vh,520px);overflow:auto}
+#petwin .pwb{padding:8px;display:flex;flex-direction:column;gap:7px;max-height:min(calc(70*var(--vh)),520px);overflow:auto}
 #petwin .pwall{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 #petwin button.pc{position:relative;min-height:38px;padding:3px 2px;background:linear-gradient(#4a3524,#2f2117);border:1px solid #8a6c3c;color:#efe2c4;font:600 12px var(--wsans,sans-serif);border-radius:5px;cursor:pointer;line-height:1.1}
 #petwin button.pc:hover,#petwin button.pc.gpf{filter:brightness(1.2);outline:2px solid #e8c674;outline-offset:0}
@@ -37552,7 +37586,7 @@ const TU = { swallow: false, touching: false, sheet: null, lp: null, kbd: 0 };
 @media (max-height:520px){body.padon:has(#abar.fold) #log{max-height:calc(100dvh - env(safe-area-inset-bottom) - 312px)}}   /* with a controller, Say stands above the folded bar's left end: the log ends above it */   /* a controller's diamonds and their badges own the corners: the log ends above them */
 body:has(#abar.two) #qb{bottom:calc(env(safe-area-inset-bottom) + 8px + var(--abh,99px) + 26px)}   /* Quick Bind's strip sits above the two-row bar, never over it */
 body:has(#abar.two) #log{max-height:calc(100dvh - env(safe-area-inset-bottom) - 316px);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;-webkit-mask-image:linear-gradient(transparent,#000 16px);mask-image:linear-gradient(transparent,#000 16px)}   /* the two-row bar and its tabs own the strip above the bottom edge */
-html.kbd-open #panel{top:4px!important;max-height:calc(var(--kbvh,100vh) - 8px)!important;transform:none!important}
+html.kbd-open #panel{top:4px!important;max-height:calc(var(--kbvh,calc(100*var(--vh))) - 8px)!important;transform:none!important}
 @media (pointer:coarse){#abmenu .abl button,#abmenu .abset button{min-height:44px}#abmenu input{min-height:44px}#panel .kbtools{position:sticky;top:0;z-index:3;background:linear-gradient(#2e2015,#2a1d13);padding:4px 0}}`;
   document.head.appendChild(c);
 })();
@@ -37710,6 +37744,14 @@ for (const ev of ['dragend', 'drop']) addEventListener(ev, () => { if (!TUD.d &&
 
 if (window.__SF) Object.assign(window.__SF, { TU, TUD, tuSquare, tuAddSheet, tuSheetClose, tuKb, tuEntryOf });
 
+/* Safari makes a click only for something it takes for clickable: a button, or an element with a click listener of its own or on a parent
+   below the page itself. The game listens on the document, so a tap on the minimap or on your own frame did nothing there
+   (tests/webkit-smoke). A listener that does nothing on each top-level box is enough; the world's canvas has its own touch handling. */
+if (window.CSS && CSS.supports('-webkit-nbsp-mode', 'space')) {
+  const nop = () => { }, arm = n => { if (n.nodeType === 1 && n.id !== 'c') n.addEventListener('click', nop); };
+  for (const n of document.body.children) arm(n);
+  new MutationObserver(l => { for (const m of l) m.addedNodes.forEach(arm); }).observe(document.body, { childList: true });
+}
 /* A second finger (owner, 2026-12-24: "when u walk there is no multitouch"). A browser makes a click only from a single finger, so with
    one thumb on the walking stick no button answered. A touch that shared the screen with another and lifts on the button it
    pressed is clicked here; preventDefault keeps a browser that does make its own click from doing it twice. */
@@ -38101,7 +38143,7 @@ async function gmCheckPassword(pw, line) {
   s.textContent = `#gmb{position:fixed;left:4px;bottom:30px;z-index:61;font:bold 11px Georgia,serif;padding:5px 9px;background:linear-gradient(#5a3d1c,#3a2610);color:#ffd88a;border:1px solid #c9973f;border-radius:5px;box-shadow:0 1px 4px #0008}
 .mirror #gmb{left:auto;right:4px}
 #gmw,#gml{position:fixed;z-index:70;color:#ecdcb8;font:13px Georgia,serif;background:#1d150d;border:2px solid #9a7434;border-radius:10px;box-shadow:0 8px 30px #000c}
-#gmw{left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,96vw);height:min(640px,92vh);display:flex;flex-direction:column}
+#gmw{left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,96vw);height:min(640px,calc(92*var(--vh)));display:flex;flex-direction:column}
 #gml{left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);padding:18px}
 #gml h2,#gmw h2{margin:0;font:bold 18px Georgia,serif;color:#ffd88a}
 .gmhd{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #5a4422;background:linear-gradient(#3a2814,#24180c);border-radius:8px 8px 0 0}
@@ -39400,7 +39442,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       for (const k of ['item', 'to', 'mon']) if (has(p, k) && !(typeof p[k] === 'string' && /^[a-z0-9_.]{1,40}$/.test(p[k]))) return k + ' must be an id';
       for (const k of ['qty', 'n']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] >= 1 && p[k] <= 10000)) return k + ' must be a positive whole number';
       if (has(p, 'target') && !(typeof p.target === 'string' && p.target.length >= 1 && p.target.length <= 40)) return 'target must be a character name';
-      for (const k of ['note', 'target']) if (has(p, k) && /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(p[k])) return k + ' must be well-formed text';
+      for (const k of ['note', 'target']) if (has(p, k) && /[\uD800-\uDFFF]/u.test(p[k])) return k + ' must be well-formed text';
       return null;
     },
     help: p => {   // MP-08d: page { cat, text, about? }; cancel, status, stuck, stop take nothing else
@@ -39476,7 +39518,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e12)) return 'qty must be a positive whole number';
       if (has(p, 'desc') && !(typeof p.desc === 'string' && p.desc.length <= 120)) return 'desc must be text up to 120 characters';
       if (has(p, 'name') && !(typeof p.name === 'string' && p.name.length >= 1 && p.name.length <= 48)) return 'name must be text up to 48 characters';
-      for (const k of ['desc', 'name']) if (has(p, k) && /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(p[k])) return k + ' must be well-formed text';
+      for (const k of ['desc', 'name']) if (has(p, k) && /[\uD800-\uDFFF]/u.test(p[k])) return k + ' must be well-formed text';
       if (has(p, 'x') && !(typeof p.x === 'number' && Number.isFinite(p.x) && p.x >= 0 && p.x < 1e5 && typeof p.y === 'number' && Number.isFinite(p.y) && p.y >= 0 && p.y < 1e5)) return 'x and y must be a place in the world';
       return null;
     },
@@ -40167,7 +40209,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.332","protocol":8,"rules":"ab36f2f942018a0e6ec03171be3cae1141d1e8e9b562a95d412263dc113a665a"};
+const SF_RELEASE = {"build":"0.332","protocol":8,"rules":"20e2f7a36080e3169f3a0b1c226de2c81fe7da732df7f627a5e54f120bd101da"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
