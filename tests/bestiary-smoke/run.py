@@ -107,6 +107,7 @@ with sync_playwright() as p:
     check(f'{id}: its legs follow the ground covered (still when held, all walk columns on the move)', r['still'] and r['cols'] == sorted(set(man['animations']['walk']['frames'])) and not r['threw'], str(r))
   check('an orc that turns about passes through the facings between', len(out['turn']) == 5 and out['turn'][0] == 0 and out['turn'][-1] == 4 and all(abs(a - b) in (1, 7) for a, b in zip(out['turn'], out['turn'][1:])), str(out['turn']))
   sc = out['scaled']; check(f"{sc['id']}: a creature drawn larger than its art is resampled once (the frame, and the next while one melts into the other) and kept", sc['added'] in (1, 2) and sc['again'] == 0 and sc['drawn'] and sc['bytes'] <= sc['max'], str(sc))
+  check('its kept picture leaves out the empty part of the frame, so a phone\'s cache holds a mixed crowd', sc['share'] < .8, str(sc))
   check('timid wildlife among the new sheets is deer and hare', sorted(out['timidIds']) == ['deer', 'hare'], str(out['timidIds']))
   for id in [i for i in ids if i not in out["skipped"]]:
     W = FW * ncols(id); A = anims(id); ci = A['attack']['contactIndex']

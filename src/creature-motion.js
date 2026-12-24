@@ -54,8 +54,8 @@ function cmMelt(g, e, p, x, y, s) {
   const F = BESTIARY.frame, dw = Math.round(F.width * s), dh = Math.round(F.height * s), v = bsVariantOf(e), al = bsAlpha(bsVr(e.type, v)); if (al < 1) return false;
   const late = p.mix >= .5, A = bsSrc(e.type, v, p.row, late ? p.nx : p.col, dw, dh), B = bsSrc(e.type, v, p.row, late ? p.col : p.nx, dw, dh);
   const dx = Math.round(x - F.pivot[0] * s), dy = Math.round(y - F.pivot[1] * s), a0 = g.globalAlpha;
-  g.drawImage(A[0], A[1], 0, dw, dh, dx, dy, dw, dh);                                     // the nearer frame whole, the other over it as far as the melt has gone
-  g.globalAlpha = a0 * (late ? 1 - p.mix : p.mix); npDraw.call(g, B[0], B[1], 0, dw, dh, dx, dy, dw, dh); g.globalAlpha = a0;
+  g.drawImage(A[0], A[1], 0, A[4], A[5], dx + A[2], dy + A[3], A[4], A[5]);                                     // the nearer frame whole, the other over it as far as the melt has gone
+  g.globalAlpha = a0 * (late ? 1 - p.mix : p.mix); npDraw.call(g, B[0], B[1], 0, B[4], B[5], dx + B[2], dy + B[3], B[4], B[5]); g.globalAlpha = a0;
   return true;
 }
 /* A creature that turned about did so in one frame: facing east, then facing west. Standing and walking, its drawn facing now steps
@@ -101,7 +101,7 @@ function cmBands(g, img, sx, cw, ch, dx0, dy0, top, bot, foot, mid, W) {
 function cmDraw(g, e, p, x, y, s) {
   if (bsLayout(e.type)) return (p.ph === 'idle' || p.ph === 'stance') && cmMelt(g, e, p, x, y, s);   // a newer creature: its standing frames melt into each other
   const M = CMO[e.type]; if (!M || (p.ph !== 'idle' && p.ph !== 'walk')) return false;
-  const F = BESTIARY.frame, dw = Math.round(F.width * s), dh = Math.round(F.height * s), v = bsVariantOf(e), vr = bsVr(e.type, v), src = bsSrc(e.type, v, p.row, p.col, dw, dh);
+  const F = BESTIARY.frame, dw = Math.round(F.width * s), dh = Math.round(F.height * s), v = bsVariantOf(e), vr = bsVr(e.type, v), src = bsSrc(e.type, v, p.row, p.col, dw, dh, true);
   const box = npBox(src[0], src[1], 0, dw, dh); if (!box) return false;
   const foot = Math.round(F.pivot[1] * s), top = Math.max(0, Math.floor(box[1]) - 2), bot = Math.min(dh - 1, Math.ceil(box[3]) + 1), H = Math.max(8, foot - top), W = { pw: M.pw };
   if (p.ph === 'walk') { const f = p.wph || 0, c = .5 - .5 * Math.cos(f * 4 * Math.PI);   // c: 0 on a footfall, 1 as the legs pass

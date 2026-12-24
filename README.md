@@ -6,6 +6,11 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 
 
+## vNEXT — Crowds of big creatures no longer slow a phone
+
+- A creature drawn larger or smaller than its art is kept as a picture at its drawn size. Each picture held the whole frame, mostly empty, and a phone's cache was too small for a mixed crowd, so they were made again every frame. Only the part the creature fills is kept now (`bsBox`, `bsScaled` in `src/game.js`). Same look. A coloured creature drawn before its colour mask had loaded is no longer kept in the wrong colour.
+- Numbers for v0.330 against the build before it: `docs/qa/PHONE_PERF_PASS.md`.
+
 ## vNEXT — Buttons work while you walk
 
 On phones every button now answers a second finger while the first one walks. The skill gain sound plays only when a skill
