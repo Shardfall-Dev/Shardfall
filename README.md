@@ -6,6 +6,37 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 
 
+## vNEXT — Crowds of big creatures no longer slow a phone
+
+- A creature drawn larger or smaller than its art is kept as a picture at its drawn size. Each picture held the whole frame, mostly empty, and a phone's cache was too small for a mixed crowd, so they were made again every frame. Only the part the creature fills is kept now (`bsBox`, `bsScaled` in `src/game.js`). Same look. A coloured creature drawn before its colour mask had loaded is no longer kept in the wrong colour.
+- The breathing and walking of the eight oldest creature kinds is put together once and reused instead of drawn in bands every frame (`cmKept` in `src/creature-motion.js`).
+- Numbers for v0.330 against the build before it: `docs/qa/PHONE_PERF_PASS.md`.
+
+## vNEXT — Buttons work while you walk
+
+On phones every button now answers a second finger while the first one walks. The skill gain sound plays only when a skill
+passes a full ten. The Gear window shows STR, DEX and INT without opening Details.
+## vNEXT — Townsfolk keep out of the market stalls
+
+A townsperson's stroll could end inside one of the new market pieces, drawn overlapping the goods. Spots are now chosen clear of every piece; the server's townsfolk days are re-exported.
+## vNEXT — Polearms and staves are held in the hand
+
+Standing, walking and running, all 20 polearms and staves floated about a metre away from whoever carried them (guards with a bardiche, for example), on both bodies.
+
+- **Cause:** the render script turned an upright weapon about a point given in the skeleton's own scaled units, not about the fist. It now turns it about the point where the fist closes on the shaft (`sf_grip`).
+- A long weapon slides along the shaft, through the fist, so its head is not cut off at the edge of the sprite. The one-handed axe is now carried head up.
+- Art only: the `Idle`, `Walk` and `Run` sheets of those 20 weapons under `assets/art/blender/hero3d/v1.1.0/`. Attack and war-stance sheets are unchanged.
+## vNEXT — A drawn world map and a journal that says what to do next
+
+The world map and the quest journal are redrawn in the new window look, for computers and phones. Nothing about quests, places or saves changes; this is how they are shown. Design note: `docs/design/MAP_AND_JOURNAL.md`.
+
+- **World map** (`src/worldmap.js`): a hand-drawn chart on parchment, with an inked coast, washed land, trees, crags, reeds and waves, a compass rose and a scale bar. A red arrow marks you and the line at the top says where you stand; a dashed line runs to the tracked goal. Buttons: Find me, My goal, Fit, World, Nearby. **Nearby** lists the closest bank, inn, healer, shops, gates and ships with distance and direction, and a tap goes there. On a phone the list is a sheet over the chart.
+- The map opens on you (and on your goal, when it is near) instead of on the whole realm. It shows only what the old map showed: dungeon levels and upper floors are still drawn as sea, and nothing unfound is named.
+- **Journal** (`src/journal.js`): a "Now" card at the top with the tracked goal, who to go to, how far and which way, and how many steps are left (green when it is ready to hand in). All work lists quests in hand first, then offers with the nearest giver first; further offers, work not yet open and finished work are folded. Suggested quests are ordinary rows marked "suggested".
+- The new buttons work online too (`OW_ACTIONS` in `src/online.js`).
+- No new art files and no Ludo credits: the chart is drawn in code from the world's own tiles on the window skin's parchment.
+- Tests: `tests/map-smoke/run.py`, `tests/stability-smoke/audit101.py` (its label check now reads every canvas, because the chart is drawn on a cached sheet), `tests/abeerdoom-smoke/run.py`, `tests/hearthwake-smoke/run.py`, `tests/layout-smoke/run.py`.
+
 ## vNEXT — The Winter Ledger: a long story with a choice of three endings
 
 One connected story in six chapters, through Abeerdoom, Moonglen, Mynoc, Vespar and Brackenwold and all six dungeons, on the ordinary quest system, offline and online alike. It starts with Sister Ilse at Mercy House. The story and its lore notes are in `docs/lore/THE_WINTER_LEDGER.md`.

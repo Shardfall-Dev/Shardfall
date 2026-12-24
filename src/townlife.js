@@ -69,7 +69,7 @@ function lifeTownGeo(id) {
 function lifeSpot(e, c, r, salt) {   // salt: a different spot each call (a stroller's next stop), not the same first free one
   let best = null, bd = -1; salt = salt || 0;
   for (let k = 0; k < 10; k++) { const a = (k / 10 + (e.id % 7) * .13 + salt * .381) * Math.PI * 2, rr = r * (.4 + .6 * ((k * 7 + e.id + salt * 3) % 10) / 10), x = c.x + Math.cos(a) * rr, y = c.y + Math.sin(a) * rr;
-    if (!canStand({ kind: 'npc' }, x, y)) continue; let near = 9; for (const o of LIFE.npcs) if (o !== e && !o.gone && o.life.goal && o.life.goal.x !== undefined) near = Math.min(near, Math.hypot(o.life.goal.x - x, o.life.goal.y - y));
+    if (!canStand({ kind: 'npc' }, x, y) || stkUnder(x, y)) continue; let near = 9; for (const o of LIFE.npcs) if (o !== e && !o.gone && o.life.goal && o.life.goal.x !== undefined) near = Math.min(near, Math.hypot(o.life.goal.x - x, o.life.goal.y - y));
     if (near > bd) { bd = near; best = { x, y }; } if (near > 1.4) break; }
   return best || { x: c.x, y: c.y };
 }

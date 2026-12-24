@@ -36,6 +36,9 @@ const STREET_PITCH = {
 const stkHash = (x, y, k) => Math.abs((hash(Math.round(x * 4), Math.round(y * 4)) * 31 + k * 7919) >> 4);
 const stkRect = (id, x, y) => { const s = STREET_SIZE[id]; return [x - s[0] / 2, y - s[1] / 2, x + s[0] / 2, y + s[1] / 2]; };
 const stkHit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+/* is this spot inside a piece of the markets? lifeSpot (townlife.js) asks, so no one chooses to stand in one: a stroller's spot goes with the
+   actor number and the hour, too many places to keep the goods off */
+const stkUnder = (x, y) => STREET.put.some(p => { const s = STREET_SIZE[p[0]]; return Math.abs(x - p[1]) < s[0] / 2 + .1 && Math.abs(y - p[2]) < s[1] / 2 + .1; });
 /* free for a picture: open ground with no collider under it, outside every building, off door approaches, named walks, shrines, gates and
    stations, clear of everything already standing; on a street only where the paving is wide (a square), never in a lane */
 function stkFree(id, x, y, o) {
