@@ -37,6 +37,13 @@ function onProbeMode() {
   try { const n = performance.getEntriesByType('navigation')[0]; ON_ONLY = !!(n && n.serverTiming && n.serverTiming.some(t => t.name === 'sf-online-only')); } catch (e) { }
 }
 
+/* the realm's own page as visitors get it (served in pieces, tools/web/pack.js): they pressed Play now on the site to play online, so
+   the title puts Play Online first, somebody who never signed in here is shown the sign-up form, and a first character walks straight
+   into the world (2026-12-24: the golden button was the offline game, which nobody meets anyone in). The offline build, Pages and a
+   developer's realm keep the title as it was. */
+const onHosted = () => SF_ART.remote, ON_SEEN = 'shardfall.online.seen';
+function onSeen(set) { try { if (set) localStorage.setItem(ON_SEEN, '1'); return !!localStorage.getItem(ON_SEEN); } catch (e) { return true; } }
+
 /* ---- entering online play ---- */
 async function onOpen(view, note) {
   CCD.screen = 'online'; ON.view = 'loading'; ON.err = ''; ON.msg = note || ''; ccRender();
@@ -44,12 +51,12 @@ async function onOpen(view, note) {
   catch (e) { ON.view = 'unavailable'; ON.err = e.status === 404 || e.status === 0 || e.status === 405 ? '' : e.message; return ccRender(); }
   await onRefreshSession();
   if (view && (view !== 'roster' && view !== 'account' || ON.session)) ON.view = view;
-  else ON.view = ON.session ? (ON.session.kind === 'recovery' ? 'reset' : 'roster') : 'signin';
+  else ON.view = ON.session ? (ON.session.kind === 'recovery' ? 'reset' : 'roster') : onHosted() && !onSeen() ? 'register' : 'signin';
   if (ON.view === 'roster') return onLoadRoster();
   if (ON.view === 'account') return onLoadAccount();
   ccRender(onFocusFor());
 }
-async function onRefreshSession() { try { const s = await onApi('GET', '/api/session'); ON.session = s.authenticated ? s : null; } catch (e) { ON.session = null; } }
+async function onRefreshSession() { try { const s = await onApi('GET', '/api/session'); ON.session = s.authenticated ? s : null; if (ON.session) onSeen(true); } catch (e) { ON.session = null; } }
 /* no field takes the focus on a touch screen: the keyboard would open over the form and hide its button (phone test 12-23) */
 const onFocusFor = () => window.matchMedia && matchMedia('(pointer: coarse)').matches ? null : ({ signin: '#on-email', register: '#on-email', forgot: '#on-email', reset: '#on-pw' })[ON.view] || null;
 /* links back from email and provider sign-in land on /?online=… — open the matching screen, then clean the address bar */
@@ -91,12 +98,12 @@ function onNewCharacter() {
 }
 async function onCreateFromWizard(payload) {
   if (CCD.creating) return false; CCD.creating = true; CCD.err = ''; ccRefreshNav();
-  const key = (crypto.randomUUID && crypto.randomUUID()) || null;
+  const key = (crypto.randomUUID && crypto.randomUUID()) || null, first = onHosted() && !!ON.roster && !((ON.roster.characters || []).length);
   try {
     const r = await onApi('POST', `/api/realms/${encodeURIComponent(ON.realm)}/characters`, payload, key ? { 'idempotency-key': key } : {});
     CCD.creating = false; CCD.online = false; CCD.screen = 'online';
     ON.msg = `${r.character.name} has been created on ${ON.roster && ON.roster.realm ? ON.roster.realm.name : 'the realm'}.` + (r.notes && r.notes.length ? ' ' + r.notes.join(' ') : '');
-    await onLoadRoster(); return true;
+    await onLoadRoster(); if (first && ON.view === 'roster') onPlay(r.character.id); return true;
   } catch (e) {
     CCD.creating = false;
     if (e.status === 401) { CCD.online = false; CCD.screen = 'online'; ON.session = null; ON.view = 'signin'; ON.err = 'Your session ended. Sign in again; your choices were not saved.'; ccRender(); return false; }
@@ -1207,7 +1214,7 @@ function onHousingSource() {
 function onQuestSource() {
   const r2 = v => Math.round(v * 100) / 100, ids = Object.keys(GQD).filter(id => GQD[id].town || GUILDS.some(G => G.k === GQD[id].guild && !G.town && !G.later)).sort();
   const quests = ids.map(id => { const d = GQD[id];
-    return { id, n: d.n, npc: d.npc, town: d.town || null, giver: d.giver || null, skill: d.skill, min: d.min, after: d.after || null, season: d.season || null, not: (d.not || []).slice(),
+    return { id, n: d.n, ...(d.auto ? { auto: true } : {}), npc: d.npc, town: d.town || null, giver: d.giver || null, skill: d.skill, min: d.min, after: d.after || null, season: d.season || null, not: (d.not || []).slice(),
       grant: (d.grant || []).map(g => Object.assign({ id: g.id, qty: g.qty || 1 }, g.starter ? { starter: true } : {}, g.ifNone ? { ifNone: true } : {}, g.worn ? { worn: g.worn } : {})),
       reward: { gold: d.reward.gold || 0, items: (d.reward.items || []).map(i => Object.assign({ id: i.id, qty: i.qty || 1 }, i.starter ? { starter: true } : {})) },
       steps: d.steps.map(s => s.need ? { need: s.need } : s.deliver ? { deliver: Object.assign({}, s.deliver) } : s.have ? { have: true } : { show: true }) }; });
@@ -1215,7 +1222,7 @@ function onQuestSource() {
   if (Mi) { const M8 = AB.mine; let b = ''; for (let i = 0; i < M8.length; i++) b += String.fromCharCode(M8[i] ? 1 : 0); mine = { rect: Mi.slice(), mask: btoa(b) }; }   // 1: a King's Mine tile (mountain face or floor)
   const anvils = STATIONS.filter(t => t.k === 'anvil' && t.town === 'abeerdoom').map(t => [t.x, t.y]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
   const practice = Object.keys(TUT_PRACTICE).sort().map(k => { const c = TUT_PRACTICE[k], at = TUT_SPOT[k]();
-    return { key: k, q: c.q, step: c.step, type: c.type, n: c.n, name: c.name, hp: c.hp, soft: c.soft.slice(), near: c.near, every: c.every, x: r2(at.x), y: r2(at.y) }; });
+    return { key: k, q: c.q, step: c.step, type: c.type, n: c.n, name: c.name, hp: c.hp, soft: c.soft.slice(), near: c.near, every: c.every, x: r2(at.x), y: r2(at.y), ...(c.bold ? { bold: true } : {}) }; });
   const qa = QUAY_ANVIL(), quay = { faces: QUAY_ROCKS.map(([x, y]) => [x, y]), anvil: qa ? [qa.x, qa.y] : null, pick: ['M1', 'S1'], tongs: ['S1'] };   // game.js pickLoan / tongsLoan
   /* MP-05-10c: A Light for the Quay (game.js beacon errand, Q().beacon) as quest LQ1 at Quaywarden Brann: a dry wick on Accept,
      the wreck crab at the beacon (a practice creature of this character's at QUEST_CRAB), the beacon lit with the wick, then
@@ -1551,13 +1558,14 @@ function owEnter(L, w) {
 function owWelcome(ch) {
   const fresh = !ch.lastPlayedAt, home = P.created.town === 'abeerdoom', touch = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches), k = {};
   for (const s of Object.keys(P.skills)) if (P.skills[s].v >= (fresh ? 1 : 200)) k[s] = P.skills[s].v / 10;
-  if (!fresh) { log('Welcome back, ' + P.name + '.', '#ffe08a'); if (home) { startRecs(k, true); owRecAgain(); }
+  if (!fresh) { owOpeningPay(); log('Welcome back, ' + P.name + '.', '#ffe08a'); if (home) { startRecs(k, true); owRecAgain(); }
     at(3, () => { const o = questObjective(), gh = ghActive() ? ` Greenhand: ${SF_GREENHAND.leftText(P.greenhand)} of protection left.` : '';   // what you were doing, once the people near you are in view
       if (o && !P.ghost) logKeep(`You were on your way: ${o.t}. Follow the golden arrow.${gh}`, '#ffe08a', 20); else if (gh) log(gh.trim(), SF_GREENHAND.COLOR); });
     return; }
   ONW.freshAt = GT;
   log(`Welcome to ${(SF.CREATION.TOWN[P.created.town] || {}).n || 'Anniabreen'}, ${P.name}.`, '#ffe08a');
-  const o = questObjective(); if (o) logKeep(`Your first errand: ${o.t}. Follow the golden arrow.`, '#ffe08a', 40);
+  const rats = home && ghActive() && owOpening(); if (rats) logKeep(OPENING_LINES.rats(touch), '#ffe08a', 40);
+  const o = !rats && questObjective(); if (o) logKeep(`Your first errand: ${o.t}. Follow the golden arrow.`, '#ffe08a', 40);
   logKeep(touch ? 'Drag on the left half of the screen to walk. Sprint runs.' : 'W A S D or holding the right mouse button walks; Shift runs.', '#b6a68a', 40);
   if (home) startRecs(k, true);   // the journal's suggestion is there from the first moment; its line comes later
   const x0 = P.x, y0 = P.y; let told = 0;
@@ -1567,6 +1575,11 @@ function owWelcome(ch) {
   at(60, () => { if (!ONW || (P.cx.abAud || {}).n) return;   // the king has already sent them on
     if (home && (P.cx.recs || []).length) startRecs(k); else log(trainerHint(), '#b6a68a'); });
 }
+/* the first errand (game.js GQD.RM1, Rats at the Market): asked for the moment a new character steps out, paid for the moment it is
+   done. It has no giver, so both go to the server without a counter ('at' names yourself). */
+const owAutoQuest = act => owSend('counter', { at: ONW.nid, op: 'quest', quest: 'RM1', act });
+function owOpening() { if (!ONW.economy || !ONW.combat || Object.keys(gqAll()).length) return false; owAutoQuest('accept'); return true; }
+function owOpeningPay() { at(1, () => { if (ONW && gqReady('RM1')) owAutoQuest('claim'); }); }   // also at a login, when the line was cut between the last rat and the pay
 /* the keen hour's first line waits its turn behind a new character's first words */
 function owKeenLine(t) { const d = ONW && ONW.freshAt !== undefined ? ONW.freshAt + 85 - GT : 0; if (d > 0) at(d, () => { if (ONW) logKeep(t, '#ffe08a', 16); }); else log(t, '#ffe08a', 'skill'); }
 function owResume(w) {   // a reconnect: the server's position replaces the prediction; others are re-announced
@@ -3707,7 +3720,7 @@ function owQuestState(qs) {
 function owTrackAgain() { const g = gqAll(), on = Object.keys(g).filter(id => GQD[id] && g[id].s === 'active').sort((a, b) => (g[b].at || 0) - (g[a].at || 0)); if (!P.cx.track && on.length) P.cx.track = on[0]; }
 /* the same for a newcomer the king has sent on who had not reached the giver yet: after a login the errand line was empty and nothing
    said where to go. Only while no work was ever taken; it is a suggestion, as at the audience (src/abeerdoom.js abAudience) */
-function owRecAgain() { if (P.cx.track || !((P.cx.abAud || {}).n > 0) || Object.values(gqAll()).some(q => q && q.s && q.s !== 'none')) return; const r = (P.cx.recs || []).find(r => GQD[r.q]); if (r) P.cx.track = r.q; }
+function owRecAgain() { if (P.cx.track || !((P.cx.abAud || {}).n > 0) || Object.keys(gqAll()).some(id => id !== 'RM1' && gq(id).s !== 'none')) return; const r = (P.cx.recs || []).find(r => GQD[r.q]); if (r) P.cx.track = r.q; }
 /* the beacon beside you (game.js useBeacon): with the errand at the lighting step and a wick, the server lights it with that wick */
 function owBeacon() {
   const q = Q(), w = P.pack.items.find(i => i.id === 'wick' && i.sid);
@@ -3719,10 +3732,11 @@ function owBeacon() {
 function owGiver(d) { const n = ONW && ONW.givers ? ONW.givers.find(g => gqGiver(d, g)) : null; return n ? { role: n.role, name: n.name, town: n.town, x: n.x - .5, y: n.y - .5, far: true } : null; }
 function owQuest(p) {
   owQuestState(p.quests); if (p.id === 'LQ1') return owBeaconQuest(p); const d = GQD[p.id];
+  if (d && d.auto) { if (p.ph === 'step' && p.ready) owOpeningPay(); if (p.ph === 'done') at(1.5, () => { if (!ONW) return; log(OPENING_LINES.cap, '#ffe08a'); const o = questObjective(); if (o) logKeep(`Next: ${o.t}. Follow the golden arrow.`, '#ffe08a', 30); }); }
   if (p.msg) log(p.msg, p.ph === 'done' ? '#7ee08a' : p.ph === 'more' ? '#b6a68a' : '#ffe08a');
-  if (p.ph === 'accepted') { if (d) P.cx.track = p.id; try { snd('quest.accept'); } catch (e) { } }
+  if (p.ph === 'accepted') { if (d) P.cx.track = p.id; if (PANEL && P.talkTo && gqAway(p.id)) closePanel(); try { snd('quest.accept'); } catch (e) { } }
   if (p.ph === 'done') { if (P.cx.track === p.id) P.cx.track = null; if (d) for (const k of d.reward.pins || []) try { addPin(k); } catch (e) { } try { snd('quest.complete'); } catch (e) { } }
-  if (p.ph === 'step' && d) { const s = d.steps[p.i]; if (p.done && s) log(`${d.n}: ${stepShort(s)} — done.`, '#ffe08a'); if (p.ready) { const g = GUILDS.find(x => x.k === d.guild); log(`${d.n}: return to ${(d.giver || (g && g.who) || 'the mentor').split(',')[0]}.`, '#ffe08a'); } }
+  if (p.ph === 'step' && d) { const s = d.steps[p.i]; if (p.done && s) log(`${d.n}: ${stepShort(s)} — done.`, '#ffe08a'); if (p.ready && !d.auto) { const g = GUILDS.find(x => x.k === d.guild); log(`${d.n}: return to ${(d.giver || (g && g.who) || 'the mentor').split(',')[0]}.`, '#ffe08a'); } }
   if (PANEL) renderPanel(true); refreshHud();
 }
 function owBeaconQuest(p) {   // MP-05-10c: game.js qaccept / qwick / questCrabKilled / useBeacon / qturn, from what the server did
@@ -4091,6 +4105,6 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (b && !OW_ACTIONS.has(b.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); if (GT - (ONW.heldMsg || -99) > 3) { ONW.heldMsg = GT; log(ONW.economy ? 'Not available online yet: walking, fighting, items, banks, shops and lessons are live on the server.' : ONW.combat ? 'Not available online yet: walking and fighting are live on the server.' : 'Not available online yet: only walking is live on the server.', '#ffb070'); } }
 }, true);
 
-const ONLINE = { only: () => ON_ONLY, probeMode: onProbeMode, worldSource: onWorldSource, fixtures: { list: owFxList, set: owFixtures, msg: owFixtureMsg, seen: owFixtureSeen }, tap: owTap, useDoor: owUseDoor, interact: owInteract, gather: owGather, craft: owCraft, craftAct: owCraftAct, arm: owToggleArm, itemAct: owItemAct, openRemains: owOpenRemains, touchRemains: owTouchRemains, openCounter: owOpenCounter, counterAct: owCounterAct, open: onOpen, html: onHtml, click: onClick, submit: onSubmit, bootFromUrl: onBootFromUrl, create: onCreateFromWizard, leaveWizard: onLeaveWizard, paintLobby: onLobbyPaint, drawPortraits: onDrawPortraits,
+const ONLINE = { only: () => ON_ONLY, hosted: onHosted, probeMode: onProbeMode, worldSource: onWorldSource, fixtures: { list: owFxList, set: owFixtures, msg: owFixtureMsg, seen: owFixtureSeen }, tap: owTap, useDoor: owUseDoor, interact: owInteract, gather: owGather, craft: owCraft, craftAct: owCraftAct, arm: owToggleArm, itemAct: owItemAct, openRemains: owOpenRemains, touchRemains: owTouchRemains, openCounter: owOpenCounter, counterAct: owCounterAct, open: onOpen, html: onHtml, click: onClick, submit: onSubmit, bootFromUrl: onBootFromUrl, create: onCreateFromWizard, leaveWizard: onLeaveWizard, paintLobby: onLobbyPaint, drawPortraits: onDrawPortraits,
   realm: id => { ON.realm = id; onLoadRoster(); }, get state() { return ON; }, get world() { return ONW; }, get player() { return ONW ? P : null; } };
 window.__ONLINE = ONLINE;   // test hook (the browser flow suite); not a security boundary — the server checks everything

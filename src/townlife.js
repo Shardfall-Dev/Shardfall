@@ -188,7 +188,7 @@ function lifeGo(e, g, o) {
 }
 /* danger: a hostile creature the NPC can see (§7: abandon the routine and seek safety) */
 function lifeDanger(e, r) {
-  let th = null, bd = r; ECOS.grid.query(e.x, e.y, r, c => { if (c.kind !== 'mon' || c.gone || c.dead || c.pacified > GT) return; if (!ecoEnemy(c, e) && !ECO_FACTIONS.hostile(ecoP(c.type).f, factionOf(e))) return; const d = dist(c, e); if (d < bd && los(e, c)) { bd = d; th = c; } });
+  let th = null, bd = r; ECOS.grid.query(e.x, e.y, r, c => { if (c.kind !== 'mon' || c.gone || c.dead || c.pacified > GT || c.quest === 'market') return; if (!ecoEnemy(c, e) && !ECO_FACTIONS.hostile(ecoP(c.type).f, factionOf(e))) return; const d = dist(c, e); if (d < bd && los(e, c)) { bd = d; th = c; } });
   return th;
 }
 function lifeThink(e) {

@@ -18,6 +18,7 @@ import { Ledger } from '../../../server/src/world/ledger';
 import { questBook, unknownSteps, cleanQuests, inMine, isAnvil, isQuayFace, pickLoan, tongsLoan, questEvent, currentStep, questsAt, accept, claim } from '../../../server/src/world/quests';
 import { World, type Actor } from '../../../server/src/world/world';
 import HW = require('../../../shared/hearthwake');
+import GH = require('../../../shared/greenhand');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const ECO = loadEconomy(ROOT, T.hash); const RES = loadResources(ROOT, T.hash);
@@ -54,9 +55,9 @@ const q = (a: Actor, id: string) => a.ch.quests[id];
 const ask = (w: World, a: Actor, k: any, quest: string, act: string) => w.counter(a.characterId, { op: 'quest', at: k.nid, quest, act });
 
 test('the build’s quests are all known here: every step has its rule, every giver keeps a post, the places are in the world', () => {
-  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BN1', 'BN2', 'BN3', 'BN4', 'BR1', 'BW1', 'CF1', 'CG1', 'CK1', 'CR1', 'DB1', 'DG1', 'DH1', 'DL1', 'DS1', 'DW1', 'ED1', 'ES1', 'FI1', 'FP1', 'FS1', 'FT1', 'GD1', 'HD1', 'HL1', 'HS1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'ML1', 'MO1', 'MO2', 'MO3', 'MY1', 'MY2', 'MY3', 'NB1', 'NT1', 'PT1', 'RD1', 'RP1', 'S1', 'ST1', 'TJ1', 'TM1', 'TM2', 'VD1', 'VS1', 'VS2', 'VS3', 'VS4', 'VY1', 'WL1', 'WL2', 'WL3', 'WL4', 'WL5', 'WL6C', 'WL6K', 'WL6T', 'WM1', 'LQ1']);
+  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BN1', 'BN2', 'BN3', 'BN4', 'BR1', 'BW1', 'CF1', 'CG1', 'CK1', 'CR1', 'DB1', 'DG1', 'DH1', 'DL1', 'DS1', 'DW1', 'ED1', 'ES1', 'FI1', 'FP1', 'FS1', 'FT1', 'GD1', 'HD1', 'HL1', 'HS1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'ML1', 'MO1', 'MO2', 'MO3', 'MY1', 'MY2', 'MY3', 'NB1', 'NT1', 'PT1', 'RD1', 'RM1', 'RP1', 'S1', 'ST1', 'TJ1', 'TM1', 'TM2', 'VD1', 'VS1', 'VS2', 'VS3', 'VS4', 'VY1', 'WL1', 'WL2', 'WL3', 'WL4', 'WL5', 'WL6C', 'WL6K', 'WL6T', 'WM1', 'LQ1']);
   assert.deepEqual(unknownSteps(B), [], 'a step the server does not know');
-  for (const d of B.D.quests) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
+  for (const d of B.D.quests) if (!d.auto) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
   assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1', 'FT1', 'LW1', 'PT1', 'WM1']);
   assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Ranger-captain Hale'))!), ['BN2'], 'the ranger-captain is another Hale, with his own work');
   assert.ok(inMine(B, 591, 845) || inMine(B, 592, 816), 'the King\'s Mine'); assert.equal(inMine(B, 100, 100), false);
@@ -172,6 +173,26 @@ test('A Blade for the Watch: Hale lends a sword; the yard rats rise for you on t
   assert.equal(ask(w, a, k, 'CG1', 'accept'), null, 'the follow-up opens');
   /* practice creatures are never saved */
   assert.equal(p.pack().rows.length, [...p.creatures].filter(c => !c.pet && !c.practice).length);
+});
+
+/* the first minute (2026-12-24): RM1 is asked for by the page of a new character, has no giver, its rats come by themselves and cannot kill */
+test('Rats at the Market: a newcomer takes it from nobody, the rats come at them on town ground, never kill, any kill counts, and it is paid once', () => {
+  const { w, out, p, ledger } = world(), spot = B.D.practice.find(x => x.key === 'market')!, ask1 = (id: string, act: string) => w.counter(id, { op: 'quest', at: 1, quest: 'RM1', act });
+  const vet = join(w, 'Vet', spot.x + 9, spot.y + 5); assert.match(ask1('Vet', 'accept')!, /newcomers/, 'not a veteran');
+  const a = join(w, 'Wren', spot.x + 7, spot.y + 6); a.gh = GH.fresh(); assert.match(ask1('Wren', 'claim')!, /not taken/);
+  assert.match(w.counter('Wren', { op: 'quest', at: 1, quest: 'BW1', act: 'accept' })!, /counter/, 'only the first errand needs no giver');
+  assert.equal(ask1('Wren', 'accept'), null); assert.match(ask1('Wren', 'accept')!, /newcomers|already/); assert.match(ask1('Wren', 'claim')!, /not finished/);
+  ticks(w, 1.2); const rats = () => [...p.creatures].filter(c => c.practice && !c.dead); assert.equal(rats().length, 3); assert.ok(p.prot(a.s.x, a.s.y), 'she stands on town ground');
+  /* standing still: they come within a quarter of a minute, bite, and stop short of killing */
+  ticks(w, 25); assert.ok(rats().every(c => c.target === a.nid && Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) < 2.5), 'they came'); assert.ok(rats().every(c => c.target !== vet.nid));
+  for (let i = 0; i < 200; i++) (w as any).creatureHits(rats()[i % 3], a.nid);
+  assert.ok(!a.ghost && a.hp >= 12 && a.hp < 20, 'bitten, not killed: ' + a.hp); assert.ok(out.some(m => m[0] === a && m[2].k === 'hit' && m[2].dmg > 0));
+  (w as any).crng = () => .01; a.war = true; const strike = (c: Creature) => { for (let i = 0; i < 400 && !c.dead; i++) { a.armed = c.nid; a.sw.ready = true; a.sw.t = -1e9; c.s.x = a.s.x + .6; c.s.y = a.s.y; w.step(); } assert.ok(c.dead); };
+  const g0 = SF.count(a.ch.pack, 'gold'); strike(rats()[0]); strike(rats()[0]); (w as any).questHappened(a, { type: 'kill', mon: 'rat', practice: 'market', wskill: '', ranged: true });   // the last by a spell
+  assert.ok(quests(out, a).some(m => m.ph === 'step' && m.id === 'RM1' && m.ready)); ticks(w, 1.2); assert.equal(rats().length, 0, 'the rest are gone, though they were after her');
+  assert.equal(ask1('Wren', 'claim'), null); assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 15); const cap = a.ch.pack.items.find((i: any) => i.id === 'leather_cap'); assert.ok(cap && cap.starter, 'a starter piece: no shop buys it');
+  assert.match(ask1('Wren', 'claim')!, /done and paid/); assert.match(ask1('Wren', 'accept')!, /newcomers|already/); assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 15);
+  const paid = ledger.takeCharacter('Wren').filter((e: any) => e.op === 'counter.quest' && e.detail.act === 'claim'); assert.equal(paid.length, 1); assert.equal(paid[0].category, 'quest'); assert.equal(paid[0].gold, 15);
 });
 
 /* Codex QA 2026-12-23: the drill comes back for as long as it is unfinished, so its bodies must give nothing at all: no hide by
@@ -604,7 +625,7 @@ test('Lord Scottish holds court online: the audience is counted and kept, the co
 
 test('the welcome’s givers name a post for every quest, so the guide arrow never goes blank out of view', () => {
   const { w } = world(); const G = w.givers();
-  for (const d of B.D.quests) assert.ok(G.some(g => g.role === d.npc && g.town === d.town && (!d.giver || g.name.startsWith(d.giver)) && g.x > 0 && g.y > 0), d.id);
+  for (const d of B.D.quests) if (!d.auto) assert.ok(G.some(g => g.role === d.npc && g.town === d.town && (!d.giver || g.name.startsWith(d.giver)) && g.x > 0 && g.y > 0), d.id);
   assert.ok(G.length < 80, 'a short list');
 });
 

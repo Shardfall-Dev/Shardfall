@@ -65,7 +65,7 @@ function hwUndecorate() {
 function hwSync() {
   if (typeof PIECES === 'undefined' || !P || !SHRINES.length) return; const on = hwOn();
   if (on === HWK.applied) return; HWK.applied = on;
-  if (on) { hwDecorate(); if (P && P.created) log('Hearthwake: warm hearth till dawn! Maud Ashgrove at the King’s Rest in Abeerdoom has errands for the feast.', '#ffe08a'); } else hwUndecorate();
+  if (on) { hwDecorate(); if (P && P.created) { const say = () => log('Hearthwake: warm hearth till dawn! Maud Ashgrove at the King’s Rest in Abeerdoom has errands for the feast.', '#ffe08a'); if (gq('RM1').s === 'active' || (ONW && ONW.freshAt !== undefined)) at(120, () => { if (P) say(); }); else say(); } }   // never a new character's first words else hwUndecorate();
 }
 
 /* ---- drawing: the winter kit's Ludo paintings (src/envkit-art-winter.js, tools/envkit/winter_pack.py), with a few twinkling glints ---- */

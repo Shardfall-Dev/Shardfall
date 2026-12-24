@@ -21,8 +21,9 @@ import HEARTHWAKE = require('../../../shared/hearthwake');   // the winter event
 export interface Grant { id: string; qty: number; starter?: boolean; ifNone?: boolean; worn?: number }
 export interface Deliver { id: string; mat?: string; n: number; fresh?: boolean; own?: string }
 export interface StepDef { need?: number; deliver?: Deliver; have?: true; show?: true }
-export interface QuestDef { id: string; n: string; npc: string; town: string | null; giver: string | null; skill: string | null; min: number; after: string | null; season?: string | null; not?: string[]; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[] }
-export interface Practice { key: string; q: string; step: number; type: string; n: number; name: string; hp: number; soft: [number, number]; near: number; every: number; x: number; y: number }
+/* auto (RM1, the first errand): no giver; a new character's page asks for it and for its pay, from anywhere (World.questCounter) */
+export interface QuestDef { id: string; n: string; auto?: boolean; npc: string | null; town: string | null; giver: string | null; skill: string | null; min: number; after: string | null; season?: string | null; not?: string[]; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[] }
+export interface Practice { key: string; q: string; step: number; type: string; n: number; name: string; hp: number; soft: [number, number]; near: number; every: number; x: number; y: number; bold?: boolean }
 /* MP-05-10b: the Quay's marked faces (game.js QUAY_ROCKS: Dena lends a pick there while pick's quests are active) and Mara's anvil
    (game.js QUAY_ANVIL: she lends tongs there while tongs' quests are active) */
 export interface QuayData { faces: [number, number][]; anvil: [number, number] | null; pick: string[]; tongs: string[] }
@@ -85,6 +86,7 @@ export const meleeOk = (B: QuestBook, w: any) => !!w && B.D.melee.includes(w.ski
 /* what each counting step counts (game.js GQD steps[].ev), by quest and step. A rule returns how much the event adds. */
 type Rule = (e: QEvent, B: QuestBook) => number;
 export const STEP_RULES: Record<string, Rule> = {
+  'RM1.0': e => e.type === 'kill' && e.mon === 'rat' && e.practice === 'market' ? 1 : 0,   // Rats at the Market: any kill of yours, a spell too
   'FI1.0': (e, B) => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' && inMine(B, e.x, e.y) ? e.qty : 0,
   'FI1.1': e => e.type === 'smelt' && e.mat === 'iron' ? e.qty : 0,
   'M1.0': (e, B) => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' && isQuayFace(B, e.x, e.y) ? e.qty : 0,   // MP-05-10b: A Vein by the Water
@@ -241,7 +243,7 @@ export const questsOf = (ch: any): Quests => ch.quests || (ch.quests = {});
 const stateOf = (ch: any, id: string): QState | { s: 'none' } => questsOf(ch)[id] || { s: 'none' };
 
 /* the giver (game.js gqGiver): role and town, and the name when the quest names one (two smiths work in Abeerdoom) */
-export const givesAt = (d: QuestDef, post: { role: string; town: string | null; name: string }) => post.role === d.npc && post.town === d.town && (!d.giver || post.name.startsWith(d.giver));
+export const givesAt = (d: QuestDef, post: { role: string; town: string | null; name: string }) => !d.auto && post.role === d.npc && post.town === d.town && (!d.giver || post.name.startsWith(d.giver));
 export const questsAt = (B: QuestBook, post: { role: string; town: string | null; name: string }) => B.D.quests.filter(d => givesAt(d, post)).map(d => d.id);
 
 /* game.js dlvOk / dlvCount: the pieces that count for a delivery */

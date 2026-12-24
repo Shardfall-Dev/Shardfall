@@ -227,7 +227,7 @@ export interface Creature {
   /* MP-05-10 (server/src/world/quests.ts, game.js tutSpawn): a practice creature of an optional quest's drill, raised for one
      character on that step: its own name, softer blows (soft: the damage range), town ground under its feet, an empty body,
      and never saved. Only its owner's own weapon earns the step. */
-  practice?: { owner: string; key: string; soft: [number, number]; name: string };
+  practice?: { owner: string; key: string; soft: [number, number]; name: string; bold?: number };   // bold: goes for its owner by itself, from this moment at the latest (world.ts drillStep)
   passing?: boolean;   // Living World part 2 (roadlife.ts): an encounter's beast or brigand, never saved
   gm?: string;         // SBX-8 (gmevents.ts): the Game Master event it belongs to; never saved
   /* MP-04-04b (src/ecology.js, src/patrols.js): the camp trip it is on; where it fights from out on a trip (its pursuit is counted
@@ -946,7 +946,7 @@ export class Population {
         if (this.calm(c)) { c.state = 'idle'; c.target = 0; c.why = 'calmed'; break; }   // MP-05-08c (game.js aiMon 'chase')
         const p = this.quarry(c.target), wild = this.wild(c.target);
         const pursuit = d.pur || d.leash;
-        if (!p || p.ghost || p.hidden || homeD > pursuit || this.prot(p.s.x, p.s.y)) { c.state = 'return'; c.target = 0; c.why = !p || p.hidden ? 'lost its quarry' : p.ghost ? 'its quarry died' : homeD > pursuit ? 'too far from home' : 'its quarry reached safe ground'; break; }
+        if (!p || p.ghost || p.hidden || homeD > pursuit || (!c.practice && this.prot(p.s.x, p.s.y))) { c.state = 'return'; c.target = 0; c.why = !p || p.hidden ? 'lost its quarry' : p.ghost ? 'its quarry died' : homeD > pursuit ? 'too far from home' : 'its quarry reached safe ground'; break; }
         const dd = Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y), reach = d.reach || 1.2;
         const rt = !!(c.chaseNav && !c.chaseNav.clear && c.chaseNav.path), look = !wild || (this.ticks + c.nid) % THINK_TICKS === 0, seen = !look || this.los(c.s.x, c.s.y, p.s.x, p.s.y);   // going round a fence or a corner: a longer way, and a corner hides the quarry a moment
         if (seen && look && c.chaseNav) c.chaseNav.seenAt = this.t;

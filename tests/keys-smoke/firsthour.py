@@ -50,6 +50,31 @@ with sync_playwright() as p:
     check(r and 0 <= r['top'] and r['bottom'] <= r['h'] and 0 <= r['field'] - r['bottom'] < 60, 'sign-up refused: the reason stands right above the field to mend, on the screen', r)
     ctx.close()
 
+    # ---------- the realm's own page (served in pieces): online first, a stranger to sign-up, somebody known to sign-in ----------
+    ctx = b.new_context(viewport={'width': UP[0], 'height': UP[1]}, has_touch=True, is_mobile=True); pg = ctx.new_page(); pg.set_default_timeout(8000); pg.on('pageerror', lambda e: errs.append(str(e)))
+    ctx.route('**/api/**', lambda r: r.fulfill(status=200 if r.request.url.endswith('/config') else 401, content_type='application/json', body=json.dumps(cfg if r.request.url.endswith('/config') else {'error': 'signed_out'})))
+    pg.goto(URL); pg.wait_for_timeout(400); r = pg.evaluate("() => document.querySelector('.ccmenu .pri').dataset.c"); check(r == 'new', 'the offline page keeps offline first', r)
+    pg.add_init_script("window.SF_PACK = { figures: {} }"); pg.reload(); pg.wait_for_selector('[data-c=online]')
+    r = pg.evaluate("() => [...document.querySelectorAll('.ccmenu button')].map(e => [e.dataset.c, e.classList.contains('pri')])"); check(r[0] == ['online', True] and r[1] == ['new', False], 'the realm page puts Play Online first', r)
+    pg.tap('[data-c=online]'); pg.wait_for_selector('form[data-f]'); r = pg.evaluate("() => document.querySelector('form[data-f]').dataset.f"); check(r == 'register', 'a stranger lands on Create an account', r)
+    pg.evaluate("() => localStorage.setItem('shardfall.online.seen', '1')"); pg.reload(); pg.wait_for_selector('[data-c=online]'); pg.tap('[data-c=online]'); pg.wait_for_selector('form[data-f]')
+    r = pg.evaluate("() => document.querySelector('form[data-f]').dataset.f"); check(r == 'signin', 'somebody who has signed in here before lands on Sign in', r); ctx.close()
+
+    # ---------- the first minute: rats come at a newcomer on the square, and pay ----------
+    ctx, pg = boot(UP, {'name': 'Tess', 'template': 'swordsman', 'town': 'abeerdoom', 'greenhand': True}); ev = pg.evaluate
+    r = ev("() => [__SF.questObjective().t, __SF.P.hp]"); check('market rats' in r[0], 'a newcomer\'s first errand is the rats', r)
+    pg.wait_for_function("() => { const S = __SF; return S.ents.some(e => e.quest === 'market' && e.target === S.P && Math.hypot(e.x - S.P.x, e.y - S.P.y) < 2.5); }", timeout=30000); check(True, 'they come by themselves')
+    r = ev("""() => { const S = __SF, P = S.P, R = S.ents.filter(e => e.quest === 'market'); P.hp = 12; for (let i = 0; i < 20; i++) S.monStrike && S.monStrike(R[0], P); return [R.length, P.hp]; }"""); check(r[0] == 3 and r[1] >= 12, 'three of them, and they cannot kill', r)
+    g0 = ev("() => __SF.SF.count(__SF.P.pack, 'gold')"); pg.tap('#b-atk'); pg.wait_for_timeout(300)
+    for _ in range(110):
+        r = ev("() => { const S = __SF, q = S.P.quest.guild.RM1; if (!S.P.armed && q.s === 'active') document.querySelector('#b-atk').click(); return q.s; }")
+        if r == 'done': break
+        pg.wait_for_timeout(500)
+    r = ev("() => [__SF.P.quest.guild.RM1.s, __SF.SF.count(__SF.P.pack, 'gold'), __SF.P.pack.items.some(i => i.id === 'leather_cap' && i.starter), __SF.questObjective().t]")
+    check(r[0] == 'done' and r[1] == g0 + 15 and r[2] and 'Lord Scottish' in r[3], 'three swings later: 15 gold, a leather cap, and on to the king', [r, g0])
+    r = ev("""() => { const S = __SF, n = S.ents.find(e => e.kind === 'npc' && (e.name || '').startsWith('Sergeant-at-arms Roderic Hale')); S.P.x = n.x + 1; S.P.y = n.y; S.P.talkTo = n; S.openPanel('trainer', 'work'); const open = !document.querySelector('#panel').hidden;
+      const b = document.querySelector('#panel [data-a=gqacc][data-q=BW1]'); if (b) b.click(); return [open, !!b, S.P.quest.guild.BW1 && S.P.quest.guild.BW1.s, document.querySelector('#panel').hidden]; }"""); check(r == [True, True, 'active', True], "Hale's window goes once his work is taken: the yard is outside", r); ctx.close()
+
     # ---------- a phone held sideways ----------
     ctx, pg = boot(SIDE, {'name': 'Tess', 'template': 'swordsman', 'town': 'abeerdoom'}); ev = pg.evaluate; cdp = ctx.new_cdp_session(pg)
     def touch(kind, *pts): cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': i} for x, y, i in pts]})
@@ -123,7 +148,7 @@ with sync_playwright() as p:
     check(r and r2 and r2 >= 4.5, 'the quest step you are on can be read on parchment', [r, r2]); ev("() => __SF.closePanel()")
 
     # ---------- the stand-in session ----------
-    r = ev("() => { const P = __SF.P, s = {}; P.cx.track = null; P.cx.abAud = { n: 1 }; P.cx.recs = [{ q: 'HB1' }].filter(r => __SF.GQD[r.q]); if (!P.cx.recs.length) P.cx.recs = [{ q: Object.keys(__SF.GQD)[0] }]; const want = P.cx.recs[0].q; P.quest.guild = {}; __SF.owRecAgain(); const a = P.cx.track; P.cx.track = null; __row(want, { s: 'done' }); __SF.owRecAgain(); return { a, want, b: P.cx.track }; }")
+    r = ev("() => { const P = __SF.P, s = {}; P.cx.track = null; P.cx.abAud = { n: 1 }; P.cx.recs = [{ q: 'HB1' }].filter(r => __SF.GQD[r.q]); if (!P.cx.recs.length) P.cx.recs = [{ q: Object.keys(__SF.GQD).find(k => !__SF.GQD[k].auto) }]; const want = P.cx.recs[0].q; P.quest.guild = {}; __SF.owRecAgain(); const a = P.cx.track; P.cx.track = null; __row(want, { s: 'done' }); __SF.owRecAgain(); return { a, want, b: P.cx.track }; }")
     check(r['a'] == r['want'] and r['b'] is None, 'a returning newcomer with no work yet is pointed at the suggested giver again; one who has worked is left alone', r)
     ev(ONLINE)
     ev("() => { const S = __SF, P = S.P, s = S.STATIONS.find(s => s.k === 'anvil' && Math.hypot(s.x - 423, s.y - 948) < 3); for (const e of S.ents) if (e !== P) e.gone = true; S.ents.splice(0, S.ents.length, P); P.x = 700.5; P.y = 900.5; window.__anvil = s; }")
