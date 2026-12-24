@@ -117,12 +117,12 @@ function playButton(pre) {
   if (release.gate === 'closed') return `<span class="btn off" role="link" aria-disabled="true">Play online: ${esc(release.message)}</span>` + off;
   return `<a class="btn" href="${esc(release.playUrl)}">Play now</a>` + off;
 }
-// the test realm's button (owner, 2026-12-23): its own address, marked as a test, with where the sign-up code is. The code is never here.
+// the test realm's button (owner, 2026-12-23): its own address, marked as a test, with the Discord beside it. No key is needed (owner, 2026-12-24).
 const DISCORD_URL = (/class="discord-btn" href="([^"]+)"/.exec(read(path.join(S, 'partials', 'rail.html'))) || [])[1];
 function betaButton() {
   const beta = release.beta;
   if (!beta || release.gate !== 'closed') return '';
-  return `<div class="beta-play"><a class="btn beta" href="${esc(beta.url)}">Play now (test)</a><p class="small beta-note"><a href="${esc(DISCORD_URL)}" target="_blank" rel="noopener noreferrer">Join Discord to get the code</a>. A test: characters won't be kept.</p></div>`;
+  return `<div class="beta-play"><a class="btn beta" href="${esc(beta.url)}">Play now (test)</a><p class="small beta-note"><a href="${esc(DISCORD_URL)}" target="_blank" rel="noopener noreferrer">Join our Discord</a>. Free, no key needed. A test: characters won't be kept.</p></div>`;
 }
 // the Discord invite near the top of the home page, seen on a phone without scrolling (owner, 2026-12-23); same link and emblem as the rail
 const MAST_DISCORD = (() => {
