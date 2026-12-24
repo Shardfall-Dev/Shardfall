@@ -2916,9 +2916,9 @@ function mapFit(all) { const c = $('#mapc'); const b = all ? [0, 0, W, H] : P &&
     c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); c.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX * DPR, y: e.clientY * DPR }); last = st(); });
     c.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; e.preventDefault(); ptrs.set(e.pointerId, { x: e.clientX * DPR, y: e.clientY * DPR }); const n = st();
       if (last) { if (n.d && last.d) { const k = n.d / last.d, wx = n.x / MV.s + MV.ox, wy = n.y / MV.s + MV.oy; MV.s = Math.max(.4, Math.min(14, MV.s * k)); MV.ox = wx - n.x / MV.s; MV.oy = wy - n.y / MV.s; } MV.ox -= (n.x - last.x) / MV.s; MV.oy -= (n.y - last.y) / MV.s; }
-      last = n; drawMap(); });
+      last = n; drawMap(false, true); });
     const up = e => { ptrs.delete(e.pointerId); last = ptrs.size ? st() : null; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
-    c.addEventListener('wheel', e => { e.preventDefault(); const k = e.deltaY < 0 ? 1.15 : 1 / 1.15, x = e.offsetX * DPR, y = e.offsetY * DPR, wx = x / MV.s + MV.ox, wy = y / MV.s + MV.oy; MV.s = Math.max(.4, Math.min(14, MV.s * k)); MV.ox = wx - x / MV.s; MV.oy = wy - y / MV.s; drawMap(); }, { passive: false });
+    c.addEventListener('wheel', e => { e.preventDefault(); const k = e.deltaY < 0 ? 1.15 : 1 / 1.15, x = e.offsetX * DPR, y = e.offsetY * DPR, wx = x / MV.s + MV.ox, wy = y / MV.s + MV.oy; MV.s = Math.max(.4, Math.min(14, MV.s * k)); MV.ox = wx - x / MV.s; MV.oy = wy - y / MV.s; drawMap(false, true); }, { passive: false });
   }, 0); }
 
 /* ---------- contextual HUD buttons ---------- */

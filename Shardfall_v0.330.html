@@ -25062,9 +25062,9 @@ function mapFit(all) { const c = $('#mapc'); const b = all ? [0, 0, W, H] : P &&
     c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); c.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX * DPR, y: e.clientY * DPR }); last = st(); });
     c.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; e.preventDefault(); ptrs.set(e.pointerId, { x: e.clientX * DPR, y: e.clientY * DPR }); const n = st();
       if (last) { if (n.d && last.d) { const k = n.d / last.d, wx = n.x / MV.s + MV.ox, wy = n.y / MV.s + MV.oy; MV.s = Math.max(.4, Math.min(14, MV.s * k)); MV.ox = wx - n.x / MV.s; MV.oy = wy - n.y / MV.s; } MV.ox -= (n.x - last.x) / MV.s; MV.oy -= (n.y - last.y) / MV.s; }
-      last = n; drawMap(); });
+      last = n; drawMap(false, true); });
     const up = e => { ptrs.delete(e.pointerId); last = ptrs.size ? st() : null; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
-    c.addEventListener('wheel', e => { e.preventDefault(); const k = e.deltaY < 0 ? 1.15 : 1 / 1.15, x = e.offsetX * DPR, y = e.offsetY * DPR, wx = x / MV.s + MV.ox, wy = y / MV.s + MV.oy; MV.s = Math.max(.4, Math.min(14, MV.s * k)); MV.ox = wx - x / MV.s; MV.oy = wy - y / MV.s; drawMap(); }, { passive: false });
+    c.addEventListener('wheel', e => { e.preventDefault(); const k = e.deltaY < 0 ? 1.15 : 1 / 1.15, x = e.offsetX * DPR, y = e.offsetY * DPR, wx = x / MV.s + MV.ox, wy = y / MV.s + MV.oy; MV.s = Math.max(.4, Math.min(14, MV.s * k)); MV.ox = wx - x / MV.s; MV.oy = wy - y / MV.s; drawMap(false, true); }, { passive: false });
   }, 0); }
 
 /* ---------- contextual HUD buttons ---------- */
@@ -28109,7 +28109,7 @@ Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAb
    (dungeon levels, upper floors) are drawn as open sea. Still turned 45° (MAPROT / mapPt), north up-right.
    The heavy sheet (land, glyphs, lettering) is kept in WM.layer and redrawn only when the view changes; the arrow, the goal line
    and the pulse are drawn over it on every call. */
-const WM = { layer: null, key: '', paper: null, asked: false, near: [], nearAt: null, sel: null, open: null, where: '', icons: {} };
+const WM = { layer: null, key: '', pend: false, raf: 0, rest: 0, view: null, built: 0, cost: 0, movT: 0, paper: null, asked: false, near: [], nearAt: null, sel: null, open: null, where: '', icons: {} };
 const WM_INK = '#3a2614', WM_INK2 = '#5c4128', WM_RED = '#9a2a1c', WM_HALO = 'rgba(247,237,208,.94)', WM_DEEP = '#9dbcc0';
 const WM_SERIF = 'Cinzel, Georgia, "Times New Roman", serif', WM_HAND = 'Georgia, "Times New Roman", serif';
 const WM_DIRS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'], WM_DIR2 = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -28132,23 +28132,27 @@ function buildMapImgs() {
   for (const k of [T.RD, T.CW, T.BR, T.SBR]) if (k !== undefined) road[k] = 1;
   for (const k of [T.WL]) if (k !== undefined) wall[k] = 1;
   for (const k of [T.FL]) if (k !== undefined) floor[k] = 1;
-  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
-    const p = i * 4, n = (((x * 73856093) ^ (y * 19349663)) >>> 0) % 7 - 3; let r, gg, b;
-    if (sea[i]) { const k = d[i];
-      if (k === 3 || k === 6) { r = 112; gg = 146; b = 158; }                                   // shore lines
-      else if (k <= 1) { r = 206; gg = 220; b = 204; }                                           // the pale lip of the shallows
+  /* Four million tiles, once per visit: open sea is one colour and is filled in one go, and a run of tiles of one ground colour is washed once. */
+  const o32 = new Uint32Array(o.buffer), s32 = new Uint32Array(src.buffer, src.byteOffset, N), px = (r, gg, b) => (255 << 24 | (b + .5) << 16 | (gg + .5) << 8 | (r + .5)) >>> 0;
+  const SHORE = px(112, 146, 158), LIP = px(206, 220, 204), WALL = [92, 66, 44], FLOOR = [186, 124, 88], ROAD = [222, 198, 152]; o32.fill(px(157, 188, 192));
+  let lc = -1, lr = 0, lg = 0, lb = 0;
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) { let r, gg, b;
+    if (sea[i]) { const k = d[i]; if (k >= 12 && !PROT[i]) continue;                             // open sea
+      if (k === 3 || k === 6) { if (!PROT[i]) { o32[i] = SHORE; continue; } r = 112; gg = 146; b = 158; }   // shore lines
+      else if (k <= 1) { if (!PROT[i]) { o32[i] = LIP; continue; } r = 206; gg = 220; b = 204; }            // the pale lip of the shallows
       else { const t = Math.min(1, (k - 2) / 10); r = 194 - 37 * t; gg = 216 - 28 * t; b = 208 - 16 * t; } }
-    else { const t = map[i];
-      if (wall[t]) { r = 92; gg = 66; b = 44; }
-      else if (floor[t]) { r = 186; gg = 124; b = 88; }
-      else if (road[t]) { r = 222; gg = 198; b = 152; }
-      else { const R = src[p], G = src[p + 1], B = src[p + 2], l = .3 * R + .59 * G + .11 * B;   // a watercolour wash of the tile's own colour
-        r = ((l + (R - l) * .62) * .94 * .74 + 244 * .3); gg = ((l + (G - l) * .62) * .9 * .74 + 230 * .3); b = ((l + (B - l) * .62) * .74 * .74 + 196 * .3); }
+    else { const t = map[i], n = (((x * 73856093) ^ (y * 19349663)) >>> 0) % 7 - 3;
       if ((x && sea[i - 1]) || (x < W - 1 && sea[i + 1]) || (y && sea[i - W]) || (y < H - 1 && sea[i + W])) { r = 96; gg = 72; b = 48; }   // the coast, in ink
+      else if (wall[t]) [r, gg, b] = WALL;
+      else if (floor[t]) [r, gg, b] = FLOOR;
+      else if (road[t]) [r, gg, b] = ROAD;
+      else { const c = s32[i]; if (c !== lc) { lc = c; const R = c & 255, G = c >> 8 & 255, B = c >> 16 & 255, l = .3 * R + .59 * G + .11 * B;   // a watercolour wash of the tile's own colour
+          lr = (l + (R - l) * .62) * .94 * .74 + 244 * .3; lg = (l + (G - l) * .62) * .9 * .74 + 230 * .3; lb = (l + (B - l) * .62) * .74 * .74 + 196 * .3; }
+        r = lr; gg = lg; b = lb; }
       r += n; gg += n; b += n; }
     if (PROT[i]) { const e = x > 0 && y > 0 && x < W - 1 && y < H - 1 && (!PROT[i - 1] || !PROT[i + 1] || !PROT[i - W] || !PROT[i + W]);
       if (e) { r = 168; gg = 50; b = 36; } else { r = r * .86 + 240 * .14; gg = gg * .86 + 190 * .14; b = b * .86 + 84 * .14; } }   // guarded ground: a warm wash inside a red line
-    o[p] = r; o[p + 1] = gg; o[p + 2] = b; o[p + 3] = 255; }
+    o32[i] = px(r, gg, b); }
   g.putImageData(id, 0, 0); mapBase = c;
 }
 /* the parchment the windows use (the skin's own texture, --t-parchment), laid over the sheet as paper grain */
@@ -28226,12 +28230,13 @@ function wmLayer(c) {
   const townNames = () => { for (const t of towns) { const x = X(t.x, t.y), y = Y(t.x, t.y), k = (t.cap ? 8 : 6.5) * D * Math.min(1.25, Math.max(.8, .7 + sc * .2)), px = f * (t.cap ? 1.5 : 1.22), font = `700 ${px}px ${WM_SERIF}`;
     if (sc < 1.6) { wmTown(g, x, y + k * .3, k, t.cap); taken.push([x - k * 1.2, y - k * 1.8, x + k * 1.2, y + k * .4]); label(t.n, x, y - k * (t.cap ? 2.7 : 1.9), font, px, WM_INK, true, 1.2 * D); }
     else for (const dy of [-8 * D, -8 * D - px * 1.7, px * 1.9, -8 * D - px * 3.4, px * 3.6]) if (label(t.n, x, y + dy, font, px, WM_INK, false, 1.2 * D)) break; } };
+  for (const q of ANN.gates) { const x = X(q.x, q.y), y = Y(q.x, q.y), k = 5 * D; if (x < -k * 2 || y < -k * 2 || x > cw + k * 2 || y > ch + k * 2) continue; wmMoongate(g, x, y, k); taken.push([x - k, y - k * 2, x + k, y + k * .3]); }   // moongates stand under the town names, never over them
   if (sc < 1.6) townNames();
   /* dungeon mouths (already on the old map, with their names) */
   { const r = Math.max(7, Math.min(11, 2 * sc + 6)) * D; for (const d of dungeonList()) { const x = X(d.x, d.y), y = Y(d.x, d.y); dungeonBadge(g, x, y, r, !d.open); taken.push([x - r, y - r, x + r, y + r]);
       label(d.n + (d.open ? '' : ' (sealed)'), x, y + r * 2.1, `italic 700 ${f * .95}px ${WM_HAND}`, f * .95, d.open ? '#5a1c10' : '#5a5148', true); } }
   /* moongates */
-  for (const q of ANN.gates) { const x = X(q.x, q.y), y = Y(q.x, q.y), k = 5 * D; if (x < -k * 2 || y < -k * 2 || x > cw + k * 2 || y > ch + k * 2) continue; wmMoongate(g, x, y, k); taken.push([x - k, y - k * 2, x + k, y + k * .3]); if (sc > .55) label(q.n, x, y + f * 1.05, `italic ${f * .86}px ${WM_HAND}`, f * .86, '#243c78'); }
+  for (const q of ANN.gates) { const x = X(q.x, q.y), y = Y(q.x, q.y), k = 5 * D; if (x < -k * 2 || y < -k * 2 || x > cw + k * 2 || y > ch + k * 2) continue; if (sc > .55) label(q.n, x, y + f * 1.05, `italic ${f * .86}px ${WM_HAND}`, f * .86, '#243c78'); }
   /* shop and service badges, as before, named once you are close */
   if (s >= 1.2) { const r = Math.max(5, Math.min(11, 2.6 * s + 3)) * D, seen = [];
     for (const B of KBUILD) { const k = shopKind(B.role); if (!k) continue; const x = X(B.cx, B.cy), y = Y(B.cx, B.cy); if (x < -r || y < -r || x > cw + r || y > ch + r) continue; shopBadge(g, k, x, y, r); taken.push([x - r, y - r, x + r, y + r]); seen.push([B, k, x, y]); }
@@ -28287,11 +28292,28 @@ function wmLive(g, c) {
   const gb = $('#mapgoalb'); if (gb && gb.hidden !== !goal) gb.hidden = !goal;
   if (WM.open && (!WM.nearAt || Math.hypot(WM.nearAt.x - P.x, WM.nearAt.y - P.y) > 3)) wmNearFill();
 }
-function drawMap(force) {
-  const c = $('#mapc'); if (!c || !P || !c.width) return; if (force) WM.key = ''; if (!mapBase) buildMapImgs(); wmPaper();
+function drawMap(force, moving) {
+  const c = $('#mapc'); if (!c || !P || !c.width) return; if (force) WM.key = '';
+  /* The sheet is painted from every tile of the realm the first time the map opens, which a slow phone feels: the screen shows at once
+     with a line of text, and the painting follows a moment later. */
+  if (!mapBase) { if (force) buildMapImgs(); else { if (!WM.pend) { WM.pend = true; const g = c.getContext('2d'), D = DPR; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#e6d8b2'; g.fillRect(0, 0, c.width, c.height); g.font = `italic ${17 * D}px ${WM_HAND}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = WM_INK2; g.fillText('Unrolling the chart…', c.width / 2, c.height / 2); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+        setTimeout(() => { if (!mapBase) buildMapImgs(); WM.pend = false; if (SCREEN === 'map') drawMap(); }, 40); }
+      return; } }
+  wmPaper();
+  const now = performance.now(), slow = WM.cost > 10;
+  if (moving) { WM.movT = now; clearTimeout(WM.rest); WM.rest = setTimeout(() => { if (SCREEN === 'map') drawMap(); }, 180);   // a drag or a pinch is drawn once a frame, however many pointer events a frame brings, and once more when it rests
+    if (!WM.raf) WM.raf = requestAnimationFrame(() => { WM.raf = 0; if (SCREEN === 'map') drawMap(); }); return; }
   const key = [c.width, c.height, MV.s, MV.ox, MV.oy, WM.paper ? 1 : 0, (P.cx.pins || []).length, P.cx.vein ? P.cx.vein.x + ':' + P.cx.vein.y : '', KBUILD.length, ANN.labels.length].join();
-  if (key !== WM.key) { wmLayer(c); WM.key = key; }
-  const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(WM.layer, 0, 0); wmLive(g, c);
+  /* The sheet is redrawn whenever the view changes. Where that takes longer than a frame (a slow phone), a drag or pinch in progress
+     slides and stretches the sheet already drawn and redraws it a few times a second, then once more when the fingers rest. */
+  let v = null;
+  if (key !== WM.key) { const L = WM.layer;
+    if (!force && slow && L && WM.view && L.width === c.width && L.height === c.height && now - (WM.movT || 0) < 160 && now - WM.built < Math.max(120, WM.cost * 3)) v = WM.view;
+    else { wmLayer(c); WM.key = key; WM.view = { s: MV.s, ox: MV.ox, oy: MV.oy }; WM.built = performance.now(); WM.cost = WM.built - now; } }
+  const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0);
+  if (v) { const k = MV.s / v.s; g.fillStyle = WM_DEEP; g.fillRect(0, 0, c.width, c.height); g.setTransform(k, 0, 0, k, (v.ox - MV.ox) * MV.s, (v.oy - MV.oy) * MV.s); g.drawImage(WM.layer, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); }
+  else g.drawImage(WM.layer, 0, 0);
+  wmLive(g, c);
 }
 /* turn the sheet to a point: s is map pixels to a tile */
 function wmCentre(x, y, s) { const c = $('#mapc'), [u, v] = MAPROT(x, y); if (s) MV.s = Math.max(.4, Math.min(14, s)); MV.ox = u - c.width / 2 / MV.s; MV.oy = v - c.height / 2 / MV.s; }
@@ -40569,7 +40591,7 @@ function onCampTrips(c) {
    game's own bank or shop panel with what the server sent (counter), and every button there becomes a counter command. */
 const OW_INTERP_MS = 120, OW_INTERP_MAX = 450, OW_MAX_PENDING = 40;
 const OW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'Shift', 'Escape', 'Enter']);   // QA 2026-12-18: Enter (overhead speech) was held back here, so a desktop player online could never talk
-const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'rotok']);
+const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'mapme', 'mapgoal', 'mapnear', 'mapgo', 'jfold', 'scrclose', 'rotok']);
 /* playtest 2026-12-12: buttons whose game handler is either this page's own drawing (tabs, toggles, the item pop-up, the Say button,
    the lesson length) or already speaks to the server itself when online (ships: src/ships.js shipOn*; vendors: src/vendors-ui.js vnSend).
    The click filter below holds every action it does not know, so these never ran online: no ship could be placed, no vendor hired or

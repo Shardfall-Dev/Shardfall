@@ -1403,7 +1403,7 @@ function onCampTrips(c) {
    game's own bank or shop panel with what the server sent (counter), and every button there becomes a counter command. */
 const OW_INTERP_MS = 120, OW_INTERP_MAX = 450, OW_MAX_PENDING = 40;
 const OW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'Shift', 'Escape', 'Enter']);   // QA 2026-12-18: Enter (overhead speech) was held back here, so a desktop player online could never talk
-const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'rotok']);
+const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'mapme', 'mapgoal', 'mapnear', 'mapgo', 'jfold', 'scrclose', 'rotok']);
 /* playtest 2026-12-12: buttons whose game handler is either this page's own drawing (tabs, toggles, the item pop-up, the Say button,
    the lesson length) or already speaks to the server itself when online (ships: src/ships.js shipOn*; vendors: src/vendors-ui.js vnSend).
    The click filter below holds every action it does not know, so these never ran online: no ship could be placed, no vendor hired or
