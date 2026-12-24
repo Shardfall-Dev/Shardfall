@@ -73,6 +73,7 @@ marketplace for real money.
 | | `Guild Hall 1`, `Guild Hall 2` | voice | everyone | For groups |
 | | `Town Square` | stage | staff speak | Developer Q&A, launch night |
 | **STAFF** (private) | `#staff`, `#mod-log`, `#mod-queue`, `#realm-status` | text | staff | Moderation, AutoMod and bot logs, uptime alerts |
+| | `#player-alerts` | text | owner and admins | A ping when somebody starts playing (made by the deploy, `docs/server/PLAYER_ALERTS.md`) |
 
 Fourteen public text channels is plenty for launch. Add language channels (`#polski`, `#deutsch`, …) only when at least
 twenty active members ask for one.

@@ -2,6 +2,7 @@
    start-up with a clear message instead of running half-configured. */
 import { captchaConfig, type CaptchaConfig } from '../auth/captcha';
 import { betaConfig, type BetaConfig } from '../auth/beta';
+import { playerAlertConfig, type PlayerAlertConfig } from '../ops/player-alerts';
 import fs = require('node:fs');
 import path = require('node:path');
 import { parseGmHash, type GmHash } from '../gm/password';
@@ -25,6 +26,7 @@ export interface Config {
   oauth: { google: boolean; apple: boolean; discord: boolean };
   captcha: CaptchaConfig | null;   // TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY: optional Cloudflare Turnstile on email sign-up/sign-in/reset (auth/captcha.ts)
   beta: BetaConfig | null;   // BETA_CODE + BETA_MAX_ACCOUNTS: closed beta, one shared sign-up code (auth/beta.ts); null: sign-up as always
+  playerAlerts: PlayerAlertConfig | null;   // PLAYER_ALERT_WEBHOOK: a Discord ping when somebody starts playing (ops/player-alerts.ts); null: off
   warband: boolean;   // WARBAND: the repeating realm event (server/src/world/warband.ts); off until the owner says so
   roadAftermath: boolean;   // ROAD_AFTERMATH: a robbery on the cart road leaves a scene and tracks (server/src/world/aftermath.ts)
   onlineOnly: boolean;   // ONLINE_ONLY (owner, 2026-12-16): the page this realm serves offers no single-player game
@@ -140,6 +142,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     captcha: captchaConfig(e),   // anticheat audit 2026-12-18: off unless both Turnstile keys are set
     beta: betaConfig(e),
     onlineOnly: bool(e.ONLINE_ONLY, false),
+    playerAlerts: playerAlertConfig(e),
     roadAftermath: bool(e.ROAD_AFTERMATH, true),
     warband: bool(e.WARBAND, false),
     characterPurgeDays: num(e.CHARACTER_PURGE_DAYS, 7, 0, 90, 'CHARACTER_PURGE_DAYS'),
