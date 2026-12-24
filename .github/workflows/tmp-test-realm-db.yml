@@ -69,6 +69,31 @@ jobs:
           commit;
           SQL
           psql "$PGURL" -At -F ' ' -c "select 'backup $b tables:', count(*) from information_schema.tables where table_schema='$b'" -c "select 'backup accounts / characters / items / auth users:', (select count(*) from $b.accounts), (select count(*) from $b.characters), (select count(*) from $b.items), (select count(*) from $b.auth_users)"
+      - name: selftest (throwaway sign-up accounts only, address anniabreen+beta-selftest-*)
+        if: contains(github.event.head_commit.message, '[selftest]')
+        run: |
+          set -euo pipefail
+          head -1 tmp-test-realm-db.txt | grep -qx 'selftest' || { echo "mode is not selftest"; exit 1; }
+          tail -n +3 tmp-test-realm-db.txt | while read -r op addr; do
+            case "$addr" in anniabreen+beta-selftest-*@gmail.com) ;; *) echo "refused: $addr"; exit 1 ;; esac
+            case "$op" in
+              confirm) psql "$PGURL" -v ON_ERROR_STOP=1 -At -v a="$addr" -c "select 1" >/dev/null; psql "$PGURL" -v ON_ERROR_STOP=1 -At -v a="$addr" <<'SQL'
+          update auth.users set email_confirmed_at = now() where email = :'a' and email_confirmed_at is null returning 'confirmed:', email;
+          SQL
+              ;;
+              deleteauth) psql "$PGURL" -v ON_ERROR_STOP=1 -At -v a="$addr" <<'SQL'
+          select 'game accounts of it:', count(*) from game.accounts g join auth.users u on g.auth_subject = u.id::text where u.email = :'a';
+          delete from auth.users where email = :'a' and not exists (select 1 from game.accounts g where g.auth_subject = auth.users.id::text) returning 'deleted auth user:', email;
+          SQL
+              ;;
+            esac
+          done
+          psql "$PGURL" -At -F ' ' <<'SQL'
+          select 'selftest users (address, confirmed, signup tag set, held, choose):', email, email_confirmed_at is not null, raw_user_meta_data ? 'signup', raw_app_meta_data ? 'signup_held', coalesce(raw_user_meta_data->>'signup','') like 'choose:%' from auth.users where email like 'anniabreen+beta-selftest-%' order by created_at;
+          select 'all auth users / game accounts / characters:', (select count(*) from auth.users), (select count(*) from game.accounts where status <> 'deleted'), (select count(*) from game.characters);
+          select 'game accounts (status, has code, deleted):', status, beta_code is not null, deleted_at is not null from game.accounts order by created_at;
+          SQL
+          flyctl logs -a "$APP" --no-tail 2>/dev/null | grep -E '"level":(4|5|6)0|level=(warn|error)|ERROR|WARN' | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/<address>/g; s/([0-9]{1,3}\.){3}[0-9]{1,3}/<ip>/g' | cut -c1-260 | tail -25 || true
       - name: wipe (machine stopped, game schema copied to backup_20261223, then emptied, machine started)
         if: startsWith(hashFiles('tmp-test-realm-db.txt'), '') && contains(github.event.head_commit.message, '[wipe]')
         run: |
