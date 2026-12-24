@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Mining, chopping, fishing and smithing are animated
+
+Working at a node or an anvil now moves the body, and others see it online. Mining and fishing use new motions (Kimodo), chopping uses Quaternius `TreeChopping_Loop` (CC0), and the anvil uses the war hammer swing the game already had. The tool takes the weapon's place while you work, the shield is put away, every armour layer is drawn, and the blow lands as the chips fly. There is a new fishing rod model. Sources, licences and how to re-render: `assets/art/motion/work-moves/README.md`, `tools/art-pipeline/build_work_moves.py`.
+
+## vNEXT — You see other players at work
+
+Online, another player's mining, chopping, foraging, fishing and crafting moves the body and throws the same chips, splashes and
+sparks as your own, both on one clock (`src/npc3d.js` `toilAt`). The server sends no strokes: twice a second it tells those in view who began, changed or ended their work
+(`server/src/world/toil.ts`, `docs/server/GATHERING.md` "Seen at work"), never the recipe or the result, and nobody hears of a hidden
+worker. With 200 bots, 120 of them working, the tick was 7.3 ms on average without it and 7.1 to 7.2 ms with it (one-minute windows).
+
 ## vNEXT — Doorways no longer catch you
 
 - **Walk at a door a little askew and you go through** (issue #732). Before, about one such walk in four met the far side of the frame and slid off along the wall; now about one in a thousand does, at the steepest angles. The rule is in `shared/movement.js` (`walk`, `EASE.back`), one step for the offline game, the online page and the server, so there is nothing to correct afterwards. It covers keyboard, phone stick, controller and right mouse, and every doorway, passage and gate up to about three metres wide.
@@ -282,15 +293,6 @@ Code `src/homefurnish.js`, kit `assets/art/envkit/home-v1`, notes `docs/art/HOME
 - **Light on phones:** one picture of the water seven times a second; the coast ahead is prepared a little every frame, so walking to a new stretch no longer stops a frame. With Options > Reduced effects, or by itself when frames run long, a simpler version draws a quarter of the pixels four times a second. Without WebGL the old still shore stays (`?water=old` shows it).
 - Cost at phone size with a 4 × slower processor (cloud machine, no graphics card, so the processor did the graphics work too): about 4 ms more a frame walking the coast. Not yet measured on a real phone.
 - `src/water.js`, `docs/art/WATER_V1.md` (wave maths adapted from an MIT project by Cayden Tan, notice there). Tests: `tests/world-smoke/water.py`.
-
-## vNEXT — You see other players at work
-
-Online, another player's mining, chopping, foraging, fishing and crafting now throws the same chips, splashes and sparks as your own
-(`src/worldfx.js` `others`). The server sends no strokes: once a second it tells those in view who began, changed or ended their work
-(`server/src/world/toil.ts`, `docs/server/GATHERING.md` "Seen at work"), never the recipe or the result, and nobody hears of a hidden
-worker. With 200 bots, 120 of them working, the tick was 7.3 ms on average without it and 7.1 to 7.2 ms with it (one-minute windows).
-
-
 
 ## vNEXT — Phone fixes from the closed beta
 

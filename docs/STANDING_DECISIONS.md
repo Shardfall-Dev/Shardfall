@@ -484,3 +484,9 @@ STR, DEX and INT are shown in the Gear window itself, not only under Details (ow
 archive for now." The beta reel ("You got into the beta") sits at the top of the home page (click to play, never autoplay). The site
 shows only pictures taken in the current look; the older ones are kept in `docs/archive/website-media-2026-12-24/`.
 - House looks take crafters' deeds (owner, 2026-12-24: "To change color you need deed made by crafter", "Make it good not too hard but not too easy. Crafters need work"; `docs/design/HOUSE_LOOKS.md`): every new look on a house uses up a deed made by a player's Carpentry, Tailoring, Tinkering or Blacksmithing (`src/lookdeeds.js`). No keeper ever sells or buys one, and there is no gold fee. Plain looks are for a practised crafter, the finest for a master.
+
+## Work animations (owner, 2026-12-23)
+
+Mining, chopping, fishing and smithing are animated (`tools/art-pipeline/build_work_moves.py`). Of the samples the owner said
+"Hammering anvil komodo is shit. Better the other one." So never use the Kimodo hammering take at the anvil. The game uses the existing
+war hammer swing there (the builder's reading of "the other one"; the Quaternius take was the other candidate).

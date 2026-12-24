@@ -43,11 +43,16 @@ with sync_playwright() as p:
   pg.evaluate("() => { __SF.SETTINGS.gore = 'full'; __SF.SETTINGS.fx = 'reduced'; }")
   r = run("(S, P) => { S.WFX.heard('gather.mine', { x: P.x + 1, y: P.y }); S.WFX.heard('quest.complete'); S.WFX.trap('gas', P.x, P.y); }"); check(r == ['w_gas'], 'Reduced effects keeps the trap and drops the rest', r)
   pg.evaluate("() => { __SF.SETTINGS.fx = 'full'; }")
-  other = "(S, P) => { const m = S.ents.find(e => e.kind === 'npc' && !e.gone); S.ents.splice(0, S.ents.length, ...S.ents.filter(e => e.kind !== 'remote')); const x = Math.floor(P.x), y = Math.floor(P.y); S.ents.push(Object.assign({}, m, { kind: 'remote', role: null, nid: 7, name: 'Ann', x: P.x + %s, y: P.y, toil: S.WFX.toil(%s) })); }"
+  other = "(S, P) => { const m = S.ents.find(e => e.kind === 'npc' && !e.gone); S.ents.splice(0, S.ents.length, ...S.ents.filter(e => e.kind !== 'remote')); const x = Math.floor(P.x), y = Math.floor(P.y); S.ents.push(Object.assign({}, m, { kind: 'remote', role: null, nid: 7, name: 'Ann', look: P.look, equip: {}, _n3: undefined, _n3T: 0, speed: 0, x: P.x + %s, y: P.y, toil: S.WFX.toil(%s) })); }"
   for row, k in [("['mining', x + 1, y + 1]", 'w_stone'), ("['lumberjacking', x + 1, y + 1]", 'w_wood'), ("['fishing', x + 1, y + 1]", 'w_splash'), ("['blacksmithy']", 'w_sparks'), ("['tailoring']", 'w_thread')]:
     r = run(other % ('1', row), 6); check(k in r, 'another player at work shows it: ' + row, r)
   for row in ['undefined', '[]', "['mining']", "['mining', 'a', 2]", "['constructor']", "['swordsmanship', 1, 1]", "[7]"]: r = run(other % ('1', row), 2); check(r == [], 'no work, or a broken row, shows nothing: ' + row, r)
   r = run(other % ('20', "['blacksmithy']"), 2); check(r == [], 'another player far off shows nothing', r)
+  # the swing goes with it (src/npc3d.js n3Clip): the right tool while they work, none when they walk, for other work, or once it ends; the chips fly on the blow
+  for row, tool in [("['mining', x + 1, y + 1]", 'weapon_pickaxe'), ("['lumberjacking', x + 1, y + 1]", 'weapon_hatchet'), ("['fishing', x + 1, y + 1]", 'weapon_rod'), ("['blacksmithy']", 'weapon_war_hammer'), ("['tailoring']", None)]:
+    run(other % ('1', row), 1); t = pg.evaluate("() => __SF.ents.find(e => e.kind === 'remote')._tool || null"); check(t == tool, 'another player at work holds the right tool: ' + row, t)
+  run(other % ('1', "['mining', x + 1, y + 1]"), 1); t = pg.evaluate("async () => { const S = __SF, e = S.ents.find(e => e.kind === 'remote'); e.speed = 3; await step(.1); const a = e._tool; e.speed = 0; await step(1.2); const b = e._tool; e.toil = null; await step(.1); return [a, b, e._tool]; }")
+  check(t == [None, 'weapon_pickaxe', None], 'walking puts the tool away at once, and so does the end of the work', t)
   pg.evaluate("() => { __SF.ents.splice(0, __SF.ents.length, ...__SF.ents.filter(e => e.kind !== 'remote')); }")
   t1 = pg.evaluate("async () => { await calm(); return [__SF.P.hp, JSON.stringify(__SF.P.pack.items.length), __SF.P.x, __SF.P.y]; }"); check(t0 == t1, 'nothing about the character changed', [t0, t1])
   check(pg.evaluate("__SF.WFX.err") == '' and not errs, 'no errors', [pg.evaluate("__SF.WFX.err"), errs[:3]]); b.close()

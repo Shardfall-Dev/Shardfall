@@ -59,6 +59,7 @@
   "Ride": {"n": 8, "fps": 12, "loop": true, "box": [128, 128, 64, 124]},
   "RideRun": {"n": 8, "fps": 12, "loop": true, "box": [128, 128, 64, 124]}
  },
+ "work_clips": {"Mine": {"n": 8, "fps": 11.43, "loop": true}, "Chop": {"n": 8, "fps": 11.43, "loop": true}, "Fish": {"n": 8, "fps": 6, "loop": false}},
  "families": {
   "about": "game weapon family (src/rules.js fam) -> the attack clip; Ready and Walk use WarIdle and WarWalk",
   "Dagger": "Thrust1h", "Sword": "Slash1h", "Hammer": "Bash1h", "Glaive": "Polearm", "Shortbow": "Bow", "Crossbow": "Crossbow"
