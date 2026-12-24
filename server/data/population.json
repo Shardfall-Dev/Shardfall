@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.333",
+ "build": "0.334",
  "world": "e856847b",
  "groundSha256": "34b711395f8ade86168d0bac4f6323c412fc84f4c198faa8e27e3d264e18171e",
  "sightBlock": [
@@ -2930,6 +2930,1131 @@
    ],
    "sated": 600,
    "call": 12
+  },
+  "np_brask": {
+   "n": "Brask Sixfinger",
+   "size": 1,
+   "hp": 112,
+   "speed": 4.2,
+   "aggro": 7,
+   "leash": 22,
+   "reach": 1.3,
+   "atk": 64,
+   "def": 62,
+   "dmg": [
+    18,
+    28
+   ],
+   "tele": 0.35,
+   "rec": 0.95,
+   "armor": 26,
+   "diff": 66,
+   "loot": {
+    "gold": [
+     45,
+     80
+    ],
+    "ironbar": [
+     2,
+     5
+    ],
+    "lockpick": [
+     1,
+     4
+    ]
+   },
+   "purse": [
+    20,
+    40
+   ],
+   "rare": [
+    [
+     "ring",
+     0.12
+    ],
+    [
+     "sword",
+     0.12
+    ]
+   ],
+   "hideChance": 0,
+   "f": "criminals",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 0.5,
+   "nv": 0.3,
+   "flee": 0,
+   "agg": 1,
+   "prey": [],
+   "call": 14
+  },
+  "np_brothers": {
+   "n": "the Quarrelling Brothers",
+   "size": 2.24,
+   "hp": 280,
+   "speed": 3.4,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.7,
+   "atk": 76,
+   "def": 66,
+   "dmg": [
+    31,
+    46
+   ],
+   "tele": 1,
+   "rec": 2,
+   "armor": 29,
+   "diff": 85,
+   "loot": {
+    "gold": [
+     65,
+     115
+    ],
+    "ironbar": [
+     3,
+     6
+    ],
+    "ore_dull_copper": [
+     3,
+     7
+    ]
+   },
+   "rare": [
+    [
+     "club",
+     0.2
+    ],
+    [
+     "necklace",
+     0.1
+    ]
+   ],
+   "skin": {
+    "hide_horned": [
+     2,
+     4
+    ],
+    "bone": [
+     2,
+     4
+    ]
+   },
+   "f": "giants",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 0.95,
+   "nv": 0.6,
+   "flee": 0,
+   "agg": 1,
+   "prey": [],
+   "call": 12
+  },
+  "np_coil": {
+   "n": "the Reed Coil",
+   "size": 1.68,
+   "hp": 250,
+   "speed": 3.4,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.6,
+   "atk": 82,
+   "def": 73,
+   "dmg": [
+    31,
+    45
+   ],
+   "tele": 0.9,
+   "rec": 1.8,
+   "armor": 23,
+   "diff": 92,
+   "poison": [
+    3,
+    0.35
+   ],
+   "loot": {
+    "gold": [
+     50,
+     90
+    ],
+    "hide_spined": [
+     2,
+     5
+    ],
+    "antidote": [
+     1,
+     2
+    ]
+   },
+   "rare": [
+    [
+     "bracelet",
+     0.12
+    ]
+   ],
+   "resist": 53,
+   "skin": {
+    "hide_troll": [
+     4,
+     5
+    ],
+    "meat": [
+     6,
+     8
+    ],
+    "bone": [
+     2,
+     3
+    ],
+    "hide_spined": [
+     1,
+     3
+    ]
+   },
+   "f": "predators",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 0.9,
+   "nv": 0.6,
+   "flee": 0,
+   "agg": 1,
+   "prey": [],
+   "sated": 600,
+   "call": 0
+  },
+  "np_greymuzzle": {
+   "n": "Greymuzzle",
+   "size": 1.313,
+   "hp": 128,
+   "speed": 4.8,
+   "aggro": 10,
+   "leash": 26,
+   "reach": 1.3,
+   "atk": 73,
+   "def": 67,
+   "dmg": [
+    20,
+    30
+   ],
+   "tele": 0.45,
+   "rec": 1.1,
+   "armor": 16,
+   "diff": 72,
+   "loot": {
+    "gold": [
+     25,
+     50
+    ],
+    "hide_wolf": [
+     3,
+     6
+    ],
+    "arrow": [
+     8,
+     16
+    ]
+   },
+   "rare": [
+    [
+     "ring",
+     0.1
+    ]
+   ],
+   "skin": {
+    "hide_wolf": [
+     2,
+     3
+    ],
+    "sinew": [
+     2,
+     2
+    ],
+    "meat": [
+     2,
+     2
+    ],
+    "bone": [
+     1,
+     2
+    ]
+   },
+   "f": "predators",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 14,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 0.65,
+   "nv": 0.9,
+   "flee": 0,
+   "agg": 1,
+   "prey": [],
+   "sated": 360,
+   "call": 18,
+   "cls": "animal"
+  },
+  "np_gullet": {
+   "n": "Old Gullet",
+   "size": 2.07,
+   "hp": 240,
+   "speed": 3.6,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.6,
+   "atk": 87,
+   "def": 77,
+   "dmg": [
+    29,
+    40
+   ],
+   "tele": 0.9,
+   "rec": 1.8,
+   "armor": 24,
+   "diff": 95,
+   "loot": {
+    "gold": [
+     60,
+     105
+    ],
+    "meatpie": [
+     1,
+     3
+    ],
+    "bandage": [
+     4,
+     10
+    ]
+   },
+   "rare": [
+    [
+     "warmace",
+     0.12
+    ],
+    [
+     "bracelet",
+     0.1
+    ]
+   ],
+   "resist": 68,
+   "skin": {
+    "hide_troll": [
+     4,
+     5
+    ],
+    "meat": [
+     3,
+     4
+    ],
+    "bone": [
+     2,
+     3
+    ]
+   },
+   "f": "giants",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 0.9,
+   "nv": 0.6,
+   "flee": 0,
+   "agg": 1,
+   "prey": [],
+   "sated": 600,
+   "call": 12
+  },
+  "np_halvard": {
+   "n": "Sergeant Halvard",
+   "size": 1.1,
+   "hp": 262,
+   "speed": 3.6,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.3,
+   "atk": 90,
+   "def": 82,
+   "dmg": [
+    36,
+    58
+   ],
+   "tele": 0.5,
+   "rec": 1.1,
+   "armor": 28,
+   "diff": 90,
+   "loot": {
+    "gold": [
+     60,
+     105
+    ],
+    "bone": [
+     4,
+     8
+    ],
+    "arrow": [
+     15,
+     30
+    ],
+    "bandage": [
+     4,
+     8
+    ]
+   },
+   "rare": [
+    [
+     "broadsword",
+     0.15
+    ],
+    [
+     "ring",
+     0.1
+    ]
+   ],
+   "resist": 50,
+   "f": "undead",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 6,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 1,
+   "nv": 1,
+   "flee": 0,
+   "agg": 1,
+   "prey": [],
+   "call": 10
+  },
+  "np_lodger": {
+   "n": "the Last Lodger",
+   "size": 1.12,
+   "hp": 138,
+   "speed": 3.6,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.3,
+   "atk": 65,
+   "def": 57,
+   "dmg": [
+    29,
+    43
+   ],
+   "tele": 0.5,
+   "rec": 1.1,
+   "armor": 21,
+   "diff": 68,
+   "ranged2": {
+    "dmg": [
+     18,
+     26
+    ],
+    "range": 9,
+    "tele": 1,
+    "magic": 4
+   },
+   "loot": {
+    "gold": [
+     50,
+     100
+    ],
+    "cloth": [
+     4,
+     9
+    ],
+    "bone": [
+     3,
+     6
+    ]
+   },
+   "rare": [
+    [
+     "ring",
+     0.14
+    ]
+   ],
+   "resist": 45,
+   "f": "undead",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 6,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 1,
+   "nv": 1,
+   "flee": 0,
+   "agg": 1,
+   "prey": [],
+   "call": 10
+  },
+  "np_marra": {
+   "n": "Marra Quickwater",
+   "size": 1,
+   "hp": 108,
+   "speed": 4.4,
+   "aggro": 7,
+   "leash": 22,
+   "reach": 1.3,
+   "atk": 66,
+   "def": 64,
+   "dmg": [
+    18,
+    28
+   ],
+   "tele": 0.35,
+   "rec": 0.95,
+   "armor": 22,
+   "diff": 66,
+   "loot": {
+    "gold": [
+     45,
+     80
+    ],
+    "silk": [
+     3,
+     6
+    ],
+    "dye_pot_indigo": [
+     0,
+     1
+    ]
+   },
+   "purse": [
+    20,
+    40
+   ],
+   "rare": [
+    [
+     "cutlass",
+     0.15
+    ],
+    [
+     "necklace",
+     0.1
+    ]
+   ],
+   "hideChance": 0,
+   "f": "criminals",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 0.6,
+   "nv": 0.3,
+   "flee": 0,
+   "agg": 1,
+   "prey": [],
+   "call": 12
+  },
+  "np_quillon": {
+   "n": "Scholar Quillon",
+   "size": 1.1,
+   "hp": 134,
+   "speed": 3.6,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.3,
+   "atk": 66,
+   "def": 57,
+   "dmg": [
+    17,
+    27
+   ],
+   "tele": 0.5,
+   "rec": 1.1,
+   "armor": 25,
+   "diff": 67,
+   "ranged2": {
+    "dmg": [
+     18,
+     26
+    ],
+    "range": 9,
+    "tele": 1,
+    "magic": 4
+   },
+   "loot": {
+    "gold": [
+     50,
+     90
+    ],
+    "blankscroll": [
+     4,
+     8
+    ],
+    "black_pearl": [
+     3,
+     7
+    ],
+    "mandrake_root": [
+     3,
+     7
+    ]
+   },
+   "rare": [
+    [
+     "scroll.27",
+     0.2
+    ],
+    [
+     "ring",
+     0.1
+    ]
+   ],
+   "resist": 45,
+   "f": "undead",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 6,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 1,
+   "nv": 1,
+   "flee": 0,
+   "agg": 1,
+   "prey": [],
+   "call": 10
+  },
+  "np_shift": {
+   "n": "the Ninth Shift",
+   "size": 1.68,
+   "hp": 310,
+   "speed": 2.6,
+   "aggro": 6,
+   "leash": 14,
+   "reach": 1.6,
+   "atk": 73,
+   "def": 72,
+   "dmg": [
+    29,
+    43
+   ],
+   "tele": 1.1,
+   "rec": 2.1,
+   "armor": 46,
+   "diff": 87,
+   "loot": {
+    "gold": [
+     50,
+     90
+    ],
+    "ore": [
+     6,
+     12
+    ],
+    "ore_copper": [
+     3,
+     7
+    ],
+    "ironbar": [
+     2,
+     5
+    ]
+   },
+   "rare": [
+    [
+     "pickaxe",
+     0.3
+    ],
+    [
+     "bracelet",
+     0.1
+    ]
+   ],
+   "f": "elementals",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 6,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 1,
+   "nv": 1,
+   "flee": 0,
+   "agg": 1,
+   "prey": []
+  },
+  "np_slate": {
+   "n": "the Slate Warden",
+   "size": 1.44,
+   "hp": 184,
+   "speed": 3.8,
+   "aggro": 8,
+   "leash": 18,
+   "reach": 1.4,
+   "atk": 74,
+   "def": 73,
+   "dmg": [
+    25,
+    37
+   ],
+   "tele": 0.75,
+   "rec": 1.6,
+   "armor": 40,
+   "diff": 79,
+   "loot": {
+    "gold": [
+     60,
+     100
+    ],
+    "ironbar": [
+     2,
+     5
+    ],
+    "cloth": [
+     4,
+     9
+    ]
+   },
+   "rare": [
+    [
+     "spear",
+     0.12
+    ],
+    [
+     "ring",
+     0.1
+    ]
+   ],
+   "skin": {
+    "hide_barbed": [
+     1,
+     3
+    ]
+   },
+   "f": "constructs",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 1,
+   "nv": 1,
+   "flee": 0,
+   "agg": 1,
+   "prey": [],
+   "call": 10
+  },
+  "np_snagtooth": {
+   "n": "Snagtooth",
+   "size": 2.016,
+   "hp": 236,
+   "speed": 3.6,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.6,
+   "atk": 74,
+   "def": 64,
+   "dmg": [
+    29,
+    41
+   ],
+   "tele": 0.9,
+   "rec": 1.8,
+   "armor": 27,
+   "diff": 83,
+   "loot": {
+    "gold": [
+     60,
+     105
+    ],
+    "hide_troll": [
+     1,
+     3
+    ],
+    "ore_shadow_iron": [
+     2,
+     5
+    ]
+   },
+   "rare": [
+    [
+     "maul",
+     0.12
+    ],
+    [
+     "ring",
+     0.1
+    ]
+   ],
+   "skin": {
+    "hide_troll": [
+     4,
+     5
+    ],
+    "meat": [
+     3,
+     4
+    ],
+    "bone": [
+     2,
+     3
+    ]
+   },
+   "f": "giants",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 0.9,
+   "nv": 0.6,
+   "flee": 0,
+   "agg": 1,
+   "prey": [],
+   "sated": 600,
+   "call": 12
+  },
+  "np_thornhide": {
+   "n": "Thornhide",
+   "size": 1.888,
+   "hp": 272,
+   "speed": 4.3,
+   "aggro": 6,
+   "leash": 22,
+   "reach": 1.5,
+   "atk": 74,
+   "def": 67,
+   "dmg": [
+    25,
+    38
+   ],
+   "tele": 0.8,
+   "rec": 1.7,
+   "armor": 26,
+   "diff": 81,
+   "loot": {
+    "gold": [
+     20,
+     45
+    ],
+    "hide_thick": [
+     4,
+     8
+    ],
+    "log_yew": [
+     3,
+     7
+    ]
+   },
+   "rare": [
+    [
+     "necklace",
+     0.1
+    ]
+   ],
+   "resist": 54,
+   "skin": {
+    "hide": [
+     5,
+     7
+    ],
+    "meat": [
+     6,
+     8
+    ],
+    "sinew": [
+     2,
+     2
+    ]
+   },
+   "f": "wildlife",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 0.85,
+   "nv": 0.5,
+   "flee": 0,
+   "agg": 1,
+   "prey": [],
+   "sated": 420,
+   "cls": "animal"
+  },
+  "np_threnody": {
+   "n": "Old Threnody",
+   "size": 1.56,
+   "hp": 250,
+   "speed": 4.2,
+   "aggro": 7,
+   "leash": 20,
+   "reach": 1.3,
+   "atk": 76,
+   "def": 69,
+   "dmg": [
+    31,
+    45
+   ],
+   "tele": 0.55,
+   "rec": 1.2,
+   "armor": 26,
+   "diff": 81,
+   "ranged2": {
+    "dmg": [
+     22,
+     32
+    ],
+    "range": 9,
+    "tele": 1,
+    "magic": 5
+   },
+   "poison": [
+    4,
+    0.4
+   ],
+   "loot": {
+    "gold": [
+     30,
+     65
+    ],
+    "silk": [
+     8,
+     14
+    ],
+    "ore": [
+     3,
+     7
+    ]
+   },
+   "rare": [
+    [
+     "ring",
+     0.12
+    ]
+   ],
+   "resist": 60,
+   "skin": {
+    "sinew": [
+     1,
+     2
+    ]
+   },
+   "f": "arachnids",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 0.7,
+   "nv": 1,
+   "flee": 0,
+   "agg": 1,
+   "prey": [],
+   "sated": 360,
+   "call": 12,
+   "cls": "animal"
+  },
+  "np_vargha": {
+   "n": "Vargha Tallowhand",
+   "size": 1.274,
+   "hp": 178,
+   "speed": 4,
+   "aggro": 8,
+   "leash": 22,
+   "reach": 1.4,
+   "atk": 86,
+   "def": 80,
+   "dmg": [
+    31,
+    47
+   ],
+   "tele": 0.6,
+   "rec": 1.3,
+   "armor": 29,
+   "diff": 88,
+   "loot": {
+    "gold": [
+     60,
+     100
+    ],
+    "hide_thick": [
+     3,
+     6
+    ],
+    "bandage": [
+     2,
+     6
+    ]
+   },
+   "rare": [
+    [
+     "waraxe",
+     0.18
+    ],
+    [
+     "bracelet",
+     0.1
+    ]
+   ],
+   "resist": 53,
+   "f": "orcs",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 0.75,
+   "nv": 0.6,
+   "flee": 0,
+   "agg": 1,
+   "prey": [],
+   "sated": 600,
+   "call": 20
+  },
+  "np_ysk": {
+   "n": "Ysk of the High Nests",
+   "size": 1.32,
+   "hp": 262,
+   "speed": 4.8,
+   "aggro": 9,
+   "leash": 24,
+   "reach": 1.3,
+   "atk": 74,
+   "def": 76,
+   "dmg": [
+    29,
+    45
+   ],
+   "tele": 0.5,
+   "rec": 1.1,
+   "armor": 18,
+   "diff": 77,
+   "loot": {
+    "gold": [
+     45,
+     85
+    ],
+    "feather": [
+     15,
+     30
+    ],
+    "ore_shadow_iron": [
+     2,
+     5
+    ]
+   },
+   "rare": [
+    [
+     "necklace",
+     0.15
+    ],
+    [
+     "ring",
+     0.1
+    ]
+   ],
+   "resist": 45,
+   "skin": {
+    "meat": [
+     1,
+     1
+    ],
+    "feather": [
+     10,
+     20
+    ]
+   },
+   "f": "harpies",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 7,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 3600,
+   "cour": 0.6,
+   "nv": 0.4,
+   "flee": 0,
+   "agg": 1,
+   "prey": [],
+   "sated": 400,
+   "call": 16
   },
   "ogre": {
    "n": "ogre",
@@ -20353,6 +21478,150 @@
    "r": 18,
    "max": 1,
    "region": "wild:crown4,4"
+  },
+  {
+   "key": "np_brask@1372,720",
+   "type": "np_brask",
+   "x": 1371.5,
+   "y": 719.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:sixth"
+  },
+  {
+   "key": "np_gullet@1572,1375",
+   "type": "np_gullet",
+   "x": 1571.5,
+   "y": 1374.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:larder"
+  },
+  {
+   "key": "np_halvard@1358,967",
+   "type": "np_halvard",
+   "x": 1357.5,
+   "y": 966.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:watchend"
+  },
+  {
+   "key": "np_ysk@2161,1301",
+   "type": "np_ysk",
+   "x": 2160.5,
+   "y": 1300.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:nests"
+  },
+  {
+   "key": "np_vargha@1656,1210",
+   "type": "np_vargha",
+   "x": 1655.5,
+   "y": 1209.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:tallow"
+  },
+  {
+   "key": "np_greymuzzle@1103,1190",
+   "type": "np_greymuzzle",
+   "x": 1102.5,
+   "y": 1189.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:oldtrap"
+  },
+  {
+   "key": "np_marra@1541,756",
+   "type": "np_marra",
+   "x": 1540.5,
+   "y": 755.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:dryharbour"
+  },
+  {
+   "key": "np_coil@1052,1409",
+   "type": "np_coil",
+   "x": 1051.5,
+   "y": 1408.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:reedbed"
+  },
+  {
+   "key": "np_brothers@993,402",
+   "type": "np_brothers",
+   "x": 992.5,
+   "y": 401.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:halves"
+  },
+  {
+   "key": "np_threnody@1750,453",
+   "type": "np_threnody",
+   "x": 1749.5,
+   "y": 452.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:webbed"
+  },
+  {
+   "key": "np_snagtooth@1139,190",
+   "type": "np_snagtooth",
+   "x": 1138.5,
+   "y": 189.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:gnawed"
+  },
+  {
+   "key": "np_slate@1829,1197",
+   "type": "np_slate",
+   "x": 1828.5,
+   "y": 1196.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:slates"
+  },
+  {
+   "key": "np_shift@1832,185",
+   "type": "np_shift",
+   "x": 1831.5,
+   "y": 184.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:ninth"
+  },
+  {
+   "key": "np_thornhide@998,613",
+   "type": "np_thornhide",
+   "x": 997.5,
+   "y": 612.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:beeyard"
+  },
+  {
+   "key": "np_lodger@2024,1333",
+   "type": "np_lodger",
+   "x": 2023.5,
+   "y": 1332.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:noinn"
+  },
+  {
+   "key": "np_quillon@2513,682",
+   "type": "np_quillon",
+   "x": 2512.5,
+   "y": 681.5,
+   "r": 4,
+   "max": 1,
+   "region": "place:overdue"
   },
   {
    "key": "mimic:441,1485",

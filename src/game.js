@@ -881,12 +881,13 @@ function killMon(m, src, hx) {
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
+  if (!drill && m.kind === 'mon') { const g = SF_WILDPLACES.spoils(mine ? 'player' : '', SF.RARES.DROPS.place(m.x, m.y).region, d, R); if (g && SF.ITEMS[g[0]]) cont.items.push(SF_WILDPLACES.make(SF, g[0], g[1])); }   // what this region is known for, now and then (shared/wildplaces.js GOODS; the server: items.ts rollLoot)
   const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: (drill && m.name || d.n) + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: drill || !d.skin, gear: d.scout ? gearSnapOf(m) : null, ...(d.scout ? { fell: m.actorId } : {}), vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
   if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted && cont.items.length) { P.lootHinted = true; log('Tap the body (or press Interact) beside it to loot.', '#ffe08a'); } }   // the hint waits for a first body that holds something: a practice rat's is empty on purpose
   for (const e of ents) if (e.target === m) { e.target = null; if (e.kind === 'mon') e.state = 'return'; }
   if (P.sel === m) { P.sel = mine ? null : corpse; if (!P.armT || P.armT === m) P.armed = false; }   // a swing armed on someone else (controls C8) goes on
-  if (mine) { log((d.boss ? 'You have felled ' : 'You slay the ') + (typeof m.quest === 'string' && m.name || d.n) + '.', '#ffe08a'); if (d.boss) { say(P, d.fallLine || 'The bell falls silent.'); } }
+  if (mine) { log((d.boss || d.named ? 'You have felled ' : 'You slay the ') + (typeof m.quest === 'string' && m.name || d.n) + '.', '#ffe08a'); if (d.boss) { say(P, d.fallLine || 'The bell falls silent.'); } }
   else if (src && src.kind === 'mon' && dist(m, P) < 22) log(`A ${MON[src.type].n} kills a ${d.n}.`, '#b6a68a');
   else if (src && src.kind === 'npc' && dist(m, P) < 22) log(`${(src.name || 'A guard').split(',')[0]} kills the ${d.n}.`, '#b6a68a');   // guards fight back (phase 5)   // creatures fight each other (Living World phase 3)
 }
@@ -1458,7 +1459,7 @@ function update(dt) {
     if (!inCombat() && !P.poison) P.hp = Math.min(SF.maxHp(P), P.hp + (P.fed > GT ? 1 : .1) * dt);
     if (P.poison && GT >= P.poison.next) { P.poison.next = GT + SF.POISON_GAP; damagePlayer(SF.POISON[P.poison.tier], null, 'poison'); if (P.poison && --P.poison.ticks <= 0) P.poison = null; }
   } else stairStep();   // a ghost still takes stairs (QA #506)
-  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); rlTick(dt); altTick(); if (typeof rsTick === 'function') rsTick(); navTick(); ecoTick(); bdTick(dt);   /* UOR-1d: an escorted traveller walks your trail (src/boards-ui.js) */ const aiT0 = DEV.on ? performance.now() : 0;
+  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); rlTick(dt); altTick(); if (typeof rsTick === 'function') rsTick(); wpTick(); navTick(); ecoTick(); bdTick(dt);   /* UOR-1d: an escorted traveller walks your trail (src/boards-ui.js) */ const aiT0 = DEV.on ? performance.now() : 0;
   const dzEp = tierBegin();   // dozing tier C actors are skipped with a few compares (src/tiers.js)
   for (const e of ents.slice()) {                                    // every actor is driven by its controller; corpses are objects that decay
     if (e._dz === dzEp && tierDozes(e)) continue;
@@ -1754,6 +1755,7 @@ function* genWorldSteps() {
   genStrongholds();   // BW-02: the banner war's two strongholds and the four town standards (src/banner.js; last of all, nothing else moves)
   genDragons();   // the dragons' lairs, only while they are on (src/dragons.js; spawners only, last of all)
   genAltars();   // SBX-10: the four blood altars' stones (src/altars.js; props only, nothing blocks, no tile changes, after everything else)
+  genWildPlaces();   // the wild places: pictures and their named foes' spawners (src/wildplaces.js; nothing blocks, no tile changes, last of the spawners)
   yield; homeFurnish();   // furnished homes and inns (src/homefurnish.js): pictures only, no colliders, no dice, after the stairs have taken their places
   yield; royalDress();   // the royal castle (src/royalcastle.js): pictures only
   yield; yield* streetLife();   // market goods and street furniture, town by town (src/streetlife.js): pictures only, no colliders, no dice
@@ -2158,7 +2160,7 @@ const cdLeft = id => Math.max(0, ((P.cdA || {})[id] || 0) - GT);
 function skillDelay(id, s) { P.cdA = P.cdA || {}; P.cdA[id] = GT + s; }
 const hasInstrument = () => SF.count(P.pack, 'lute') > 0;
 const monDiff = m => (MON[m.type] && MON[m.type].diff) || 30;
-const HUMANOID = { smuggler: 1, bandit: 1, footpad: 1, captain: 1, orc: 1, lizardman: 1 };          // creatures that carry a pack worth snooping
+const HUMANOID = { smuggler: 1, bandit: 1, footpad: 1, captain: 1, orc: 1, lizardman: 1, np_brask: 1, np_marra: 1 };          // creatures that carry a pack worth snooping
 const isAnimal = m => m && m.kind === 'mon' && SPECIES_CLASS[m.type] === 'animal';
 const packOwner = e => e && !e.gone && ((e.kind === 'mon' && alive(e) && HUMANOID[e.type]) || (e.kind === 'npc' && e.role !== 'guard' && !e.dev));
 /* a prompt for a creature or person: uses the current selection when it fits, otherwise waits for the next tap (15 s, Escape cancels) */
@@ -3947,7 +3949,8 @@ function drawGroundItem(g, e, x, y, it) {
 }
 function drawPile(g, e, x, y) {   // a ground pile (kind corpse, pile): a small crate and a sack with a glint while it holds anything
   { const one = groundOne(e); if (one && drawGroundItem(g, e, x, y, one)) return; }   // one thing lies there: drawn as itself
-  if (ENV_SPR.rm_heap) envDraw(g, 'rm_heap', e.x, e.y);
+  if (wpArt(e)) envDraw(g, wpArt(e), e.x, e.y);   // a wild place's cache (src/wildplaces.js)
+  else if (ENV_SPR.rm_heap) envDraw(g, 'rm_heap', e.x, e.y);
   else {
     const px = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x + a), Math.round(y + b), w, h); };
     g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(x, y + 1, 14, 5, 0, 0, 7); g.fill();
@@ -5978,7 +5981,7 @@ function saveData() {
     c.magery = { mig: (P.mg && P.mg.mig) || 0 };
     c.petGhosts = (P.petGhosts || []).slice(0, SKD.BOND.ghosts);   // SBX-14: bonded pets' spirits
     const corpses = ents.filter(e => e.mine && !e.gone).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: e.expires - GT, diedAgo: GT - e.cont.diedAt, ...(e.cont.worn ? { worn: e.cont.worn } : {}), ...(e.gear ? { gear: e.gear, sect: e.sect || 0 } : {}) }));
-    const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}), ...(e.name === SF.RARES.SPAWN.name ? { rk: 1 } : {}) }));   // rk: a rare spot's find (src/furniture-ui.js rsTick)   // cargo: v0.61.3, the merchant's abandoned goods keep their link to him
+    const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}), ...(e.name === SF.RARES.SPAWN.name ? { rk: 1 } : {}), ...(e.wp ? { wp: e.wp } : {}) }));   // rk: a rare spot's find (src/furniture-ui.js rsTick)   // cargo: v0.61.3, the merchant's abandoned goods keep their link to him
     const chests = []; for (const [k, ch] of CHESTS) if (ch.open && ch.refill > GT) chests.push([k, Math.round((ch.refill - GT) * 10) / 10, ch.cont ? ch.cont.items : []]);
     let maxUid = 0; const scan = it => { if (it && it.uid > maxUid) maxUid = it.uid; if (it && Array.isArray(it.items)) it.items.forEach(scan); }; P.pack.items.forEach(scan); P.bank.items.forEach(scan); Object.values(P.equip).forEach(scan); corpses.forEach(c2 => c2.items.forEach(scan)); ents.forEach(e2 => { if (e2.kind === 'pet' && e2.cont) e2.cont.items.forEach(scan); }); piles.forEach(c2 => c2.items.forEach(scan)); chests.forEach(c2 => c2[2].forEach(scan));
     const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, ...rareHue(e), hp: e.hp, order: SF_PETORDERS.saved(e.order), slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT), ...(e.bonded ? { bd: 1 } : { bond: Math.min(SKD.BOND.secs, Math.max(0, Math.round(GT - (e.bondAt ?? GT)))) }), ...(e.cont ? { pack: e.cont.items } : {}), ...(e.gr ? { gr: e.gr } : {}) }));   // gr: what it has learned (SK.PET_GROW)   // SBX-14: bond, bd   // pack: UOR-5b, a pack animal's own pack   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
@@ -5986,7 +5989,7 @@ function saveData() {
     const ally = allySave(); if (ally) { Object.values(ally.equip || {}).forEach(scan); ally.pack.forEach(scan); if (ally.body) ally.body.items.forEach(scan); }
     npcdScanItems(scan); remainsScan(scan); if (typeof hoScan === 'function') hoScan(scan);   /* MP-08h-08: what is locked down in the house */ if (typeof shipsScan === 'function') shipsScan(scan); lifeScanItems(scan); ecoScanItems(scan); npcPacksScan(scan);   // townsfolk bodies (v0.39), creature remains and the merchant's cargo (v0.43), rolled creature (SF-QA-024) and townsfolk packs: real uids
     const adv = advSave(); advScanItems(adv, scan);   // NPC adventurers (v0.36): their items carry real uids
-    return { v: SAVE_VERSION, char: c, corpses, piles, chests, pets, nodes, ally, sim: WS ? WS.save() : null, eco: ecoSave(), life: lifeSave(), adv, npcPacks: npcPacksSave(), remains: remainsSave(), houses: typeof hoSave === 'function' ? hoSave() : [], rareSpots: typeof rsSave === 'function' ? rsSave() : null, uid: maxUid + 1, gt: GT, savedAt: Date.now(), tab: TAB_ID };
+    return { v: SAVE_VERSION, char: c, corpses, piles, chests, pets, nodes, ally, sim: WS ? WS.save() : null, eco: ecoSave(), life: lifeSave(), adv, npcPacks: npcPacksSave(), remains: remainsSave(), houses: typeof hoSave === 'function' ? hoSave() : [], rareSpots: typeof rsSave === 'function' ? rsSave() : null, wildPlaces: wpSave(), uid: maxUid + 1, gt: GT, savedAt: Date.now(), tab: TAB_ID };
   }
 }
 /* another tab of the same game wrote the save: stop saving here so the two never overwrite each other's progress */
@@ -6021,8 +6024,10 @@ function exportSave(raw, name) { try { const a = document.createElement('a'); a.
 /* the world-side containers of a save (piles and opened chests) and in-flight spell preparation and poison */
 function worldItemsLoad(saved) {
   for (const pl of saved.piles || []) { if (!pl || !Array.isArray(pl.items) || !pl.items.length || !(pl.left > 0) || !Number.isFinite(pl.x) || !Number.isFinite(pl.y)) continue;
+    { const w = typeof pl.wp === 'string' ? SF_WILDPLACES.byId(pl.wp) : null; if (w) { wpPut(w, pl.items, pl.left); continue; } }   // a wild place's cache
     const cont = SF.newContainer('pile'); cont.items = pl.items; const cargo = typeof pl.cargo === 'string' && pl.cargo ? pl.cargo : null; if (cargo) cont.owner = cargo;
     addEnt(Object.assign({ kind: 'corpse', pile: true, name: cargo ? String(pl.name || 'cargo').slice(0, 40) : pl.rk === 1 ? SF.RARES.SPAWN.name : 'dropped items', x: pl.x, y: pl.y, cont, expires: GT + pl.left }, cargo ? { cargo } : {})); }
+  wpLoad(saved.wildPlaces);   // the wild places' caches (src/wildplaces.js; a save without them starts every wait afresh)
   if (typeof rsLoad === 'function') rsLoad(saved.rareSpots);   // rare spots' waits (src/furniture-ui.js)
   for (const row of saved.chests || []) { if (!Array.isArray(row)) continue; const [k, left, items] = row; const ch = CHESTS.get(+k); if (!ch || !(left > 0)) continue;
     ch.open = true; ch.refill = GT + left; ch.cont = SF.newContainer('chest'); ch.cont.items = Array.isArray(items) ? items : []; }

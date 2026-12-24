@@ -4,6 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Places worth finding in the wilds
+
+- **32 small places** in the emptiest parts of the wilds: ruins, abandoned camps, wayside shrines, hidden stashes. Each has a cache that fills again some hours after it is taken, and something to read. None is marked on the map.
+- **16 named enemies** hold half of them. One able fighter can beat any of them; they come back in about an hour, and each has a trophy for your house that nothing else drops (about 1 kill in 25, for show only).
+- **Every region has its own goods**, in the caches and now and then on its stronger creatures.
+- Online and offline. No house plot is lost, nothing near Abeerdoom's gates changed, old saves load. `WILD_PLACES=off` stops the caches online.
+- Design, map and numbers: `docs/design/WILD_PLACES.md` (spoilers). Check: `node tools/economy/wild_places.js`.
+
 ## vNEXT — Sign up without a beta code
 
 - A realm with `BETA_CODE` set to `open` asks new players for no code. They still tick that they are 16 or older and that characters are wiped before launch, confirm their e-mail, and the account limit holds. A code that somebody still types is accepted.

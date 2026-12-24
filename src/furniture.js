@@ -250,7 +250,7 @@ const RARE = { VERSION: '1.0.0',
 /* stage 3 (docs/design/RARE_DROPS_PLAN.md §8): more decorations for DROPS, cut from paintings the kits already have. They are furniture like the
    rares above, but only DROPS hands them out: they stand in no RARE.POOL, so the old rolls (RARE.CH) never give one while DROPS is off.
    [id, name, kg, tier, where, facings, flavour]. where, the one place each comes from: 'den:' a dungeon, 'fam:' a creature family, 'reg:' a
-   region (D.SHRINES). */
+   region (D.SHRINES), 'nam:' one named foe. */
 RARE.MORE = [
   ['rare_leviathan_rib', 'Leviathan rib cage', 55, 1, 'den:bell', B('sb_ribs'), 'Whatever it belonged to swam under the chapel for a long time.'],
   ['rare_drowned_chain', 'Coil of drowned chain', 25, 1, 'den:bell', B('sb_chain'), 'It held the bell up. Then it held the bell down.'],
@@ -305,7 +305,24 @@ RARE.MORE = [
   ['rare_old_stocks', 'The old stocks', 35, 1, 'reg:camp', B('td_stocks'), 'Ashfen has not used them since the rising.'],
   ['rare_watch_obelisk', 'Watch obelisk', 55, 1, 'reg:southwatch', B('td_obelisk'), 'A name for every man who held the wall. There is no room left.'],
   ['rare_watch_mail', "Watchman's mail on a stand", 30, 1, 'reg:southwatch', B('td_armor_chain'), 'Too rusted to wear, too well kept to throw away.'],
-  ['rare_captain_plate', "Captain's plate on a stand", 38, 2, 'reg:southwatch', B('td_armor_plate'), 'Hollow, and dressed for the watch every night.']];
+  ['rare_captain_plate', "Captain's plate on a stand", 38, 2, 'reg:southwatch', B('td_armor_plate'), 'Hollow, and dressed for the watch every night.'],
+  /* the named foes' own (shared/wildplaces.js FOES; docs/design/WILD_PLACES.md): one each, from nobody else */
+  ['rare_np_brask', 'Brask\'s toll board', 10, 2, 'nam:np_brask', B('rm_tally'), 'Nine marks are crossed out. The tenth space was for you.'],
+  ['rare_np_gullet', 'Old Gullet\'s cooking pot', 30, 2, 'nam:np_gullet', B('cp_cookpot'), 'Scrubbed eleven times. It still smells of sheep, on a good day.'],
+  ['rare_np_halvard', 'The unrelieved beacon', 50, 2, 'nam:np_halvard', B('rm_beacon'), 'He kept it burning until somebody came. Somebody came.'],
+  ['rare_np_ysk', 'Climbing rope from the high nests', 6, 2, 'nam:np_ysk', B('rm_rope'), 'Good rope. It was never the rope.'],
+  ['rare_np_vargha', 'Vargha\'s tallow totem', 35, 2, 'nam:np_vargha', B('cp_totem'), 'Made by hand, and proud of it.'],
+  ['rare_np_greymuzzle', 'The twelfth snare', 5, 2, 'nam:np_greymuzzle', B('rm_snare'), 'The only one that ever caught anything. It caught the trapper.'],
+  ['rare_np_marra', 'Marra Quickwater\'s customs map', 4, 2, 'nam:np_marra', B('rm_map'), 'Every customs post in the realm, and the hour each one goes to supper.'],
+  ['rare_np_coil', 'Bones of the Reed Coil', 40, 2, 'nam:np_coil', B('gm_serpent_bones'), 'Laid out straight for the first time.'],
+  ['rare_np_brothers', 'The Brothers\' fair scales', 12, 2, 'nam:np_brothers', B('rm_scales'), 'Used at every meal. Neither side ever agreed with them.'],
+  ['rare_np_threnody', 'Lantern from the webs', 5, 2, 'nam:np_threnody', B('rm_lantern'), 'It was still lit when you found it. It is still lit now.'],
+  ['rare_np_snagtooth', 'Gnawed boundary stone', 55, 2, 'nam:np_snagtooth', B('rm_boundary'), 'The teeth marks start above your head.'],
+  ['rare_np_slate', 'Monument to nobody', 60, 2, 'nam:np_slate', B('rm_monument'), 'There is room on it for a name.'],
+  ['rare_np_shift', 'Gears of the Ninth Shift', 28, 2, 'nam:np_shift', B('rm_gears'), 'They turn a little at night, about when the shift would end.'],
+  ['rare_np_thornhide', 'Thornhide\'s scratching log', 30, 2, 'nam:np_thornhide', B('cp_logseat'), 'Worn smooth on one side by a very large back.'],
+  ['rare_np_lodger', 'The Last Lodger\'s mugs', 2, 2, 'nam:np_lodger', B('rm_mugs'), 'Paid for, eventually.'],
+  ['rare_np_quillon', 'Scholar Quillon\'s lectern', 14, 2, 'nam:np_quillon', B('hk_lectern'), 'The book on it is a hundred and forty years overdue.']];
 RARE.BY = {}; RARE.POOL = {};
 for (const [id, n, kg, src, facings, flavor] of RARE.LIST.concat(RARE.MORE.map(r => [r[0], r[1], r[2], null, r[5], r[6]]))) {
   RARE.BY[id] = { id, n, src };
@@ -414,6 +431,8 @@ const D = { ON: true, VERSION: '1.0.0',
      ultras (chests, hoards, strong creatures), FAMILY by creature family (population's `f`), REGIONS by region. A family with no pool gives
      one of ANY from diff CH.strongDiff up, as RARE.CH.strong does, and nothing below it. */
   DENS: {}, ANY: [], FAMILY: {}, REGIONS: {}, CAMPS: [],
+  /* a named foe's own decoration (shared/wildplaces.js FOES), by its id, and the chance of it a kill: 30 a month on the whole realm at the very most, one every 25 kills or so for whoever keeps at it */
+  NAMED: {}, NAMED_CH: [0, .04, 0],
   /* where a kill was: each dungeon level's corner (a square of LEVEL), its dungeon and depth; else the region of the nearest shrine.
      The world's own (server/data resources.json `pockets`, world.json `shrines`): tests/server/unit/raredrops.test.ts compares them. */
   LEVEL: 90,
@@ -425,7 +444,7 @@ const D = { ON: true, VERSION: '1.0.0',
   DRY: { high: 7200, half: 1800 } };   // seconds a spawner gives no very rare or ultra, and half as many rares, after giving one of those
 for (const [id, , , src] of RARE.LIST) if (src !== 'winter') { (D.DENS[src] = D.DENS[src] || []).push(id); D.ANY.push(id); }
 for (const [id, , , g, where] of RARE.MORE) {
-  const [kind, k] = where.split(':'), o = { den: D.DENS, fam: D.FAMILY, reg: D.REGIONS }[kind];
+  const [kind, k] = where.split(':'), o = { den: D.DENS, fam: D.FAMILY, reg: D.REGIONS, nam: D.NAMED }[kind];
   D.GRADE[id] = g; (o[k] = o[k] || []).push(id); if (kind === 'den' && g < 3) D.ANY.push(id);
 }
 /* stage 2: cloth in colours no dye tub holds (docs/design/RARE_DROPS_PLAN.md §5.1). A find of cloth is written piece~hue ('cloak~bone'): the
@@ -547,6 +566,7 @@ D.steps = (src, ctx) => {
     const at = D.place(ctx.x, ctx.y), den = own(D.DENS, at.dungeon);
     if (d.boss) add(D.BOSS, own(D.DENS, own(RARE.BOSS, ctx.type)) || D.ANY);
     else {
+      add(D.NAMED_CH, own(D.NAMED, ctx.type));
       add(D.BANDS.find(b => diff < b[0])[1], own(D.FAMILY, ctx.family || d.f) || (diff >= RARE.CH.strongDiff ? D.ANY : null));
       if (den) add(own(D.DEPTH, at.depth), den);
       else if (diff >= D.REGION_DIFF) add(D.REGION, own(D.REGIONS, at.region));

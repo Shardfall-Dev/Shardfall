@@ -8,6 +8,7 @@ import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import RL = require('../../../shared/roadlife');
 import AL = require('../../../shared/altars');
+import WP = require('../../../shared/wildplaces');
 import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
@@ -53,6 +54,7 @@ test('the sites: free, standable ground in the mid and far wilds, off the starte
     assert.ok(taken <= CFG.rough * (2 * CFG.half + 1) ** 2);
     for (const t of RD.wild) assert.ok(Math.hypot(t[1] - s.x, t[2] - s.y) >= CFG.town, `${s.x},${s.y} is too near ${t[0]}`);
     for (const k of [...DATA.camps, ...AL.SITES]) assert.ok(Math.hypot(k.x - s.x, k.y - s.y) >= CFG.named);
+    assert.ok(!WP.near(s.x, s.y, CFG.place - .01), 'not on a wild place');
   }
   for (const land of ['plains', 'forest', 'mountain', 'swamp']) assert.ok(SITES.some(s => s.land === land) && Object.values(KINDS).some(k => k.lands.includes(land)), land);
 });

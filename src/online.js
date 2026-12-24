@@ -982,7 +982,7 @@ function onAdventurersSource() {
     const A = e.adv; if (!A) continue;   // MP-04-04e part 3: the Ashfen outlaws too (town 'camp', advGeo's camp), with their crime ('murderer' or 'thief')
     const G = advGeo(A.town), cap = advPower(e), home = [r2(e.home.x), r2(e.home.y)], cands = [];
     for (const s of SPAWNS) {
-      const d = MON[s.type]; if (s.quest || !d || d.boss || s.boss || ((s.starterMoved || s.ringMoved || s.bandMoved) && !s.max && !s.nightMax) || ecoP(s.type).temper === 'passive') continue;
+      const d = MON[s.type]; if (s.quest || !d || d.boss || d.named || s.boss || ((s.starterMoved || s.ringMoved || s.bandMoved) && !s.max && !s.nightMax) || ecoP(s.type).temper === 'passive') continue;
       if (levelAt(Math.floor(s.x), Math.floor(s.y)) || protAt(s.x, s.y)) continue;
       const dd = Math.hypot(s.x - G.center.x, s.y - G.center.y); if (dd < C.hunt.min || dd > C.hunt.max) continue;
       const diff = d.diff || 30; if (diff > cap + 5) continue;
@@ -1671,7 +1671,7 @@ function onlineStep(dt) {
   if (!P || !ONW) return; const W = ONW;
   const live = W.L && W.L.ws && W.L.ws.readyState === 1 && W.L.status === 'connected';
   for (let i = EFX.length - 1; i >= 0; i--) { const f = EFX[i]; if ((f.until && GT > f.until) || (f.k === 'proj' && GT > f.t1 + .05)) EFX.splice(i, 1); }   // what flew and landed (game.js update does this offline)
-  if (live && ++W.hbTick >= 20) { W.hbTick = 0; owHotbarSync(); roadNotice(); }
+  if (live && ++W.hbTick >= 20) { W.hbTick = 0; owHotbarSync(); roadNotice(); wpNotice(); }
   if (live && W.voyages) annTick();   // walking into a public moongate opens its picker, as offline (nothing opened it online before)
   const mi = moveIntent(); let moving = live && mi.want > 0 && (mi.vx || mi.vy) && W.pending.length < OW_MAX_PENDING && !(P.rooted > GT);   // MP-05-02: a Paralyzing Blow holds you (the server stands you still too)
   if (P.stam <= 0 && P.sprintOn) { P.sprintOn = false; log('Out of stamina. Sprint off.', '#ffb070'); }
@@ -2041,7 +2041,7 @@ function owCombat(p) {
     if (me) { if (P.lootOpen || P.talkTo || PANEL === 'loot') { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; }   // the dead loot and deal with nobody: the window lay over the ghost's own message
       P.hp = 0; P.ghost = true; P.prep = P.held = null; P.poison = null; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`${p.bp ? 'You have been slain by ' + p.by : 'You have died' + diedTo(p.by)}. ${p.gh ? SF_GREENHAND.LINES.death : p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine or healer to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
     else if (t && t.kind === 'pet') t.hp = 0;   // MP-05-07: the owner hears it as combat { k: 'pet', ph: 'died' }
-    else if (t && t.kind === 'mon') { t.hp = 0; try { deathSound(t); } catch (e) { } if (p.by === W.nid) { log('You have slain the ' + (t.name || p.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
+    else if (t && t.kind === 'mon') { t.hp = 0; try { deathSound(t); } catch (e) { } if (p.by === W.nid) { log('You have slain ' + ((MON[t.type] || {}).named ? '' : 'the ') + (t.name || p.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
     else if (t) { if (t.kind === 'remote') t.ghost = true; if (P.sel === t) { P.sel = null; P.armed = false; } log(`${p.name || t.name} ${p.bp ? 'has been slain by ' + p.by : 'has died' + (p.by ? ' to a ' + p.by : '')}.`, '#ffb070'); }
     return;
   }
@@ -3854,6 +3854,7 @@ function owInteract(survey) {
   if (!survey && sel && sel.kind === 'npc' && !stationFirst(sel) && (sel.keeper || (sel.stall && sel.life && sel.life.goal && sel.life.goal.act !== 'travel'))) return owOpenCounter(sel);   // MP-04-01d: the merchant's stall too
   if (!survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-02: a banner stone beside you
   if (!survey && typeof altInteract === 'function' && altInteract()) return;   // SBX-10: a blood altar's slab beside you (what state it is in)
+  if (!survey && wpInteract()) return;   // a wild place's words (src/wildplaces.js)
   if (!survey && typeof bwNearStd === 'function') { const sd = bwNearStd(2); if (sd) return owStdOpen(sd); }   // BW-06: a standard (pedestal, plinth or ground) beside you
   if (!survey && ONW.bannerOn && owTrapNear(1.5)) return openPanel('bwtraps');   // BW-08b: a side trap you can see beside you
   if (!survey) {   // game.js interact → annInteract: a sealed way, a public moongate, a signpost

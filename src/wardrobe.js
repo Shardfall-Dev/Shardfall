@@ -223,7 +223,7 @@ W.ACTOR_ROLE = { 'npc:lise-weaver': 'tailor', 'npc:mabry-cook': 'cook', 'npc:yso
   'npc:cecily-fairweather': 'merchant', 'npc:dorian-ashlock': 'scholar', 'npc:eglantine-vo': 'tailor', 'npc:garrow-sparrow': 'fletcher', 'npc:gwendal-prosser': 'musician', 'npc:hettie-brook': 'herbalist', 'npc:ulmer-larkspur': 'farmer',
   'npc:jessamy-cole': 'villager', 'npc:kit-wetherby': 'musician', 'npc:thessaly-dray': 'innkeeper', 'npc:nessa-orchard': 'farmer', 'npc:ozias-penn': 'tinker', 'npc:philippa-rowe': 'noble', 'npc:perdita-hargrave': 'elder' };
 // mob type → hostile preset (only ids that exist in the game; everything else keeps its own creature art untouched)
-W.MOB_ROLE = { bandit: 'bandit_road', footpad: 'footpad', smuggler: 'smuggler', captain: 'drowned_captain',
+W.MOB_ROLE = { bandit: 'bandit_road', footpad: 'footpad', smuggler: 'smuggler', captain: 'drowned_captain', np_brask: 'bandit_road', np_marra: 'smuggler',
   tithe_acolyte: 'tithe_acolyte', tithe_flayer: 'tithe_flayer', tithe_priest: 'tithe_priest', tithe_high_priest: 'tithe_high_priest' };
 // named officers
 W.ACTOR_RANK = { 'npc:quaywarden-brann': 'captain', 'npc:ranger-captain-hale': null };

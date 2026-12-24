@@ -634,6 +634,7 @@ test('MP-08h-05: four unpaid weeks: the house falls; what it held lies in ruins,
   assert.equal(store.rows.length, 0); assert.equal(store.items.length, 0, 'its items go with the row'); assert.deepEqual(store.fellIds, [h.id]);
   assert.equal(w.item('Scav', { op: 'take', from: piles[0].nid, item: dag.sid } as any), null, 'anyone\'s now'); assert.ok(inPack(x, dag.sid)); assert.equal(x.noto || 'innocent', 'innocent', 'no crime');
   // the account may place again at once
+  (w as any).populations.get('realm')?.clear();   // no wandering creature on the plot
   const s2 = spot(46), b = hjoin(w, 'Lord', s2.st.x, s2.st.y); const deed = giveDeed(b); b.peaceAt = w.now - 20;
   assert.equal(w.house('Lord', { op: 'place', deed: deed.sid, x: s2.x, y: s2.y, side: 'S' }), null);
 });
