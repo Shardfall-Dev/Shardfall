@@ -80,9 +80,10 @@ with sync_playwright() as p:
 
   # 5. a bottled letter: Read pins the wreck; fishing near it hauls a locked treasure chest ashore and spends the letter
   r = J("""([spot, shore]) => { const S = __SF, D = __DS, P = S.P; P.pack.items = P.pack.items.filter(i => i.id !== 'sosnote');
+    const before = new Set(S.CHESTS.values());   // the 400 casts above may have pulled up another letter's chest beside the angler: only a new chest is this letter's
     const L = S.SF.newItem('sosnote', 1, { level: 3, seed: 4242, tx: spot.x, ty: spot.y }); P.pack.items.push(L); D.dsRead(L);
     const pinned = (P.cx.pins || []).some(p => p.k === 'sos:4242' && p.x === spot.x); let chest = null, k = 0;
-    for (; k < 60 && !chest; k++) { D.dsCatch({ x: spot.x, y: spot.y }); for (const c of S.CHESTS.values()) if (c.treasure && Math.hypot(c.x - P.x, c.y - P.y) < 4) chest = c; }
+    for (; k < 60 && !chest; k++) { P.pack.items = P.pack.items.filter(i => i.id !== 'sosnote' || i === L); D.dsCatch({ x: spot.x, y: spot.y }); for (const c of S.CHESTS.values()) if (!before.has(c) && c.treasure && Math.hypot(c.x - P.x, c.y - P.y) < 4) chest = c; }
     const serp = S.ents.filter(e => e.kind === 'mon' && !e.gone && e.type === 'giant_serpent' && Math.hypot(e.x - P.x, e.y - P.y) < 8).length;
     return { pinned, tries: k, chest: chest && { lvl: chest.treasure, tier: chest.tier, trap: chest.trap, tile: S.tAt(chest.x, chest.y) === S.T.CH }, letterLeft: P.pack.items.some(i => i.id === 'sosnote' && i.seed === 4242),
       pinLeft: (P.cx.pins || []).some(p => p.k === 'sos:4242'), serp }; }""", [spot, shore])
