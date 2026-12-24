@@ -20,6 +20,16 @@ Standing, walking and running, all 20 polearms and staves floated about a metre 
 - **Cause:** the render script turned an upright weapon about a point given in the skeleton's own scaled units, not about the fist. It now turns it about the point where the fist closes on the shaft (`sf_grip`).
 - A long weapon slides along the shaft, through the fist, so its head is not cut off at the edge of the sprite. The one-handed axe is now carried head up.
 - Art only: the `Idle`, `Walk` and `Run` sheets of those 20 weapons under `assets/art/blender/hero3d/v1.1.0/`. Attack and war-stance sheets are unchanged.
+## vNEXT — A drawn world map and a journal that says what to do next
+
+The world map and the quest journal are redrawn in the new window look, for computers and phones. Nothing about quests, places or saves changes; this is how they are shown. Design note: `docs/design/MAP_AND_JOURNAL.md`.
+
+- **World map** (`src/worldmap.js`): a hand-drawn chart on parchment, with an inked coast, washed land, trees, crags, reeds and waves, a compass rose and a scale bar. A red arrow marks you and the line at the top says where you stand; a dashed line runs to the tracked goal. Buttons: Find me, My goal, Fit, World, Nearby. **Nearby** lists the closest bank, inn, healer, shops, gates and ships with distance and direction, and a tap goes there. On a phone the list is a sheet over the chart.
+- The map opens on you (and on your goal, when it is near) instead of on the whole realm. It shows only what the old map showed: dungeon levels and upper floors are still drawn as sea, and nothing unfound is named.
+- **Journal** (`src/journal.js`): a "Now" card at the top with the tracked goal, who to go to, how far and which way, and how many steps are left (green when it is ready to hand in). All work lists quests in hand first, then offers with the nearest giver first; further offers, work not yet open and finished work are folded. Suggested quests are ordinary rows marked "suggested".
+- The new buttons work online too (`OW_ACTIONS` in `src/online.js`).
+- No new art files and no Ludo credits: the chart is drawn in code from the world's own tiles on the window skin's parchment.
+- Tests: `tests/map-smoke/run.py`, `tests/stability-smoke/audit101.py` (its label check now reads every canvas, because the chart is drawn on a cached sheet), `tests/abeerdoom-smoke/run.py`, `tests/hearthwake-smoke/run.py`, `tests/layout-smoke/run.py`.
 
 ## vNEXT — The Winter Ledger: a long story with a choice of three endings
 

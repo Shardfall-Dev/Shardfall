@@ -904,6 +904,98 @@ html .abs{background:radial-gradient(circle at 50% 38%,rgba(160,120,78,.45),rgba
 /* the event log keeps a dark ground: its lines carry their own light colours */
 #panel[data-kind=log] .pb{background:rgba(22,12,5,.55);border-radius:3px}
 /* <<< window skin v2 */
+/* ---- the world map as a chart (src/worldmap.js): a wooden table, a leather strap, the sheet, and the Nearby page ---- */
+#mapScr{background:linear-gradient(rgba(255,220,160,.07),rgba(30,16,4,.34)),var(--t-wood) 0 0/256px,#5a3a1e;--px:var(--wsans)}
+#mapScr .scrbar{gap:8px;padding:6px 10px;margin-bottom:9px;border-radius:4px;border:1px solid #0e0804;
+  background:repeating-linear-gradient(90deg,rgba(232,202,138,.62) 0 5px,transparent 5px 9px) 12px 3px/calc(100% - 24px) 1px no-repeat,repeating-linear-gradient(90deg,rgba(232,202,138,.62) 0 5px,transparent 5px 9px) 12px calc(100% - 3px)/calc(100% - 24px) 1px no-repeat,linear-gradient(rgba(255,222,165,.18),rgba(0,0,0,0) 45%,rgba(0,0,0,.2)),var(--t-hide) 0 0/192px,#66422a;
+  box-shadow:inset 0 0 0 1px rgba(214,170,96,.28),0 1px 0 #c9a355,0 2px 0 #5d4217,0 3px 5px rgba(0,0,0,.55)}
+#mapScr .scrbar b{font:600 17px/1.15 var(--wserif);color:#f4d995;letter-spacing:.06em;text-shadow:0 1px 0 #7a5418,0 2px 3px #000}
+#mapScr .scrbar .note{font:12px var(--wsans);color:#e6d3a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+#mapScr .btn{flex:none;min-height:36px;padding:3px 12px;border-radius:5px;background:linear-gradient(#80582f,#52361d);border:1px solid #1a0f06;box-shadow:inset 0 0 0 1px rgba(232,202,138,.34),0 2px 3px rgba(0,0,0,.5);color:#f8e9c4;font:600 13px var(--wsans);text-shadow:0 1px 1px #000;white-space:nowrap}
+#mapScr .btn:hover{background:linear-gradient(#946638,#604022)}
+#mapScr .btn.ac{background:linear-gradient(rgba(255,236,170,.2),rgba(60,35,5,.08) 48%,rgba(40,20,0,.42) 52%,rgba(40,20,0,.55)),var(--t-brass) 0 0/128px,#8a6424;color:#fff8e2}
+#mapScr .btn[hidden]{display:none}
+.mapbody{flex:1;display:flex;gap:9px;min-height:0;position:relative}
+.mapsheet{flex:1;position:relative;min-width:0;min-height:0;border-radius:3px;background:#e9dab4;box-shadow:0 0 0 1px #0e0804,0 0 0 3px #8a6a34,0 0 0 4px #0e0804,0 4px 14px rgba(0,0,0,.6)}
+#mapc{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:3px;touch-action:none;flex:none}
+#mapwhere{position:absolute;left:16px;top:16px;max-width:calc(100% - 130px);padding:5px 11px;border-radius:3px;border:1px solid #7d5d2c;background:var(--t-parchment) 0 0/384px,#f0e1bc;color:#2b1c0e;font:600 13px/1.3 var(--wsans);box-shadow:0 2px 6px rgba(0,0,0,.4);pointer-events:none}
+#mapwhere:empty{display:none}
+#mapNear{display:none;flex:none;width:262px;overflow:auto;padding:8px 10px 10px;border-radius:3px;color:#2b1c0e;scrollbar-color:#8a6a34 rgba(90,60,20,.18);
+  background:radial-gradient(ellipse 130% 105% at 50% 45%,transparent 66%,rgba(150,100,40,.2)),var(--t-parchment) 0 0/384px,#f0e1bc;box-shadow:inset 0 0 0 1px #8a6a34,inset 0 0 12px rgba(120,80,28,.28),0 0 0 1px #0e0804,0 4px 14px rgba(0,0,0,.5)}
+#mapScr.near #mapNear{display:block}
+.mnh{font:600 13px var(--wserif);letter-spacing:.08em;text-transform:uppercase;color:#5a300a;border-bottom:1px solid rgba(100,64,22,.45);padding:2px 0 4px;margin-bottom:3px;text-shadow:0 1px 0 rgba(255,248,225,.55)}
+.mnh2{margin-top:12px}
+.mnr{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:3px 4px;background:none;border:0;border-bottom:1px solid rgba(100,64,22,.22);border-radius:0;color:#2b1c0e;text-align:left;font:14px var(--wsans);cursor:pointer}
+.mnr:hover,.mnr:focus-visible{background:rgba(120,80,28,.16)}
+.mnr img{width:28px;height:28px;flex:none}
+.mnr span{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}
+.mnr b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mnr i{font-size:12px;color:#553d1c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mnr em{flex:none;font-style:normal;font-weight:700;text-align:right;white-space:nowrap;color:#5a300a}
+.mnr small{display:block;font-size:11px;font-weight:600;color:#6b4a22}
+.mnn{font:12px/1.35 var(--wsans);color:#553d1c;margin:6px 0}
+.mnk p:not(.mnn){display:flex;align-items:center;gap:9px;font:13px/1.25 var(--wsans);margin:6px 0}
+.mnk i{flex:none;width:22px;height:14px;display:inline-block;box-sizing:border-box}
+.mnk .k-you{background:#c8321f;clip-path:polygon(50% 0,100% 100%,50% 68%,0 100%);width:14px;margin:0 4px}
+.mnk .k-goal{height:0;border-top:3px dashed #9a2a1c}
+.mnk .k-safe{background:#e2cd8c;border:2px solid #a8321f}
+.mnk .k-loot{background:#9aa672;border:1px solid #5c4128}
+/* ---- the quest journal (src/journal.js): the tracked work as a card, then all work by what you can do about it ---- */
+#panel[data-kind=journal] .jnow{display:flex;gap:10px;align-items:flex-start;margin:9px 0 7px;padding:9px 10px;border:1px solid #8a6a34;border-radius:4px;background:linear-gradient(rgba(255,251,236,.6),rgba(232,208,150,.34));box-shadow:inset 0 0 0 1px rgba(255,248,225,.6),0 1px 3px rgba(60,35,5,.28)}
+#panel[data-kind=journal] .jn-seal{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 18px/1 var(--wserif);font-style:normal;color:#3a2208;background:radial-gradient(circle at 38% 32%,#f6d577,#bb8a2c 62%,#7a5416);box-shadow:0 0 0 1px #5d4217,0 1px 2px rgba(0,0,0,.4)}
+#panel[data-kind=journal] .jnow.none .jn-seal{background:radial-gradient(circle at 38% 32%,#ddd2b4,#a99b78 62%,#7c7054)}
+#panel[data-kind=journal] .jn-main{flex:1;min-width:0}
+#panel[data-kind=journal] .jn-k{margin:0 0 1px;font:600 11px var(--wserif);letter-spacing:.09em;text-transform:uppercase;color:#6b4a22}
+#panel[data-kind=journal] .jn-line{margin:0;font-size:16px;line-height:1.28;font-weight:600;color:#2b1c0e}
+#panel[data-kind=journal] .jn-line b{font-weight:600;font-size:12px;color:#6b4a22}
+#panel[data-kind=journal] .jnow.none .jn-line{font-size:14px;font-weight:400}
+#panel[data-kind=journal] .jn-sub{margin:3px 0 0;font-size:13px;line-height:1.3;color:#553d1c}
+#panel[data-kind=journal] .jn-prog{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#panel[data-kind=journal] .jn-pips{display:inline-flex;gap:3px}
+#panel[data-kind=journal] .jn-pips i{width:14px;height:6px;border-radius:3px;background:#cdb98c;box-shadow:inset 0 0 0 1px #8a744a}
+#panel[data-kind=journal] .jn-pips i.ok{background:#3f7a2c;box-shadow:inset 0 0 0 1px #24501a}
+#panel[data-kind=journal] .jn-pips i.cur{background:#e0a41c;box-shadow:inset 0 0 0 1px #8a5a00}
+#panel[data-kind=journal] .jnow.rdy .jn-seal{background:radial-gradient(circle at 35% 30%,#8fd070,#3f7a2c 62%,#24501a);color:#fff}
+#panel[data-kind=journal] .jn-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#panel[data-kind=journal] ol.steps{margin:6px 0 4px;padding-left:24px}
+#panel[data-kind=journal] ol.steps li{margin:3px 0;line-height:1.3}
+#panel[data-kind=journal] ol.steps li.cur{color:#5e3600;font-weight:700}
+#panel[data-kind=journal] ol.steps li.ok{opacity:.6}
+#panel[data-kind=journal] .jsum{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 4px}
+#panel[data-kind=journal] .jsum span{padding:2px 9px;border-radius:10px;border:1px solid rgba(100,64,22,.42);background:rgba(255,250,232,.45);font:600 12px var(--wsans);color:#553d1c}
+#panel[data-kind=journal] .jsum .rdy{background:#e9c96a;border-color:#8a6424;color:#3a2208}
+#panel[data-kind=journal] .jq{padding:7px 2px 7px 9px;border-bottom:1px solid rgba(100,64,22,.24);border-left:3px solid transparent}
+#panel[data-kind=journal] .jq.trk{border-left-color:#b8862a;background:rgba(232,200,120,.2)}
+#panel[data-kind=journal] .jq.ready{border-left-color:#3d7a2a}
+#panel[data-kind=journal] .jq:is(.after,.shut,.online,.skill,.done){opacity:.78}
+#panel[data-kind=journal] .jq-h{display:flex;align-items:center;gap:8px}
+#panel[data-kind=journal] .jq-h b{flex:1;min-width:0;font-size:15px;line-height:1.25}
+#panel[data-kind=journal] .jq-tag{flex:none;padding:1px 8px;border-radius:9px;border:1px solid rgba(100,64,22,.42);font:600 11.5px var(--wsans);color:#553d1c}
+#panel[data-kind=journal] .jq-tag.rdy{background:#3d7a2a;border-color:#24561a;color:#f4f8e6}
+#panel[data-kind=journal] .jq-tag.sug{background:#e9c96a;border-color:#8a6424;color:#3a2208}
+#panel[data-kind=journal] .row.jrl{border-bottom:0;justify-content:flex-end;margin-top:2px}
+#panel[data-kind=journal] .row.jrl .btn{min-height:30px;font-size:12px;opacity:.9}
+#panel[data-kind=journal] .jq-m{margin-top:1px;font-size:13px;line-height:1.3;color:#553d1c}
+#panel[data-kind=journal] .jq-r{font-size:12.5px;line-height:1.3;color:#6b4a22}
+#panel[data-kind=journal] .jfold{display:flex;align-items:center;gap:8px;width:100%;min-height:38px;margin:10px 0 0;padding:2px 2px 3px;background:none;border:0;border-bottom:1px solid rgba(100,64,22,.45);border-radius:0;color:#5a300a;font:600 13px var(--wserif);letter-spacing:.05em;text-align:left;cursor:pointer}
+#panel[data-kind=journal] .jfold span{flex:1}
+#panel[data-kind=journal] .jfold em{font:600 12px var(--wsans);font-style:normal;color:#6b4a22}
+#panel[data-kind=journal] .jfold::after{content:"▸";font-size:13px;color:#6b4a22}
+#panel[data-kind=journal] .jfold.open::after{content:"▾"}
+#panel[data-kind=journal] .jfb[hidden]{display:none}
+#panel[data-kind=journal] .jbox{margin:10px 0 4px;padding:8px 10px;border:1px dashed rgba(100,64,22,.5);border-radius:4px;background:rgba(255,250,232,.3)}
+#panel[data-kind=journal] .jbox b{font:600 12px var(--wserif);letter-spacing:.06em;color:#5a300a}
+#panel[data-kind=journal] .jbox p{margin:3px 0 0;font-size:13px;line-height:1.35;color:#3c2a14}
+@media (max-width:900px),(max-height:500px){
+  #mapScr .scrbar{gap:6px;padding:5px 8px;margin-bottom:7px}#mapScr .scrbar .note{display:none}#mapScr .btn{min-height:40px;padding:3px 10px}
+  #mapNear{position:absolute;right:0;top:0;bottom:0;width:min(270px,78%);z-index:2}
+  #mapwhere{left:12px;top:12px;font-size:12px;max-width:calc(100% - 96px)}
+}
+@media (max-width:560px){
+  #mapScr .scrbar{flex-wrap:wrap;justify-content:flex-end}#mapScr .scrbar b{flex:1 0 auto}
+  #mapNear{left:0;right:0;top:auto;bottom:0;width:auto;height:48%}
+}
+
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="me" class="panel" data-a="self" title="Tap to target yourself">
@@ -941,7 +1033,7 @@ html .abs{background:radial-gradient(circle at 50% 38%,rgba(160,120,78,.45),rgba
  </div>
  <div class="mfoot"><button data-a="mgo" data-p="menu" data-icon="tongs">Options</button><button data-a="mgo" data-p="logp" data-icon="bellshard">Event log</button></div>
 </div>
-<div id="mapScr" class="scr" hidden><div class="scrbar"><b>Map</b><span class="note">north is up-right (N) · gold = protected · red edge = full-loot boundary · pinch to zoom</span><button class="btn" data-a="mapfit">Fit</button><button class="btn" data-a="mapall">World</button><button class="btn" data-a="scrclose">✕ Close</button></div><canvas id="mapc"></canvas></div>
+<div id="mapScr" class="scr" hidden><div class="scrbar"><b>Map</b><span class="note">north is up-right · drag to move · pinch or scroll to zoom</span><button class="btn" data-a="mapme">Find me</button><button class="btn" data-a="mapgoal" id="mapgoalb" hidden>My goal</button><button class="btn" data-a="mapfit">Fit</button><button class="btn" data-a="mapall">World</button><button class="btn" data-a="mapnear" id="mapnearb">Nearby</button><button class="btn" data-a="scrclose">✕ Close</button></div><div class="mapbody"><div class="mapsheet"><canvas id="mapc"></canvas><div id="mapwhere"></div></div><div id="mapNear"></div></div></div>
 <div id="ghost" class="panel" hidden><b>You are a ghost</b><p></p><button class="btn ac" data-a="ghostret"></button><button class="btn" data-a="report" hidden></button></div>
 <div id="panel" class="panel sfwin" role="dialog" tabindex="-1" hidden></div>
 <div id="eqwin" class="panel sfwin" role="dialog" aria-label="Character" tabindex="-1" hidden></div>

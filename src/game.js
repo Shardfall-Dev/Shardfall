@@ -2887,43 +2887,18 @@ function questPanel() {
    three never disagree. An Abeerdoom character gets an Abeerdoom tab (court, what next, where the guard protects you); the Saltmarsh
    errand stays in its own tab and is only "now" for a character who took it. */
 const abHome = () => !!(P.created && P.created.town === 'abeerdoom');
-function journalNow() { const o = questObjective(); return `<p class="jnow"><b>Tracked:</b> ${o ? esc(o.t) : 'nothing. Pick a quest below and press Track, or go where you like.'}</p>`; }
-function capitalJournal() {
-  const aud = ((P.cx || {}).abAud || {}).n > 0;
-  let h = '<h3>Abeerdoom, the royal capital</h3><p class="dim">Every newcomer to the capital presents themselves to the king first. After that the city sets you no errand: the realm is yours to make.</p>';
-  h += `<ol><li style="${aud ? 'opacity:.5;text-decoration:line-through' : 'color:#ffe08a'}">Present yourself at court: speak to Lord Scottish in the Great Hall, through the castle gate west of Crown Green</li></ol>`;
-  if (aud) h += '<p>You have been received at court (it sits from nine bells to six, if you wish to return). From here: take work in the city (see Guilds), learn a trade from the keepers, or leave by the east or west gate into the Crownlands to hunt.</p>';
-  h += gqRecHtml();
-  h += '<p class="dim">Protected: Abeerdoom’s streets, squares, castle and docks. The guard keeps the peace there, and if you fall you keep your belongings. Unguarded: the cemetery north of the city. Outside the walls and gates (the outskirts and the Crownlands) is full-loot wilderness: die there and everything you carry stays on your body. The place name beside your character’s name always says which you are in.</p>';
-  return h + `<div class="row">${btn('map', 'Open map')}</div>`;
-}
-function journalPanel() {
-  const home = abHome(), def = home ? (P.cx && P.cx.track ? 'guilds' : 'capital') : (Object.keys(gqAll()).length || Q().beacon >= 3 ? 'guilds' : 'quay');
-  const tab = PTAB && (PTAB !== 'capital' || home) ? PTAB : def;
-  const tabs = `<div class="tabs">${home ? btn('jtab', 'Abeerdoom', { t: 'capital' }, tab === 'capital' ? 'ac' : '') : ''}${btn('jtab', 'Guilds', { t: 'guilds' }, tab === 'guilds' ? 'ac' : '')}${btn('jtab', 'A Light for the Quay', { t: 'quay' }, tab === 'quay' ? 'ac' : '')}</div>` + journalNow();
-  if (tab === 'capital') return ['Journal', tabs + capitalJournal()];
-  if (tab === 'guilds') return ['Journal', tabs + guildJournal()];
-  const s = Q().beacon, o = beaconObjective(), far = home && s === 0;   // an Abeerdoom newcomer has not met the Quaywarden: the errand is on offer at Saltmarsh, not "now"
-  const steps = ['Speak to Quaywarden Brann at Saltmarsh Quay', 'Take the wick up Lantern Road and light the Shore Beacon', 'Return to the Quaywarden', 'Done'];
-  return ['Journal', tabs + `<h3>A Light for the Quay</h3><p class="dim">${QW_TEXT}</p><ol>${steps.map((t, i) => `<li style="${i < Math.min(s, 3) ? 'opacity:.5;text-decoration:line-through' : i === Math.min(s, 3) && !far ? 'color:#ffe08a' : ''}">${t}</li>`).join('')}</ol>${far ? '<p class="note">An errand at Saltmarsh Quay, for when your travels take you there. Not started.</p>' : o ? `<p><b>Next step:</b> ${o.t}</p>` : '<p>Quest complete. The Brine Roads are open to you.</p>'}<p class="dim">At Saltmarsh, protected ground is the Quay, Lantern Road, the beacon headland and Brine Road up to the gate. Beyond them is full-loot wilderness.</p><div class="row">${btn('map', 'Open map')}</div>`];
-}
+/* journalNow, capitalJournal, quayJournal and journalPanel live in src/journal.js, with the list of all work (guildJournal) */
 
 /* ---------- screens: menu and area map ---------- */
 let SCREEN = null;
 function openScreen(k) {
   closePanel(); SCREEN = k; PT = null; RMB.on = false; JOY.on = false;   // QA 2026-12-18 UX-10: held walking keys stay held (moveIntent stands still behind a screen), so letting go or closing the map behaves
   if (typeof closeMenu === 'function') closeMenu(true); document.body.classList.add('scr-open'); $('#mapScr').hidden = k !== 'map';
-  if (k === 'map') { sizeMap(); mapFit(); drawMap(); }
+  if (k === 'map') { mapOpened(); sizeMap(); mapStart(); drawMap(); }
 }
 function closeScreen() { SCREEN = null; document.body.classList.remove('scr-open'); $('#mapScr').hidden = true; }
 const MV = { s: 1, ox: 0, oy: 0 }; let mapBase = null, mapProt = null;
-function buildMapImgs() {
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(miniImg, 0, 0); g.fillStyle = '#1e5a96';
-  for (const L of LEVELS) g.fillRect(L.x0, L.y0, LV, LV); mapBase = c;
-  const p = document.createElement('canvas'); p.width = W; p.height = H; const pg = p.getContext('2d'); const id = pg.createImageData(W, H);
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (!PROT[i]) continue; const edge = !PROT[i - 1] || !PROT[i + 1] || !PROT[i - W] || !PROT[i + W]; const o = i * 4; if (edge) { id.data[o] = 255; id.data[o + 1] = 70; id.data[o + 2] = 50; id.data[o + 3] = 255; } else { id.data[o] = 255; id.data[o + 1] = 214; id.data[o + 2] = 100; id.data[o + 3] = 60; } }
-  pg.putImageData(id, 0, 0); mapProt = p;
-}
+/* buildMapImgs and drawMap (the chart itself) live in src/worldmap.js */
 function sizeMap() { const c = $('#mapc'), r = c.getBoundingClientRect(); c.width = Math.round(r.width * DPR); c.height = Math.round(r.height * DPR); }
 /* Fit frames the land you are on (Saltmarsh or Anniabreen); World shows both */
 /* v0.93: both maps are turned 45° to match the isometric camera, as UO's radar is: screen-left on the map is screen-left in
@@ -2934,31 +2909,6 @@ function mapFit(all) { const c = $('#mapc'); const b = all ? [0, 0, W, H] : P &&
   const cs = [MAPROT(b[0], b[1]), MAPROT(b[2], b[1]), MAPROT(b[0], b[3]), MAPROT(b[2], b[3])], us = cs.map(q => q[0]), vs = cs.map(q => q[1]);
   const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs);
   MV.s = Math.min(c.width / (u1 - u0), c.height / (v1 - v0)); MV.ox = (u0 + u1) / 2 - c.width / 2 / MV.s; MV.oy = (v0 + v1) / 2 - c.height / 2 / MV.s; }
-function drawMap() {
-  const c = $('#mapc'); if (!c || !P) return; if (!mapBase) buildMapImgs(); const g = c.getContext('2d'), s = MV.s;
-  const X = (x, y) => mapPt(x, y)[0], Y = (x, y) => mapPt(x, y)[1];   // world -> turned map canvas
-  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1e5a96'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false;
-  g.setTransform(s * MAPK, s * MAPK, -s * MAPK, s * MAPK, -MV.ox * s, -MV.oy * s); g.drawImage(mapBase, 0, 0); g.drawImage(mapProt, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0);
-  const f = Math.max(11, Math.min(16, 4 + s * 3)) * DPR / 1.6 + 4;
-  g.textAlign = 'center'; g.lineJoin = 'round'; g.font = `600 ${f}px ${PXF}`; g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.85)';
-  const small = c.width < 700 * DPR || s < 1.1;   // phone or zoomed out: towns and travel symbols first
-  if (!small || s > 1.6) for (const k in LM) { const m = LM[k]; const x = X(m.x, m.y), y = Y(m.x, m.y); g.fillStyle = '#ffe9b0'; g.beginPath(); g.arc(x, y, 3 * DPR, 0, 7); g.fill(); g.strokeText(m.n, x, y - 7 * DPR); g.fillText(m.n, x, y - 7 * DPR); }
-  else { const x = X(LM.quay.x, LM.quay.y), y = Y(LM.quay.x, LM.quay.y); g.font = `bold ${f * 1.15}px ${PXF}`; g.fillStyle = '#ffe9b0'; g.strokeText('Saltmarsh Quay', x, y - 8 * DPR); g.fillText('Saltmarsh Quay', x, y - 8 * DPR); g.font = `600 ${f}px ${PXF}`; }
-  annMapDraw(g, X, Y, s, f, small);
-  shopMapDraw(g, X, Y, s, DPR, f);   // shop and service badges (v0.87)
-  // gate boundary label
-  { const x = X(LM.gate.x + 6, LM.gate.y + 9), y = Y(LM.gate.x + 6, LM.gate.y + 9); g.font = `${f * .8}px ${PXF}`; g.fillStyle = '#ff8a6a'; g.strokeText('full-loot beyond', x, y + 10 * DPR); g.fillText('full-loot beyond', x, y + 10 * DPR); }
-  // pins from the guilds and the last vein surveyed
-  for (const pn of (P.cx.pins || []).concat(P.cx.vein ? [{ n: 'Surveyed: ' + P.cx.vein.n, x: P.cx.vein.x, y: P.cx.vein.y }] : [], typeof owBodies === 'function' ? owBodies().map(b => { const o = surfaceOf(b.x, b.y); return { n: 'Your body', x: o.x - .5, y: o.y - .5, body: 1 }; }) : [])) { const x = X(pn.x + .5, pn.y + .5), y = Y(pn.x + .5, pn.y + .5); const ly = y + (pn.body ? -14 : 12) * DPR;   /* above: a body in a dungeon lies on the dungeon's own mark and name */ g.font = `${f * .8}px ${PXF}`; g.fillStyle = pn.body ? '#ff8a6a' : '#9fe0dc'; g.beginPath(); g.arc(x, y, (pn.body ? 4 : 2.5) * DPR, 0, 7); g.fill(); g.strokeText(pn.n, x, ly); g.fillText(pn.n, x, ly); }
-  // quest marker
-  const o = questObjective(); if (o && o.at) { const x = X(o.at.x + .5, o.at.y + .5), y = Y(o.at.x + .5, o.at.y + .5), b = Math.sin(GT * 5) * 3 * DPR; g.font = `bold ${f * 1.6}px ${PXF}`; g.fillStyle = '#ffd23a'; g.strokeText('!', x, y - 10 * DPR + b); g.fillText('!', x, y - 10 * DPR + b); }
-  // player arrow: screen-space facing converted to world heading
-  const [ux, uy] = mapHeading(P);
-  const px = X(P.x, P.y), py = Y(P.x, P.y), R2 = 9 * DPR; g.fillStyle = '#ffffff'; g.strokeStyle = '#000'; g.lineWidth = 2 * DPR;
-  g.beginPath(); g.moveTo(px + ux * R2, py + uy * R2); g.lineTo(px - ux * R2 * .7 - uy * R2 * .6, py - uy * R2 * .7 + ux * R2 * .6); g.lineTo(px - ux * R2 * .3, py - uy * R2 * .3); g.lineTo(px - ux * R2 * .7 + uy * R2 * .6, py - uy * R2 * .7 - ux * R2 * .6); g.closePath(); g.stroke(); g.fill();
-  if (levelAt(Math.floor(P.x), Math.floor(P.y))) { g.font = `${f}px ${PXF}`; g.fillStyle = '#fff'; g.fillText('You are underground', c.width / 2, c.height - 20 * DPR); }
-  compassN(g, c.width - 26 * DPR, 26 * DPR, 18 * DPR);
-}
 { const ptrs = new Map(); let last = null;
   const mc = () => $('#mapc');
   const st = () => { const v = [...ptrs.values()]; if (v.length === 1) return { x: v[0].x, y: v[0].y, d: 0 }; const [a, b] = v; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
@@ -2967,9 +2917,9 @@ function drawMap() {
     c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); c.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX * DPR, y: e.clientY * DPR }); last = st(); });
     c.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; e.preventDefault(); ptrs.set(e.pointerId, { x: e.clientX * DPR, y: e.clientY * DPR }); const n = st();
       if (last) { if (n.d && last.d) { const k = n.d / last.d, wx = n.x / MV.s + MV.ox, wy = n.y / MV.s + MV.oy; MV.s = Math.max(.4, Math.min(14, MV.s * k)); MV.ox = wx - n.x / MV.s; MV.oy = wy - n.y / MV.s; } MV.ox -= (n.x - last.x) / MV.s; MV.oy -= (n.y - last.y) / MV.s; }
-      last = n; drawMap(); });
+      last = n; drawMap(false, true); });
     const up = e => { ptrs.delete(e.pointerId); last = ptrs.size ? st() : null; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
-    c.addEventListener('wheel', e => { e.preventDefault(); const k = e.deltaY < 0 ? 1.15 : 1 / 1.15, x = e.offsetX * DPR, y = e.offsetY * DPR, wx = x / MV.s + MV.ox, wy = y / MV.s + MV.oy; MV.s = Math.max(.4, Math.min(14, MV.s * k)); MV.ox = wx - x / MV.s; MV.oy = wy - y / MV.s; drawMap(); }, { passive: false });
+    c.addEventListener('wheel', e => { e.preventDefault(); const k = e.deltaY < 0 ? 1.15 : 1 / 1.15, x = e.offsetX * DPR, y = e.offsetY * DPR, wx = x / MV.s + MV.ox, wy = y / MV.s + MV.oy; MV.s = Math.max(.4, Math.min(14, MV.s * k)); MV.ox = wx - x / MV.s; MV.oy = wy - y / MV.s; drawMap(false, true); }, { passive: false });
   }, 0); }
 
 /* ---------- contextual HUD buttons ---------- */
@@ -4396,7 +4346,7 @@ const ACT = {
   bagsort: d => { bagSort = d.s; renderPanel(); },
   baginspect: d => { bagUid = bagUid === d.u ? null : d.u; renderPanel(); },
   close: () => { closePanel(); snd('ui.close'); }, open: d => uiOpen(d.p), bag: () => uiOpen('bag'), gear: () => uiOpen('gear'), skills: () => uiOpen('skills'), spells: () => uiOpen('spells'), menu: () => uiOpen('menu'), logp: () => uiOpen('log'),
-  hudmenu: () => { toggleMenu(); }, map: () => { closeMenu(); openScreen('map'); snd('ui.open'); }, scrclose: () => { closeMenu(); closeScreen(); snd('ui.close'); }, mapfit: () => { mapFit(); drawMap(); }, mapall: () => { mapFit(true); drawMap(); }, journal: () => { closeScreen(); uiOpen('journal'); },
+  hudmenu: () => { toggleMenu(); }, map: () => { closeMenu(); openScreen('map'); snd('ui.open'); }, scrclose: () => { closeMenu(); closeScreen(); snd('ui.close'); }, mapfit: () => { mapFit(); drawMap(); }, mapall: () => { mapFit(true); drawMap(); }, mapme: () => { mapFindMe(); drawMap(); }, mapgoal: () => { mapShowGoal(); drawMap(); }, mapnear: () => { mapNearToggle(); drawMap(); }, mapgo: d => { mapGo(d.i); drawMap(); }, journal: () => { closeScreen(); uiOpen('journal'); },
   mgo: d => { closeMenu(true); closeScreen(); if (d.p === 'eqwin') openCharacter(); else ACT[d.p](); },
   qaccept: () => { if (Q().beacon !== 0) return; if (!atBrann()) return; const r = SF.addItem(P.pack, SF.newItem('wick', 1), cap()); if (!r.ok) return log(`You have no room for the wick (${r.reason}).`, '#ffb070');
     Q().beacon = 1; snd('quest.accept'); log('Quest accepted: A Light for the Quay. You receive a dry wick.', '#ffe08a'); say(P.talkTo || QW(), 'Lantern Road, north. Stick to the road.'); closePanel(); save(); },
@@ -5376,30 +5326,7 @@ function stepList(id) {
 function ledgerHtml() {
   return `<div class="sec">Supply ledger</div><div class="kv"><span>Iron bar</span><span>Harl, smith · ${SF.PRICES.ironbar} g</span><span>Leather strap</span><span>Pell, bowyer · ${SF.PRICES.strap} g</span><span>Pickaxe</span><span>Gus, provisioner · ${SF.PRICES.pickaxe} g</span><span>Smith tongs</span><span>Gus, provisioner · ${SF.PRICES.tongs} g</span><span>Repair kit</span><span>Gus or Pell · ${SF.PRICES.repairkit} g</span><span>Coloured ore</span><span>Miners only. No shop sells it.</span></div>`;
 }
-/* creator recommendations (P.cx.recs, written once at creation from the chosen skills): they only suggest; nothing is accepted until the player speaks to the giver and presses Accept */
-function gqRecHtml() {
-  const rc = (P.cx.recs || []).filter(r => GQD[r.q] && gq(r.q).s === 'none'); if (!rc.length || P.cx.recHide) return '';
-  return '<div class="sec">Suggested for you</div>' + rc.map(r => { const d = GQD[r.q], n = gqNpc(d), who = n ? n.name.split(',')[0] : 'the mentor', G = GUILDS.find(g => g.k === d.guild);
-    return `<p>${r.skills.length ? 'You chose ' + esc(r.skills.join(' and ')) + '. ' : ''}${esc(who)} offers <b>${esc(d.n)}</b>: ${esc(gqRewardText(d))}. Walk to ${esc(who)} ${esc(G.where || '')}, read the work and decide.</p><div class="row">${btn('gqtrack', P.cx.track === r.q ? 'Tracking ' + esc(who) : 'Track ' + esc(who), { q: r.q }, P.cx.track === r.q ? 'ac' : '')}</div>`; }).join('') + `<div class="row">${btn('gqrechide', 'Later')}</div>`;
-}
-function guildJournal() {
-  const home = P.created && P.created.town === 'abeerdoom', gl = GUILDS.filter(G => !G.town || G.town === 'abeerdoom' || G.road).sort((a, b) => (home ? !!b.town - !!a.town : 0));
-  let h = home ? '<p class="note">Work is on offer in Abeerdoom, and four guilds work by the Saltmarsh Quay bank. Anyone may take any path, in any order, at any time.</p>' : '<p class="note">Four guilds work within a short walk of the Quay bank. Paths run in order; start any of them at any time.</p>';
-  h += gqRecHtml();
-  for (const G of gl) {
-    if (G.season && G.q.every(gqSeasonOff)) continue;   // Hearthwake: out of season and never taken, the inn's errands are not listed
-    h += `<div class="sec">${G.n} <span class="note">· ${esc(G.who)}</span></div>`;
-    if (G.later) { h += '<p class="note">This guild opens in a later build.</p>'; continue; }
-    for (const id of G.q) { if (gqSeasonOff(id)) continue; const d = GQD[id], q = gq(id), tr = P.cx.track === id;
-      const tb = q.s !== 'done' ? btn('gqtrack', tr ? 'Tracking' : 'Track', { q: id }, tr ? 'ac' : '') : '';
-      if (q.s === 'none' && d.after && gq(d.after).s !== 'done') h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> <span class="note">after ${esc(GQD[d.after].n)}</span></span></div>`;
-      else if (q.s === 'none' && gqShut(id)) h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> <span class="note">the road not taken</span></span></div>`;
-      else if (q.s === 'none') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b> <span class="note">${d.plain ? '' : SF.SKILL[d.skill].n + ' ' + d.min + ' · '}${gqOnlineOnly(id) ? 'online realm only' : 'speak to ' + esc(G.who.split(',')[0])}</span></span>${gqOnlineOnly(id) ? '' : tb}</div>`;
-      else if (q.s === 'active') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b>${gqReady(id) ? ' <span class="note">ready to hand in</span>' : ''}</span>${tb}</div>` + stepList(id);
-      else h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> · complete</span></div><p class="note">${esc(d.next)}</p>`; } }
-  if (P.cx.ledger) h += ledgerHtml();
-  return h;
-}
+/* the creator's recommendations (P.cx.recs, written once at creation from the chosen skills) are shown by gqRecHtml in src/journal.js */
 
 /* ---------- crafting: category → recipe → detail with the full preview (§4.1, §10 compact mobile) ---------- */
 let CUI = null;
