@@ -81,3 +81,20 @@ jobs:
           flyctl machine start "$m" -a "$APP"
           for i in $(seq 1 30); do sleep 5; c=$(curl -s -o /dev/null -w '%{http_code}' https://anniabreen-test.fly.dev/api/health); echo "health $c"; [ "$c" = 200 ] && break; done
           curl -s https://anniabreen-test.fly.dev/api/health; echo
+      - name: delete the loadbot accounts only (owner yes 24 Dec 00:45 UTC; no restart)
+        if: contains(github.event.head_commit.message, '[deletebots]')
+        run: |
+          set -euo pipefail
+          head -1 tmp-test-realm-db.txt | grep -qx 'deletebots' || { echo "mode is not deletebots"; exit 1; }
+          psql "$PGURL" -v ON_ERROR_STOP=1 -At -F ' ' <<'SQL'
+          begin;
+          select 'before: accounts / loadbot / other:', count(*), count(*) filter (where auth_subject like 'loadbot:%'), count(*) filter (where auth_subject not like 'loadbot:%') from game.accounts;
+          with gone as (delete from game.accounts where auth_subject like 'loadbot:%' returning 1) select 'deleted accounts:', count(*) from gone;
+          do $$ begin
+            if exists (select 1 from game.accounts where auth_subject like 'loadbot:%') then raise exception 'loadbot accounts left'; end if;
+            if not exists (select 1 from game.characters where name = 'Asmer') then raise exception 'Asmer missing: rolling back'; end if;
+          end $$;
+          select 'after: accounts / characters / items:', (select count(*) from game.accounts), (select count(*) from game.characters), (select count(*) from game.items);
+          select 'Asmer: items / saved at:', (select count(*) from game.items i join game.characters c on c.id=i.character_id where c.name='Asmer'), (select updated_at from game.characters where name='Asmer');
+          commit;
+          SQL
