@@ -17,7 +17,7 @@ You are one of the first people in the shared world. Things will break. Telling 
   after 2 quiet minutes or at your own camp with a bedroll. Greenhands leave at once.
 
 **Computer:** WASD or hold the right mouse button to walk, Shift to run, click to talk or use, **Tab** for war mode (you only
-attack in war mode), F to bandage, B backpack, C character, M map, O options, Enter to speak over your head.
+attack in war mode), F to bandage, B backpack, C character, L journal, M map, O options, Enter to speak over your head.
 
 **Phone:** drag to walk, tap to use, **Peace / War** and **Attack** buttons on screen. Keep the game in one tab.
 

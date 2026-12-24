@@ -1,8 +1,8 @@
 # The beta code: where it is posted, limits, leaks and what is still missing
 
-**State 2026-12-23, afternoon.** The video is out on TikTok and Instagram ("Free beta. Invites go out on Discord first. Join the
-Discord"), so strangers may join the server today. The sign-up code is merged (#851). The realm opens only after the launch
-thread says it is ready and the owner says yes. **The code itself is never written in this repository.** The ready-to-paste
+**State 2026-12-24.** The video is out on TikTok and Instagram ("Free beta. Invites go out on Discord first. Join the
+Discord") and at the top of the website, so strangers may join the Discord server. The sign-up code is merged (#851) and v0.331 is
+on the test server. The realm opens only after the owner says yes. **The code itself is never written in this repository.** The ready-to-paste
 posts, which contain it, are in the project files (`launch/BETA_DISCORD_POSTS_2026-12-23.md`).
 
 ## Settings
@@ -26,14 +26,15 @@ Lost or doubled property, or a way into someone's account: pause the session.
 
 Raise above 50 only after evenings with no P0 open ([levels](BUG_REPORTS.md#reading-the-reports)) and no bad lag.
 
-## What is still missing now that the video is out
+## What is still missing (checked 2026-12-24)
 
-| Item | State | Smallest fix today |
+| Item | State | Next step |
 | --- | --- | --- |
-| Rules | Discord has 8 rules that new members accept. The fuller game rules (#820) are not published | One line in the opening post: the Discord rules apply in the game too |
-| Privacy notice | **Missing.** Nothing published (`privacy.html` is not on the site) | The policies work (#820) is preparing one short page; needs the owner's yes and the name of who is responsible |
-| support@anniabreen.com | Set up; no test mail confirmed | The owner sends one from another address and sees it arrive |
-| FAQ on the website | Says there is nowhere to join and no price announced | Ready in #871 (held): merge when the owner opens the beta |
-| GM login | Optional tonight | Without it, remove people in Supabase |
+| Opening | Not open | The owner's "all good", then merge #888 (website button) and #871 (FAQ) and post the opening in `#announcements` |
+| Rules | Discord has 8 rules that new members accept | One line in the opening post: the Discord rules apply in the game too |
+| Privacy notice | Published on the website (`site/content/pages/privacy.md`, #820) | Nothing for the beta |
+| support@anniabreen.com | Set up and routing | The owner sends one from another address and sees it arrive |
+| FAQ on the website | Does not say the beta is open | Ready in #871 (held) |
+| GM login | Optional | Without it, remove people in Supabase |
 
 The earlier condition of two clean evenings before the video no longer applies.

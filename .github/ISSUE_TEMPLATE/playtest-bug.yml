@@ -28,7 +28,7 @@ body:
     validations: { required: true }
   - type: input
     id: version
-    attributes: { label: Version, description: The browser tab title shows it, placeholder: v0.328 }
+    attributes: { label: Version, description: The browser tab title shows it, placeholder: v0.331 }
   - type: textarea
     id: media
     attributes: { label: Screenshot or clip }

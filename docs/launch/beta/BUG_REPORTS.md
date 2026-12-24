@@ -12,7 +12,7 @@ How to make it happen again:
 Character name and where you were:
 Time (with your time zone):
 Device and browser (e.g. iPhone Safari, Windows Chrome):
-Version (the browser tab title shows it, e.g. v0.328):
+Version (the browser tab title shows it, e.g. v0.331):
 Screenshot or clip (optional):
 
 Cheats, item copying, account problems: do NOT post here. Send a Developer a direct message.

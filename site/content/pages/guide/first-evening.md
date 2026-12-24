@@ -4,7 +4,7 @@ voice: A tutor at the Moonglen college
 status: [playable-offline, online-verified]
 rows: [A1, A2, A3, A4, A6, B2, B3, C1, C9, G1]
 sources: [src/creation.js, src/abeerdoom.js, src/skills.js, src/rules.js, server/src/world/world.ts, server/src/world/help.ts]
-checked: v0.329
+checked: v0.331
 wiki: [getting-started, controls, skills, taming, crafting]
 description: A short, plain guide to your first evening in Anniabreen Online: your character, moving and fighting, first quests, dying, staying safe, money, taming and crafting.
 ---
@@ -40,8 +40,9 @@ they work while you fight.
 
 ## Your first quests
 
-People with a gold mark over their heads have work. The journal (L on a computer) lists the city's errands, and **Track** puts an
-arrow on one. Good places to start:
+People with a gold mark over their heads have work. The journal (L on a computer, or tap the errand line at the top left) starts
+with a **Now** card: what to do next, who to see and which way. **Track** puts an arrow on another errand, and the world map
+(M on a computer) shows where you are and what is near. Good places to start:
 
 - **Fighters:** Sergeant-at-arms Roderic Hale, at the barracks in the castle courtyard. Two rats, for 15 gold and bandages.
 - **Smiths and miners:** Greta Delve at the King's Mine. Mine ore, smelt a bar, earn 20 gold and a new pickaxe.
@@ -58,7 +59,8 @@ After that, death is real. You become a ghost and your body keeps your belonging
 
 1. Walk to a healer or a shrine, or wait a few seconds and press **Return to shrine**.
 2. You come back with a quarter of your health.
-3. Go to your body, open it and press **Take all**. Whatever killed you may still be there, so go carefully.
+3. Go to your body, open it and press **Take all**. What you were wearing goes back on. Whatever killed you may still be there, so
+   go carefully.
 
 ![A ghost on a phone, with its body nearby and the Return to shrine button](media/guide/ghost.webp)
 

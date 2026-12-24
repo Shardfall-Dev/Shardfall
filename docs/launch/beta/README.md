@@ -1,7 +1,8 @@
 # Closed beta on the test realm (PL-13-01)
 
-Prepared 2026-12-23. **Nothing here has been sent, switched on or published, and nobody has been invited.** Every such step
-needs the owner's yes. The repository is public: keep testers' names and e-mail addresses out of it.
+Prepared 2026-12-23, checked 2026-12-24. **State on 2026-12-24:** v0.331 is on the test server with the shared code set up, the
+privacy page is published, and the beta is **not open yet**: opening it waits for the owner's "all good". Nobody has been sent an
+invite. Opening, posting and inviting each need the owner's yes. The repository is public: keep testers' names and e-mail addresses out of it.
 
 | File | For |
 | --- | --- |
@@ -22,7 +23,7 @@ needs the owner's yes. The repository is public: keep testers' names and e-mail 
 
 ## How a tester gets in: the shared code
 
-**Merged** (#851); not open until the realm is ready and the owner says yes. On **Create an account** a tester types the code, ticks "16 or older" and the wipe
+**Merged** (#851) and on the test server; not open until the owner says yes. On **Create an account** a tester types the code, ticks "16 or older" and the wipe
 notice, and confirms by e-mail. The code creates only a set number of accounts. It needs Supabase sign-ups **on**; someone
 who signs up with Supabase directly, or through Google or Discord, gets no game account without the code. Settings, leaks and
 what is still missing: [DISCORD_WAVES.md](DISCORD_WAVES.md). **Never put the code in this repository.**
