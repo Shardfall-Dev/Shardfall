@@ -4,7 +4,7 @@ Owner, 2026-12-16: write, edit and publish Royal Dispatches from a browser or a 
 
 - **What it is:** [Sveltia CMS](https://github.com/sveltia/sveltia-cms) (free, MIT), loaded from unpkg by `index.html`, set up
   in `config.yml`. It is git-based: **Publish** commits `site/content/news/<slug>.md` straight to `main`, and the Pages
-  workflow rebuilds the site (live in about two minutes). Edits and deletions are commits too, so every change can be undone.
+  workflow rebuilds the site (live in about five minutes). Edits and deletions are commits too, so every change can be undone.
 - **Who can publish:** only GitHub accounts that can write to this repository.
 - **Published by** `.github/workflows/pages.yml` (copies this folder's `index.html` and `config.yml` to `/admin/`).
 - **Discord:** `.github/workflows/news-discord.yml` posts each *new* dispatch to Discord once the repository secret
