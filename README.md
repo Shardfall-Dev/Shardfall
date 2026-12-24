@@ -21,6 +21,13 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - Docs: trackers, QA registers and the marketing truth table say what is really in `main`; 25 QA reports and five design documents that existed only on branches are in `docs/qa/archive/` and `docs/design/archive/`.
 - Tests: `tests/server/unit/boons.test.ts`, `tests/server/unit/chat.test.ts`, `tests/server/auth.test.ts`, `tests/craft-recipes.test.js`.
 
+## v0.333 — Outlaws and adventurers get back to their bodies
+
+- An outlaw or adventurer going back for its own body walked the last few metres straight at it, and stood there until the body decayed if a rock, a tent or a fence lay between (the 24-hour test found Mott the cutpurse at the rock in his own camp). It now finds the way round.
+- A body nobody can reach is given up after five minutes of trying in all. The old limit of 150 seconds never ran out, because the stuck watchdog started it again every minute.
+- Offline game only; the realm server counts this time its own way and is unchanged.
+- Test: `tests/world-smoke/bodyreclaim.py`.
+
 ## v0.332 — Sign-up: the person who opens the e-mail chooses the password
 
 - An address that was signed up more than once before it was confirmed now ends on **Choose a new password**: the e-mail is opened, the password is chosen there, and only that one works. Signing up once, or again with the same password, is as it was.
@@ -93,27 +100,27 @@ A new player's first hour was played online on a phone-sized screen, sideways an
 
 Online only, behind the server switch `WARBAND` (off). Every two hours or so a band of raiders musters in the wilds, is cried in every town and marked on every map, marches on a town and camps before it. Whoever turns up can break it; its numbers follow how many fight and its strength follows how strong they are, so a handful of new characters can win too. When the ranks are broken the chief comes out, and when the chief falls everyone who fought finds a share of the hoard in the bank. The timetable and the shares survive a restart. Three bands, five roads, none within 350 m of Abeerdoom. Design, limits and measurements: `docs/design/WARBAND.md`.
 
-## v0.333 — Crowds of big creatures no longer slow a phone
+## vNEXT — Crowds of big creatures no longer slow a phone
 
 - A creature drawn larger or smaller than its art is kept as a picture at its drawn size. Each picture held the whole frame, mostly empty, and a phone's cache was too small for a mixed crowd, so they were made again every frame. Only the part the creature fills is kept now (`bsBox`, `bsScaled` in `src/game.js`). Same look. A coloured creature drawn before its colour mask had loaded is no longer kept in the wrong colour.
 - The breathing and walking of the eight oldest creature kinds is put together once and reused instead of drawn in bands every frame (`cmKept` in `src/creature-motion.js`).
 - Numbers for v0.330 against the build before it: `docs/qa/PHONE_PERF_PASS.md`.
 
-## v0.333 — Buttons work while you walk
+## vNEXT — Buttons work while you walk
 
 On phones every button now answers a second finger while the first one walks. The skill gain sound plays only when a skill
 passes a full ten. The Gear window shows STR, DEX and INT without opening Details.
-## v0.333 — Townsfolk keep out of the market stalls
+## vNEXT — Townsfolk keep out of the market stalls
 
 A townsperson's stroll could end inside one of the new market pieces, drawn overlapping the goods. Spots are now chosen clear of every piece; the server's townsfolk days are re-exported.
-## v0.333 — Polearms and staves are held in the hand
+## vNEXT — Polearms and staves are held in the hand
 
 Standing, walking and running, all 20 polearms and staves floated about a metre away from whoever carried them (guards with a bardiche, for example), on both bodies.
 
 - **Cause:** the render script turned an upright weapon about a point given in the skeleton's own scaled units, not about the fist. It now turns it about the point where the fist closes on the shaft (`sf_grip`).
 - A long weapon slides along the shaft, through the fist, so its head is not cut off at the edge of the sprite. The one-handed axe is now carried head up.
 - Art only: the `Idle`, `Walk` and `Run` sheets of those 20 weapons under `assets/art/blender/hero3d/v1.1.0/`. Attack and war-stance sheets are unchanged.
-## v0.333 — A drawn world map and a journal that says what to do next
+## vNEXT — A drawn world map and a journal that says what to do next
 
 The world map and the quest journal are redrawn in the new window look, for computers and phones. Nothing about quests, places or saves changes; this is how they are shown. Design note: `docs/design/MAP_AND_JOURNAL.md`.
 
@@ -124,7 +131,7 @@ The world map and the quest journal are redrawn in the new window look, for comp
 - No new art files and no Ludo credits: the chart is drawn in code from the world's own tiles on the window skin's parchment.
 - Tests: `tests/map-smoke/run.py`, `tests/stability-smoke/audit101.py` (its label check now reads every canvas, because the chart is drawn on a cached sheet), `tests/abeerdoom-smoke/run.py`, `tests/hearthwake-smoke/run.py`, `tests/layout-smoke/run.py`.
 
-## v0.333 — The Winter Ledger: a long story with a choice of three endings
+## vNEXT — The Winter Ledger: a long story with a choice of three endings
 
 One connected story in six chapters, through Abeerdoom, Moonglen, Mynoc, Vespar and Brackenwold and all six dungeons, on the ordinary quest system, offline and online alike. It starts with Sister Ilse at Mercy House. The story and its lore notes are in `docs/lore/THE_WINTER_LEDGER.md`.
 
@@ -134,7 +141,7 @@ One connected story in six chapters, through Abeerdoom, Moonglen, Mynoc, Vespar 
 - Dungeon steps count that dungeon's own creatures, the boss for more. Rewards are 40 to 50 gold a chapter and 20 to 60 for the ending, once per character. No new items, creatures or art, and no price changed.
 - Tests: `tests/server/winter-ledger.test.ts` (the whole story online, all three endings, through a dropped line, a restart and a crash), `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/run.py` block 10j.
 
-## v0.333 — Road quests: Brackenwold, Moonglen, Vespar and the six dungeons
+## vNEXT — Road quests: Brackenwold, Moonglen, Vespar and the six dungeons
 
 Fourteen new quests for players past their first hours, with today's quest rules only (offline and online alike). Gold is 30 to 45 and each quest is once per character.
 
@@ -144,24 +151,24 @@ Fourteen new quests for players past their first hours, with today's quest rules
 - **The dungeons:** The Bell Under the Boats (Salt Hanna), Mind the Mirrors (Archivist Venn), The Lantern That Came Back (Sister Ewe), Count What You Take (Quill), Names in the Keeper's Book (Sister Ilse), Those Who Asked for Bread (Sister Moira).
 - Tests: `tests/server/road-quests.test.ts` (each one from the giver to the payment on a real server), `tests/abeerdoom-smoke/run.py` block 10i.
 
-## v0.333 — Staying signed in when the sign-in service is busy
+## vNEXT — Staying signed in when the sign-in service is busy
 
 - When the sign-in service limits how often the server may ask, a player's regular check is tried again later. Before, it ended the session and signed the player out.
 - A completed trade writes both traders' items from one view of the ground.
 - Server only. Tests: `tests/server/auth.test.ts`, `tests/server/pair-ground.test.ts`.
 
-## v0.333 — Fights with weight
+## vNEXT — Fights with weight
 
 Blows look like they land. The striker steps into the swing, holds a beat at contact and recovers; the one struck is knocked the way the blow went and settles again (a creature gives under it, a person is never drawn more than 5 px from their shadow). A miss carries the striker too far while the other sways aside, a blow on a shield throws the striker back off it, a bow kicks its archer, and an arrow or a spell knocks its mark. Creatures gather themselves while they wind up and throw their weight forward with the strike. A body takes its last blow down with it, and a big one shakes the ground as it lands. The camera kicks a few pixels when you are struck, when a heavy weapon of yours lands and when a great spell comes down. How heavy a blow looks comes from the weapon's mass and the striker's size, not from the damage rolled.
 Pictures only: no rule, damage, timing or server change, and nothing is saved. Options > Reduced effects (and the system's reduce-motion setting) turns the camera kick and the flash off.
 Code `src/fightfeel.js` (`FEEL`), hooked from `VFX.hit`, `VFX.swing`, `VFX.shot`, `VFX.land`, `missFx`, `drawEnt0`, `drawCorpse` and the camera in `render`; notes `docs/art/FIGHT_WEIGHT.md`; test `tests/combat-smoke/weight.js`.
 
-## v0.333 — Creatures that breathe, and bosses that are no longer blocky
+## vNEXT — Creatures that breathe, and bosses that are no longer blocky
 
 The eight creatures still on the oldest art (marsh hound, mud snapper, mire spider, bog slime, both gargoyles, earth elemental, the Hollow Mother) stood as one frozen picture. They now breathe where they stand, the slime wobbles, the spider drums its legs, and their steps follow the ground they cover instead of a clock. The enlarged bosses (cyclops, ettin, the altar bosses, the Gilded Wyrm, the Archdaemon and others) and the shrunk animals are resampled smoothly once, not stretched pixel by pixel. The False King and the Gilded Wyrm are gold with bronze shadows instead of one flat yellow, and the King's reflections are glass-pale and a little see-through. Charging animals (bears, boars, wolves, deer, rats, spiders) no longer pedal their legs up to ten times a second: the pace of the legs has a ceiling by body size, so a charge reads as a run. The newer creatures (orcs, skeletons, trolls, liches, bears, deer and the rest) sway in one smooth movement where they stand, not three jerks a second. A creature that turns about passes through the facings between and no longer flips in one frame. Drawing only: no rule, save or server change, no new art files.
 Code `src/creature-motion.js` and `bsScaled` in `src/game.js`, notes `docs/art/CREATURE_MOTION.md`, test `tests/bestiary-smoke` (section 6).
 
-## v0.333 — Six dungeons, six kinds of dark
+## vNEXT — Six dungeons, six kinds of dark
 
 Until now every dungeon had the same blue-black dark and the same warm lamps. Each now has its own dark, its own flame and its own air, and they get deeper with every level down.
 - **Sunken Bell:** sea-green dark, pale green lanterns, cold blue light through the chapel windows, sea mist, drops falling on the wet floor.
@@ -176,7 +183,7 @@ Until now every dungeon had the same blue-black dark and the same warm lamps. Ea
 Pictures only, and only under Options → Light: Full: how dark a dungeon is for creatures, hiding, Night Sight and the server is unchanged, and nothing is added to the world. Reduced effects keeps the colours and holds everything still; under Reduced gore Wyrmhold's channels do not glow. No new pass over the screen: the dark, the lamps and the mist are in the light map that was drawn already (about 2 ms a frame more at phone size with the processor slowed four times, within the noise; not measured on a real phone).
 Code `src/dungeonmood.js`, notes `docs/art/DUNGEON_MOOD.md`, test `tests/world-smoke/dungeonmood.py`; `?mood=old` shows the dungeons as before.
 
-## v0.333 — Spells you can tell apart
+## vNEXT — Spells you can tell apart
 
 - **Casting:** the spell's seal draws itself on the ground under the caster while the words are spoken, larger for a higher circle, and a charge grows at the hands and flares when the spell is ready. Fire gathers embers, lightning throws sparks to the ground, curses pull dark motes down, earth lifts stones.
 - **On the way:** Arcane Arrow is a dart of light, Aether Bolt a ball of force with arcs jumping off it, Mindburst a run of widening waves; each leaves the hand with a flash. Until now all three were one comet in three colours.
@@ -185,98 +192,98 @@ Code `src/dungeonmood.js`, notes `docs/art/DUNGEON_MOOD.md`, test `tests/world-s
 - Drawing only: no damage, timing, range, sound or server message changed. Cinderball, Forked Lightning and the heal keep their approved looks. No Ludo credits.
 - Code `src/spellfx.js`, art `tools/pixelfx/own/spells.js` (five new sheets, two of them decoded only when first cast). `node tools/spellfx/gallery.js` films every spell at the same moments and `tools/spellfx/sheet.py` lays two builds side by side. List of what was weak or alike: `docs/art/EFFECTS_AUDIT.md` "Spells, one by one".
 
-## v0.333 — Drag to the toolbars
+## vNEXT — Drag to the toolbars
 
 Skills now have a square in the Skills window. Drag a square, a spell, a pet order or a backpack item onto any slot of any bar, with the
 mouse or a finger (hold rows and spells until Add to bar opens, then move). While you carry something the bars come in front of the open
 window, which turns see-through. Tapping, long press and Add to bar work as before. Code `src/touchui.js`, test `tests/keys-smoke/dragbar.py`.
 
-## v0.333 — Ships and harbours
+## vNEXT — Ships and harbours
 
 Ships are painted (a red strake, striped sails, pennants) and no longer have their hulls cut off flat; they sit on the water with a shadow and foam, throw a bow wave and leave a wake, and show a stern lantern at night. Piers have lantern posts, rope coils, crab pots, nets, tied-up rowing boats and gulls. Pictures only: sailing, boarding and walking are the same.
 Code `src/harbour.js`, art `tools/ships/` and `tools/harbour/` (modelled here, no Ludo), notes `docs/art/SHIPS_V1.md`, test `tests/world-smoke/harbour.py`.
 
-## v0.333 — Lord Scottish's castle looks like a royal seat
+## vNEXT — Lord Scottish's castle looks like a royal seat
 
 The castle of Abeerdoom now wears the crown's arms, a gold stag on royal blue. It has round towers with blue roofs, a gatehouse with a raised portcullis and banners, a paved way through the court with the royal seal, standards, braziers and stone stags, turrets and a porch on the Great Hall, and a throne room with a marble floor, a dais, the throne under its canopy, stained glass and banners. Pictures only: walking, doors and guards are as before. No Ludo credits.
 Code `src/royalcastle.js`, kit `assets/art/envkit/royal-v1`, notes `docs/art/ROYAL_KIT_V1.md`, test `tests/world-smoke/castle.py`; `?castle=old` shows the castle as before.
 
-## v0.333 — The wilds: new ground, plants and banks
+## vNEXT — The wilds: new ground, plants and banks
 
 - **Ground that changes with the country:** forest floor under trees, dark mud and puddles in the fens, scree by rocks and cliffs, dry grass in open country, rippled sand, and farm fields with furrows and standing flax.
 - **Things growing on it:** grass tufts, flowers in drifts, ferns, nettles, fallen sticks, stones and shells. Low and quiet, and always drawn under creatures and dropped items.
 - **Banks:** grass and mud now meet water in an earth bank with stones and reeds.
 - Drawing only. CC0 textures and models from Poly Haven; no Ludo credits. `docs/art/ENVKIT_WILDS_V1.md`.
 
-## v0.333 — Better weather
+## vNEXT — Better weather
 
 Rain fills puddles and darkens the ground, lamps reflect in it at night, snow settles, fog drifts and stays thin around you,
 storms throw a forked bolt, and grass and trees move with the same gusts you hear. Picture and sound only: weather's effect on
 play is unchanged. Drawn in code (`src/weather-fx.js`), no new art files. Options → Weather: Light keeps it gentler, Off hides it.
 
-## v0.333 — Game windows in parchment, leather and wood
+## vNEXT — Game windows in parchment, leather and wood
 
 - Lists (skills, spellbook, journal, bank, shop, trainer, loot, trade and help) sit on a parchment page with dark ink; the windows have wood grain and stitched leather title straps; the backpack is grained leather; the character numbers are parchment tags; the action bar is a leather belt.
 - Look only: no size, position or button changed.
 - Textures are CC0 (ambientCG), about 11 KB in all, no Ludo credits (`assets/art/ui/skin-v2/`). Edit `tools/art-pipeline/ui_skin.css`, then run `python3 tools/art-pipeline/build_ui_skin.py` and rebuild.
 
-## v0.333 — Less drawing work on phones
+## vNEXT — Less drawing work on phones
 
 - The same picture for less work: dungeon floors are kept instead of drawn tile by tile every frame, moving water is made only where water is in view, names and your own character are drawn once and copied, the night light costs less.
 - **Options > Detail** (Auto, Full, Low). Auto: when a phone cannot keep up, it draws names a little softer, then drops the mist, then the long shadows. You see just as much of the world. Computers and the Steam Deck keep full sharpness.
 - `src/detail.js`; numbers and method: `docs/qa/PHONE_PERF_PASS.md`. Test: `tests/perf/fps-smoke.py`. Not measured on a real phone.
 
-## v0.333 — A real mace, real shoes, shields that face you
+## vNEXT — A real mace, real shoes, shields that face you
 
 - New models, on the paper doll and on the figure: the mace (flanged, as on its icon), maul, scepter and scythe.
 - Shoes and boots are closed footwear with a sole, no longer the shape of the bare foot.
 - Shields on the paper doll show their face, not the grip side; the heater shield is also the right way round in the world.
 - Sources: `tools/art-pipeline/blender/build_simple_weapons.py`, `shoe_last` in `make_armor_set.py`, `face_shield` in `doll_pose.py`; before and after in `assets/art/paperdoll-v2/before-after-mace-shoes.jpg`. 0 Ludo credits.
 
-## v0.333 — Faces no longer hidden by the cloak
+## vNEXT — Faces no longer hidden by the cloak
 
 The cloak's collar poked through the head in specks that covered part of the face, on every figure wearing a cape. They are gone
 (`capeSpecks`, `src/cape.js`), and the figures on the online character list stand turned a little, so the face shows.
 
-## v0.333 — Fuller town streets and markets
+## vNEXT — Fuller town streets and markets
 
 Market goods beside the stalls, carts, barrels, fish racks and nets, washing lines, gardens, flower boxes, banners and a few street lamps. Each town has its own: cloth and banners in Abeerdoom, ore and tools in Mynoc, fish and rope in Vespar, hides and targets in Brackenwold, herbs in Moonglen. Pictures only: nothing blocks, and `?streets=old` shows the old streets. See `docs/art/STREET_KIT_V1.md`.
 
-## v0.333 — Every dungeon gets its own things
+## vNEXT — Every dungeon gets its own things
 
 The halls of all six dungeons are furnished to match the place: a drowned chapel in the Sunken Bell, a decayed manor in Liar's Keep, a mine left in a hurry in Hollowdeep, treasure halls in the Gilt Maw, crypts in Sorrowstone, dragon bones and the cult's altars in Wyrmhold. Each boss's hall has its own picture in the floor. Pictures only: walking, sight, spawns, chests, levers and loot are the same.
 Code `src/dungeonfurnish.js`, kit `assets/art/envkit/dungeonfurn-v1`, notes `docs/art/DUNGEON_FURNISHING_V1.md`, test `tests/world-smoke/dungeonfurnish.py`; `?dungeons=old` shows the halls as before.
 
-## v0.333 — Every dungeon gets its own stone
+## vNEXT — Every dungeon gets its own stone
 
 - Each of the six dungeons has its own floor, walls and stairs: mossy wet slabs in the Sunken Bell, a worn chessboard and smooth blocks in Liar's Keep, broken mine rock in Hollowdeep, golden sandstone in the Gilt Maw, cold pale stone in Sorrowstone, near-black red-grey rock in Wyrmhold. Until now they shared one wall and one floor.
 - Stairs stand up as a flight or sink into the floor as an opening. Hollowdeep's pools have a bank. Walls cast a shadow at their foot.
 - Only the drawing changes: layouts, blocking, sight, saves and Reduced gore are as before. How it is made: `docs/art/DUNGEON_TEXTURES_V1.md`.
 
-## v0.333 — Furnished shops, workshops, temples and castle rooms
+## vNEXT — Furnished shops, workshops, temples and castle rooms
 
 The furniture of the homes and inns goes on into every other room (owner, 2026-12-23: "Furniture amazing. Keep smashing new graphics."). Each room is furnished for its trade: banks have coin chests and coins on the counter, smiths workbenches and shields, healers and mages shelves of bottles, scribes and libraries books and lecterns, kitchens crocks, casks and crates. The Hall of Lanterns gets an altar, long pews and a carpet up the aisle; the throne hall a red carpet from the door to the throne, banners and laid tables; barracks new beds and weapon stands. The shops of Saltmarsh, Vespar, Brackenwold and Moonglen that stood empty are furnished too. Candle stands and hanging lights light the rooms at night. Pictures only, as before.
 Code: the second half of `src/homefurnish.js` (`HOMEF_TRADE`), kit `home-v1` (70 pieces), test `tests/world-smoke/homes.py`.
 
-## v0.333 — Furnished homes and inns
+## vNEXT — Furnished homes and inns
 
 Asmax saw one room and the plan on 2026-12-23 and said yes. Every home in Abeerdoom, Mynoc and Vespar (67; Vespar's stood empty) and all eight inns are laid out room by room with new wooden furniture: beds with quilts, laid tables with chairs, bookcases, cabinets, cask racks, chests, candle stands and hearths that light the room at night. Rich houses get the most, plain ones a little, and poor cottages keep their old furniture with a few plain things beside it. In the inns the chairs people sit on stay where they were. Pictures only: no collider, path, stair, seat, save or server message changes, and players' own houses are untouched. The models are the free Fantasy Props MegaKit (CC0), rendered with our camera; no Ludo credits.
 Code `src/homefurnish.js`, kit `assets/art/envkit/home-v1`, notes `docs/art/HOME_KIT_V1.md`, test `tests/world-smoke/homes.py`; `?homes=old` shows the rooms as before.
 
-## v0.333 — The whole soundtrack, written again in one style
+## vNEXT — The whole soundtrack, written again in one style
 
 - **25 new cues** for every place that had music: the towns by day and night, the five cities, the court, the inns, the roads, the wilds, the sea, the dungeons, Wyrmhold and the fights. Recorders, flutes, harps, fiddles, horns and hand drums, played by recorded instruments. All melodies are original.
 - **Same places, same rules:** where and when each cue plays did not change, and a cue is still downloaded only when a place first asks for it (about 1.3 MB). All of them together are 34 MB against 33 MB before.
 - 0 Ludo credits. Scores and render script in `tools/music/`, masters in `assets/music/v2.0.0/` (sources and licences in its README); v1.0.0 and v1.1.0 stay as archives. Tests: `tests/check-build.py`, `tests/ambience-smoke/run.py`, `tests/sfx-smoke/run.py`.
 
-## v0.333 — Moving water on every coast, river and lake
+## vNEXT — Moving water on every coast, river and lake
 
 - **New water:** surf runs up the beaches and leaves the sand wet, breakers roll in behind it, the shallows lighten and the wind draws lines on the open sea. Rivers, moats and ponds only lap. It replaces the shore foam below. Drawing only: no rule, save or server message changes.
 - **Light on phones:** one picture of the water seven times a second; the coast ahead is prepared a little every frame, so walking to a new stretch no longer stops a frame. With Options > Reduced effects, or by itself when frames run long, a simpler version draws a quarter of the pixels four times a second. Without WebGL the old still shore stays (`?water=old` shows it).
 - Cost at phone size with a 4 × slower processor (cloud machine, no graphics card, so the processor did the graphics work too): about 4 ms more a frame walking the coast. Not yet measured on a real phone.
 - `src/water.js`, `docs/art/WATER_V1.md` (wave maths adapted from an MIT project by Cayden Tan, notice there). Tests: `tests/world-smoke/water.py`.
 
-## v0.333 — You see other players at work
+## vNEXT — You see other players at work
 
 Online, another player's mining, chopping, foraging, fishing and crafting now throws the same chips, splashes and sparks as your own
 (`src/worldfx.js` `others`). The server sends no strokes: once a second it tells those in view who began, changed or ended their work
@@ -285,13 +292,13 @@ worker. With 200 bots, 120 of them working, the tick was 7.3 ms on average witho
 
 
 
-## v0.333 — Phone fixes from the closed beta
+## vNEXT — Phone fixes from the closed beta
 
 On phones the target window is one slim bar (name and the main action), Talk walks you there and the bar then gets out of the
 way, and speech is kept clear of the top of the screen. Sideways phones open windows on the right so the left thumb can still
 walk. Four Options switches work online again. The paper doll's "New art" button is gone. No weather is drawn indoors.
 
-## v0.333 — The first ten minutes: where to go, how to get there, the first fight
+## vNEXT — The first ten minutes: where to go, how to get there, the first fight
 
 Found by playing the opening of the beta build as someone who has never seen the game, on a local online realm, on a computer and at phone size.
 
@@ -302,14 +309,14 @@ Found by playing the opening of the beta build as someone who has never seen the
 - **Hammering Attack works.** Attack is a toggle, so a newcomer pressing Space again and again beside their first rat stood the attack down with every second press and never swung. A press of the key or button within 1.2 seconds of the last one no longer stands the attack down; a single press after a pause does, as before, and Escape, Cancel and Peace are unchanged (`armMash`).
 - **Coming back.** A returning character is told what they were on their way to do and how much Greenhand protection is left.
 - Played after the changes: a new swordsman following only the arrow reaches the king, is sent to Sergeant Hale, takes A Blade for the Watch and kills both rats while hammering Space. Not changed and worth a look later: the realm map opens on the whole world, the first quest's reward is one line in the log, and the title screen still offers Play Offline first on a realm that has both.
-## v0.333 — The online game on a phone: top bar, stuck tips, keyboard words
+## vNEXT — The online game on a phone: top bar, stuck tips, keyboard words
 
 - **Small phones held sideways:** the online bar no longer prints its words over each other or cuts off its buttons (667×375), no longer lies over the action bar (568×320), and a ghost's **Be restored** fits.
 - **Touch:** tapping an action slot no longer leaves its tip on the screen; a held spell shows no key names and says **Cancel** lets it go, not Esc; upright, its strip stands above the action bar.
 - A long name with its standing fits the status panel; the paper doll's title stays inside its frame.
 - The action bar is laid out again only when something it reads has changed.
 - Findings and drawing speed: `docs/qa/2026-12-23-phone-test.md`.
-## v0.333 — The online game loads in seconds instead of minutes
+## vNEXT — The online game loads in seconds instead of minutes
 
 The realm server sent the whole 45 MB game file on every visit. It now sends a small page and fetches pictures as they are needed; the browser keeps them.
 
@@ -320,14 +327,14 @@ The realm server sent the whole 45 MB game file on every visit. It now sends a s
 - For builders: new art is drawn with `SF_ART.img(...)` or `envIm(...)`, never with a bare `new Image()`; how it works is in `docs/server/WEB_PACK.md`.
 - Tests: `tests/server/unit/webgame.test.ts`, `tests/web-pack/run.py`.
 
-## v0.333 — New mages and new players' ghosts
+## vNEXT — New mages and new players' ghosts
 
 - **Attack spells do double damage to wild creatures** (`MG.VS_CREATURE`, `src/magery.js`). Players, townsfolk, guards, pets and summons take the same as before; Earthshaker is never doubled.
 - A new mage starts with 30 of each reagent.
 - **A new player's ghost is never carried across water:** it goes to a healer or shrine it can walk back from (`shared/greenhand.js`).
 - Tests: `tests/server/unit/magic.test.ts`, `tests/server/ghost-shrine.test.ts`, `tests/greenhand.test.js`.
 
-## v0.333 — The clothing bless deed
+## vNEXT — The clothing bless deed
 
 - **A new very rare find:** a deed that blesses one piece of clothing. The deed is used up, and the piece stays with you when you die, worn or in your backpack. No thief can take it, and it stays blessed when you trade it.
 - Clothing only: cloth clothes (rare colours and named cloaks too), shoes, boots and belts. Never armour, weapons, jewellery or clothes that hold a spell. The deed can be traded, and until it is used it can be looted and stolen.
@@ -335,18 +342,18 @@ The realm server sent the whole 45 MB game file on every visit. It now sends a s
 - Online the deed and the piece change in one saved step, so a crash or a dropped line can neither double nor lose either. Old saves load as before.
 - Backpack icons v1.0.15. Design: `docs/design/BLESS_DEED.md`. Tests: `tests/server/unit/bless-deed.test.ts`, `tests/server/bless-deed.test.ts`, `tests/death-smoke/run.py`.
 
-## v0.333 — Rare finds and robbed carts are on
+## vNEXT — Rare finds and robbed carts are on
 
 - **Rare finds:** creatures, deep chests and dug treasure can now hold a rare, very rare or ultra rare find: house decorations, clothes in colours no dyer has, and named cloaks. They are for show only, with no stats, and no merchant buys them. About one rare in 3 hours of fighting, one very rare in 35 and one ultra in 700 (`SF.RARES.DROPS`, `docs/design/RARE_DROPS_PLAN.md` §11). They replace the old rare rolls, online and offline; rares already owned stay as they are.
 - **Robbed carts (online):** when raiders rob Tobin on the road, the wrecked cart and their tracks stay for up to half an hour (`docs/server/ROAD_AFTERMATH.md`). `ROAD_AFTERMATH=off` stops it.
 
-## v0.333 — The people on the road tell what they saw (off by default)
+## vNEXT — The people on the road tell what they saw (off by default)
 
 - With `ROAD_WITNESS=on`, the pilgrims, pedlars and lost travellers of the wilds warn those in earshot of what is really near them: orcs to the east, a camp, a wrecked cart, somebody lying hurt, a herd of deer. Roughly, in words, never anything hidden and never a player. Tap them to hear it again.
 - No loot, dice, new creatures or saved data. Off, nothing changes; offline is unchanged.
 - Design: `docs/server/ROAD_WITNESS.md`. Tests: `tests/server/unit/witness.test.ts`, `tests/e2e/witness_flow.py`.
 
-## v0.333 — Guilds, houses, ships and fights with several players at once
+## vNEXT — Guilds, houses, ships and fights with several players at once
 
 Four players on a local realm, on computers and an upright phone, through the group side of the game with restarts, dropped lines and two people doing the same thing at once. No item or coin was lost or doubled.
 
@@ -358,7 +365,7 @@ Four players on a local realm, on computers and an upright phone, through the gr
 - **Banner war.** Hired guards defend themselves.
 - Tests: `tests/server/group-play.test.ts`, `tests/server/unit/ships.test.ts`, `guilds.test.ts`, `banner-offices.test.ts`, `tests/ships-smoke/run.py`, `tests/housing-smoke/run.py`, `tests/ui-shell-smoke/run.py`.
 
-## v0.333 — Two or three players together: dropped lines, bodies, houses and vendors
+## vNEXT — Two or three players together: dropped lines, bodies, houses and vendors
 
 Sixth round of the bug hunt: three players on a local realm trading, in a party and a guild, with a house, its storage and a hired vendor, then a dungeon trip, a death and the way back, with the line cut in the middle of each.
 
@@ -373,7 +380,7 @@ Sixth round of the bug hunt: three players on a local realm trading, in a party 
 - In winter, trees and bushes in and around towns stand in the snow instead of on a green diamond.
 - Tests: `tests/online-reconnect.test.js`, `tests/magery-smoke/run.py`, `tests/server/unit/party.test.ts`, `vendors.test.ts`, `housing.test.ts`.
 
-## v0.333 — A phone can open the journal and the skills online
+## vNEXT — A phone can open the journal and the skills online
 
 - **Fixed:** online on a phone, tapping the errand line at the top left only said "Not available online yet", and after the first errand nothing opened the journal at all. The line opens the journal now, and stays there (it says Journal) when nothing is tracked. The bar at the bottom has a **Skills** button; all seven buttons fit phones from 360 points wide.
 - Casting on a phone no longer covers the action bar with two hint boxes: Last, Target and Self are buttons there.
@@ -381,21 +388,21 @@ Sixth round of the bug hunt: three players on a local realm trading, in a party 
 - Lord Scottish finishes his welcome. A click talks at once, and pressing E after it made him say "The court has risen" over it.
 - A new mage is told who has work for them (Magister Vell Arrant, A First Spell), as a fighter, a miner and a smith already were.
 - Tests: `tests/online-buttons.test.js`, `tests/e2e/online_flow.py` (a phone taps both).
-## v0.333 — Every player counted by their own address behind Cloudflare
+## vNEXT — Every player counted by their own address behind Cloudflare
 
 - Behind Cloudflare the game server took Cloudflare's address for the player's, so sign-up, wrong-code, request and connection limits counted many players as one. It now uses the address Cloudflare states for each visitor, and only on a request that proves with the origin secret that it came through Cloudflare. Everything else works as before.
 - The same address is used everywhere: pages, the game connection, the limits and the server log. Nothing to set: it is on wherever `CF_ORIGIN_SECRET` is.
 - A game connection the server refuses is now always closed by it at once, so a stop or restart does not wait for one.
 - Tests: `tests/server/unit/player-address.test.ts`, `tests/server/player-address.test.ts`.
 
-## v0.333 — One beta code for everyone
+## vNEXT — One beta code for everyone
 
 - Closed beta: a new player types one shared code once on **Create an account**, and accepts there that they are 16 or older and that characters are wiped before launch. Accounts that exist sign in as before.
 - The game server keeps the rule where a game account is made, so a sign-up sent straight to Supabase, Google or Discord gets nothing without the code. Wrong codes, accounts per address and accounts in all are limited.
 - `BETA_CODE` (secret) and `BETA_MAX_ACCOUNTS`; neither set, sign-up is as it was. The "Deploy server" workflow has `settings_only` to change them without a build. How to: `docs/server/BETA_CODE.md`.
 - Tests: `tests/server/beta-code.test.ts`, `tests/server/unit/beta-code.test.ts`.
 
-## v0.333 — Game Master tools for the evening
+## vNEXT — Game Master tools for the evening
 
 - The authenticator QR code shows again when a Game Master sets up two-step sign-in (it was a broken picture), with a link that opens the authenticator app on the same phone.
 - A new **Give back a lost item** form for admin Game Masters: character name, item by its name in the game, how many, backpack or bank, and the reason. Event chests take item names too.
@@ -403,7 +410,7 @@ Sixth round of the bug hunt: three players on a local realm trading, in a party 
 - The panel shows your GM role, asks for the password again when a change needs a fresh sign-in, and keeps what you typed when a form is refused.
 - Tests: `tests/server/gm-commands.test.ts`.
 
-## v0.333 — Dawn, dusk, moonlight and lit windows
+## vNEXT — Dawn, dusk, moonlight and lit windows
 
 The world's light, redrawn. Only the picture: how dark it is, creatures' senses, hiding, Night Sight and the server are unchanged.
 
@@ -416,7 +423,7 @@ The world's light, redrawn. Only the picture: how dark it is, creatures' senses,
 - How: `src/daylight.js` with small hooks; `docs/art/DAYLIGHT.md`. Tests: `tests/world-smoke/daylight.py`.
 
 
-## v0.333 — Playing on a bad connection
+## vNEXT — Playing on a bad connection
 
 Beta testers play over mobile data. The online game was played through a simulated bad line (`tests/e2e/badline.py`: 150, 300 and 600 ms, uneven delay, lost packets, gaps of 1 to 30 s, Wi-Fi to mobile data, a locked phone), before and after:
 
@@ -435,7 +442,7 @@ Beta testers play over mobile data. The online game was played through a simulat
 - The server decides exactly as before; its queue of steps is longer (44, was 10), its pace is not (one step a tick).
 - A command that may have been lost is never sent again by itself: the player is told to look.
 - Design: `docs/server/MOVEMENT.md`, "On a bad line". Tests: `tests/server/movement.test.ts`, `tests/server/unit/movement.test.ts`.
-## v0.333 — Practice creatures give nothing, and the bank lesson wants real gold
+## vNEXT — Practice creatures give nothing, and the bank lesson wants real gold
 
 From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
 
@@ -448,19 +455,19 @@ From Codex's gameplay QA of v0.328 (2026-12-23), offline and online alike.
 - Offline, talking to Brega or Lark away from their post after hours answers when the shop opens instead of doing nothing. Two felled logs are "logs".
 - Tests: `tests/server/unit/quests.test.ts`, `tests/abeerdoom-smoke/starter_integrity.py`, `tests/world-smoke/mynoc_people.py`, `tests/world-smoke/phase2.py`. Full report: `docs/qa/2026-12-23-codex-qa-fixes.md`.
 
-## v0.333 — A waiting line when the realm is full
+## vNEXT — A waiting line when the realm is full
 
 - When the realm is full you now wait in line instead of being turned away. The page shows your place, how the line moves and about how long it will take, and takes you in by itself when it is your turn. It works on a phone too, where the screen stays on while you wait.
 - If the page drops or you reload it, your place is kept for 3 minutes. One place per account; nobody can get in ahead of the line. Players who lost their connection while in the world, and Game Masters, still come back on the places kept for them.
 - For the server: no socket and no database read while people wait; settings and counters in `docs/server/WAITING_LINE.md`.
 
-## v0.333 — Your gear goes back on after death
+## vNEXT — Your gear goes back on after death
 
 - **Take your things from your own body and what you were wearing goes back on**, offline and online, with **Take all** or one piece at a time. Stolen pieces are skipped, nothing you have put on since is replaced, and a piece you are too weak for stays in the backpack with the reason. Worn pieces are taken before the rest, so a heavy load never keeps them on the body. A body from before this update works the old way.
 - **Rules:** `SF.deathTransaction` notes what was worn (`corpse.worn`), `EQ.rewear` puts it back through `EQ.equipItem`, for the game and the server alike. Online it happens inside the take, so it is one write with it; the body's list is saved with the ground (row `wr`, optional) and told to nobody. Offline it is an optional field of the saved body. Old saves load as before.
 - Tests: `tests/equipment.test.js`, `tests/server/unit/ground.test.ts`, `tests/death-smoke/run.py`.
 
-## v0.333 — Effects for work, places, weather and events
+## vNEXT — Effects for work, places, weather and events
 
 The other half of the effects audit (`docs/art/EFFECTS_AUDIT.md`, lane B). Drawing only: no rule, timing or server message changes.
 
@@ -471,7 +478,7 @@ The other half of the effects audit (`docs/art/EFFECTS_AUDIT.md`, lane B). Drawi
 - Cost at phone size with a 4 × slower processor (cloud machine, no graphics card): nothing measurable in town, on the shore and in the woods; about 4 ms a frame with 26 effects at once. Not yet measured on a real phone.
 - Tests: `tests/corpse-smoke/worldfx.py` (run by `tests/corpse-smoke/run.py`).
 
-## v0.333 — Effects for every fight and every spell
+## vNEXT — Effects for every fight and every spell
 
 The second set of effects, after an audit of the whole game (`docs/art/EFFECTS_AUDIT.md`). Drawing only: no rule, timing or server message changes.
 
@@ -480,7 +487,7 @@ The second set of effects, after an audit of the whole game (`docs/art/EFFECTS_A
 - **Also:** a short light in the draught's colour when you drink or are cured, smoke when you hide, breath of fire, frost and venom ready for the dragons (`VFX.breath`), and moving flames over the painted campfires, braziers, torches, hearths and forges.
 - **When too much happens** the least important goes first: decoration, then other people's blows, then their spells; danger and your own fight last. Sheets that are rare decode only when first needed. `src/pixelfx-art.js` is 675 KB, 27.6 MB decoded with everything loaded, plus at most 16 coloured copies.
 
-## v0.333 — Blood, sparks and fire you can see
+## vNEXT — Blood, sparks and fire you can see
 
 Blows, wounds and deaths get their own effects, offline and online. Drawing only: no rule, timing or server message changes.
 
@@ -489,21 +496,21 @@ Blows, wounds and deaths get their own effects, offline and online. Drawing only
 - **Options > Reduced effects:** half the sparks, no bursts of light and no souls. **Reduced gore** now turns all blood into dark water.
 - The pictures are baked at build time from [pixelfx](https://github.com/patch-gg/pixelfx) (MIT) in our own palette (`tools/pixelfx/`, `src/pixelfx-art.js`, 344 KB); none of its code runs in the game. They decode in the background and the older effect draws until they are ready; `?fx=old` shows the old look. At most 40 play at once, 14 for other people's fights, and half that when frames run long.
 
-## v0.333 — Eighteen new trees in every forest
+## vNEXT — Eighteen new trees in every forest
 
 - **New trees beside the old ones.** Spruces, thick-trunked oaks and ashes, pale aspens, drooping swamp trees and bare dead ones now stand among today's trees in the forests, on the ridge, in the swamps, in and around the towns and in the outlaws' camp. Each region mixes its own kinds, so a forest no longer repeats the same few shapes.
 - **Nothing else moves.** Every tree stands where it stood, blocks and is chopped as before, offline and online; saves and the server's world are unchanged. About 0.46 MB more to download.
 - **Kit.** `trees-v1`: shapes from ez-tree (MIT, notice in `tools/envkit/eztree/`), our own bark and leaves, 0 Ludo credits (`docs/art/ENVKIT_TREES_V1.md`). Check: `tests/world-smoke/trees.py`.
 
-## v0.333 — Wind, crowds and dungeons in the same style
+## vNEXT — Wind, crowds and dungeons in the same style
 
 - The sounds still made in code are takes now: wind, storm wind, the crowd in an inn and down the street, the hum and falling stone of a dungeon, a far smith. The code stays as the fallback. Sound pack v1.4.0.
 
-## v0.333 — The last old sounds, redone in the same style
+## vNEXT — The last old sounds, redone in the same style
 
 - Magic, skeletons, bells, bard songs, quest and skill chimes, windows, surf, wind and the rest now match pack v1.2.0. Quest and skill chimes are a harp, bard songs a lute. Sound pack v1.3.0; sources in `docs/audio/SOURCES.md`.
 
-## v0.333 — New sounds for weapons, steps, creatures, work and places
+## vNEXT — New sounds for weapons, steps, creatures, work and places
 
 - **Every creature has a voice** (`src/worldsound.js`): it calls, strikes and dies as its own kind, bigger ones deeper; wolves howl at night, cattle, sheep, horses and deer call. Most kinds shared one warning cue and died in silence.
 - **Online blows are heard:** a blow that lands, a parry, other players' swings and spells leaving the hand, a creature's death. Only your own swing used to sound.
@@ -512,68 +519,68 @@ Blows, wounds and deaths get their own effects, offline and online. Drawing only
 - Fixed: ship planks, the Wyrmhold cage and two buttons asked for sounds that did not exist. `tests/sfx-smoke/run.py` now fails on such a name and on a creature without a voice.
 - Sound pack v1.2.0. Sources and licences: `docs/audio/SOURCES.md`; every sound: `docs/audio/SOUND_LIST.md`.
 
-## v0.333 — New sounds for healing, the Cinderball and every fire
+## vNEXT — New sounds for healing, the Cinderball and every fire
 
 Asmax's picks from a today-against-new clip (2026-12-23). Healing is a harp run and Greater Mend a longer fall of wand chimes; the Cinderball roars away from the hand and lands as a real burst; every campfire, hearth and brazier-pit near you now crackles for as long as you stand by it (the three nearest, `SFXA.bed`), where a short crackle used to play now and then. Sound pack v1.1.0: five new files, 111 KB to download, made with code by la-sfx-skill (MIT) and cut by `tools/audio/make_pack.py`. Sources and licences: `docs/audio/SOURCES.md`.
 
-## v0.333 — Dragons, built and switched off
+## vNEXT — Dragons, built and switched off
 
 - **Nothing changes for players yet.** Wild dragons stay off until their real art is in: `DRAGONS=on` on the server, `?dragons=on` offline for testing.
 - Three breeds in eleven lairs of the far wilds: the moor drake (one strong warrior's fight), the cinder dragon (fire) and the rime dragon (frost), which want a party. The grown ones circle over their lairs and breathe a cone that is shown for a second first, in painted fire or frost.
 - They can be tamed (84.3, 93.9 and 96.3), with softer numbers inside the pet balance, and stabled at three times the fee. Grown ones give the scales for dragon scale armour; shops do not buy scales.
 - Old saves load as before. Design and played fights: `docs/design/DRAGONS.md`. Tests: `tests/server/unit/dragons.test.ts`, `tests/world-smoke/dragons.py`.
 
-## v0.333 — The ruined tower, crypt, mine entrance, ferry and dome get real art
+## vNEXT — The ruined tower, crypt, mine entrance, ferry and dome get real art
 
 The ruined tower, observatory dome, mine entrance, crypt, ferry, bone pile, leaning beam, town stage, post lantern and the heap for dropped goods are `realm-v1` sprites instead of flat shapes. Art only.
 
-## v0.333 — New ground, floors, stone walls and slate roofs
+## vNEXT — New ground, floors, stone walls and slate roofs
 
 - Grass, dirt roads, cobbles, stone floors, granite walls and slate roofs have new textures (owner's pick, 2026-12-23): CC0 scans from Poly Haven and ambientCG and one floor of our own. Abeerdoom's town stone wears the same wall. Same sprites, sizes and colliders; the download grows by about 0.1 MB.
 - Stone floors run on from tile to tile (`kitFloorId`, `src/envkit.js`) instead of repeating one tile.
 - Sources, licences and how to rebuild: `docs/art/ENVKIT_TEXTURES_V2.md` (`tools/envkit/textures_v2.py`).
 
-## v0.333 — Four-legged animals look around while they stand
+## vNEXT — Four-legged animals look around while they stand
 
 - Wolf, deer, horse (ridden too), bear, boar, cougar, cow, goat, sheep, hare, giant rat and alligator have a new idle: the head turns and nods and the tail sways, over 8 frames instead of 6. The legs do not move, so a rider stays seated. Walk, attack, hit and death frames are unchanged.
 - How: `quadruped.idle` in each config (`tools/art-pipeline/blender/quadruped_keys.py`), then `tools/art-pipeline/replace_anim.py` swaps only the idle columns. 0 Ludo credits.
 
-## v0.333 — Ten creatures leave a body instead of a skull
+## vNEXT — Ten creatures leave a body instead of a skull
 
 The marsh hound, mud snapper, mire spider, bog slime, gargoyle and earth elemental keep their old art alive and gain a death strip made from that art (`tools/art-pipeline/death_strips.py`): onto their backs, into a puddle, toppled, or a heap of rocks. The stone gargoyle and the Hollow Mother tint the same strips. The wreck crab, ash wisp, bell sentinel and mimic get new Blender sheets for everything, built from code (`tools/art-pipeline/blender/creature_code.py`). The magenta fringe on the old slime, gargoyle and earth elemental sheets is cleaned off (`tools/art-pipeline/defringe.py`). 0 Ludo credits, `assets/bestiary/v1.4.0`.
 
-## v0.333 — The realm comes back by itself after a crash or a database outage
+## vNEXT — The realm comes back by itself after a crash or a database outage
 
 - **Online.** After a database that went silent, or was read-only for a while, the realm saves again within seconds; before, it could stop saving until a restart. A server that starts while the database is away waits for it instead of giving up.
 - When nothing can be saved for half a minute, everyone in the realm is told, and told again when it works. The page also tries again by itself when the server answers "try again in a moment".
 - Rehearsal with load bots, results and how to run it: `docs/launch/CRASH_REHEARSAL.md`; what to do when the server is down: `docs/launch/SERVER_DOWN.md`.
 - Tests: `tests/server/db-away.test.ts`, `tests/online-buttons.test.js`, `npm run test:rehearsal`.
 
-## v0.333 — Controls and text no longer cover each other
+## vNEXT — Controls and text no longer cover each other
 
 - **Touch:** on the smallest phones held sideways (568×320, 667×375) the target buttons (Last, Target, Self) stood on the player's figure; they now move along the action bar to stay off it.
 - **Welcome messages:** on a 1280×720 or 1366×768 screen the first messages ran under the Controls panel. The message log is now fitted to the free space (newest lines kept), the Controls panel stands in two columns on shorter windows, and on a phone where the left column is full the log sits beside the player panel (`src/hudfit.js`).
 - Test: `tests/layout-smoke/hud.py` (hit tests at nine sizes and between them, game and fallback fonts, resize, rotation, reload).
 
-## v0.333 — Ruin walls, shop counters, the Shore Beacon and the workshop yards in textured stone and wood
+## vNEXT — Ruin walls, shop counters, the Shore Beacon and the workshop yards in textured stone and wood
 
 Wild ruin walls, the Shore Beacon tower (cold; its flame is still added when lit), shop counters, set snares, coal, bellows, vat, drafting table, timber stack, spoil heap, gears, roof truss and cut stone are now `realm-v1` sprites made with prop-forge and CC0 textures. Art only.
 
-## v0.333 — Shrines, monuments and town things modelled with photo stone and wood
+## vNEXT — Shrines, monuments and town things modelled with photo stone and wood
 
 The shrine, town monument, boundary stone, ore bin, mugs, scales, wall map, tally board, rope coil, meat hooks and packs were flat code shapes. They are now sprites modelled with prop-forge and CC0 Poly Haven textures (`tools/envkit/realm/`, kit `realm-v1`). Art only; footprints and collisions are unchanged.
 
-## v0.333 — Forges, anvils, tents and the throne stop being flat blocks
+## vNEXT — Forges, anvils, tents and the throne stop being flat blocks
 
 Forges, anvils, workbenches, stills, cooking fires, mine and wild camps, hearths, Abeerdoom's throne and hall pillars are drawn with Blender kit sprites the game already had (`src/propswap.js`). Art only; footprints and collisions are unchanged. The ranked list of what is left: `docs/art/PLACEHOLDERS.md`.
 
-## v0.333 — A busy realm gathers movement only when it is sent
+## vNEXT — A busy realm gathers movement only when it is sent
 
 - With 100 or more players on, a player's movement goes out every second tick (`SEND_PACE`), but the server gathered it every tick and made two states into one. It now gathers both ticks' moves at once, in the tick it sends (`World.setPace`). Who comes and who goes is still told at once, and every player sees the same picture after every send (`tests/server/unit/pace.test.ts`).
 - Side by side on one core each: about 5 % off the tick at 200 and at 400 players, 5 % fewer bytes.
 - With the Supabase secret key set (staging and production), the first request switched on node's tracking of every asynchronous step, for the whole server. The player's address now travels with the call instead (`auth.from(ip)`, `sessions.from(ip)`). Switched on locally, the tracking cost about 9 % more processor time at 200 players.
 
-## v0.333 — The server's slowest ticks at 200 players
+## vNEXT — The server's slowest ticks at 200 players
 
 Nothing about the game's rules changes. The first two points send players the same messages; the third moves some of them by less than a second.
 
@@ -582,7 +589,7 @@ Nothing about the game's rules changes. The first two points send players the sa
 - **Once-a-second jobs no longer share a tick.** Half of all creatures in sight looked round on one and the same tick (about 500, the ticks beside it 30), and the townsfolk's, adventurers', road parties' and camps' checks fell on another. Each has its own tick now, and a creature that comes into sight takes its second look early, so none notices you later than before. The busiest tick of the second: 17.5 → 14.7 ms.
 - All three, side by side with the version before on one core each with 1,500 ground piles: average 17.3 → 14.9 ms, p99 47 → 27, slowest tick 119 → 38; about 90 MB more memory.
 
-## v0.333 — Doors, hired vendors and one-time rewards online
+## vNEXT — Doors, hired vendors and one-time rewards online
 
 - **Doors:** a door's news goes to those near it at once and to anyone farther when they come near (`World.doorNews`), for town and house doors alike.
 - **Hired vendors:** the owner of a house may send any vendor out of it (**Send away** in the vendor's window). Its goods and gold go to its hirer's bank, the next time the hirer is in the world (`docs/server/VENDORS.md`).
@@ -590,60 +597,60 @@ Nothing about the game's rules changes. The first two points send players the sa
 - Old saves load as before: the new `fixtures` row and the vendor field are optional.
 - Tests: `tests/server/claims.test.ts`, `tests/server/unit/doors.test.ts`, `housing.test.ts`, `vendors.test.ts`, `stables.test.ts`.
 
-## v0.333 — Room kept for players who dropped, and items safe through a death
+## vNEXT — Room kept for players who dropped, and items safe through a death
 
 - **Full realm:** of the realm's places, `WS_RESERVED_PLACES` (12) are kept for players who dropped and are coming back while their character is still in the world, and `WS_RESERVED_GM` (2 of those) for Game Masters. The total stays `WS_MAX_CONNECTIONS`.
 - **Items in transit:** an item picked up just before a death stays on the saved ground until the pick-up is written (`Taken.own`, `packGround`).
 - Tests: `tests/server/admission.test.ts`, `tests/server/conservation.test.ts`, `tests/server/unit/ground.test.ts`.
 
-## v0.333 — Back online at once when the signal returns
+## vNEXT — Back online at once when the signal returns
 
 - **Online.** When a phone's network came back while the page was still trying to connect without it, the page waited out its longest pause (up to 16 seconds) before trying again. It now drops that attempt and connects at once.
 - Test: `tests/e2e/network_flow.py`, "online mid-attempt".
 
-## v0.333 — The realm watch says when saving falls behind
+## vNEXT — The realm watch says when saving falls behind
 
 - `/api/ready` reports `saving.behind`: two world saves in a row that were not whole, 150 s without a whole one, or a character unsaved for two minutes (`Living.behind`, `Gateway.degraded`). The realm watch opens a realm alert for it; both health endpoints still answer 200. What to do: `docs/server/RUNBOOKS.md` section 5.
 - Tests: `tests/server/unit/text.test.ts`, `tests/server/text.test.ts`.
 
-## v0.333 — Rare finds: ready to switch on, still off
+## vNEXT — Rare finds: ready to switch on, still off
 
 - **Nothing drops differently: `SF.RARES.DROPS.ON` stays false until the owner turns it on.** What the wilderness test found missing is built and waits with it.
 - A spawner that gives a very rare or ultra find runs dry for a while. Such a find says who found it, where and when, and an ultra its number on the realm. Every find is a `rare.drop` row in the economy journal.
 - Rares now show their tier in the item's name colour and in words. That part is visible today, on the rares already in play.
 - New wiki page "Rare finds", marked coming soon until the switch. Details: `docs/design/RARE_DROPS_PLAN.md` §11. Tests: `tests/server/unit/rarefinds.test.ts`, `tests/server/rares-campaign.test.ts`.
 
-## v0.333 — Rare finds: 44 named cloaks, waiting for the roll
+## vNEXT — Rare finds: 44 named cloaks, waiting for the roll
 
 - 25 ultra rare and 19 very rare back capes, each with its own name, colour and hem (`SF.RARES.DROPS.CLOAKS`): the Emberlit cloak from Wyrmhold, the Spectral cloak from the undead, an old watch cloak from each region. Ultras smoulder, sparkle or are half see-through. 0 Ludo. **Nothing drops them yet:** the tiered roll is still off.
 - They protect as a plain cape does. Rare-coloured clothes now show their colour in the backpack icon too.
 - The supply gate has no blockers left: no find is over its monthly limit, and every tier has something to give wherever it is rolled. What is still to build before switching on: `docs/design/RARE_DROPS_PLAN.md` §11.
 
-## v0.333 — Rare finds: clothes in colours no tailor can dye, waiting for the roll
+## vNEXT — Rare finds: clothes in colours no tailor can dye, waiting for the roll
 
 - 14 rare colours on plain clothes, 102 finds (`SF.RARES.DROPS.HUES`, `CLOTHS`): bone white from the undead, gilded from the Gilt Maw, starless from Wyrmhold. 0 Ludo. **Nothing drops them yet:** the tiered roll is still off.
 - They protect as the plain piece does, never wear out, and no dye tub, wash, banner oath or merchant takes them. Players may trade them.
 - Tests: `tests/server/unit/rarecloth.test.ts`. The supply gate now finds no single rare or very rare too common; most ultras are still to be made (`docs/design/RARE_DROPS_PLAN.md` §11).
 
-## v0.333 — Rare finds: 54 more decorations, waiting for the roll
+## vNEXT — Rare finds: 54 more decorations, waiting for the roll
 
 - 54 rares cut from paintings the kits already had (`SF.RARES.MORE`), each from one dungeon, creature family or region: the drowned altar, a gilt mirror that lies, the last shift's cart, a clutch of wyrm eggs. 0 Ludo. **Nothing drops them yet:** the tiered roll is still off, and they are in no live pool.
 - The roll now reads where a kill was, so dungeon depth and region tables work (`DROPS.place`). A boss's ultra is 0.1 %.
 - Backpack icons v1.0.14. What still stands in the way of switching on: `docs/design/RARE_DROPS_PLAN.md` §11.
 
-## v0.333 — Rare finds: the tiered roll and its supply gate, switched off
+## vNEXT — Rare finds: the tiered roll and its supply gate, switched off
 
 - The shared roll for rare, very rare and ultra rare finds (`SF.RARES.DROPS`, `src/furniture.js`), stage 1 of `docs/design/RARE_DROPS_PLAN.md`. **It is off: no drop, chance or die changes.** Cosmetic finds only, never gold or gear.
 - One source gives one find at most. A place such as a camp can fix and save what it holds before anyone sees it (`offer`, `take`).
 - `node tools/economy/rares_supply.js` counts the realm's supply from the world export, fails on a tier outside its band or a find that is not cosmetic, and lists what stands in the way of switching on. What it found and what the owner decides: §11 of the plan.
 - Tests: `tests/server/unit/raredrops.test.ts`, `tests/housing-smoke/rares.py`.
 
-## v0.333 — Tighter connection limits on the public realm
+## vNEXT — Tighter connection limits on the public realm
 
 - Production allows 2 game connections per account (was 3) and 10 per address (was 30), so a handful of accounts can no longer fill the realm's 120 places. Staging and local servers keep the old defaults.
 - A player turned away by the per-address limit now reads that a shared mobile, school or office network can cause it, and the server logs each such refusal (once a minute per address) so a too-low limit shows up in the first days.
 
-## v0.333 — Buttons that did nothing online: crafting, moongates, attribute locks; and bodies, maps and quests
+## vNEXT — Buttons that did nothing online: crafting, moongates, attribute locks; and bodies, maps and quests
 
 Second round of playing new characters on a local online realm (PL-09-01): the other ten starter quests, dying and being restored, the first jobs of a smith and a mage, the phone and the controller.
 
@@ -686,25 +693,25 @@ Fifth round (a brand new account online, mouse and keyboard only, following what
 - "Step closer to … to talk" and "Walk up to it: you strike by yourself" replace two dead ends. A trainer you were sent to for work opens on Work.
 - **Snare kits work online**: set, hidden from others, found, disarmed or sprung, under the PvP law (`server/src/world/snares.ts`, docs/server/DUNGEON_DEVICES.md). The Talk button gets a word from ordinary townsfolk.
 
-## v0.333 — The server restarts itself when its world freezes
+## vNEXT — The server restarts itself when its world freezes
 
 - **Stalled-tick watchdog** (launch PL-03-02, `server/src/ops/watchdog.ts`): Fly's health check only takes a machine out of routing while `/api/health` is 503; it never restarts it. Now a world tick stalled for `TICK_STALL_EXIT_SECONDS` (default 60, 0 = off, off in tests) runs the normal shutdown (everyone saved, exit 1), and a worker thread kills the process if the event loop itself is blocked that long. Both Fly configs restart a failed machine (`[[restart]] on-failure`). Nothing fires before the first tick.
 - **Admission cap** (PL-04-07): `fly.production.toml` sets `WS_MAX_CONNECTIONS = 120`, the proposed certified capacity of one performance-1x; the owner confirms the number before launch. Over it a login gets "The realm is full. Trying again…". Staging keeps the default so load tests can go to 200.
 - Tests: `tests/server/unit/watchdog.test.ts` (no stall at boot or while ticking, one shutdown on a stall, a blocked loop is killed).
 
-## v0.333 — Random camps in the wilds
+## vNEXT — Random camps in the wilds
 
 - The online server puts up to four temporary camps in the mid and far wilds: brigands, orcs, lizardmen, ratmen, ogres, or friendly travellers who tell of a camp they saw. They stay 45 to 90 minutes, can be cleared, and stay as they fell until nobody looks: the fire out and a tent down.
 - Members are creatures the wilds already hold, so there is no extra creature, loot or gold. Camps survive a restart (`wild_camps` row). On by default (Asmax, 2026-12-23); `WILD_CAMPS=off` takes them down. Design and numbers: `docs/design/RANDOM_CAMPS.md`.
 - Fixed: human foes online (road bandits, footpads, smugglers) were drawn as a name and a shadow only; they are now dressed as in the offline game.
 
-## v0.333 — Creatures with no way to you stand still instead of shaking
+## vNEXT — Creatures with no way to you stand still instead of shaking
 
 - **Owner, 2026-12-23:** "why npcs shaking and jumping instead of walking?" A bandit or smuggler kept from you by a cliff, a wall or water stepped to its side and slid back many times a second, its pose flickering between walking and standing. Now it notices that its steps undo each other and stands facing you until there is a way on, you move, or its packmates push it well aside (`SIDE`, `sideOk` / `sideNote` / `sideStay` in `shared/movement.js`). Walking round a post, a corner or along a wall is unchanged.
 - The same rule for creatures online (`stepTo`, `server/src/world/creatures.ts`), and offline for pets and Wren. A creature that does slide along a wall is drawn walking, not gliding in its standing pose.
 - Tests: `tests/world-smoke/chasepath.py` (4), `tests/server/unit/ai-nav-creatures.test.ts`.
 
-## v0.333 — Bugs a new player meets online: bodies, the king, starter quests, upright phones
+## vNEXT — Bugs a new player meets online: bodies, the king, starter quests, upright phones
 
 Found by playing eight new characters on a local online realm (PL-09-01), fixed and played again:
 
@@ -718,29 +725,29 @@ Found by playing eight new characters on a local online realm (PL-09-01), fixed 
 - Small: old "trading is not online yet" text, a blank name in the kill line, "You let The spell go.", a friendly spell tapped on your own body, repair wording, the creator's kit list.
 - New tests: `tests/server/item-lifecycle.test.ts` (one item through 17 moves, the server killed in the middle of each and after it: never lost or doubled), `tests/hostile-text-smoke/run.py` (markup in names, books and marks is shown, never run).
 
-## v0.333 — A restart no longer cuts off a busy realm's last saves
+## vNEXT — A restart no longer cuts off a busy realm's last saves
 
 - On SIGTERM the server saves every character, then the world, then exits. It used to force-exit after 10 s, but a 200-player save drain has taken 17 s, so a restart under load could stop before every save finished. It now waits up to `SHUTDOWN_GRACE_SECONDS` (default 25 s, under Fly's 30 s `kill_timeout`) and logs a fatal line if it ever has to give up.
 
-## v0.333 — Stricter checks on saved text, and a realm save that can go in by parts
+## vNEXT — Stricter checks on saved text, and a realm save that can go in by parts
 
 - Text players write (books, notices, adverts, speech, guild titles and charters, proclamations, help pages) is always made of whole characters: checked when a message arrives, in each cleaner, and when it is stored (`shared/protocol.js` `goodText` / `cleanJson`, `server/src/db/json.ts`). Long text is cut between characters, so an emoji at the end of a line is kept or dropped whole. Nothing already saved changes.
 - If the database refuses one row of a realm's save, the other rows still go in; creatures, goods and gold are always written together (`server/src/world/living.ts` `OWN_ROW`, `docs/server/LIVING_WORLD.md`).
 - Economy journal rows of the banner war use names the table takes (`banner.trap_gone`, `trap_disarmed`, `trap_sprung`, `guard_slain`), and any name is put in that form before it is written (`journalName`, `server/src/world/ledger.ts`).
 - Tests: `tests/server/unit/text.test.ts`, `tests/server/text.test.ts`, `tests/server/banner.test.ts`.
 
-## v0.333 — Camp art: tents, fires, lookouts and huts for camps in the wilds
+## vNEXT — Camp art: tents, fires, lookouts and huts for camps in the wilds
 
 - A new environment kit, `camp-v1` (26 sprites, Blender, 0 Ludo): ridge tents, lean-tos, bedrolls and stakes in both orientations, a lit and a cold fire ring, a cookpot, a lookout post, an orc hide tent and skull totem, a reed hut, a drying rack, a log seat, a fallen tent and a broken crate. Ids are `cp_*` in `ENV_SPR` / `ENV_COL`.
 - Art only: nothing places these pieces yet. The random camps feature looks them up by id.
 - The cart robbery scene gets `cr_cart_wreck_x/_y`, `cr_wheel_flat`, and flat ground paint `cr_ruts_x/_y` (a 2 m stretch) and `cr_bootprints_x/_y` (leading toward +x / +y).
 
-## v0.333 — A struck person stays on their shadow
+## vNEXT — A struck person stays on their shadow
 
 - **Fixed, 2026-12-23:** the human `Hit` clip was rendered with the whole figure carried away from its feet (up to 28 px up or 55 px sideways by the last frame, depending on facing), so a hit player, townsperson or hireling jumped off their shadow for 0.3 s. The drawing now moves every layer (body, armour, weapon, cape, hair) back so the feet stay where they were (`H3_HIT`, `h3HitShift` in `src/game.js`, used by `drawPlayer3D` and `drawNpc3D`); the flinch itself is unchanged.
 - The table is measured from the `Hit.png` sheets (male and female). Creatures are not affected: their hit frame is drawn in place. If the Hit clip is ever re-rendered, redo the table.
 
-## v0.333 — A fifth off the server's 200-player tick
+## vNEXT — A fifth off the server's 200-player tick
 
 - **Tick cost, 2026-12-23** (launch limits: 200 players under 15 ms average, 40 ms p99). Every message to every player is the same as before, byte for byte; nothing about the game changes.
 - **One object shape for each kind of body.** Creatures had eight shapes again (quality and flight fields were added after birth) and characters gained new ones as they played; every field is now there from the start (`Population.born`, `World.add`), and all species share one shape. A new optional field goes there too: `tests/server/unit/tick-shapes.test.ts` fails otherwise.
@@ -749,60 +756,60 @@ Found by playing eight new characters on a local online realm (PL-09-01), fixed 
 - **Send:** a state held back for a tick (`SEND_PACE`) is written as text once, when it leaves; plain-ASCII messages go to the socket as one string instead of two buffers each.
 - 200 gameplay bots on a local server, before and after side by side: tick average 10.4 → 8.2 ms, p99 20.8 → 16.7; interest 3.8 → 2.8, creatures 2.5 → 1.6, move 0.94 → 0.71, fight 0.80 → 0.58, send 1.8 → 1.7. The hosted run decides.
 
-## v0.333 — Ground piles cost the server little at 200 players
+## vNEXT — Ground piles cost the server little at 200 players
 
 - **Tick cost, 2026-12-19:** since piles lie an hour (#758) a busy square holds hundreds, and staging's 200-player tick grew (interest 3.9 → 6.6 ms, send 4.2 → 5.5 ms). Every viewer read every pile near it every tick, and a walker at the edge of a square of piles was told each of them again and again.
 - Each cell's still bodies (piles and corpses, not ships) are kept in its snapshot until one is dropped or taken away; a viewer re-reads them only when that set changes or it has walked far enough to change what it sees of them. The enters and leaves are exactly the ones the plain scan made (new cases in `tests/server/unit/crowd.test.ts`).
 - A pile or corpse now leaves your view 8 m past the view radius instead of 4 (`STILL_MARGIN`, never past the scanned square). In the 1800-pile bench: pile enter/leave messages 35 → 10 a tick, interest about 2.6 → 2.3 ms (local box).
 
-## v0.333 — A building atlas that fails to load is loaded again
+## vNEXT — A building atlas that fails to load is loaded again
 
 - Discord report 2026-12-19 (Android Brave): the West Bank in Abeerdoom showed its roof but no walls. The wall pieces were all there; the small `abgrey` art atlas they draw from was not usable on that phone, and `envDraw` skips a sprite whose atlas is missing without a word. The reproduction (not the cause) is in `/mnt/project-files/bug-missing-wall/`: the bank's wall pieces removed by hand give the player's screenshot exactly.
 - Every environment atlas (`ENV_ATLAS`, `src/game.js`) is now decoded before it counts as loaded, and one that fails is loaded again up to three times. If it still fails the game goes on and says so once in the console (`ENVI_FAIL`). The cause on that phone is not proven; this is the self-heal, not a confirmed fix.
 
-## v0.333 — Cheaper socket sends on a busy server
+## vNEXT — Cheaper socket sends on a busy server
 
 - **Busy-realm send pacing** (`SEND_PACE` in `server/src/realtime/gateway.ts`, owner 2026-12-19: movement 10 times a second when 100+ are on): with 100 or more connections, a connection whose queue holds nothing but `state` (movement, its own place) is written every second tick (half the players on even ticks, half on odd), and its two states go as **one**: the newer tick and self, and the newest row of every body that moved in either tick. Anything else (a hit, a word, an enter or leave) goes out that tick with the state before it, and replies still go at once. No body's last place is lost, nothing is reordered, seq has no gap. Staging showed that only writing two states in one socket write cut writes by 44 % and saved nothing (the bytes are the cost), hence the merge. Local 200 bots, gameplay, 180 s runs off/on: send 2.55 / 2.51 → 1.55 / 1.74 ms, out 2.6 → 2.2 MB/s, states −33 %. Below 100 players nothing changes. `/api/metrics` realtime `paceHeld` / `paceMerged` count the held writes and merged states.
 - The online client places other bodies' moves by the server tick they were made in (`owStamp` in `src/online.js`), so two states arriving together still play back 50 ms apart.
 - Load reports: a window's `systemsMsPerTick` is now measured over the window. It was the average since the server started (the login ramp included), which made a steady 200-player tick look ~20 % larger than its systems ("time outside the systems").
 - Tests: `tests/server/net-order.test.ts` (pacing keeps order, holds at most a tick, never holds other messages), `tests/server/unit/load-verdict.test.ts`.
 
-## v0.333 — The house decorator: a toolbar to place, raise, stack and turn everything you lock down
+## vNEXT — The house decorator: a toolbar to place, raise, stack and turn everything you lock down
 
 - **Owner, 2026-12-19:** the old game's interior decorator, as a small house toolbar instead of commands. In your own house a **Decorate** button opens a carved-wood bar: choose a lock down with ◀ ▶ or by clicking it, nudge it with four arrows, **Raise** / **Lower** it (onto a table, onto a shelf), **Turn** it, tick **Fine** for small steps (0.05 across, 0.02 up), **Lock down…** from your backpack, **Release**. It shows "Locked down X / Y" (cottage 40/50, hall 90/110, corner house 160). Phone and controller ready; W A S D keep walking.
 - **Every lock down stands in the house as itself**, at its height and in the world's draw order: rares, candles, books and plates as well as furniture (they used to be icons drawn over everything on the floor).
 - Online the server checks every step (`house { op: 'lift' }`, `nudge` with `fine`; owner or co-owner, inside, within reach); the height is the item's `fz` prop, no schema change.
 - Design: `docs/design/FURNITURE.md` (SBX-1c). Tests: `tests/housing-smoke/decorate.py`, `tests/server/unit/housing.test.ts`.
 
-## v0.333 — Travellers on the road can be hurt, and a bandage helps them up (online, off)
+## vNEXT — Travellers on the road can be hurt, and a bandage helps them up (online, off)
 
 - With `ROAD_RESCUE=on`, hostile creatures and brigands go for the pilgrims, pedlars and lost travellers they can see. One beaten down lies wounded, never dies, and their companions wait.
 - Tap them and press **Bandage**. They thank you by name, say what hurt them and where it is now, and walk on to town. Unhelped, they get up alone after 3 minutes. It pays nothing.
 - Design: `docs/server/ROAD_RESCUE.md`. Tests: `tests/server/unit/rescue.test.ts`, `tests/e2e/rescue_flow.py`.
 
-## v0.333 — A stale save can no longer take an item another character holds
+## vNEXT — A stale save can no longer take an item another character holds
 
 - When a character's items are saved, an item id that belongs to someone outside that save used to move over to the saver. Now the whole save is refused and rolled back, with its progress and journal rows (`Characters.replaceInventories`, `docs/server/ITEM_CUSTODY.md`). Trades and thefts still move items both ways.
 - A refused save is named in the log, `item custody conflict`, with the item and the characters. It is retried and refused until someone looks: see `docs/server/RUNBOOKS.md` §2.
 - Tests: `tests/server/item-custody.test.ts`.
 
-## v0.333 — A robbery on the cart road leaves a wreck and tracks (online, off)
+## vNEXT — A robbery on the cart road leaves a wreck and tracks (online, off)
 
 - **What a robbery leaves behind, behind `ROAD_AFTERMATH=on` (off by default):** when Tobin has to abandon his cart or is killed on the road, a split wheel, torn packing and the cart's ruts stay there for half an hour. If the raiders got away with goods, their boot prints lead off along the way they really took. Everyone can see it and examine it (E or a tap); Tracking ("people") beside the prints reads them further, for the tracker only. It holds no items and no gold. `server/src/world/aftermath.ts`, `src/roadscene.js`, [docs/server/ROAD_AFTERMATH.md](docs/server/ROAD_AFTERMATH.md).
 - **Fixed, on for everyone:** raiders whom nobody was watching were home again the moment they turned back, because the time spent lying in wait counted as walking. They now walk home at their own pace, so they can be caught on the way (`server/src/world/raids.ts`).
 
-## v0.333 — The boats moored at the piers are drawn from the real ship art
+## vNEXT — The boats moored at the piers are drawn from the real ship art
 
 The tillerman is no longer a code-drawn figure: `shipCrew` (`src/ships.js`) makes him a pseudo-NPC with the wardrobe's `sailor` look and draws him through `drawNpc3D` like townsfolk, at the helm and facing the way the bow points, in all four facings, offline and online (same draw).
 
 The royal packet at the Abeerdoom pier and the Vespar and Moonglen boats were still the old plank-and-stick stand-in (`boat` in `src/anniabreen.js`), so a harbour showed a tiny sail next to a player's Ludo caravel. They now draw the same hull and rig as the player ships (`shipDrawMoored` in `src/ships.js`): the caravel at Abeerdoom, the sloop elsewhere. Ship images are now decoded at game load, and a ship whose art is still decoding is skipped for a frame instead of drawn as the plank stand-in (the hull polygons remain only for builds without `SHIP_ART`). Player ships (offline and online) already used the art on `main`; checked with a caravel placed at the Abeerdoom quay.
 
-## v0.333 — A broken body in a saved world no longer takes a good one's items with it
+## vNEXT — A broken body in a saved world no longer takes a good one's items with it
 
 - When the world is restored, a body or pile whose own id was already used is dropped. Its items were still counted as seen, so the same items on a good row after it were dropped too. They are now free for that row (`unpackGround`, `server/src/world/ground.ts`).
 - Tests: `tests/server/unit/ground.test.ts`.
 
-## v0.333 — Rare-coloured animals, pet deeds and pet quality grades
+## vNEXT — Rare-coloured animals, pet deeds and pet quality grades
 
 - **Rare coats** (owner request 12-19, "rare spawn, not pokemon"): when a spawner brings a tameable animal back after a kill or a taming, one time in a thousand it comes in one of its kind's 2-4 rare coats (pale ghostly, sickly green, ember red, frost blue, shadow black, gilded, dusk violet), named for it ("a pale ghostly horse") and drawn in it. Tamed, it keeps the coat for life: pet save, stables, riding, bonding and revival, and the secure trade window, offline and online. Cosmetic only. Rules in `shared/rarehues.js` (new, shared with the server), design `docs/design/RARE_HUES.md`, wiki Taming page.
 - **Grades** (owner 12-19, "Make grade of rare horses. Make horse half transparent ultra rare"): rare 80 %, very rare 18 %, ultra rare 2 % of rare respawns. The ultra-rare **spectral** coat (about 1 respawn in 50,000, any tameable kind) is drawn half see-through; Animal Lore and the taming line name the grade; the GM coat list shows it.
@@ -813,17 +820,17 @@ The royal packet at the Abeerdoom pier and the Vespar and Moonglen boats were st
 - Offline stables now keep a stabled pet's bond and what it learned (`stableRows` dropped them whenever it read the stable list).
 - Tests: new `tests/pet-smoke/rarehues.py` (offline, 31 checks) and `tests/server/unit/rarehues.test.ts` (6 tests).
 
-## v0.333 — A robbed item can stay itself in an NPC's hands (server, off)
+## vNEXT — A robbed item can stay itself in an NPC's hands (server, off)
 
 Nothing changes in play until `NPC_CUSTODY=on` is set. With it on, an outlaw who robs a body holds the very item: its id, maker, quality, metal, wear and salvage. It falls with him when he dies, and its owner can take the same item back, also after crashes and failed writes. He never sells it. `docs/server/NPC_CUSTODY.md` has the design and what is left to decide. Tests: `tests/server/npc-custody.test.ts`, `tests/server/npc-custody-live.test.ts`, `npm run test:conservation -- --outlaws`.
 
-## v0.333 — Every item lies on the ground as itself; rare finds turn up in towns and dungeons
+## vNEXT — Every item lies on the ground as itself; rare finds turn up in towns and dungeons
 
 - **Ground items (owner, 2026-12-19):** a dropped item lies by itself, drawn with its backpack icon, and anyone can tap it to see it and **Pick up** the whole stack. Drops fan out a step apart (`SF.GROUND`), on standable ground only. Everything dropped lasts an hour (was 10 minutes online); each drop decays on its own clock. Bodies, ruins, cargo and overflow heaps keep their bag. Online a one-thing pile tells everyone what it is (`one` in the remains payload).
 - **Rare finds:** six new decoration rares (fruit basket, dusty wine bottles, stack of old books, forgotten frying pan, skull candle, vase of dried flowers; icons painted in code, pack v1.0.13, 0 Ludo credits) appear at 37 fixed spots in kitchens, inns, libraries, chapels and every dungeon's deepest level (a dungeon spot gives that dungeon's rares). One at a time per spot; 1–3 days after it is taken; lies a day. Server `server/src/world/rarespots.ts` (guarded tick), offline timers in the save.
 - Design and the calls taken: `docs/design/GROUND_ITEMS.md`. Tests: `tests/server/unit/rarespots.test.ts`, `tests/world-smoke/ground_items.py`, updated drop tests.
 
-## v0.333 — The cloak picked in the creator is worn, in its colour
+## vNEXT — The cloak picked in the creator is worn, in its colour
 
 - Owner report 2026-12-19: the creator let you pick a cloak colour, but the character had no cloak, in the preview or in the game. A new character now starts wearing a cloak in the colour picked ("No cloak" gives none), offline and online alike: both use the one starter kit, `SF.CREATION.kit` (src/creation.js), through `shared/game-rules-adapter.js` on the server.
 - The world figure never coloured the hooded-cloak sheet at all, not even for a dyed cloak: its cape is olive brown, which the robe tint skips. A new tint mode, `cloak` (`n3Tint`, src/npc3d.js), recolours only the cape and leaves the clothes and skin under it alone. An undyed cloak takes the creator's colour (`GEAR.cloakHex`, sea teal by default), as the icon and paper doll already said. A dye still wins. NPC looks are unchanged.
@@ -831,7 +838,7 @@ Nothing changes in play until `NPC_CUSTODY=on` is set. With it on, an outlaw who
 - Characters made before this keep what they have. A cloak costs little at any provisioner.
 - Tests: `tests/creation.test.js` (kit), `tests/server/unit/adapter.test.ts` (online starter item in the cloak slot), `tests/creation-smoke/run.py` (preview drawn crimson, world figure in crimson after Begin). Before/after: docs/qa/img/2026-12-19-creator-cloak.jpg.
 
-## v0.333 — A UO-style back cape, worn over everything
+## vNEXT — A UO-style back cape, worn over everything
 
 - Owner 2026-12-19: the hooded cloak covers the whole body, so a shirt or armour could not show under it. The new **cape** (item `cape`, Tailoring 12) hangs from the shoulders down the back, over normal clothes and armour; the hooded `cloak` stays its own item.
 - Art, no Ludo: modelled in Blender from the body (`make_gear_piece.py cape`, draped over the mesh, skinned to the spine and pelvis) and rendered for both bodies in every world clip (Idle, Walk, Run, the war and attack clips, Cast, Hit, Death for corpses, Ride and RideRun), 8 directions, as one neutral grey sheet (`cape_cape`). The paper doll v2 has its own `cape_cape` layer behind the body.
@@ -839,7 +846,7 @@ Nothing changes in play until `NPC_CUSTODY=on` is set. With it on, an outlaw who
 - The creator's cloak pick now gives a cape (offline and online starter item); characters made before keep their hooded cloak.
 - Tests: `tests/cape-smoke/run.py` (new CI line), `tests/creation.test.js`, `tests/server/unit/adapter.test.ts`, `tests/creation-smoke/run.py`; `tests/hero3d-smoke/run.py` now serves with threads (sheets dropped on Windows).
 
-## v0.333 — Player experience QA III fixes (PR #708: QA-19 to QA-22)
+## vNEXT — Player experience QA III fixes (PR #708: QA-19 to QA-22)
 
 - **The target card's button acts on that target only.** Talk, Trade, Bank, Loot, Mine, Chop, Fish and Gather on the card used to run the contextual Interact: with the person out of reach it could bind the shrine, open a door or gather something else beside you. Now out of reach or out of sight it says "Walk up to … first" (or "Move closer") and does nothing else, offline and online. E keeps its contextual meaning.
 - **Sell tab:** starter gear is no longer offered and then refused; the tab says it is never bought back and names it. The Sell tab, the offline sale and the server read one rule, `SF.npcSellRefusal` (`src/pricing.js`).
@@ -847,7 +854,7 @@ Nothing changes in play until `NPC_CUSTODY=on` is set. With it on, an outlaw who
 - **First hints:** a character whose chosen skills are already past what teachers offer (a Blacksmith: Blacksmithy and Mining 50) is told they rise by work, with Greta Delve and Tobias Ironhand first, and the arms teacher only as optional.
 - New `tests/keys-smoke/qa708.py` (in `run.py`).
 
-## v0.333 — Player experience QA II fixes (PR #690: QA-11 to QA-18)
+## vNEXT — Player experience QA II fixes (PR #690: QA-11 to QA-18)
 
 - **Escape** lets go of a held spell, a spell being prepared, or a skill waiting for its target first, as in the classic client, even with the backpack, spellbook, a popup or any window open. The next press closes the window. The controller's B does the same. A text field keeps Escape for itself.
 - **Next person** (Shift+E; also Previous person and Next anyone, unbound): townsfolk, guards, merchants, adventurers, your hireling and other players. Q is labelled **Next hostile** everywhere. With no hostile near, Q points to Shift+E. Controller: hold LB and push the right stick to pick the person that way.
@@ -859,7 +866,7 @@ Nothing changes in play until `NPC_CUSTODY=on` is set. With it on, an outlaw who
 - New `tests/keys-smoke/qa690.py` (in `run.py`): keys, mouse, touch and a stand-in gamepad. Results: `docs/qa/2026-12-18-player-experience-ii-results.md`.
 - The new Next person, Previous person and Next anyone actions take the shared targeting reticles on the bar (friend reticle with ☺▶ / ☺◀, neutral reticle with »), like the other targeting actions.
 
-## v0.333 — Paper doll v2: the classic doll pose
+## vNEXT — Paper doll v2: the classic doll pose
 
 - The paper doll is rebuilt in the classic pose: arms angled out from the body, forearms bent, a weapon held in the right fist and a shield or bow in the left. Asmax's call (2026-12-18): hands hanging straight down made every weapon look wrong.
 - Each body is one painted base figure (rendered on the owner's PC, painted with Ludo: 8 credits, ledger in `assets/art/paperdoll-v2/README.md`) with one layer per item on top, drawn in a fixed order (cloak back, trousers, feet, shirt, legs, arms, chest, tunic, hands, robe, belt, neck, head, cloak, shield, weapon). Metal and cloth are coloured at draw time from masks, so every ore and dye shows.
@@ -869,11 +876,11 @@ Nothing changes in play until `NPC_CUSTODY=on` is set. With it on, an outlaw who
 - Pointing at an item on the figure still names it.
 - Test: `tests/paperdoll-smoke/v2.py` (in CI).
 
-## v0.333 — staves, crooks and spears carried upright
+## vNEXT — staves, crooks and spears carried upright
 
 Staves, crooks, spears and polearms (the 20 Glaive-family weapons) now stay vertical in the hand while standing, walking and running, as in UO, instead of pointing along the forearm. `tools/sprites3d/sf_render.py` swings a layer's rigid weapon about the grip each frame (layer option `upright`, set for Glaive weapons by `tools/art-pipeline/build_hero3d.py`); Idle, Walk and Run sheets were re-rendered for both bodies. Combat clips (WarIdle, WarWalk, WarRun, attacks, Cast, Hit, Death) are unchanged.
 
-## v0.333 — Fleeing animals no longer freeze against shores, rivers or walls
+## vNEXT — Fleeing animals no longer freeze against shores, rivers or walls
 
 The owner saw a red deer standing stuck on the sea shore of the Abeerdoom east road (2026-12-18; earlier, 12-17: "animals running away get stuck on river"). A fleeing creature ran straight away from its fright and only sidestepped, always to its own left, once that step got nowhere; pressed against water, a cliff or a wall it shuffled on the spot for as long as the fright stayed in sight, which for a sated wolf lying nearby is for ever. The river fix (PR #606) never reached `main`; it is carried here and extended.
 
@@ -882,7 +889,7 @@ The owner saw a red deer standing stuck on the sea shore of the Abeerdoom east r
 - Game (`src/game.js` aiMon `flee`, `src/ecology.js`) and server (`server/src/world/creatures.ts` `flee`, stat `cornered`) use the same rules. Server parity from #606: a creature hunting a creature keeps after it through its wind-up (the game's pounce).
 - Map-wide survey (579 sampled shore, cliff and wall edges, a deer with a resting wolf or you 4 m inland): pinned more than 2 s 41 times by a wolf and 89 times by you on v0.321; now 0 and 0. Tests: `tests/world-smoke/riverflee.py` (river banks, the Abeerdoom shore spot, shores/cliffs/walls map-wide with a wolf and with you; in `world-smoke/run.py`), new `tests/server/unit/flee-shore.test.ts` (the rule, the Abeerdoom spot, 40 map edges online); `pets.test.ts` puts a startled hare back before taming it.
 
-## v0.333 — Blender stair and floor joists for two-storey buildings (storey-v1 kit)
+## vNEXT — Blender stair and floor joists for two-storey buildings (storey-v1 kit)
 
 The stair of every two-storey building was nine boxes drawn in code; it is now a Blender piece, and the floor between storeys has a visible beam.
 
@@ -892,45 +899,45 @@ The stair of every two-storey building was nine boxes drawn in code; it is now a
 - Tests: `tests/storeys-smoke/run.py` checks the kit is loaded, every stair has its piece for its direction and every outer upper wall has a joist band.
 - Docs: the stale "5 armour sets clip on attack frames" line in `docs/audits/CRAFTING_ASSET_GAPS.md` is gone: measured on the current sheets, attack clips never touch the cell edge; only Death and Hit do (QA S6B-2, wider cell is a later task).
 
-## v0.333 — Faster interest management for 200 players (server tick)
+## vNEXT — Faster interest management for 200 players (server tick)
 
 - Server only, nothing a player sees changes: the interest step (who each character is sent each tick) does less work per viewer. Each viewer's square of grid cells is found once and kept until a cell in it is made or emptied, and shared by everyone standing in the same cell; a cell whose every body a viewer already knew (and nothing came, went, hid or showed since) is read for its movers only; the move rows are written as text once each, with a fast writer for their three-decimal numbers, and joined per viewer while they are collected, so the gateway writes a state's rows in one piece; the "you" part of every state is built field by field, and whether an unchanged character is sent again is decided from the values instead of a text signature built every tick.
 - Same messages, same order, same text: `tests/server/unit/crowd.test.ts` checks every state's text against `P.encode`, every "you" against the old spread-built one (keys and order), when a state is sent against the old signature, and the move-row number writer against `JSON.stringify` (300,000+ numbers); the existing scene compares enters, rows and leavers with the plain per-body scan, tick by tick.
 - Measured (local, 4 cores): in-process bench (200 characters: 90 at the Quay, 40 in towns, 70 in the wilds; 3,340 creatures) interest 3.41 → 2.52 ms a tick, whole step 10.75 → 9.48 ms, step CPU 12.2 → 10.5 ms. Live 200-bot gameplay mix (`npm run test:soak -- --stages 200 --mix gameplay`): see the PR.
 - `world.ts` (`hood`, `fillView`, `Known.settled`, `MOVES_TEXT`, `numText`/`rowText`, `selfChanged`, `selfPayload`), `gateway.ts` `encodeState`.
 
-## v0.333 — Server tick: socket send timed, idle creatures and interest cache cheaper (#700, #702, #706)
+## vNEXT — Server tick: socket send timed, idle creatures and interest cache cheaper (#700, #702, #706)
 
 - Server only, nothing a player sees changes. Metrics time the socket flush as `send`, and per-character systems are timed once a pass (`World.guardEach`) instead of once per character (#700).
 - Creatures share one object shape, and idle creatures in sight walk every other tick: about half the idle-creature cost at 200 players (#702).
 - Interest: cell snapshots reuse their body list, settled cells are kept by place in the scanned square, and move rows live only in the cell snapshot (no per-tick map): about 16–20 % cheaper at 200 players (#706).
 
-## v0.333 — Up to four action bars, horizontal or vertical, anywhere on the screen; Space uses the waiting bar action; classic double-click
+## vNEXT — Up to four action bars, horizontal or vertical, anywhere on the screen; Space uses the waiting bar action; classic double-click
 
 - **More bars** (owner: "like in WoW, you can choose one, two, three, horizontal or vertical"): bars 2, 3 and 4, twelve slots each, shown from the bar's gear button (**Action bars**, also Options > Interface). Per bar: shown or hidden, horizontal or vertical, size, spacing; **Move bars** puts a handle on every bar (the main one too) to drag it anywhere, Done or Esc. Slots are `P.hotbar[12..47]`, kept by the server (`HOTBAR_SLOTS` 48; the page sends only up to the last slot used); keys `slot:13` … `slot:48` start unbound and take any key or Shift / Ctrl / Alt chord through Quick Bind or Options > Controls; controller positions and control profiles reach them too. Layout per device and character (`shardfall.abars.v1.<char>`). A phone held sideways shows only the main bar.
 - **Space** (owner: "Space is the skill chosen on the bar, not only attack"): while a bar action waits for its target (a held spell, or a skill's cursor such as Animal Taming), Space uses it on your selection; otherwise Attack as before. The Controls hint and Keys list say so.
 - **Double-click** (owner: "double click to attack must work, double click to loot, double click to talk"), offline and online (`src/dblclick.js`): a creature is attacked (war mode first); a person beside you is talked to, further away their paper doll opens (as before); in war mode a person is attacked (an innocent asks first); remains open; another player: paper doll in peace, attack in war. In the backpack, double-click food, a potion or a bandage to use it. Mounting your own horse stays with the pets change (`rideDbl`). A single click does what it did.
 - Tests: new `tests/keys-smoke/bars.py` and `tests/keys-smoke/dblclick.py` (real mouse double-clicks); `input.py` expects 48 positions. Browser automation only; no real device.
 
-## v0.333 — Pets go round fences to fight, keep their own spot behind you; double-click your horse to ride
+## vNEXT — Pets go round fences to fight, keep their own spot behind you; double-click your horse to ride
 
 - **Pets round fences (offline):** a pet or summon sent at a creature (Kill, Guard) or following you no longer presses on a fence: it walks straight while that gains ground, then round on the navigator and in by the gate (`petWalk`, src/game.js; one local search through the shared queue, never a jump). A creature it cannot reach: after 4 s it gives up, says "cannot find a way", and an attack order turns back to follow. Online already did this (server `followTo`, stage 5).
 - **Followers spread out (offline and online):** each pet following you has its own spot behind you, at least 0.9 m from the next (`SF_PETORDERS.followSpot`, shared/petorders.js; game `petSpot`, server `Population.petSpot`), so two horses no longer stand in one another.
 - **Double-click to mount:** two taps within 0.7 s on your own horse mount it (the Ride key's rules: yours, in reach, not aboard a ship), offline and online (`rideDbl`, src/mounts.js). Anything else keeps its double-click.
 - Tests: new `tests/world-smoke/petfence.py` (Abeerdoom Cemetery east fence: 4 starts outside, a ghoul inside; following round the fence; unreachable gives up; followers apart; fails 5 checks on main), `tests/pet-smoke/run.py` (one tap selects, double tap mounts), `tests/server/unit/ai-nav-pets.test.ts` (followers apart online).
 
-## v0.333 — Worn gear on NPC and other players' dolls shows its real weight
+## vNEXT — Worn gear on NPC and other players' dolls shows its real weight
 
 - **Weight NaN fixed:** pieces worn by NPCs and other players arrive without a stack count, so `SF.itemKg` multiplied by `undefined` and the tooltip showed "Weight NaN" and "weight ±NaN". A missing count now means 1. `tests/equipment.test.js` checks every wearable weighs a finite amount without a count.
 
-## v0.333 — Every action has a picture, and the phone bar keeps clear of the ground below you
+## vNEXT — Every action has a picture, and the phone bar keeps clear of the ground below you
 
 - **Action icons:** the 80 actions that showed letters on the action bar and the controller diamonds now have pictures: 46 hand-painted icons (Ludo, 23 credits, owner-approved; sources and ledger in `assets/art/ludo/actionicons/v1/`, built into `src/action-icons-art.js` by `tools/art-pipeline/build_actionicons.py`), the game's own item icons where the action is about an item (a lute for Musicianship, a lockpick for Lockpicking), and three reticles (hostile, friendly, anyone) with a small mark for the targeting actions. Mapping in `src/action-icons.js`. `docs/controls/ACTION_COVERAGE.md` now lists none lettered.
 - **Phone bar:** on a phone held sideways with room (844×390 and wider) the bar folds to one row of six with the Last / Target / Self strip beside it and a **7–12** button; it now starts about 100 px below the player instead of just under their feet. Narrow phones keep two rows.
 - **Pets window** first opens clear of the bar, shorter if needed; **Say** moves off a controller's left diamond on a phone.
 - Tests: new `tests/keys-smoke/icons.py` (every catalogue action on the real bar, no lettered disc), `tests/keys-smoke/mobile.py` (folded bar, Pets window, Say). Emulated only; no real phone.
 
-## v0.333 — Hair stays under robes and cloaks; a tabard looks like a tabard in the world
+## vNEXT — Hair stays under robes and cloaks; a tabard looks like a tabard in the world
 
 - Look (player-experience QA 2026-12-18): a character in a robe or a cloak keeps its own hair and hair colour in the world. The
   whole-outfit sheets are rendered bald, so a man in the default hairstyle went bald under them. `drawPlayer3D` now draws the
@@ -939,7 +946,7 @@ The stair of every two-storey building was nine boxes drawn in code; it is now a
   blacksmith's work apron).
 - Test: `tests/equipment-smoke/look.py` (run by `tests/equipment-smoke/run.py`), both bodies, items put on from the backpack.
 
-## v0.333 — Falls, hits, riding and polearm lunges are no longer cut off; Character window header fits on handhelds
+## vNEXT — Falls, hits, riding and polearm lunges are no longer cut off; Character window header fits on handhelds
 
 - Art: Death, Hit, Ride, RideRun and Polearm sheets get their own frame box (`clips.<name>.box` = width, height, anchor x, anchor y in
   `tools/art-pipeline/configs/hero3d_v1.json`) and were re-rendered for every layer, both bodies, on the owner's PC (0 Ludo credits).
@@ -947,7 +954,7 @@ The stair of every two-storey building was nine boxes drawn in code; it is now a
 - UI: at Handheld size the Character window shows the name and title on two lines instead of cutting both off.
 - Art: the shepherd's crook has its own hooked backpack icon and paper doll painting (it borrowed the spear and the quarterstaff).
 
-## v0.333 — Winter snow no longer stalls walking outdoors
+## vNEXT — Winter snow no longer stalls walking outdoors
 
 - Hearthwake switched itself on at 00:00 UTC on 18 December. Walking outdoors while it ran was very slow. The cause was the snow on the ground: each time the ground cache scrolled, it repainted the snow on every tile of the cached layer (about 2,000 clipped draws a scroll at 1080p) instead of only on the strips that had just come into view. The snow now follows the same rule as the ground tiles (`hwGround(…, hit)` from `gcPaint`), so it stays pixel-identical while walking (`tests/perf/fps-smoke.py` compares the result with a full redraw).
 - Walking in Abeerdoom at 1080p, Chrome in the cloud (software canvas): the snow went from ~90 to ~20 extra image draws a frame. A frame that scrolls now costs about the same as with Winter snow off.

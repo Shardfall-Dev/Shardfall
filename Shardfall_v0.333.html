@@ -21028,10 +21028,13 @@ function advResurrect(e, how) {
 function advReclaim(e, dt) {
   const A = e.adv, body = advBodyOf(e);
   if (!body) { ADV.stats.lost++; A.spot = null; advSet(e, 'return', ['my body is gone; buying new gear']); return; }
-  const bd = dist(e, body);
-  if (bd > 2 && GT - (A.modeAt || GT) > 150) { body.abandoned = true; ADV.stats.lost++; A.spot = null; e.nav = null; advSet(e, 'return', ['could not reach my body; buying new gear']); return; }   // the body stays where it fell, for anyone, until it decays
+  const bd = dist(e, body); if (bd > 2) body.sought = (body.sought || 0) + dt;   // counted on the body: the watchdog (advStuck) turns the mode away and back each minute, which starts modeAt again
+  if (bd > 2 && (GT - (A.modeAt || GT) > 150 || body.sought > 300)) { body.abandoned = true; ADV.stats.lost++; A.spot = null; e.nav = null; advSet(e, 'return', ['could not reach my body; buying new gear']); return; }   // the body stays where it fell, for anyone, until it decays
   if (bd > 2) {   // within 2 m, like you
-    if (bd < 6 && (!e.nav || e.nav.state !== 'moving')) { e.nav = null; allyStep(e, body.x, body.y, dt); return; }   // the last few metres straight in
+    /* the last few metres straight in, for as long as that brings it nearer; held up for a second (a rock, a tent, a fence between), it
+       finds a way round like any other walk. Mott stood at a rock in his own camp until his body decayed (the 24 h soak of 24 December) */
+    const L = body.last || (body.last = { d: bd, t: GT }); if (bd >= 6 || bd < L.d - .2) { L.d = bd; L.t = GT; }
+    if (bd < 6 && GT - L.t <= 1 && (!e.nav || e.nav.state !== 'moving')) { e.nav = null; allyStep(e, body.x, body.y, dt); return; }
     if (!e.nav || ((e.nav.state === 'failed' || e.nav.state === 'done') && GT > (A.retryAt || 0))) { A.retryAt = GT + 4; navTo(e, body.x, body.y, Object.assign({}, ADV_NAV, { speed: SF.WALK * .6, name: 'my body' })); }
     if (e.nav && e.nav.state === 'moving') navStep(e, dt); return; }
   e.nav = null; e.speed = 0; let n = 0;
