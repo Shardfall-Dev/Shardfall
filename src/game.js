@@ -3562,31 +3562,47 @@ function bsCell(type, v, row, col) {
    the size it is drawn at (smooth, then its inner detail sharpened again; edges keep their own softness) and kept in a cache bounded by
    memory, oldest out first. A phone on low detail (src/detail.js) skips the sharpening, which is the only read-back. */
 const BSS = new Map(), BSSM = { bytes: 0, max: Math.min(innerWidth, innerHeight) < 600 ? 16e6 : 40e6 };
-function bsScaled(type, v, row, col, dw, dh) {
-  const key = type + '#' + v + '#' + row + '#' + col + '#' + dw + 'x' + dh; let c = BSS.get(key); if (c) { BSS.delete(key); BSS.set(key, c); return c; }
+/* a coloured creature whose colour mask is still loading: it is drawn in its plain colours until then */
+const bsPlain = (type, vr) => { const k = BALIAS[type] || type; return !!(vr && vr.primary && !vr.rare && !BSM[type] && BESTIARY.mask && BESTIARY.mask[k] && !BSF[k]); };
+/* where a cell's creature is in its frame (its first and last painted column and row), read once per cell of a species' sheet */
+const BSBX = new Map();
+function bsBox(type, row, col) {
+  type = BALIAS[type] || type; const key = type + '#' + row + '#' + col; let b = BSBX.get(key); if (b) return b;
+  const F = BESTIARY.frame, W = F.width, H = F.height, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(BSR[type][row], col * W, 0, W, H, 0, 0, W, H); const A = g.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0, i = 3; y < H; y++) for (let x = 0; x < W; x++, i += 4) if (A[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+  b = x1 < 0 ? [0, 0, 0, 0] : [x0, y0, x1, y1]; BSBX.set(key, b); return b;
+}
+/* Only the part of the frame the creature fills is kept (most of a cell is empty): a phone's 16 MB held 110 whole cells, too few for a mixed
+   crowd, so every frame made the same cells again. c.ox, c.oy: where the kept part sits in the full cell. whole: keep the full cell (cmDraw). */
+function bsScaled(type, v, row, col, dw, dh, whole) {
+  const key = type + '#' + v + '#' + row + '#' + col + '#' + dw + 'x' + dh + (whole ? 'w' : ''); let c = BSS.get(key); if (c) { BSS.delete(key); BSS.set(key, c); return c; }
   const F = BESTIARY.frame, vr = bsVr(type, v), low = typeof detlMode === 'function' && (detlMode() === 'low' || DETL.lv >= 2);
-  c = document.createElement('canvas'); c.width = dw; c.height = dh; const g = c.getContext('2d', low ? undefined : { willReadFrequently: true }); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) g.drawImage(bsCell(type, v, row, col), 0, 0, F.width, F.height, 0, 0, dw, dh);
-  else g.drawImage(BSR[type][row], col * F.width, 0, F.width, F.height, 0, 0, dw, dh);
-  if (!low) { const d = g.getImageData(0, 0, dw, dh), A = d.data, B = new Uint8ClampedArray(A), w4 = dw * 4, k = dw > F.width ? .9 : .45;
-    for (let y = 1; y < dh - 1; y++) for (let i = y * w4 + 4, e = (y + 1) * w4 - 4; i < e; i += 4) { if (B[i + 3] < 200 || B[i - 1] < 200 || B[i + 7] < 200 || B[i + 3 - w4] < 200 || B[i + 3 + w4] < 200) continue;
+  let ox = 0, oy = 0, w = dw, h = dh;
+  if (!whole) { const b = bsBox(type, row, col), k = dw / F.width, m = Math.ceil(2 * k) + 2; ox = Math.max(0, Math.floor(b[0] * k) - m); oy = Math.max(0, Math.floor(b[1] * k) - m); w = Math.min(dw, Math.ceil((b[2] + 1) * k) + m) - ox; h = Math.min(dh, Math.ceil((b[3] + 1) * k) + m) - oy; }   // the smoothing reaches two source pixels out
+  c = document.createElement('canvas'); c.width = w; c.height = h; c.ox = ox; c.oy = oy; const g = c.getContext('2d', low ? undefined : { willReadFrequently: true }); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) g.drawImage(bsCell(type, v, row, col), 0, 0, F.width, F.height, -ox, -oy, dw, dh);
+  else g.drawImage(BSR[type][row], col * F.width, 0, F.width, F.height, -ox, -oy, dw, dh);
+  if (!low) { const d = g.getImageData(0, 0, w, h), A = d.data, B = new Uint8ClampedArray(A), w4 = w * 4, k = dw > F.width ? .9 : .45;
+    for (let y = 1; y < h - 1; y++) for (let i = y * w4 + 4, e = (y + 1) * w4 - 4; i < e; i += 4) { if (B[i + 3] < 200 || B[i - 1] < 200 || B[i + 7] < 200 || B[i + 3 - w4] < 200 || B[i + 3 + w4] < 200) continue;
       for (let j = 0; j < 3; j++) A[i + j] = B[i + j] + (B[i + j] - (B[i + j - 4] + B[i + j + 4] + B[i + j - w4] + B[i + j + w4]) / 4) * k; }
     g.putImageData(d, 0, 0); }
-  BSS.set(key, c); BSSM.bytes += dw * dh * 4;
+  if (bsPlain(type, vr)) return c;   // drawn plain for now, never kept that way
+  BSS.set(key, c); BSSM.bytes += w * h * 4;
   while (BSSM.bytes > BSSM.max && BSS.size > 1) { const k0 = BSS.keys().next().value, c0 = BSS.get(k0); BSSM.bytes -= c0.width * c0.height * 4; BSS.delete(k0); }
   return c;
 }
-/* where one cell of a species' sheet is drawn from, at the size asked for: [image, x of the cell in it]; recoloured by the variant when it has one */
-function bsSrc(type, v, row, col, dw, dh) {
+/* where one cell of a species' sheet is drawn from, at the size asked for: [image, x of the part kept, its offset in the cell (x, y), its size]; recoloured by the variant when it has one */
+function bsSrc(type, v, row, col, dw, dh, whole) {
   const F = BESTIARY.frame, vr = bsVr(type, v);
-  if (dw !== F.width || dh !== F.height) return [bsScaled(type, v, row, col, dw, dh), 0];
-  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) return [bsCell(type, v, row, col), 0];
-  return [BSR[type][row], col * F.width];
+  if (dw !== F.width || dh !== F.height) { const c = bsScaled(type, v, row, col, dw, dh, whole); return [c, 0, c.ox, c.oy, c.width, c.height]; }
+  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) return [bsCell(type, v, row, col), 0, 0, 0, dw, dh];
+  return [BSR[type][row], col * F.width, 0, 0, dw, dh];
 }
 function bsBlit(g, type, v, row, col, dx, dy, dw, dh) {   // one cell of a species' sheet, recoloured by the variant when it has one
   const vr = bsVr(type, v), src = bsSrc(type, v, row, col, dw, dh), al = bsAlpha(vr);
   const a0 = g.globalAlpha; if (al < 1) g.globalAlpha = a0 * al;   // owner 12-19: the ultra-rare spectral coat is half see-through
-  g.drawImage(src[0], src[1], 0, dw, dh, dx, dy, dw, dh);
+  g.drawImage(src[0], src[1], 0, src[4], src[5], dx + src[2], dy + src[3], src[4], src[5]);
   g.globalAlpha = a0;
 }
 function bsTimed(an, ms, hold) { let f = 0; for (; f < an.frames.length - 1; f++) { if (ms < an.durationMs[f]) break; ms -= an.durationMs[f]; } return hold || ms < an.durationMs[f] ? an.frames[f] : null; }

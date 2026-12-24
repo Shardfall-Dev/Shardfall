@@ -110,6 +110,6 @@
     { const m = S.spawnMon('orc', 6, 0), rows = []; m.speed = 0; m.state = 'idle'; m.target = null; m.sect = 0; S.bestiaryPose(m); S.skipGT(.05); S.bestiaryPose(m);   // turning: from facing 0 to facing 4, through the facings between
       m.sect = 4; for (let i = 0; i < 30; i++) { const r = S.bestiaryPose(m).row; if (rows[rows.length - 1] !== r) rows.push(r); S.skipGT(.02); } out.turn = rows; m.gone = true; }
     const big = Object.keys(S.MON).filter(id => (S.MON[id].artScale || 1) > 1.4 && S.BSR[id])[0], n0 = S.BSS.size, m = S.spawnMon(big, 6, 0); m.sect = 0; m.speed = 0; m.state = 'idle';
-    const u = shot(m), n1 = S.BSS.size; shot(m); out.scaled = { id: big, added: n1 - n0, again: S.BSS.size - n1, drawn: u.length > 3000, bytes: S.BSSM.bytes, max: S.BSSM.max }; m.gone = true; }
+    const u = shot(m), n1 = S.BSS.size; shot(m); out.scaled = { id: big, added: n1 - n0, again: S.BSS.size - n1, drawn: u.length > 3000, bytes: S.BSSM.bytes, max: S.BSSM.max, share: (() => { const c = [...S.BSS.entries()].filter(([k]) => k.startsWith(big + '#') && !k.endsWith('w')).map(([, c]) => c.width * c.height), f = Math.round(S.BESTIARY.frame.width * S.MON[big].artScale); return c.length ? Math.max(...c) / (f * f) : 1; })() }; m.gone = true; }
   return out;
 })()

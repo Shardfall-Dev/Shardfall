@@ -54,8 +54,8 @@ function cmMelt(g, e, p, x, y, s) {
   const F = BESTIARY.frame, dw = Math.round(F.width * s), dh = Math.round(F.height * s), v = bsVariantOf(e), al = bsAlpha(bsVr(e.type, v)); if (al < 1) return false;
   const late = p.mix >= .5, A = bsSrc(e.type, v, p.row, late ? p.nx : p.col, dw, dh), B = bsSrc(e.type, v, p.row, late ? p.col : p.nx, dw, dh);
   const dx = Math.round(x - F.pivot[0] * s), dy = Math.round(y - F.pivot[1] * s), a0 = g.globalAlpha;
-  g.drawImage(A[0], A[1], 0, dw, dh, dx, dy, dw, dh);                                     // the nearer frame whole, the other over it as far as the melt has gone
-  g.globalAlpha = a0 * (late ? 1 - p.mix : p.mix); npDraw.call(g, B[0], B[1], 0, dw, dh, dx, dy, dw, dh); g.globalAlpha = a0;
+  g.drawImage(A[0], A[1], 0, A[4], A[5], dx + A[2], dy + A[3], A[4], A[5]);                                     // the nearer frame whole, the other over it as far as the melt has gone
+  g.globalAlpha = a0 * (late ? 1 - p.mix : p.mix); npDraw.call(g, B[0], B[1], 0, B[4], B[5], dx + B[2], dy + B[3], B[4], B[5]); g.globalAlpha = a0;
   return true;
 }
 /* A creature that turned about did so in one frame: facing east, then facing west. Standing and walking, its drawn facing now steps
@@ -97,24 +97,41 @@ function cmBands(g, img, sx, cw, ch, dx0, dy0, top, bot, foot, mid, W) {
     tl = t; }
   flush();
 }
+/* A body in bands costs four to a dozen draws, and a crowd of them more than all the rest of the crowd. So each moved body is put together
+   once and kept, and the same moment of the same breath is one draw from then on. For that the motion comes in fine steps (CMQ), smaller
+   than the whole pixels it is drawn in. Cropped to the body, bounded by memory, oldest out first. */
+const CMQ = { px: 4, sway: 2, walk: 16, jelly: 48, wob: 12 };   // steps to a pixel of rise and of lean, to a walk cycle (a slime's bounces more, so finer), to a wobble
+const CMC = new Map(), CMCM = { bytes: 0, max: Math.min(innerWidth, innerHeight) < 600 ? 6e6 : 16e6 };
+function cmKept(key, img, sx, dw, dh, top, bot, foot, mid, box, W) {
+  let c = CMC.get(key); if (c) { CMC.delete(key); CMC.set(key, c); return c; }
+  const H = Math.max(8, foot - top), up = Math.ceil((W.lift || 0) + Math.max(0, W.rise || 0) * H) + 2, side = Math.ceil(Math.abs(W.sway || 0) + (W.wob || 0) + Math.max(0, (W.wide || 1) - 1) * dw / 2) + 4;
+  const ox = Math.floor(box[0]) - side, oy = top - up; c = document.createElement('canvas'); c.width = Math.ceil(box[2]) + side - ox; c.height = bot + 2 - oy; c.ox = ox; c.oy = oy;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false; cmBands(g, img, sx, dw, dh, -ox, -oy, top, bot, foot, mid, W);
+  CMC.set(key, c); CMCM.bytes += c.width * c.height * 4;
+  while (CMCM.bytes > CMCM.max && CMC.size > 1) { const k0 = CMC.keys().next().value, c0 = CMC.get(k0); CMCM.bytes -= c0.width * c0.height * 4; CMC.delete(k0); }
+  return c;
+}
 /* draws a creature standing or walking with its motion; false when there is nothing to add (the caller draws the plain cell) */
 function cmDraw(g, e, p, x, y, s) {
   if (bsLayout(e.type)) return (p.ph === 'idle' || p.ph === 'stance') && cmMelt(g, e, p, x, y, s);   // a newer creature: its standing frames melt into each other
   const M = CMO[e.type]; if (!M || (p.ph !== 'idle' && p.ph !== 'walk')) return false;
-  const F = BESTIARY.frame, dw = Math.round(F.width * s), dh = Math.round(F.height * s), v = bsVariantOf(e), vr = bsVr(e.type, v), src = bsSrc(e.type, v, p.row, p.col, dw, dh);
+  const F = BESTIARY.frame, dw = Math.round(F.width * s), dh = Math.round(F.height * s), v = bsVariantOf(e), vr = bsVr(e.type, v), src = bsSrc(e.type, v, p.row, p.col, dw, dh, true);
   const box = npBox(src[0], src[1], 0, dw, dh); if (!box) return false;
   const foot = Math.round(F.pivot[1] * s), top = Math.max(0, Math.floor(box[1]) - 2), bot = Math.min(dh - 1, Math.ceil(box[3]) + 1), H = Math.max(8, foot - top), W = { pw: M.pw };
-  if (p.ph === 'walk') { const f = p.wph || 0, c = .5 - .5 * Math.cos(f * 4 * Math.PI);   // c: 0 on a footfall, 1 as the legs pass
+  const st = (v, n) => Math.round(v * n) / n; let k;   // k: which moment this is
+  if (p.ph === 'walk') { const nw = M.jelly ? CMQ.jelly : CMQ.walk, q = Math.floor((p.wph || 0) * nw), f = (q + .5) / nw; k = 'w' + q; const c = .5 - .5 * Math.cos(f * 4 * Math.PI);   // c: 0 on a footfall, 1 as the legs pass
     if (M.jelly) { W.rise = .1 * Math.sin(f * 4 * Math.PI); W.wide = 1 - W.rise * .7; W.wob = 1; W.wt = f * 4 * Math.PI; }
     else { W.lift = (M.bob || 0) * c * Math.max(1, s * .8); W.sway = (M.sway || 0) * Math.sin(f * 2 * Math.PI) * Math.max(1, s * .8); } }
   else if (p.drum) return false;
-  else { const t = (GT * M.hz + cmSeed(e)) * 2 * Math.PI;
-    if (M.jelly) { W.rise = M.br * Math.sin(t); W.wide = 1 - W.rise * .6; W.wob = .8; W.wt = t * 1.7; }
-    else { const b = .5 - .5 * Math.cos(t); W.rise = Math.max(M.br, 1.6 / H) * b * b * (3 - 2 * b); W.sway = (M.lean || 0) * Math.sin(t * .37) * Math.max(1, s * .8); } }   // a small body still gets its pixel of breath
+  else { const t = (GT * M.hz + cmSeed(e)) * 2 * Math.PI, n = H * CMQ.px;
+    if (M.jelly) { const w = Math.round(t * 1.7 / (2 * Math.PI) * CMQ.wob) % CMQ.wob; W.rise = st(M.br * Math.sin(t), n); W.wide = 1 - W.rise * .6; W.wob = .8; W.wt = w / CMQ.wob * 2 * Math.PI; k = 'j' + Math.round(W.rise * n) + ',' + w; }
+    else { const b = .5 - .5 * Math.cos(t); W.rise = st(Math.max(M.br, 1.6 / H) * b * b * (3 - 2 * b), n); W.sway = st((M.lean || 0) * Math.sin(t * .37) * Math.max(1, s * .8), CMQ.sway); k = 'b' + Math.round(W.rise * n) + ',' + W.sway; } }   // a small body still gets its pixel of breath
   const dx0 = Math.round(x - F.pivot[0] * s), dy0 = Math.round(y - F.pivot[1] * s), a0 = g.globalAlpha, al = bsAlpha(vr); if (al < 1) g.globalAlpha = a0 * al;
-  cmBands(g, src[0], src[1], dw, dh, dx0, dy0, top, bot, foot, Math.round(F.pivot[0] * s), W);
+  const mid = Math.round(F.pivot[0] * s);
+  if (bsPlain(e.type, vr)) cmBands(g, src[0], src[1], dw, dh, dx0, dy0, top, bot, foot, mid, W);   // not in its own colour yet: not kept
+  else { const c = cmKept(e.type + '#' + v + '#' + p.row + '#' + p.col + '#' + dw + '#' + k, src[0], src[1], dw, dh, top, bot, foot, mid, box, W); npDraw.call(g, c, dx0 + c.ox, dy0 + c.oy); }
   g.globalAlpha = a0;
   if (NPM.on) npTrack(g, [src[0], src[1], 0, dw, dh, dx0, dy0, dw, dh]);   // its name keeps the height of the body at rest: it does not bob with the breath
   return true;
 }
-Object.assign(window.__SF, { CMO, CMAT, CMP, CMT, cmTurn, cmStride, cmIdle, BSS, BSSM, cmPose, cmDraw });   // tests/bestiary-smoke
+Object.assign(window.__SF, { CMO, CMAT, CMP, CMT, cmTurn, cmStride, cmIdle, BSS, BSSM, CMC, CMCM, CMQ, cmPose, cmDraw });   // tests/bestiary-smoke

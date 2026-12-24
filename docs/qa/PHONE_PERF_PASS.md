@@ -53,3 +53,27 @@ The draw time falls in every run. The frame rate is noisier: in the rain, runs 1
 - **No real phone.** This machine has no graphics chip and does that work on the processor, so it overstates pixel work and cannot say what a phone will show.
 - Laying out the action bar 8 times a second (about 6 % of the time in town) is fixed in #865, not here.
 - `shadow()` and `ground()` in `src/daylight.js` belong to the art train's own speed fix.
+
+## 2026-12-24: tonight's update (#891, 72a078be4) against the build before it (a6917301)
+
+Same method: 844x390 at 3 pixels a point, processor slowed 4 times, no graphics chip, all builds open together and measured in turns. "Fixed" is the same work on `claude/train-tonight-v331b` with the change below. The travel graph was built before the clock started: the new build spreads it over its first minute offline (about 2 ms a frame, more on a slow phone), the old one stopped the game for a second or two to build it.
+
+| Scene, last round | Draw: before / tonight / fixed | Frames a second: before / tonight / fixed |
+|---|---|---|
+| Abeerdoom, midday | 28 / 24 / 23 ms | 17.9 / 17.8 / 19.3 |
+| Abeerdoom, night | 44 / 36 / 36 ms | 8.8 / 12.2 / 11.3 |
+| Wilds, midday | 34 / 31 / 29 ms | 12.3 / 13.7 / 13.5 |
+| Wilds, night | 48 / 42 / 40 ms | 11.3 / 12.6 / 10.1 |
+| Dungeon (Liar's Keep) | 50 / 51 / 45 ms | 11.0 / 11.9 / 10.7 |
+| Fight at night: 8 foes, bodies, blood, spells | 68 / 56 / 57 ms | 6.1 / 8.4 / 8.5 |
+| 16 creatures of 16 sizes, round 1 | 44 / 46 / 45 ms | 9.2 / 5.1 / 9.1 |
+| 16 creatures of 16 sizes, round 2 | 52 / 52 / 49 ms | 8.3 / 5.5 / 9.4 |
+
+- Three earlier rounds of town and wilds (day, night, rain) agree on drawing: tonight's build took less time in 14 of 15 and 1 ms more in the other.
+- The one clear slowdown is a mixed crowd of creatures drawn at another size than their art. In a profile of real frames `drawBestiary` took 10 ms before, 39 to 42 ms tonight, 8 ms fixed. The 16 MB cache held 110 whole cells and was made again all the time; it now holds more than 230 cells in 10 to 11 MB.
+- Old and fixed pictures of 1,089 cells of 40 kinds: the largest difference is 12 of 255, on nine values.
+- Memory of the whole browser, two rounds, MB (town / night / wilds / dungeon / crowd): before 1026, 1068, 1099, 1332, 2026 and 1022, 1055, 1159, 1370, 2118; tonight 1119, 1165, 1457, 1533, 2360 and 1272, 1145, 1364, 1438, 2286. Added up, tonight's build uses 17 % and 12 % more; the fix changes nothing beyond noise.
+- The breathing of the eight oldest creature kinds drew each body in several bands: about 3 ms a frame for 24 of them at 4 times slowdown, against 0.2 ms before, and `bestiary-smoke` "sheets draw no slower than 2x the procedural art" failed for that reason. Each moved body is now put together once and kept (`cmKept` in `src/creature-motion.js`, at most 6 MB on a phone): 0.3 ms, and the check passes with its limit unchanged. The motion comes in fine steps for this: over 60 moments of each kind, no body's height is off by more than one pixel.
+- A crowd of 24 of only those kinds, frames a second before / tonight / fixed, two rounds: 9.4 / 8.2 / 10.8 and 11.5 / 10.7 / 9.5. No difference that stands out from the noise.
+- About 40 MB of the extra memory is art, if all of it is decoded: 13 animal sheets are one frame wider (about 20 MB together) and there are new dungeon, home, royal and street sheets. The rest was not traced.
+- Offline game only, and no real phone.
