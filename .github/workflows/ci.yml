@@ -87,6 +87,10 @@ jobs:
           node-version: 22
       - name: Install (exact versions from package-lock.json)
         run: npm ci --no-audit --no-fund
+      - name: Pick the newest web build
+        run: |
+          GAME=$(ls Shardfall_v*.html | grep -v _offline | sort -V | tail -n 1)
+          echo "GAME=$PWD/$GAME" >> "$GITHUB_ENV"; echo "Checking $GAME"
       - name: Crafting manifests are up to date (tools/crafting/registry.js --check)
         run: node tools/crafting/registry.js --check
       - name: Crafting prices and buy-back caps (tools/crafting/registry.js --gate)
@@ -96,10 +100,10 @@ jobs:
       - name: Town trade routes
         run: node --import tsx tools/economy/trade_routes.ts
       - name: Weapon balance targets B1-B7
-        run: node tools/combat/weapon_balance.js
+        run: node tools/combat/weapon_balance.js "$GAME"
       - name: No dominant and no inferior weapon (weapon_matrix.js reports, this reads its verdict)
         run: |
-          node tools/combat/weapon_matrix.js | tee "$RUNNER_TEMP/matrix.txt"
+          node tools/combat/weapon_matrix.js "$GAME" | tee "$RUNNER_TEMP/matrix.txt"
           grep -q 'dominant: none; inferior: none' "$RUNNER_TEMP/matrix.txt"
       - name: Weapons hit alike in the game and on the server (server_parity.ts reports, this reads its verdict)
         run: |
