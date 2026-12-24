@@ -4,7 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Sign-up: the person who opens the e-mail chooses the password
 
+- An address that was signed up more than once before it was confirmed now ends on **Choose a new password**: the e-mail is opened, the password is chosen there, and only that one works. Signing up once, or again with the same password, is as it was.
+- The sign-in page says what to do when a confirmation e-mail was opened on another device and the password is not accepted.
+- "Forgot your password?" on an address nobody confirmed yet follows the same rule.
+- Switched on by `SUPABASE_SERVICE_ROLE_KEY` (GitHub environment secret, `staging` and `production`); without it sign-up works as before. No new setting, no database change.
+- Tests: `tests/server/signup-password.test.ts`.
 
 ## vNEXT — A long walk no longer fills a phone's memory
 

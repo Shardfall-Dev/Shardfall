@@ -26,7 +26,7 @@ if (dbUrl) {
   if (ssl === 'off') errors.push('DATABASE_SSL=off on a hosted database sends the password in the clear');
 }
 if (vars.DATABASE_CA_CERT && !/-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----/.test(vars.DATABASE_CA_CERT)) errors.push('DATABASE_CA_CERT is not a PEM certificate (keep the BEGIN/END lines; quote the value across lines)');
-if (!vars.SUPABASE_SERVICE_ROLE_KEY) warnings.push('SUPABASE_SERVICE_ROLE_KEY is empty: players cannot delete their accounts');
+if (!vars.SUPABASE_SERVICE_ROLE_KEY) warnings.push('SUPABASE_SERVICE_ROLE_KEY is empty: players cannot delete their accounts, and sign-up does not settle unfinished earlier sign-ups (Supabase → Project Settings → API keys → secret / service_role)');
 if (!vars.SUPABASE_SECRET_KEY) warnings.push('SUPABASE_SECRET_KEY is empty: Supabase Auth counts every player as this server\'s one address (sign-ins 30 per 5 min realm-wide unless the limits are raised)');
 if (!vars.METRICS_TOKEN) warnings.push('METRICS_TOKEN is empty: /api/metrics is public (aggregates only)');
 if (!vars.GM_PASSWORD_HASH) warnings.push('GM_PASSWORD_HASH is empty: the Game Master is off');
