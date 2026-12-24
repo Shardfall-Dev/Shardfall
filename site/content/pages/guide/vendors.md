@@ -50,6 +50,6 @@ contract is not returned.
 A character with a hired vendor cannot be deleted until the vendor is dismissed.
 
 :::aside
-**Status.** Hired vendors are **Online · verified** only. No public online realm is open yet. See the [Game Guide](index.html)
+**Status.** Hired vendors are **Online · verified** only. Online play is open now as a free beta. See the [Game Guide](index.html)
 for what that means.
 :::

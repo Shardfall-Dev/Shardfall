@@ -42,5 +42,5 @@ you, when, and what happens to them if they do.
 :::aside
 **Status.** Everything in the guide is **Playable** in the single-player game, which runs in your browser and on phones. Parties,
 guilds, the banner war, secure trade and other features that need other people are **Online · verified**: the server code and
-its tests are in the game. No public online realm is open yet. The public release is **Coming soon™**.
+its tests are in the game. Online play is open now as a free beta. The full launch is **Coming soon™**.
 :::

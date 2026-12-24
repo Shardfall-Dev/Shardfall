@@ -15,8 +15,8 @@ og_image: shots/about-abeerdoom-dusk
 
 **Anniabreen Online** is an old-school sandbox MMORPG in isometric view, played in a browser, on a phone or on a handheld.
 It is built to be the spiritual successor to Ultima Online: full loot, open PvP under an old-school law, no classes, a
-world that does not follow you around with a quest marker. The realm is called **Anniabreen**. It is
-**coming soon™**.
+world that does not follow you around with a quest marker. The realm is called **Anniabreen**, and you can **play it now** in the free open beta at
+[test.anniabreen.com](https://test.anniabreen.com/). The full launch is still to come.
 
 ## What kind of game it is
 
@@ -67,13 +67,13 @@ v0.309. Anything that is not on it is not claimed.
 | What | Status |
 | --- | --- |
 | The single-player game, in a browser or on a phone: the world, its towns and dungeons, crafting, magic, taming, law, living world | **Playable** |
-| The server-authoritative online world: shared movement, combat, trade, law, guilds, parties, the Banner War, housing and vendors | **Online · verified** (server code and its tests; no public realm yet) |
+| The server-authoritative online world: shared movement, combat, trade, law, guilds, parties, the Banner War, housing and vendors | **Online · verified** (playable now in the open beta) |
 | Controller support and a handheld interface size | **In testing** (passes its tests; not yet tried on real Steam Deck hardware) |
-| A public online realm that players can join | **Coming soon™** |
+| An online realm that players can join | Open beta now; the full launch is **Coming soon™** |
 | Keeps, towers and castles; player settlements | **Coming soon** (planned, not placeable) |
 
-"Online · verified" means that the online code is in the game and the server's tests exercise it. It does not mean that a
-public realm is running. There is none yet, so this site shows no player counts and no server status.
+"Online · verified" means that the online code is in the game and the server's tests exercise it. The open beta runs that
+online game today. This site shows no player counts and no server status.
 
 ## What this site will not tell you
 

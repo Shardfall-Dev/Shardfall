@@ -38,5 +38,5 @@ Rune tomes and the travel spells shorten the trip home. A dug treasure chest can
 the next map. Each of the six dungeons has its own rares; see [the World](../../world/index.html).
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet.
+**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. Online play is open now as a free beta.
 :::

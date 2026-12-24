@@ -22,8 +22,7 @@ Read [Guilds and parties](guilds.html) first, then [the Banner War](banner-war.h
 
 :::aside
 **Status.** Parties, guilds and the banner war need other players, so they exist **online only** and are
-**Online · verified**: the server code and its tests are in the game. No public online realm is open yet, so there is no
-guild to join today. The single-player game shows the two strongholds and the standards in the world but has nobody to fight.
+**Online · verified**: the server code and its tests are in the game. Online play is open now as a free beta. The single-player game shows the two strongholds and the standards in the world but has nobody to fight.
 :::
 
 Nothing here is required. A character who never joins anything can trade, craft, hunt and explore for as long as they like,

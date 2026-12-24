@@ -4,7 +4,7 @@ slug: new-light-in-anniabreen
 date: 2026-12-24
 voice: Clerk of the Royal Dispatches
 standfirst: A royal castle for Lord Scottish, six dungeons with six kinds of dark, spells that light the street, fights that look like they land, and real dawns and nights. In pictures.
-status: [coming-soon]
+status: [playable-offline, online-verified]
 rows: [C6, E2]
 sources: ["README.md", "docs/art/DAYLIGHT.md", "docs/art/DUNGEON_MOOD.md", "docs/art/FIGHT_WEIGHT.md", "docs/art/ROYAL_KIT_V1.md"]
 prs: [877, 880, 882, 885]
@@ -17,8 +17,7 @@ og_image: shots/new-throne-room
 *Set down by the Clerk of the Royal Dispatches, {date}.*
 
 {.dropcap}
-The painters, masons and lamplighters have been at work all over the realm. Here is what they made, in pictures from the
-coming update.
+The painters, masons and lamplighters have been at work all over the realm. Here is what they made, in pictures.
 
 ## The king's seat
 
@@ -78,6 +77,6 @@ lamps and hearths throw real pools of light.
 
 ![Dawn mist on the Royal Docks](media/shots/new-dawn-docks-800.webp)
 
-> **What this means.** These pictures are from the next update, which is **coming soon™**. They were staged in a test build:
+> **What this means.** You can see it now in the free [open beta](https://test.anniabreen.com/). The pictures were staged in a test build:
 > the character was dressed and placed, and creatures and spells were set up for the camera. News comes first in our
 > [Discord](https://discord.gg/g5gNRxPzNM).

@@ -3,7 +3,7 @@ title: Community
 description: Join the official Anniabreen Online Discord, read the Royal Dispatches and the player wiki. This page also says what is planned.
 slug: community
 voice: editorial
-status: [coming-soon]
+status: []
 rows: [G3, G4]
 sources: [docs/website/FEATURE_STATUS.md, docs/website/STAGE1_PLAN.md]
 checked: v0.309
@@ -13,7 +13,8 @@ og_image: shots/community
 
 # Community
 
-Anniabreen Online does not have a public realm yet. Its community starts in the official Discord server. This page says what
+You can play Anniabreen Online now, free, in the [open beta](https://test.anniabreen.com/). Its community lives in the official
+Discord server. This page says what
 exists and what does not, and has no links that are not real.
 
 ## What exists
@@ -22,11 +23,11 @@ exists and what does not, and has no links that are not real.
   playtests. [Join the Discord](https://discord.gg/g5gNRxPzNM). New members accept the server rules before they can post.
 - **The player wiki**, generated from the game: [open the wiki](../wiki/index.html).
 - **Royal Dispatches**, the news page: [read the dispatches](news/index.html).
-- **The in-game Help menu and player reports**, which belong to the online world and need a running realm.
+- **The in-game Help menu and player reports**, in the online world.
 
 ## What is planned and not here yet
 
-Each item below is **Coming soon** and has no link, because it does not exist yet.
+The items below are still being set up and have no links yet.
 
 | Item | State |
 | --- | --- |

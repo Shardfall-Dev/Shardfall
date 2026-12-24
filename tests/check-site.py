@@ -36,15 +36,17 @@ def to_game(p, h):
   return hits
 bad = {p: to_game(p, h) for p, h in pages.items()}
 check(not any(bad.values()), 'no page links to the game (play/, Shardfall_v*.html) except the labelled offline test-build button ' + str({k: v for k, v in bad.items() if v}))
-check(all('Coming soon™' in h for h in pages.values()), 'every page carries "Coming soon™"')
-# Owner 2026-12-23: one "Play now (test)" button to the closed test realm (release.json "beta"), with the Discord line; no other "Play now".
+check(all(('Open beta' if gate.get('beta') else 'Coming soon™') in h for h in pages.values()), 'every page says the open beta is on (or "Coming soon™" without one)')
+# Owner 2026-12-24: the open beta is playable by everyone: "Play now" (release.json "beta") is the clearest button, Discord second.
 beta = gate.get('beta')
-BETA = r'<a class="btn beta" href="%s">Play now \(test\)</a>' % re.escape(beta['url']) if beta else r'(?!)'
+BETA = r'<a class="(?:btn beta|top-play)" href="%s">Play now</a>' % re.escape(beta['url']) if beta else r'(?!)'
 if beta:
   mast = re.search(r'<div class="mast-actions">(.*?</p>)</div><p class="tagline">', pages['index.html'], re.S)
-  check(bool(mast) and re.search(BETA, mast.group(1)) and 'class="discord-btn"' in mast.group(1), 'the home masthead has the "Play now (test)" button beside Discord')
-  check(bool(mast) and re.search(r'<a href="https://discord\.gg/\w+"[^>]*>Join our Discord</a>\. Free, no key needed\. A test: characters won\'t be kept\.', mast.group(1)), 'under the button: the Discord, no key needed, and that characters are not kept')
-check(all(not re.search(r'Play now|\bfree[- ]to[- ]play\b|\bfor free\b|\bfree (game|in your browser|to play)\b|\bfree\b[^.<]{0,20}\b(download|account)', re.sub(r'<script.*?</script>', '', re.sub(BETA, '', h), flags=re.S), re.I) for h in pages.values()), 'no other "Play now" and no "Free" pricing wording')
+  check(bool(mast) and re.search(BETA, mast.group(1)) and 'class="discord-btn"' in mast.group(1) and mast.group(1).index('btn beta') < mast.group(1).index('discord-btn'), 'the home masthead has "Play now" first and Discord second')
+  check(bool(mast) and all(w in mast.group(1) for w in ('Free open beta in your browser', '16+', '200 places', '50 online at once', 'wiped before launch')), 'under the button: free open beta, 16+, the limits, and that characters are wiped')
+  check(all(re.search(r'class="top-play"', h) for h in pages.values()), 'every page has "Play now" in its top bar')
+check(all(not re.search(r'\bfree[- ]to[- ]play\b|\bfree forever\b|\bfree\b[^.<]{0,20}\bdownload', re.sub(r'<script.*?</script>', '', h, flags=re.S), re.I) for h in pages.values()), 'no promise about the launch price ("free to play", "free forever")')
+check(not beta or not any(re.search(r'closed beta|no public (online )?realm|\(test\)', h, re.I) for h in pages.values() if 'class="since-beta"' not in h), 'no closed-beta or "no public realm" line is left while the beta is open')
 check('href="wiki/index.html"' in pages['index.html'], 'the home page links the player wiki')
 offb = re.findall(r'<a class="btn offline" href="([^"]+)">([^<]+)</a>', pages['index.html'])
 check(gate.get('offline') is None or (offb and offb[0][0] == 'play/' and 'single-player' in offb[0][1].lower() and 'play now' not in offb[0][1].lower()), 'the offline test build has one labelled link (play/, says single-player, never "Play now") ' + str(offb[:1]))
@@ -87,12 +89,12 @@ try:
   check(r.returncode == 0, 'the wiki builds ' + (r.stderr or '')[:200])
   wpages = {f: open(os.path.join(wd, f), encoding='utf8').read() for f in os.listdir(wd) if f.endswith('.html')} if r.returncode == 0 else {}
   check(wpages and not any(re.search(r'<a\b(?![^>]*btn offline)[^>]*href="[^"]*(?:play/|Shardfall_v)', h) for h in wpages.values()), 'no wiki page links to the game except the labelled offline button (release gate)')
-  check(wpages and not any(re.search(r'\bPlay now\b|Play the game|\bfree (to play|in your|forever|download)|free-to-play|unofficial|fan-built', re.sub(r'<table.*?</table>', '', h, flags=re.S), re.I) for h in wpages.values()), 'no "Play now", "Free to play" or "unofficial" wording in the wiki')
+  check(wpages and not any(re.search(r'closed beta|no public (online )?realm|Play the game|\bfree (to play|forever|download)|free-to-play|unofficial|fan-built', re.sub(r'<table.*?</table>', '', h, flags=re.S), re.I) for h in wpages.values()), 'no closed-beta, "Free to play" or "unofficial" wording in the wiki')
   check(wpages and not any(re.search(r'despise|destard|deceit', h, re.I) for h in wpages.values()), 'no classic dungeon names in the wiki')
   m = re.search(r'(\d+) creatures', wpages.get('index.html', ''))
   check(m and int(m.group(1)) >= 70, 'the bestiary lists the full creature set (' + (m.group(1) if m else '?') + ')')
   check(wpages and all('assets/css/site.css' in h and 'class="masthead' in h and 'id="contents"' in h for h in wpages.values()), "every wiki page wears the site's shell (stylesheet, masthead, contents)")
-  check(wpages and all('Coming soon™' in h for h in wpages.values()), 'every wiki page carries "Coming soon™"')
+  check(wpages and all(('Open beta' if gate.get('beta') else 'Coming soon™') in h for h in wpages.values()), 'every wiki page says the open beta is on')
   c = subprocess.run(['node', os.path.join(root, 'tools', 'wiki', 'coverage.js'), wd], capture_output=True, text=True)
   check(c.returncode == 0, 'every FEATURE_STATUS row has a wiki entry and every wiki link and anchor resolves ' + (c.stderr or c.stdout).strip()[:400])
 finally:

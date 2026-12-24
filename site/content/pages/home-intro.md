@@ -17,7 +17,7 @@ og_image: shots/new-castle-gate
 
 tagline: A world worth living in. A world worth dying for.
 lede: An old-school sandbox MMORPG where your name is earned, your possessions are never guaranteed, and your story belongs to you.
-seal: Coming soon™
+seal: Open beta: play now
 
 ## At a glance
 
@@ -70,8 +70,8 @@ Outside the green hours, Anniabreen is full loot: whoever falls leaves their bel
 
 ## The gates
 
-The gates open **soon™**. The page does not give a date, and it does not give a count of players, because there is
-no public realm yet to count. The single-player game is playable now as the way the world is built and tested, and the online
-world, with its shared law, markets and wars, is built and tested on the server and waits for the realm to open.
+The gates are open: the **open beta** is free and runs in your browser, for players 16 or older.
+[Play now](https://test.anniabreen.com/). There are 200 places and 50 players can be online at once, and characters are wiped
+before launch. The full launch is still to come, and the page does not give a date for it.
 
-*Right-rail text:* Coming soon™. Until then: the Handbook, the World, the Screenshots, and the Wiki.
+*Right-rail text:* Open beta now. New here? Read the Handbook, the World and the Wiki.

@@ -47,5 +47,5 @@ reports and a stuck-journey option that takes you to the nearest town (once ever
 
 :::aside
 **Status.** Greenhand is **Playable** offline and **Online · verified**. Guides and reports need other players and are online
-only. No public online realm is open yet.
+only. Online play is open now as a free beta.
 :::

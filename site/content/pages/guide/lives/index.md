@@ -31,5 +31,5 @@ None of these is a class. Each is a way of using the same skills, and any charac
 Back to the [Game Guide](../index.html).
 
 :::aside
-**Status.** All ten lives work in single-player and online, except the guild warrior's, which needs other players and is online only. No public online realm is open yet.
+**Status.** All ten lives work in single-player and online, except the guild warrior's, which needs other players and is online only. Online play is open now as a free beta.
 :::
