@@ -21,23 +21,25 @@ HOLD = """(() => { let a = 7; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; 
 PLACES = [('Abeerdoom', 'abeerdoom'), ('Mynoc', 'mynoc'), ('Vespar', 'vespar'), ('Brackenwold', 'skara'), ('Moonglen', 'moonglen'), ('Saltmarsh Quay', 'quay')]
 MONS = ['skeleton', 'spider', 'boar', 'wisp']
 async def shots(pw, url, tag, fail_every=0):
-  b = await pw.chromium.launch(executable_path=chrome, args=['--no-sandbox', '--allow-file-access-from-files']); x = await b.new_context(viewport={'width': 1280, 'height': 720}); pg = await x.new_page(); errs = []; res = {}; dropped = []
+  b = await pw.chromium.launch(executable_path=chrome, args=['--no-sandbox', '--allow-file-access-from-files']); x = await b.new_context(viewport={'width': 1280, 'height': 720}); pg = await x.new_page(); errs = []; res = {}; dropped = []; restless = []
   pg.on('pageerror', lambda e: errs.append(str(e))); await pg.route('**://fonts.g*/**', lambda r: r.abort()); await pg.add_init_script(HOLD)
   if fail_every:
     n = {'n': 0}; seen = set()
     async def flaky(r):
       n['n'] += 1
       if r.request.resource_type == 'image' and r.request.url not in seen and n['n'] % fail_every == 0: seen.add(r.request.url); dropped.append(r.request.url); return await r.abort()
+      if r.request.resource_type == 'fetch': await asyncio.sleep(1)   # clothes unpacked in the background come late, as on a busy machine: main went red on that by chance (2026-12-24)
       await r.continue_()
     await pg.route('**/assets/**', flaky)
-  async def settle():   # until every picture asked for is in and painting asks for no more
+  async def settle():   # until every picture asked for is in, everyone's clothes are unpacked (FIG, src/figcuts.js: in the background, and with the clock held nobody runs out of patience) and put together (two people a frame), and painting asks for no more
     calm = 0
     for _ in range(400):
-      await pg.evaluate('__frame(0)'); busy = await pg.evaluate("(() => { const n = performance.getEntriesByType('resource').length, w = window.__was; window.__was = n; return n !== w || !!(SF_ART.st.want > SF_ART.st.got) || !SF_ART.st.quiet || window.__pend > 0; })()")
+      await pg.evaluate('__frame(0)'); busy = await pg.evaluate("(() => { const F = __SF.FIG, v = window.__waits; window.__waits = __NPC3D.N3F.waits; const n = performance.getEntriesByType('resource').length, w = window.__was; window.__was = n; return n !== w || !!(SF_ART.st.want > SF_ART.st.got) || !SF_ART.st.quiet || window.__pend > 0 || F.q.length > 0 || F.busy > 0 || __NPC3D.N3F.waits !== v; })()")
       calm = 0 if busy else calm + 1
       if calm >= 8: return
       await asyncio.sleep(.1)
-  await pg.add_init_script("""(() => { window.__pend = 0; const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, get: d.get, set(v) { if (!this.__p) { this.__p = 1; window.__pend++; const e = () => { if (this.__p) { this.__p = 0; window.__pend--; } }; this.addEventListener('load', e, { once: true }); this.addEventListener('error', e, { once: true }); } d.set.call(this, v); } }); })()""")
+    restless.append(await pg.evaluate("JSON.stringify({ art: SF_ART.st, pend: __pend, unpacking: __SF.FIG.q.length + __SF.FIG.busy })"))
+  await pg.add_init_script("""(() => { performance.setResourceTimingBufferSize(1e5); window.__pend = 0; const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, get: d.get, set(v) { if (!this.__p) { this.__p = 1; window.__pend++; const e = () => { if (this.__p) { this.__p = 0; window.__pend--; } }; this.addEventListener('load', e, { once: true }); this.addEventListener('error', e, { once: true }); } d.set.call(this, v); } }); })()""")
   await pg.goto(url); 
   for _ in range(300):   # (wait_for_function would read the page's own stopped clock)
     if await pg.evaluate('!!(window.__CC && window.__SF)'): break
@@ -50,7 +52,7 @@ async def shots(pw, url, tag, fail_every=0):
       S.WS.clock.setHour(S.GT, 12); mons.forEach((m, i) => { const e = S.spawnMon(m, -4 + 2 * i, 3); if (e) e.testMon = 1; }); }""", [id, MONS]); await settle()
     res[name] = await pg.evaluate("(() => { for (const c of document.querySelectorAll('#artcover')) c.remove(); __frame(0); return document.querySelector('canvas').toDataURL(); })()")
   await pg.evaluate("__SF.openPanel('gear')")   # the paper doll
-  await settle(); st = await pg.evaluate('({ remote: SF_ART.remote, lost: SF_ART.st.lost, ...__SF.envArt() })')
+  await settle(); check(not restless, f'{tag}: every place came to rest before its picture was taken', restless); st = await pg.evaluate('({ remote: SF_ART.remote, lost: SF_ART.st.lost, ...__SF.envArt() })')
   await b.close(); return res, errs, st, dropped
 async def main():
   s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
