@@ -124,7 +124,7 @@ function n3Strip(L, clip, dir, im) {
   const k = L.key + '/' + clip + '/' + dir; let s = N3.strips.get(k);
   if (s) { N3.strips.delete(k); N3.strips.set(k, s); return s; }   // least recently used goes first
   if (!L.force) { if (N3.frame !== NPM.frame) { N3.frame = NPM.frame; N3.built = 0; } if (N3.built >= N3.PER_FRAME) return null; N3.built++; }   // L.force: the player's own strips are never skipped
-  try { const d = figPx(im, clip, dir); n3Tint(d.data, L.shirt, L.trous, d.width, N3_HEM[L.body], L.mode, h3Box(clip).y - HERO3D.anchor[1]); s = figCut(d, im, clip, dir); } catch (_) { N3.noTint = true; return null; }
+  try { const d = figPx(im, clip, dir); n3Tint(d.data, L.shirt, L.trous, d.width, N3_HEM[L.body], L.mode, h3Box(clip).y - HERO3D.anchor[1]); s = figCut(d, im, clip, dir); } catch (_) { if (_ === FIG_LATER) throw _; N3.noTint = true; return null; }
   N3.strips.set(k, s); N3.px += s.width * s.height;
   while (N3.px > N3.MAXPX && N3.strips.size > 1) { const [k0, s0] = N3.strips.entries().next().value; N3.strips.delete(k0); N3.px -= s0.width * s0.height; }
   return s;
@@ -173,8 +173,10 @@ function n3FigureFrame(e, F, clip, fr, dir) {
     if (!w) { w = N3F.wip = { k, f: 0, miss: 0, seen: 0, ext: [Infinity, Infinity, -Infinity, -Infinity] }; tg.clearRect(0, 0, t.width, C); }
     /* one strip at a time, a few of its frames in one drawn frame: a figure first seen in a new clip took a slow phone a third of a second */
     w.seen = NPM.frame; const ext = FIG.ext = w.ext;
-    do { const cell = n3FigureCell(F, clip, w.f, dir, e.downed); w.miss += H3.miss; if (!cell) { H3.rec = FIG.ext = N3F.wip = null; return null; } tg.drawImage(cell, w.f * C, 0); w.f++; } while (w.f < n && N3F.spent + performance.now() - t0 < N3F.FRAME_MS);
-    if (w.f < n) { N3F.spent += performance.now() - t0; H3.rec = FIG.ext = null; N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }
+    FIG.stop = t0 + Math.max(1, N3F.FRAME_MS - N3F.spent); FIG.done = 0;
+    do { let cell; try { cell = n3FigureCell(F, clip, w.f, dir, e.downed); } catch (err) { if (err !== FIG_LATER) { FIG.stop = 0; H3.rec = FIG.ext = N3F.wip = null; throw err; } N3F.cv.width = N3F.cv.height = C; N3F.spent = Infinity; break; }   // enough recoloured for this frame
+      w.miss += H3.miss; if (!cell) { FIG.stop = 0; H3.rec = FIG.ext = N3F.wip = null; return null; } tg.drawImage(cell, w.f * C, 0); w.f++; } while (w.f < n && N3F.spent + performance.now() - t0 < N3F.FRAME_MS);
+    FIG.stop = 0; if (w.f < n) { N3F.spent += performance.now() - t0; H3.rec = FIG.ext = null; N3F.waits++; N3F.waitF = NPM.frame; return e._figCell && e._figKey === F.key ? e._figCell : null; }
     const miss = w.miss; N3F.built++; N3F.wip = null;
     H3.rec = FIG.ext = null; const x0 = Math.max(0, Math.floor(ext[0])), y0 = Math.max(0, Math.floor(ext[1])), cw = Math.max(1, Math.min(C, Math.ceil(ext[2])) - x0) || 1, ch = Math.max(1, Math.min(C, Math.ceil(ext[3])) - y0) || 1;   // only the part anything was drawn on is kept
     s = document.createElement('canvas'); s.width = cw * n; s.height = ch; s.cut = { c: s, oy: 0, cx: x0, cy: y0, cw, ch }; const g = s.getContext('2d'); for (let f = 0; f < n; f++) g.drawImage(t, f * C + x0, y0, cw, ch, f * cw, 0, cw, ch);

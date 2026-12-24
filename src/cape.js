@@ -51,7 +51,7 @@ function capeStrip(key, im, dir, hex, H, hem, C) { return capeKeep(key + '/' + d
 /* one direction's row of a sheet, painted once and kept, the longest unused going first */
 function capeKeep(k, im, dir, paint) {
   let s = CAPE.strips.get(k); if (s) { CAPE.strips.delete(k); CAPE.strips.set(k, s); return s; }
-  try { const d = figPx(im, im.clip, dir); paint(d.data, d.width); s = figCut(d, im, im.clip, dir); } catch (_) { return null; }   // a tainted canvas (file://): the grey sheet
+  try { const d = figPx(im, im.clip, dir); paint(d.data, d.width); s = figCut(d, im, im.clip, dir); } catch (_) { if (_ === FIG_LATER) throw _; return null; }   // a tainted canvas (file://): the grey sheet
   CAPE.strips.set(k, s); CAPE.px += s.width * s.height;
   while (CAPE.px > CAPE.MAXPX && CAPE.strips.size > 1) { const [k0, s0] = CAPE.strips.entries().next().value; CAPE.strips.delete(k0); CAPE.px -= s0.width * s0.height; }
   return s;

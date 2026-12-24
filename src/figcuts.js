@@ -11,7 +11,7 @@
    figPx     one facing at full size as pixels, to be recoloured in place; figCut puts the painted part of it onto a canvas of its own
    Sheets nothing was drawn from for a while are closed past a budget: the picture is asked for again first (from the browser's own cache, not
    decoded), and only when it is there the canvas goes, so a closed sheet can always be opened at once. */
-const FIG = { px: 0, max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 10e6 : 30e6; } catch (_) { return 10e6; } })(), idle: 20000, open: new Set(), ext: null, sc: null, opened: 0, soon: 0, closed: 0, late: 0, q: [], busy: 0, rest: false, ms: 0 };
+const FIG = { px: 0, max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 10e6 : 30e6; } catch (_) { return 10e6; } })(), idle: 20000, open: new Set(), ext: null, sc: null, stop: 0, done: 0, opened: 0, soon: 0, closed: 0, late: 0, q: [], busy: 0, rest: false, ms: 0 };
 const FIG_CH = {}; 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.split('').forEach((c, i) => { FIG_CH[c] = i * 4; });
 const figFrames = clip => (HERO3D.clips[clip] || { n: 1 }).n;
 class FigSheet {
@@ -82,7 +82,11 @@ function figPart(g, r, fr, sx, sy, sw, sh, dx, dy, dw, dh) {
   const x0 = Math.max(sx, r.cx), y0 = Math.max(sy, r.cy), x1 = Math.min(sx + sw, r.cx + r.cw), y1 = Math.min(sy + sh, r.cy + r.ch); if (x1 <= x0 || y1 <= y0) return; const kx = dw / sw, ky = dh / sh;
   g.drawImage(r.c, fr * r.cw + x0 - r.cx, r.oy + y0 - r.cy, x1 - x0, y1 - y0, dx + (x0 - sx) * kx, dy + (y0 - sy) * ky, (x1 - x0) * kx, (y1 - y0) * ky);
 }
+/* FIG.stop: while another person's figure is being put together (n3FigureFrame, src/npc3d.js) this is when the drawn frame has given it enough time.
+   Then the next recolouring is not begun: FIG_LATER is thrown, everything recoloured so far is kept, and the figure goes on from there next frame. */
+const FIG_LATER = { later: true };
 function figPx(src, clip, dir) {
+  if (FIG.stop) { if (FIG.done && performance.now() > FIG.stop) throw FIG_LATER; FIG.done++; }   // always at least one, so it does get finished
   const B = h3Box(clip), n = figFrames(clip), w = B.w * n, r = figRow(src, clip, dir); if (!FIG.sc) FIG.sc = document.createElement('canvas');
   const c = FIG.sc; if (c.width < w || c.height < B.h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, B.h); }
   const g = c.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, w, B.h); if (r.cw && r.ch) for (let f = 0; f < n; f++) g.drawImage(r.c, f * r.cw, r.oy, r.cw, r.ch, f * B.w + r.cx, r.cy, r.cw, r.ch);

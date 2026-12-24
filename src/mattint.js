@@ -53,7 +53,7 @@ function matStrip(sheetKey, im, dir, spec, force) {
   if (!spec || !im || MT.broken) return null; const k = sheetKey + '/' + dir + '/' + spec.key; let s = MT.strips.get(k);
   if (s) { MT.strips.delete(k); MT.strips.set(k, s); return s; }
   if (!force) { const fr = typeof NPM !== 'undefined' ? NPM.frame : 0; if (MT.frame !== fr) { MT.frame = fr; MT.built = 0; } if (MT.built >= MT.PER_FRAME) return null; MT.built++; }
-  const clip = im.clip; try { const d = figPx(im, clip, dir); matTintPixels(d.data, spec); s = figCut(d, im, clip, dir); } catch (_) { MT.broken = true; return null; }   // a tainted canvas (file://): plain art from now on
+  const clip = im.clip; try { const d = figPx(im, clip, dir); matTintPixels(d.data, spec); s = figCut(d, im, clip, dir); } catch (_) { if (_ === FIG_LATER) throw _; MT.broken = true; return null; }   // a tainted canvas (file://): plain art from now on
   MT.strips.set(k, s); MT.px += s.width * s.height;
   while (MT.px > MT.MAXPX && MT.strips.size > 1) { const [k0, s0] = MT.strips.entries().next().value; MT.strips.delete(k0); MT.px -= s0.width * s0.height; }
   return s;
