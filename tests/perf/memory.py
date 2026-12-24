@@ -7,7 +7,7 @@
 #   · a figure sheet is cut to its paint and draws the same pixels as the whole picture; unpacked ahead for people near the screen;
 #     past the budget those unused for a while are closed, and open again;
 #   · the pictures of mining, chopping and fishing are fetched only when somebody works, and let go afterwards;
-# usage: python3 tests/perf/memory.py Shardfall_v0.333.html [/path/to/chrome]
+# usage: python3 tests/perf/memory.py Shardfall_v0.334.html [/path/to/chrome]
 import functools, http.server, json, os, sys, threading
 from playwright.sync_api import sync_playwright
 path = os.path.abspath(sys.argv[1]); chrome = sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')
