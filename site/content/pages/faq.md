@@ -35,7 +35,7 @@ The shared world, yes, as a **closed beta** for players **16 or older**. Join ou
 gone no new accounts can be made. It is a test: the server may restart or go down, and **all characters and everything they own
 are wiped before launch**.
 
-On a phone, use Wi-Fi: the first evening downloads about 120 MB and the first start can take up to a minute. At most five new
+The first start loads a few MB and usually takes a few seconds. More art and sound load as you explore, so Wi-Fi is nicer the first time. At most five new
 accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play Online** again; you come back to the same spot.
 
 There are two different things:
