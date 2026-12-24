@@ -7114,18 +7114,22 @@
    "routes": [
     "craftable",
     "npc",
+    "quest",
     "player-trade"
    ],
    "soldBy": [
     "tailor",
     "tanner"
    ],
-   "mentions": [],
+   "mentions": [
+    "quest"
+   ],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
     "craftable",
-    "npc"
+    "npc",
+    "quest"
    ]
   },
   {
