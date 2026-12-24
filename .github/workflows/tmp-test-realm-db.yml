@@ -41,6 +41,8 @@ jobs:
           select 'mail: confirmation_sent_at / confirmed / last sign-in:', confirmation_sent_at, email_confirmed_at, last_sign_in_at from auth.users order by created_at;
           select 'auth audit:', created_at, payload->>'action', payload->>'log_type' from auth.audit_log_entries order by created_at desc limit 10;
           select 'game account id:', id, created_at, (beta_code is not null) from game.accounts where auth_subject not like 'loadbot:%' order by created_at;
+          select 'fk:', conrelid::regclass, confrelid::regclass, confdeltype from pg_constraint where contype='f' and confrelid in ('game.accounts'::regclass,'game.characters'::regclass) order by 2,3;
+          select 'loadbot accounts / their characters / their items:', (select count(*) from game.accounts where auth_subject like 'loadbot:%'), (select count(*) from game.characters c join game.accounts a on a.id=c.account_id where a.auth_subject like 'loadbot:%'), (select count(*) from game.items i join game.characters c on c.id=i.character_id join game.accounts a on a.id=c.account_id where a.auth_subject like 'loadbot:%');
           select 'accounts with code:', count(*) from game.accounts where beta_code is not null;
           select 'real characters (name, made at, saved at):', c.name, c.created_at, c.updated_at from game.characters c join game.accounts a on a.id=c.account_id where a.auth_subject not like 'loadbot:%';
           select 'backup schemas:', string_agg(nspname, ',') from pg_namespace where nspname like 'backup_%';
