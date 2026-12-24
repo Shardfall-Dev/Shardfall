@@ -40474,11 +40474,10 @@ function onProbeMode() {
 }
 
 /* the realm's own page as visitors get it (served in pieces, tools/web/pack.js): they pressed Play now on the site to play online, so
-   the title puts Play Online first, somebody who never signed in here is shown the sign-up form, and a first character walks straight
+   the title puts Play Online first, somebody who is not signed in is shown the sign-up form (with 'I already have an account' under it), and a first character walks straight
    into the world (2026-12-24: the golden button was the offline game, which nobody meets anyone in). The offline build, Pages and a
    developer's realm keep the title as it was. */
-const onHosted = () => SF_ART.remote, ON_SEEN = 'shardfall.online.seen';
-function onSeen(set) { try { if (set) localStorage.setItem(ON_SEEN, '1'); return !!localStorage.getItem(ON_SEEN); } catch (e) { return true; } }
+const onHosted = () => SF_ART.remote;
 
 /* ---- entering online play ---- */
 async function onOpen(view, note) {
@@ -40487,12 +40486,12 @@ async function onOpen(view, note) {
   catch (e) { ON.view = 'unavailable'; ON.err = e.status === 404 || e.status === 0 || e.status === 405 ? '' : e.message; return ccRender(); }
   await onRefreshSession();
   if (view && (view !== 'roster' && view !== 'account' || ON.session)) ON.view = view;
-  else ON.view = ON.session ? (ON.session.kind === 'recovery' ? 'reset' : 'roster') : onHosted() && !onSeen() ? 'register' : 'signin';
+  else ON.view = ON.session ? (ON.session.kind === 'recovery' ? 'reset' : 'roster') : onHosted() ? 'register' : 'signin';
   if (ON.view === 'roster') return onLoadRoster();
   if (ON.view === 'account') return onLoadAccount();
   ccRender(onFocusFor());
 }
-async function onRefreshSession() { try { const s = await onApi('GET', '/api/session'); ON.session = s.authenticated ? s : null; if (ON.session) onSeen(true); } catch (e) { ON.session = null; } }
+async function onRefreshSession() { try { const s = await onApi('GET', '/api/session'); ON.session = s.authenticated ? s : null; } catch (e) { ON.session = null; } }
 /* no field takes the focus on a touch screen: the keyboard would open over the form and hide its button (phone test 12-23) */
 const onFocusFor = () => window.matchMedia && matchMedia('(pointer: coarse)').matches ? null : ({ signin: '#on-email', register: '#on-email', forgot: '#on-email', reset: '#on-pw' })[ON.view] || null;
 /* links back from email and provider sign-in land on /?online=… — open the matching screen, then clean the address bar */

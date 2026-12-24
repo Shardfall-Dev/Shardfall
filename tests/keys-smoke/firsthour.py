@@ -50,15 +50,14 @@ with sync_playwright() as p:
     check(r and 0 <= r['top'] and r['bottom'] <= r['h'] and 0 <= r['field'] - r['bottom'] < 60, 'sign-up refused: the reason stands right above the field to mend, on the screen', r)
     ctx.close()
 
-    # ---------- the realm's own page (served in pieces): online first, a stranger to sign-up, somebody known to sign-in ----------
+    # ---------- the realm's own page (served in pieces): online first, a stranger to sign-up ----------
     ctx = b.new_context(viewport={'width': UP[0], 'height': UP[1]}, has_touch=True, is_mobile=True); pg = ctx.new_page(); pg.set_default_timeout(8000); pg.on('pageerror', lambda e: errs.append(str(e)))
     ctx.route('**/api/**', lambda r: r.fulfill(status=200 if r.request.url.endswith('/config') else 401, content_type='application/json', body=json.dumps(cfg if r.request.url.endswith('/config') else {'error': 'signed_out'})))
     pg.goto(URL); pg.wait_for_timeout(400); r = pg.evaluate("() => document.querySelector('.ccmenu .pri').dataset.c"); check(r == 'new', 'the offline page keeps offline first', r)
     pg.add_init_script("window.SF_PACK = { figures: {} }"); pg.reload(); pg.wait_for_selector('[data-c=online]')
     r = pg.evaluate("() => [...document.querySelectorAll('.ccmenu button')].map(e => [e.dataset.c, e.classList.contains('pri')])"); check(r[0] == ['online', True] and r[1] == ['new', False], 'the realm page puts Play Online first', r)
     pg.tap('[data-c=online]'); pg.wait_for_selector('form[data-f]'); r = pg.evaluate("() => document.querySelector('form[data-f]').dataset.f"); check(r == 'register', 'a stranger lands on Create an account', r)
-    pg.evaluate("() => localStorage.setItem('shardfall.online.seen', '1')"); pg.reload(); pg.wait_for_selector('[data-c=online]'); pg.tap('[data-c=online]'); pg.wait_for_selector('form[data-f]')
-    r = pg.evaluate("() => document.querySelector('form[data-f]').dataset.f"); check(r == 'signin', 'somebody who has signed in here before lands on Sign in', r); ctx.close()
+    pg.get_by_role('button', name='I already have an account').tap(); r = pg.evaluate("() => document.querySelector('form[data-f]').dataset.f"); check(r == 'signin', 'and one tap leads to Sign in', r); ctx.close()
 
     # ---------- the first minute: rats come at a newcomer on the square, and pay ----------
     ctx, pg = boot(UP, {'name': 'Tess', 'template': 'swordsman', 'town': 'abeerdoom', 'greenhand': True}); ev = pg.evaluate
