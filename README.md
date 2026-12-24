@@ -4,6 +4,10 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — A tinker in Abeerdoom
+
+- **Odo Cogwell, tinker**, works at Oakheart Joinery in Abeerdoom. He teaches Tinkering up to 33.0, sells the tinker's tools and buys like every tinker, offline and online. Before, the nearest tinkers were in Mynoc and Vespar.
+
 ## vNEXT — Sign up without a beta code
 
 - A realm with `BETA_CODE` set to `open` asks new players for no code. They still tick that they are 16 or older and that characters are wiped before launch, confirm their e-mail, and the account limit holds. A code that somebody still types is accepted.

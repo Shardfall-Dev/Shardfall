@@ -6299,7 +6299,7 @@ W.ACTOR_REGION_PREFIX = { 'npc:quay-warden': 'saltmarsh' };
 const F = 'female', M = 'male';
 W.ACTOR_BODY = { 'npc:odile-banker': F, 'npc:harl-smith': M, 'npc:master-vey-trainer': M, 'npc:pell-bowyer': M, 'npc:sorrel-apothecary': F, 'npc:gus-provisioner': M,
   'npc:mara-quay-smith': F, 'npc:dena-assaymaster': F, 'npc:sister-maud-healer': F, 'npc:quaywarden-brann': M, 'npc:old-fenna-camp-healer': F, 'npc:mags-fence': F,
-  'npc:hobb-mynoc-banker': M, 'npc:brega-forgemistress': F, 'npc:tollin-mine-stores': M, 'npc:sister-ewe-healer': F, 'npc:merrin-tailor': F, 'npc:pip-tinker': M,
+  'npc:hobb-mynoc-banker': M, 'npc:brega-forgemistress': F, 'npc:tollin-mine-stores': M, 'npc:sister-ewe-healer': F, 'npc:merrin-tailor': F, 'npc:pip-tinker': M, 'npc:odo-cogwell-tinker': M,
   'npc:adda-supplies': F, 'npc:old-cray-fishmonger': M, 'npc:brother-lune-healer': M, 'npc:captain-rhea-moonglen-boat': F, 'npc:captain-ysolde-quay-packet': F,
   'npc:tam-ferryman': M, 'npc:wenna-ferrywoman': F, 'npc:ivo-skara-banker': M, 'npc:maeve-innkeeper': F, 'npc:old-rowan-healer': M, 'npc:ranger-captain-hale': M,
   'npc:dorn-stablehand': M, 'npc:sela-college-bank': F, 'npc:magister-orrin': M, 'npc:nettle-reagent-seller': F, 'npc:pell-innkeeper': M, 'npc:astronomer-iska': F,
@@ -17021,6 +17021,12 @@ function abVesparMate(npc) {
   const rt = ANN.routes.find(r => r.id === 'royal'); if (!rt) return;
   const e = npc('royalboat', 'Mate Corwin Tidewell, royal packet', rt.b.x + 1, rt.b.y); e.town = 'vespar';
 }
+/* the capital's tinker, at the joinery's second bench (a player asked for one, 2026-12-24). populate() adds him last: guards' rounds and
+   townsfolk's habits are keyed by actor id, so an actor placed earlier would shift them all */
+function abTinker(npc) {
+  const J = AB.b.joinery; if (!J) return;
+  const e = npc('tinker', 'Odo Cogwell, tinker', J.x + 7.5, J.y + 2.6); e.town = 'abeerdoom';
+}
 /* the Vespar captain of the royal packet answers on the far end too */
 function abVesparTalk(n) {
   if (n.role !== 'royalboat' || n.town === 'abeerdoom') return false; return abTalk(Object.assign({}, n, { town: 'abeerdoom' }));
@@ -24296,6 +24302,7 @@ function populate() {
   rlPopulate(npc);   // Living World part 2: the town criers and travelling bards (src/roadlife.js), after every older actor
   abVesparMate(npc);   // the royal packet's mate at Vespar, who sails it back to the Royal Docks (src/abeerdoom.js); after the lodgers and the road folk, so no older actor's id moves
   if (typeof stablePopulate === 'function') stablePopulate(npc);
+  abTinker(npc);   // src/abeerdoom.js; after every older actor, so no id moves
   if (typeof altReset === 'function') altReset();   // SBX-10: every blood altar idle (a rite is never saved; no actor is made here)   // UOR-5a: Vespar's and Moonglen's stablemasters (src/stables.js), after everyone older (the town criers and bards too)
 }
 const SHOPS = { provisioner: ['hatchet', 'pickaxe', 'knife', 'rod', 'tongs', 'sewkit', 'cloth', 'vial', 'bandage', 'lanternoil', 'cookedmeat', 'shirt', 'trousers', 'shoes', 'cloak', 'lute', 'lockpick', 'repairkit'], smith: ['dagger', 'kryss', 'spear', 'sword', 'battleaxe', 'glaive', 'mace', 'waraxe', 'hammer', 'ironbar', 'ringmail_tunic', 'ringmail_sleeves', 'ringmail_gloves', 'ringmail_leggings', 'chain_coif', 'chain_tunic', 'chain_leggings', 'plate_gorget', 'plate_chest', 'plate_arms', 'plate_gauntlets', 'plate_leggings', 'bascinet', 'open_helm', 'closed_helm', 'plate_helm', 'buckler', 'metal_shield', 'kite_shield'], workshop: ['shortbow', 'crossbow', 'heavycrossbow', 'arrow', 'bolt', 'pine', 'buckler', 'wooden_shield', 'strap', 'trapkit', 'repairkit'], apothecary: ['reedash', 'shelldust', 'marshroot', 'lanternoil', 'blacksalt', 'vial', 'draught', 'antidote', 'manatonic', 'stamtonic', 'cinder'], outlaw: ['bandage', 'draught', 'arrow', 'cookedmeat', 'cloth', 'vial', 'reedash', 'marshroot', 'knife', 'dagger', 'lockpick', 'venom', 'trapkit'] };

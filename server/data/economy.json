@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.333",
+ "build": "0.334",
  "world": "e856847b",
  "posts": [
   {
@@ -847,6 +847,15 @@
    "x": 1458.54,
    "y": 413.3,
    "town": "mynoc"
+  },
+  {
+   "key": "tinker|Odo Cogwell, tinker",
+   "role": "tinker",
+   "kind": "shop",
+   "name": "Odo Cogwell, tinker",
+   "x": 427.5,
+   "y": 930.6,
+   "town": "abeerdoom"
   },
   {
    "key": "tinker|Pip, tinker",

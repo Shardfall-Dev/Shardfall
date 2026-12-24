@@ -1,7 +1,7 @@
 {
  "note": "Generated from server/data/economy.json (exported from the game build).",
  "npc": {
-  "shopPosts": 53,
+  "shopPosts": 54,
   "roles": 25,
   "sellRate": 0.4,
   "purse": {
@@ -10,7 +10,7 @@
    "cap": 3000,
    "note": "D-03, server/src/world/purses.ts; any shop buys any tradeable non-nosell item online, only as far as its purse pays"
   },
-  "realmBuybackCeilingPerHour": 7950,
+  "realmBuybackCeilingPerHour": 8100,
   "restock": {
    "perGameHour": 0.25,
    "realMinutesPerGameHour": 5,
@@ -189,9 +189,9 @@
    {
     "out": "lockpick",
     "skill": "tinkering",
-    "posts": 8,
+    "posts": 9,
     "shelfTarget": 60,
-    "unitsPerRealHourMax": 1440,
+    "unitsPerRealHourMax": 1620,
     "npcPrice": 4,
     "priceBand": [
      3,
@@ -202,9 +202,9 @@
    {
     "out": "trapkit",
     "skill": "tinkering",
-    "posts": 6,
+    "posts": 7,
     "shelfTarget": 12,
-    "unitsPerRealHourMax": 216,
+    "unitsPerRealHourMax": 252,
     "npcPrice": 20,
     "priceBand": [
      17,
@@ -215,9 +215,9 @@
    {
     "out": "repairkit",
     "skill": "tinkering",
-    "posts": 15,
+    "posts": 16,
     "shelfTarget": 10,
-    "unitsPerRealHourMax": 450,
+    "unitsPerRealHourMax": 480,
     "npcPrice": 30,
     "priceBand": [
      25,
@@ -709,9 +709,9 @@
    {
     "out": "lockbox",
     "skill": "tinkering",
-    "posts": 2,
+    "posts": 3,
     "shelfTarget": 1,
-    "unitsPerRealHourMax": 6,
+    "unitsPerRealHourMax": 9,
     "npcPrice": 48,
     "priceBand": [
      40,
@@ -722,9 +722,9 @@
    {
     "out": "trapbox",
     "skill": "tinkering",
-    "posts": 2,
+    "posts": 3,
     "shelfTarget": 1,
-    "unitsPerRealHourMax": 6,
+    "unitsPerRealHourMax": 9,
     "npcPrice": 63,
     "priceBand": [
      53,
@@ -735,9 +735,9 @@
    {
     "out": "mappen",
     "skill": "tinkering",
-    "posts": 2,
+    "posts": 3,
     "shelfTarget": 6,
-    "unitsPerRealHourMax": 36,
+    "unitsPerRealHourMax": 54,
     "npcPrice": 10,
     "priceBand": [
      8,
@@ -748,9 +748,9 @@
    {
     "out": "scribepen",
     "skill": "tinkering",
-    "posts": 4,
+    "posts": 5,
     "shelfTarget": 6,
-    "unitsPerRealHourMax": 72,
+    "unitsPerRealHourMax": 90,
     "npcPrice": 10,
     "priceBand": [
      8,
@@ -761,9 +761,9 @@
    {
     "out": "pickaxe",
     "skill": "tinkering",
-    "posts": 9,
+    "posts": 10,
     "shelfTarget": 3,
-    "unitsPerRealHourMax": 81,
+    "unitsPerRealHourMax": 90,
     "npcPrice": 24,
     "priceBand": [
      20,
@@ -774,9 +774,9 @@
    {
     "out": "hatchet",
     "skill": "tinkering",
-    "posts": 10,
+    "posts": 11,
     "shelfTarget": 3,
-    "unitsPerRealHourMax": 90,
+    "unitsPerRealHourMax": 99,
     "npcPrice": 24,
     "priceBand": [
      20,
@@ -787,9 +787,9 @@
    {
     "out": "tongs",
     "skill": "tinkering",
-    "posts": 10,
+    "posts": 11,
     "shelfTarget": 3,
-    "unitsPerRealHourMax": 90,
+    "unitsPerRealHourMax": 99,
     "npcPrice": 21,
     "priceBand": [
      17,
@@ -800,9 +800,9 @@
    {
     "out": "knife",
     "skill": "tinkering",
-    "posts": 16,
+    "posts": 17,
     "shelfTarget": 3,
-    "unitsPerRealHourMax": 144,
+    "unitsPerRealHourMax": 153,
     "npcPrice": 24,
     "priceBand": [
      20,
@@ -826,9 +826,9 @@
    {
     "out": "rod",
     "skill": "bowcraft",
-    "posts": 12,
+    "posts": 13,
     "shelfTarget": 4,
-    "unitsPerRealHourMax": 144,
+    "unitsPerRealHourMax": 156,
     "npcPrice": 14,
     "priceBand": [
      11,
@@ -1268,9 +1268,9 @@
    {
     "out": "fn_workbench",
     "skill": "carpentry",
-    "posts": 5,
+    "posts": 6,
     "shelfTarget": 1,
-    "unitsPerRealHourMax": 15,
+    "unitsPerRealHourMax": 18,
     "npcPrice": 350,
     "priceBand": [
      297,
@@ -2408,7 +2408,7 @@
     ]
    },
    "tinker": {
-    "posts": 2,
+    "posts": 3,
     "items": 13,
     "crafted": 13,
     "ids": [
