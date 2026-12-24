@@ -502,3 +502,8 @@ Nightshade and spider silk cost 1 gold instead of 3 (proposed 2026-12-23, confir
 link) and that characters won't be kept. It goes live only once the owner says tonight's update is all good. This is the one
 exception to the closed release gate and to "no public Play button": the gate stays closed, "Coming soon™" stays, and the code
 is never in the repository or on the site. `site/content/release.json` "beta"; remove it to take the button down.
+
+## Warband event (owner, 2026-12-24)
+
+On the question of switching on the raiding warband: "Test server first". `WARBAND` is on for the test realm (`server/deploy/fly.staging.toml`)
+and stays off everywhere else until the owner says so. `docs/design/WARBAND.md`.
