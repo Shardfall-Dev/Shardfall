@@ -3695,12 +3695,13 @@ function bsScaled(type, v, row, col, dw, dh, whole) {
   while (BSSM.bytes > BSSM.max && BSS.size > 1) { const k0 = BSS.keys().next().value, c0 = BSS.get(k0); BSSM.bytes -= c0.width * c0.height * 4; BSS.delete(k0); }
   return c;
 }
-/* where one cell of a species' sheet is drawn from, at the size asked for: [image, x of the part kept, its offset in the cell (x, y), its size]; recoloured by the variant when it has one */
+/* where one cell of a species' sheet is drawn from, at the size asked for: [image, x of the part kept, its offset in the cell (x, y), its size]; recoloured by the variant when it has one.
+   Made once for each cell and kept with its picture: this runs for every creature in every frame, and a fresh list each time cost a phone more than the drawing */
 function bsSrc(type, v, row, col, dw, dh, whole) {
   const F = BESTIARY.frame, vr = bsVr(type, v), R0 = BSR[type][row]; BSU[BALIAS[type] || type] = bsNow; if (R0.map) { col = R0.map[col]; bsUrgent(type); }
-  if (dw !== F.width || dh !== F.height) { const c = bsScaled(type, v, row, col, dw, dh, whole); return [c, 0, c.ox, c.oy, c.width, c.height]; }
-  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) { const c = bsCell(type, v, row, col); return [c, 0, c.ox, c.oy, c.width, c.height]; }
-  if (R0.ix) { const [x, y, w, h] = R0.bx.subarray(col * 4, col * 4 + 4); return [R0, R0.ix[col], x, y, w, h]; }
+  if (dw !== F.width || dh !== F.height) { const c = bsScaled(type, v, row, col, dw, dh, whole); return c.at || (c.at = [c, 0, c.ox, c.oy, c.width, c.height]); }
+  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) { const c = bsCell(type, v, row, col); return c.at || (c.at = [c, 0, c.ox, c.oy, c.width, c.height]); }
+  if (R0.ix) { const at = R0.at || (R0.at = []), q = col * 4, B = R0.bx; return at[col] || (at[col] = [R0, R0.ix[col], B[q], B[q + 1], B[q + 2], B[q + 3]]); }
   return [BSR[type][row], col * F.width, 0, 0, dw, dh];
 }
 function bsBlit(g, type, v, row, col, dx, dy, dw, dh) {   // one cell of a species' sheet, recoloured by the variant when it has one
