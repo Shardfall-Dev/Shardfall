@@ -61,5 +61,5 @@ Everything is one table, `K` in `src/dungeonmood.js`: `dark` (what is left of wh
   models in `tools/envkit/dungeon_props_blender.py`, rendered in Blender, 0 Ludo): the Maw's golden serpent head (Gilt Maw), the Weeper
   (Sorrowstone), the Tithe's furnace idol (Wyrmhold), the Great Glass (Liar's Keep) and the great bell (Sunken Bell). Pictures only, no
   collider. Hollowdeep has none.
-- No new stone or floors. Smaller pieces for the stairs down of every level are not built.
+- One smaller piece near each dungeon's stairs down, on every level that has them (`down` in `DUNF_KIT`; owner's PC, 2026-12-24). No new stone or floors.
 - Not looked at on a real phone or with a live server.

@@ -17,6 +17,11 @@ Minutes 10 to 60 played online as a stranger, a fighter on a phone and a blacksm
 - A Greenhand who is badly hurt for the first time is told which button bandages.
 
 ## vNEXT — A ping when somebody plays
+## v0.337 — Something waits by the stairs down
+
+- One new piece stands near each dungeon's stairs down, on every level that has them: the Bell's three drowned bells, the Liar's wall of masks, the Maw's gilded robber, Sorrowstone's walled skulls and Wyrmhold's oath stone, each lit in its dungeon's colour. Pictures only; Hollowdeep has none. Rendered in Blender, 0 Ludo.
+
+## v0.337 — A ping when somebody plays
 
 - The realm server posts a short message to a private Discord channel when somebody starts playing: the character's name and whether they are new. The owner and test accounts are left out, quick returns do not repeat it, and Discord being down changes nothing in the game (`docs/server/PLAYER_ALERTS.md`).
 

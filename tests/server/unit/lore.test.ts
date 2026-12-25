@@ -101,10 +101,10 @@ test('Anatomy: a creature in reach is read on the skill, once a second; out of r
 
 test('Evaluating Intelligence: a failed check says so; a success at 80 gives the figures; a character "looks"', () => {
   const { w, out, a, o } = scene(); const b = join(w, 'Bo', o.x + 2.5, o.y + .5); w.step();
-  setSkill(a, 'evaluatingintelligence', 0); (w as any).rng = () => .99;
+  setSkill(a, 'evaluatingintelligence', 0); (w as any).crng = () => .99;
   assert.equal(w.lore('Ilse', { op: 'evalint', nid: b.nid }), null);
   assert.deepEqual(lores(out, a).at(-1), { k: 'lore', op: 'evalint', ok: false, msg: 'You cannot judge their mental abilities.', t: b.nid });
-  ticks(w, 1.1); setSkill(a, 'evaluatingintelligence', 100); (w as any).rng = Math.random;
+  ticks(w, 1.1); setSkill(a, 'evaluatingintelligence', 100); (w as any).crng = () => .01;
   assert.equal(w.lore('Ilse', { op: 'evalint', nid: b.nid }), null);
   assert.equal(lores(out, a).at(-1).msg, `Bo look ${SF.SK.intWord(b.ch.int)} (INT ${b.ch.int}, mana about ${b.ch.int}).`);
 });
