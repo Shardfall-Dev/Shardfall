@@ -4459,7 +4459,7 @@ export class World {
     }
     const SF = this.SF; a.ghost = false; a.ctx = Object.assign({}, a.ctx, { ghost: false });
     this.lawRestored(a);   // PvP: a murderer's penalty, and the report is over
-    a.hp = Math.ceil(SF.maxHp(a.ch) * .25); a.s.stam = Math.ceil(SF.maxStam(a.ch) * .2); a.mana = Math.ceil(SF.maxMana(a.ch) * .2); a.dirty = true; a.lastCombat = -99;
+    a.hp = Math.ceil(SF.maxHp(a.ch) * GH.restored(a.gh)); a.s.stam = Math.ceil(SF.maxStam(a.ch) * .2); a.mana = Math.ceil(SF.maxMana(a.ch) * .2); a.dirty = true; a.lastCombat = -99;
     this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: shownName(a.mg as Guise, a.info.name) }); this.sendBodies(a.characterId);
     return null;
   }
@@ -6292,11 +6292,11 @@ export class World {
     for (const r of this.remains.values()) if (r.owner === characterId && r.realmId === a.realmId && !r.pile && r.cont.items.length && r.expires > this.now) l.push(r);
     this.sink(a, 'combat', { k: 'bodies', l: l.sort((p, q) => q.expires - p.expires).slice(0, 5).map(r => [Math.round(r.s.x * 10) / 10, Math.round(r.s.y * 10) / 10, Math.round(r.expires - this.now)]) });
   }
-  /* a ghost restored where it stands (a bandage, MP-05-03), as at a shrine: 25 % health, 20 % stamina and mana */
+  /* a ghost restored where it stands (a bandage, MP-05-03), as at a shrine: 25 % health (a Greenhand all of it), 20 % stamina and mana */
   private restore(a: Actor, by: string) {
     const SF = this.SF; a.ghost = false; a.ctx = Object.assign({}, a.ctx, { ghost: false });
     this.lawRestored(a);   // PvP: a murderer's penalty, and the report is over
-    a.hp = Math.ceil(SF.maxHp(a.ch) * .25); a.s.stam = Math.ceil(SF.maxStam(a.ch) * .2); a.mana = Math.ceil(SF.maxMana(a.ch) * .2); a.dirty = true; a.lastCombat = -99;
+    a.hp = Math.ceil(SF.maxHp(a.ch) * GH.restored(a.gh)); a.s.stam = Math.ceil(SF.maxStam(a.ch) * .2); a.mana = Math.ceil(SF.maxMana(a.ch) * .2); a.dirty = true; a.lastCombat = -99;
     this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: shownName(a.mg as Guise, a.info.name), by }); this.sendBodies(a.characterId);
   }
   /* ---------- gathering (MP-04-05 resource nodes, MP-05-04 mining, lumberjacking, foraging, fishing) ----------

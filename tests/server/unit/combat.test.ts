@@ -109,6 +109,8 @@ test('resurrection: at a shrine within reach, or back at the bound shrine after 
   assert.equal(w.resurrect('Spirit', 'bound'), null); assert.equal(a.ghost, false); assert.equal(a.ctx.ghost, false);
   const sh = T.shrines.find(s => s.id === 'quay')!; assert.ok(Math.hypot(a.s.x - sh.x - .5, a.s.y - sh.y - .5) < 4, 'at the bound shrine');
   assert.equal(a.hp, Math.ceil(SF.maxHp(a.ch) * .25));
+  // a Greenhand wakes whole (shared/greenhand.js restored)
+  const gh0 = a.gh; a.gh = { s: 0, end: null }; a.ghost = true; a.hp = 0; a.ghostAt = -99; assert.equal(w.resurrect('Spirit', 'bound'), null); assert.equal(a.hp, SF.maxHp(a.ch)); a.gh = gh0;
   // die again beside a shrine: restored on the spot
   const b = join(w, 'Pilgrim', sh.x + .5 + 1, sh.y + .5 + 1, fighter(), { ghost: true, hp: 0 });
   assert.equal(w.resurrect('Pilgrim', 'shrine'), null); assert.equal(b.ghost, false); assert.equal(w.resurrect('Pilgrim', 'shrine'), 'You are alive.');

@@ -4,6 +4,25 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.339 — A full hour as a newcomer
+
+Sixty-one minutes played online in one sitting as a new swordsman, and what got in the way (`src/leads.js`, `src/online.js`, `docs/server/QUESTS.md` "Leads"):
+
+- **You strike back.** Online, a creature that bites you while you stand in war mode with no target becomes your target, as offline. The second and third market rat used to bite for half a minute while you stood there, sword out. Never from peace, never on a person or a pet, and not on a creature you called the attack off yourself.
+- **Interact picks what is beside you.** Inside a shop, an open door waits for the shopkeeper in reach instead of swinging shut (from the doorstep or right at the doorway it still closes and opens), someone or something still selected across the square no longer blocks what is at your feet, and water you did not choose no longer comes before a ferryman.
+- **Arrows go where the work is.** To the moongate or the ferry when the work says travel, to the forge, fire, bench or still when it says make, to deer when Maeve wants sinew, out of the gate for a campfire. Inside a dungeon the arrow leads down to the work; it used to say "the way out" all the way.
+- **Hard work says so.** The Winter Ledger's chapters are open to anyone but are dungeon fights; below the Tactics they are made for, the giver and the journal say so, and no lead points back at them. After the footpads a fighter is pointed at Hale's wolves.
+- **A Greenhand wakes whole.** Restored to life, a Greenhand has full health; everyone else still comes back at a quarter. A first death used to cost minutes of standing still.
+- Tests: `tests/world-smoke/first_hour.py`, `tests/online-buttons.test.js`, `tests/greenhand.test.js`, `tests/server/unit/combat.test.ts`.
+
+## v0.339 — The first fights are quicker and nearer
+
+- **A footpad stands and fights.** Offline it judged every newcomer too strong and ran for 13 of a fight's 15 seconds; online it ran once badly hurt. It no longer runs, in either game.
+- **A quicker fight:** 30 hit points (was 40), defence 30 (was 40), 7–11 damage (was 8–12). A fresh swordsman wins in about 11 s of blows (16 before), a fencer in about 14 (21 before). A master still needs about one blow. Loot and the worn leather are unchanged.
+- **Nearer the start:** two posts of footpads by each of Abeerdoom's gates, 70 to 135 m out, off the roads (`WILDS_FIRST`, `src/wilds.js`). From the market the nearest is 225 m on foot, about 42 s at a run (was 392 m, about 74 s). A Greenhand is left alone until they strike first.
+- **Online, a badly wounded fighter limps** (0.7 of its speed, was 0.85), as it always has offline. A wounded wolf used to run as fast as a walking player and was never caught; now a walk catches it in about 4 s. This holds for every kind that breaks off when hurt: wolves, cougars, bears, hounds, bandits, alligators.
+- Nothing stronger moved and no older spawner moved. Tests: `tests/world-smoke/wilds.py`, `tests/server/unit/starter-kit.test.ts`.
+
 ## v0.338 — The first hour does not run dry
 
 Minutes 10 to 60 played online as a stranger, a fighter on a phone and a blacksmith on a computer, and the places where they stood lost (`src/leads.js`, `docs/server/QUESTS.md` "Leads"):

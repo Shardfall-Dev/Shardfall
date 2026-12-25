@@ -12,7 +12,7 @@ const jrGiver = d => { const n = gqNpc(d); return n && !n.gone && Number.isFinit
 function journalNow() {
   const o = questObjective();
   if (!o) return '<div class="jnow none"><i class="jn-seal"></i><div class="jn-main"><p class="jn-line"><b>Tracked:</b> nothing. Pick a quest below and press Track, or go where you like.</p></div></div>';
-  const g = o.teach ? null : guildObjective(), d = g && GQD[g.id], q = d && gq(g.id), go = wmGoal(), far = go ? jrFar(go.x, go.y) : null;
+  const g = o.teach ? null : guildObjective(), d = g && GQD[g.id], q = d && gq(g.id), go = wmGoal(), far = go && !(go.deep && surfaceOf(P.x, P.y).stair) ? jrFar(go.x, go.y) : null;   // both under the ground: the arrow knows the way, a distance above it says nothing
   const kick = o.teach ? 'A lesson' : d ? d.n : abHome() && o !== beaconObjective() ? 'Abeerdoom' : 'A Light for the Quay';
   const rdy = d && gqReady(g.id);
   let h = `<div class="jnow${rdy ? ' rdy' : ''}"><i class="jn-seal">${rdy ? '?' : '!'}</i><div class="jn-main"><p class="jn-k">${esc(kick)}</p><p class="jn-line"><b>Tracked:</b> ${esc(o.t)}</p>`;
@@ -49,7 +49,7 @@ function jrRow(w, rec) {
     : st === 'done' ? '' : `${st === 'offer' ? 'Speak to ' : ''}${who}${G.where ? ' ' + esc(G.where) : ''}${far ? ' · ' + far.t : ''}`;
   let h = `<div class="jq ${st}${tr ? ' trk' : ''}"><div class="jq-h"><b>${esc(d.n)}</b>${tag}${tb}</div>`;
   if (meta) h += `<div class="jq-m">${rec && rec.skills.length ? 'You chose ' + esc(rec.skills.join(' and ')) + ': ' : ''}${meta}</div>`;
-  if (st === 'offer' || st === 'skill') h += `<div class="jq-r">${d.plain || st === 'skill' ? '' : gqSkillText(d) + ' · '}Reward: ${esc(gqRewardText(d))}</div>`;
+  if (st === 'offer' || st === 'skill') h += `<div class="jq-r">${d.plain || st === 'skill' ? '' : gqSkillText(d) + ' · '}Reward: ${esc(gqRewardText(d))}</div>${gqTooHard(id) ? `<div class="jq-r">${esc(gqHardText(d))}</div>` : ''}`;
   if (st === 'active' || st === 'ready') h += stepList(id);
   if (st === 'done' && d.next) h += `<div class="jq-m">${esc(d.next)}</div>`;
   return h + '</div>';

@@ -20,7 +20,7 @@ before(async () => {
   srv = await startServer({ SESSION_ENCRYPTION_KEY: KEY });
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-deploy-'));
   fs.writeFileSync(path.join(dir, 'flyctl'), `#!/usr/bin/env bash
-echo "$(date +%s%3N) $*" >> "$FAKE_LOG"
+t=\${EPOCHREALTIME/[.,]/}; echo "\${t:0:13} $*" >> "$FAKE_LOG"   # not date +%3N: Ubuntu 26.04's date drops its leading zeros, so a call in the first 100 ms of a second read as later
 case "$1 $2" in
   "secrets list") echo '[{"Name":"PUBLIC_URL"},{"Name":"DATABASE_URL"},{"Name":"SUPABASE_AUTH_URL"},{"Name":"SUPABASE_ANON_KEY"},{"Name":"SESSION_ENCRYPTION_KEY"}]' ;;
   "machines list") echo '[{"id":"m1","state":"started","config":{}}]' ;;

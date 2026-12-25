@@ -73,6 +73,7 @@ function* wildsGenerate() {   // in steps (genWorldSteps, src/game.js)
   yield; wildsStarter();
   yield; wildsBalance();
   yield;   wildsBand();
+  wildsFirst();
 }
 
 /* ================= STARTER GROUNDS (owner, 2026-12-03): the fields outside the capital's gates are for new characters =================
@@ -84,10 +85,11 @@ function* wildsGenerate() {   // in steps (genWorldSteps, src/game.js)
        nearest gate to just past the ring: the old spawner keeps its key with a cap of 0 (no older spawner moves; its saved
        creatures are dropped on load and the new post refills), the new post is an ordinary wilds spawner. The cemetery is not touched.
      · between safe and soft, packs come one at a time (a lone hound or bandit, not three), at most two to a post.
-     · by every gate, critter posts: hares, rats and deer, so the first fights are a few steps out of town.
+     · by every gate, critter posts: hares, rats and deer, so the first fights are a few steps out of town;
+     · since 2026-12-25 a few footpads too (wildsFirst below): a fresh fighter beats one every time, so they count as starter-fair.
    Own seeded stream after the wilds pass, so nothing else moves. Part of the wilds pass (`?wilds=off` leaves it out). */
 const WILDS_STARTER = { town: 'abeerdoom', safe: 230, soft: 350,   // metres from the nearest gate; a spawner's creatures roam ~25 m round it, so the first 200 m stay clear
-  fair: ['hare', 'deer', 'great_hart', 'sheep', 'cow', 'horse', 'rat', 'grey_wolf', 'timber_wolf'],
+  fair: ['hare', 'deer', 'great_hart', 'sheep', 'cow', 'horse', 'rat', 'grey_wolf', 'timber_wolf', 'footpad'],
   critters: [['hare', 3, 1, 22, 60], ['hare', 3, 1, 45, 110], ['rat', 3, 1, 30, 70], ['rat', 3, 1, 60, 120], ['deer', 3, 2, 50, 130], ['hare', 2, 1, 90, 170]],   // [type, max, pack, min, max metres from the gate]
   moved: 0, singled: 0, critterPosts: 0 };
 function wildsStarterGates() { return typeof AB_PLAN !== 'undefined' && AB.mask ? ['gate_east', 'gate_west', 'gate_north'].map(k => AB_PLAN.anchors[k]) : []; }
@@ -304,4 +306,27 @@ function wildsBand() {
     const sp = add(type, max, pack, best.x, best.y); if (!sp) { best.d = 0; continue; } B.filled++;
     for (const c of cand) { const q = Math.hypot(c.x - sp.x, c.y - sp.y); if (q < c.d) c.d = q; } }
   B.ms = Math.round(performance.now() - t0);
+}
+
+/* ================= THE FIRST FOOTPADS (2026-12-25: the first fights were too far and too slow) =================
+   From the gates the nearest footpad stood 237 m out, most of a minute's run past the hares, and it was the first foe worth fighting.
+   So each gate gets WILDS_FIRST.posts posts of footpads WILDS_FIRST.min to WILDS_FIRST.max m out, one man at a time and two at most.
+   They keep WILDS_FIRST.road m off every road, so nobody meets one by walking the road out of town, and clear of the cemetery; dry
+   land runs straight from the gate to each. A Greenhand is left alone until they strike first (src/greenhand.js). Own seeded stream
+   after the outer fields, so nothing else moves. `?wilds=off` leaves it out. */
+const WILDS_FIRST = { posts: 2, min: 70, max: 135, road: 14, cem: 50, apart: 60, placed: 0 };
+function wildsFirst() {
+  const F = WILDS_FIRST, G = wildsStarterGates(), C = ECO_CELL; WILDS.first = F; if (!G.length || !MON.footpad) return;
+  const rng = SIM.stream(2097, 'first'), dead = SPAWNS.filter(s => s.cem), mine = [];
+  const near = (x, y) => Math.min(...G.map(g => Math.hypot(x - g[0], y - g[1])));
+  const roadBy = (x, y) => { for (let b = -F.road; b <= F.road; b++) for (let a = -F.road; a <= F.road; a++) if (a * a + b * b <= F.road * F.road && tAt(x + a, y + b) === T.RD) return true; return false; };
+  const dry = (g, x, y) => { const n = Math.ceil(Math.hypot(x - g[0], y - g[1])); for (let i = 1; i < n; i++) { const t = tAt(Math.floor(g[0] + (x - g[0]) * i / n), Math.floor(g[1] + (y - g[1]) * i / n)); if (t === T.WA || t === T.CL) return false; } return true; };
+  const regionAt = (x, y) => { const cx = Math.floor(x / C), cy = Math.floor(y / C); return ECOS.regions.get('wild:crown' + cx + ',' + cy) || ECOS.regions.get('wild:' + cx + ',' + cy); };
+  const ground = (x, y) => { if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || levelAt(x, y) || VOID[y * W + x] || protAt(x, y)) return false; const t = tAt(x, y); if (t !== T.G && t !== T.DI) return false;
+    const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'causeway' || z === 'abgrave')) return false; return canStand({ kind: 'mon' }, x + .5, y + .5) && ecoFarFromProt(x, y, ECO_EDGE_GAP); };
+  for (const g of G) for (let k = 0, made = 0; k < 600 && made < F.posts; k++) {
+    const a = rng() * 6.283, r = F.min + rng() * (F.max - F.min), x = Math.floor(g[0] + Math.cos(a) * r), y = Math.floor(g[1] + Math.sin(a) * r);
+    if (near(x, y) < F.min || !ground(x, y) || dead.some(s => Math.hypot(s.x - x, s.y - y) < F.cem) || mine.some(s => Math.hypot(s.x - x, s.y - y) < F.apart) || roadBy(x, y) || !dry(g, x, y)) continue;
+    const reg = regionAt(x, y); if (!reg) continue;
+    const s = { type: 'footpad', x: x + .5, y: y + .5, r: 8, max: 2, pack: 1, n: 0, next: 0, region: reg.id, eco: 1, biome: reg.kind, wilds: 'near', first: 1 }; SPAWNS.push(s); mine.push(s); made++; WILDS.added++; F.placed++; }
 }

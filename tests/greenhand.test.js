@@ -12,6 +12,7 @@ eq(G.leftText(g), 'under a minute', 'the time left reads plainly'); eq(G.leftTex
 eq(G.tick(g, 60), true, 'the tick that reaches 5 hours ends it, once'); eq(g.end, 'time', 'ended by time'); eq(G.tick(g, 60), false, 'an ended standing never ends again');
 eq(G.active(g), false, 'and is no longer active');
 
+eq([G.restored(G.fresh()), G.restored(G.veteran()), G.restored(null), G.restored({ s: 18000, end: null })], [1, .25, .25, .25], 'a Greenhand is restored to life whole, everyone else at a quarter');
 eq(G.RENOUNCE_LINE, 'I WANT TO REVOKE MY GREENHAND STATUS', 'the owner\'s revoking line (2026-12-17)');
 eq(G.isRenounce('I WANT TO REVOKE MY GREENHAND STATUS'), true, 'the revoking line');
 eq(G.isRenounce('  i want to revoke my  greenhand status. '), true, 'case, spacing and a stop are forgiven');

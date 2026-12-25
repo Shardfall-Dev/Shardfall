@@ -15,6 +15,8 @@ export declare function veteran(): Greenhand;
 export declare function clean(g: unknown): Greenhand;
 export declare function active(g: Greenhand | null | undefined): boolean;
 export declare function left(g: Greenhand | null | undefined): number;
+export declare const RESTORED: number;
+export declare function restored(g: Greenhand | null | undefined): number;
 export declare function tick(g: Greenhand, dt: number): boolean;
 export declare function leftText(g: Greenhand | null | undefined): string;
 export declare function isRenounce(text: unknown): boolean;

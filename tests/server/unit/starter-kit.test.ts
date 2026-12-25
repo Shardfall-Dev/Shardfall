@@ -7,6 +7,7 @@ import fs = require('node:fs');
 import path = require('node:path');
 import adapter = require('../../../shared/game-rules-adapter');
 import { rollLoot } from '../../../server/src/world/items';
+import { playerSwing, creatureBlow, swingDelay } from '../../../server/src/world/combat';
 import { HUMANOID } from '../../../server/src/world/theft';
 
 const SF = adapter.load().SF, ROOT = path.join(__dirname, '..', '..', '..');
@@ -32,6 +33,18 @@ test('online a footpad leaves a kit piece about one time in three, worn, plain, 
     assert.ok(g.length <= 1); if (g.length) { kit++; const it = g[0]; assert.ok(it.cond > 0 && it.omax && it.cond < it.omax, 'worn'); assert.ok(!it.magic, 'plain'); } }
   assert.ok(kit > n * .28 && kit < n * .42, 'about 35 %: ' + kit + ' of ' + n);
   assert.ok(!pop.species.bandit.kit && !pop.species.hound.kit, 'only the footpad carries the starter kit');
+});
+
+test('a footpad is a quick first fight: a fresh swordsman wins nearly always, in about 11 s, and it never runs (2026-12-25)', () => {
+  const pop = JSON.parse(fs.readFileSync(path.join(ROOT, 'server', 'data', 'population.json'), 'utf8')), d = pop.species.footpad; assert.ok(!d.flee, 'it stands its ground');
+  const rng = seeded(5), N = 600; let won = 0, time = 0;
+  for (let i = 0; i < N; i++) {
+    const ch: any = { str: 45, dex: 25, int: 10, skills: {}, equip: { weapon: { id: 'sword', cond: 100, maxc: 100 } }, statLocks: {} };
+    for (const k in SF.SKILL) ch.skills[k] = { v: 0, lock: 'raise' }; ch.skills.swordsmanship.v = 500; ch.skills.tactics.v = 300; ch.skills.healing.v = 200;
+    const every = swingDelay(SF, ch, SF.maxStam(ch)); let hp = d.hp, me = SF.maxHp(ch), mine = 0, its = d.tele, now = 0;
+    while (hp > 0 && me > 0) { if (mine <= its) { now = mine; hp -= playerSwing(SF, ch, d, 0, rng, now, 'f').dmg; mine += every; } else { now = its; me -= creatureBlow(SF, d, ch, rng, now, 'f').dmg; its += d.tele + d.rec; } }
+    if (hp <= 0) { won++; time += now; } }
+  assert.ok(won > N * .97, 'won ' + won + ' of ' + N); assert.ok(time / won > 7 && time / won < 14, 'mean ' + (time / won).toFixed(1) + ' s');
 });
 
 test('game and server agree on who carries a pack (HUMANOID)', () => {
