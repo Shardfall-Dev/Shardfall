@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — The first hour does not run dry
+## v0.338 — The first hour does not run dry
 
 Minutes 10 to 60 played online as a stranger, a fighter on a phone and a blacksmith on a computer, and the places where they stood lost (`src/leads.js`, `docs/server/QUESTS.md` "Leads"):
 
@@ -15,13 +15,13 @@ Minutes 10 to 60 played online as a stranger, a fighter on a phone and a blacksm
 - **Interact** talks to the errand's own person when they are in reach, not whoever stands nearer. **The forge and anvil** open on Smelt while you carry ore and no bars.
 - Online the giver's window really closes after Accept when the work is elsewhere (the server's next message opened it again).
 - A Greenhand who is badly hurt for the first time is told which button bandages.
-## vNEXT — Every skill has a teacher in Abeerdoom
+## v0.338 — Every skill has a teacher in Abeerdoom
 
 - **Nell Cutter**, the dock fixer on the Silver Net quay, now also teaches Snooping, Stealth, Remove Trap and Poisoning. Anyone may learn; there is no guild. Stealth still needs 80 Hiding first, and Remove Trap 50 Lockpicking and 50 Detecting Hidden.
 - **Runa Tracewell, watch tracker**, in the Eastward Watch House, teaches Tracking and Detecting Hidden. **Old Jem Threadbare, beggar**, on Exchange Square, teaches Begging.
 - Lessons go up to 33.0 at the usual price, offline and online. No new shop.
 
-## vNEXT — A ping when somebody plays
+## v0.338 — A ping when somebody plays
 ## v0.337 — Something waits by the stairs down
 
 - One new piece stands near each dungeon's stairs down, on every level that has them: the Bell's three drowned bells, the Liar's wall of masks, the Maw's gilded robber, Sorrowstone's walled skulls and Wyrmhold's oath stone, each lit in its dungeon's colour. Pictures only; Hollowdeep has none. Rendered in Blender, 0 Ludo.
