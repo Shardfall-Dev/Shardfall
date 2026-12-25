@@ -47,7 +47,7 @@ function join(w: World, name: string, x: number, y: number, ch = rogue()) {
   a.s.x = x; a.s.y = y; a.viewing = true; return a;
 }
 const setSkill = (a: Actor, k: string, v: number) => { a.ch.skills[k] = Object.assign(a.ch.skills[k] || { lock: 'up' }, { v: v * 10 }); };
-const fixRng = (w: World, v: number) => { (w as any).crng = () => v; (w as any).rng = () => v; };
+const fixRng = (w: World, v: number) => { (w as any).crng = () => v; };
 const pop = (w: World) => w.populations.get('realm')!;
 const keyOf = (type: string) => DATA.spawners.find(o => o.type === type && !o.camp)!.key;
 const of = (out: [Actor, string, any][], a: Actor, type: string) => out.filter(m => m[0] === a && m[1] === type).map(m => m[2]);
