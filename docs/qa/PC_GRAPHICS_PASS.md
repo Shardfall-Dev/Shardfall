@@ -33,6 +33,20 @@ A test machine with no graphics card, 2560x1600 at 150 %, Options > Detail on Au
 | Abeerdoom, the square | 21 frames a second | 56 |
 | Mynoc, the square | 16 | 40 |
 
-Not measured yet on an Intel chip itself, nor on a real fast screen (120 Hz or more); there the frame times are only played to the judge in the tests.
+### On the owner's laptop, 2026-12-25
+
+Core i9-14900HX, Intel UHD Graphics beside an RTX 4090 Laptop, 2560x1600 at 150 %, 240 Hz, on mains; v0.333, Edge 159, `tools/perf/gpu_bench.js` (invisible browser, no frame limit). Another game was running beside it in all rows but the first:
+
+| Frames a second | Abeerdoom | Mynoc shore |
+|---|---|---|
+| Intel, nothing beside it (first step of one run) | 226 | not measured |
+| Intel, full screen, two runs | 90 and 101 | 60 and 58 |
+| NVIDIA, full screen, one run | 101 | 58 |
+| Intel, 1920x1080 at 100 % | 193 | 95 |
+
+What it says:
+- The Intel chip keeps about 60 even with another game running. It cannot fill a 240 Hz screen, so frames come unevenly. Step 1 (every second to fourth refresh) is made for that; we have not watched it on the real screen.
+- In Mynoc both cards came out the same, so there the limit looks like the processor, not the graphics chip. The other game was using the NVIDIA card, so this is not a clean comparison.
+- Calmer water, mist and shadows save little here (all of them together 5 to 10 frames a second in Mynoc). The closer picture is the one step that clearly helps: Mynoc 64 and 67 to 91 and 92.
 
 `node tools/perf/gpu_bench.js <browser.exe> <game.html> 2560x1600@1.5` measures every step on a computer's own chip, in an invisible browser of its own.
