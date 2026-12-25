@@ -111,7 +111,7 @@ async function onCreateFromWizard(payload) {
 }
 function onLeaveWizard() { CCD.online = false; CCD.screen = 'online'; onLoadRoster(); }
 
-/* ---- the lobby: one authenticated WebSocket, the server's snapshot, who else is here ---- */
+/* ---- the lobby: one authenticated WebSocket and the server's snapshot. Players are never told how many others are here (owner, 2026-12-25) ---- */
 function onPlay(id) {
   const ch = ON.roster && ON.roster.characters.find(c => c.id === id); if (!ch || !ONP) return;
   onLobbyClose(true);
@@ -572,12 +572,11 @@ function onLobbyPaint() {
   const h2 = $('#onpage h2'), line = L.status === 'waiting' || L.line && L.line.go && L.status !== 'ended' && !L.character; if (h2) h2.textContent = line ? 'The realm is full' : 'Test lobby';
   if (line) { onHtmlOnce(el, onLineHtml(L, ccBtn('on-leave', 'Leave the line', {}, 'sm'))); return; }
   if (L.status === 'art') { if (h2) h2.textContent = 'Loading the world'; el.innerHTML = `<p>${ENVOK ? 'Raising the hills and the towns of Anniabreen.' : "The first visit fetches the game's pictures. Your browser keeps them, so the next one is quick."}</p><div style="height:14px;border:1px solid #6a4a1a;border-radius:7px;overflow:hidden;background:rgba(0,0,0,.18)"><i id="onartbar" style="display:block;height:100%;width:0;background:#8a5a1a;transition:width .2s"></i></div><p class="ccnote" role="status"><span id="onartpc"></span></p>${ccBtn('on-leave', 'Back', {}, 'sm')}`; return; }
-  const me = L.character, others = [...L.presence.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const me = L.character;
   const st = { connecting: 'Connecting…', reconnecting: 'Reconnecting…', connected: 'Connected', ended: 'Disconnected' }[L.status];
-  el.innerHTML = `<p class="onalpha"><b>Alpha.</b> ${onEsc(L.note || 'You can see who else is online.')}</p>
+  el.innerHTML = `<p class="onalpha"><b>Alpha.</b> ${onEsc(L.note || 'The game is still being built.')}</p>
     ${(L.notices || []).map(t => `<p class="onmsg" role="status"><b>Game Master:</b> ${onEsc(t)}</p>`).join('')}<div class="onstat"><span class="ondot ${L.status}"></span><b>${st}</b>${L.rtt != null ? `<span class="ccnote">${L.rtt} ms</span>` : ''}${L.tick != null ? `<span class="ccnote">tick ${L.tick}</span>` : ''}${ccBtn('on-leave', 'Leave lobby', {}, 'sm')}${L.status === 'ended' && !L.stop ? '' : L.status === 'ended' ? ccBtn('on-play', 'Reconnect', { id: L.id }, 'sm') : ''}</div>
-    <div class="onlobby"><section><h3>You</h3>${me ? onPresenceCard({ name: me.name, appearance: me.appearance, town: me.startingTown, title: me.title }, true) + `<p class="ccnote">${me.items ? me.items.length : 0} items held by the server · ${onEsc(me.startingTownName || '')}</p>` : '<p class="ccnote">…</p>'}</section>
-      <section><h3>Also here (${others.length})</h3><div class="onpeople" id="onpeople">${others.length ? others.map(p => onPresenceCard(p, false)).join('') : '<p class="ccnote">Nobody else is in the lobby right now.</p>'}</div></section></div>`;
+    <div class="onlobby"><section><h3>You</h3>${me ? onPresenceCard({ name: me.name, appearance: me.appearance, town: me.startingTown, title: me.title }, true) + `<p class="ccnote">${me.items ? me.items.length : 0} items held by the server · ${onEsc(me.startingTownName || '')}</p>` : '<p class="ccnote">…</p>'}</section></div>`;
   onDrawPortraits();
 }
 const onPresenceCard = (p, me) => `<div class="onperson${me ? ' me' : ''}" data-name="${onEsc(p.name)}"><canvas class="onport" width="80" height="104" data-look="${onEsc(JSON.stringify(p.appearance || {}))}" role="img" aria-label="${onEsc(p.name)}"></canvas><div><b>${onEsc(p.name)}</b><span class="ccnote">${onEsc(p.title || '')}${p.town && CR.TOWN[p.town] ? ' · ' + onEsc(CR.TOWN[p.town].n) : ''}</span>${p.connected === false ? '<span class="ccnote">reconnecting…</span>' : ''}</div></div>`;
@@ -2435,7 +2434,6 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   }
 }
 /* ---------- online items (Server Items v1): the server holds the items; the client shows them and asks ---------- */
-const owPlayersNear = () => { let n = 0; for (const e of ONW.remotes.values()) if (e.kind === 'remote') n++; return n; };
 /* an item from the server's public form, keeping the same client uid for the same server id (the panels track items by uid) */
 function owItem(o) {
   const W = ONW; const uid = W.uidOf.get(o.id); const it = Object.assign(SF.newItem(o.itemDef, o.qty), o.props || {}, { sid: o.id });
@@ -4032,7 +4030,7 @@ function owBar() {
   if (!el) { el = document.createElement('div'); el.id = 'owbar'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   const L = ONW.L, st = L.status === 'connected' ? 'Online' : L.status === 'ended' ? 'Disconnected' : L.status === 'waiting' ? 'Waiting in line' : 'Reconnecting…';
   owLine(L); owNet(L);
-  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${ONW.items && !(P && P.ghost) ? '<button type="button" class="ccb sm" data-a="skills">Skills</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Be restored</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave<span class="owlw"> world</span></button>`;
+  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${ONW.items && !(P && P.ghost) ? '<button type="button" class="ccb sm" data-a="skills">Skills</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Be restored</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave<span class="owlw"> world</span></button>`;
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }   // rebuild only on change: a rebuild under a finger (many messages a second) swallowed the tap on Leave
 }
 /* away so long that the character left the world, and the realm is full now: the waiting line over the game */

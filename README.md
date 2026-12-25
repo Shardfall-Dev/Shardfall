@@ -4,6 +4,10 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — No player counter
+
+The online bar no longer says how many players are nearby, and the screen you see while entering the world no longer counts or lists who else is there (owner, 2026-12-25: a small number makes people leave). Game Masters still see who is online.
+
 ## v0.339 — A full hour as a newcomer
 
 Sixty-one minutes played online in one sitting as a new swordsman, and what got in the way (`src/leads.js`, `src/online.js`, `docs/server/QUESTS.md` "Leads"):
