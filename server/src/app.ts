@@ -184,6 +184,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   });
   const endSessions = (ids: string[]) => gateway.closeSessions(ids);
   const captcha = new Captcha(cfg.captcha);   // anticheat audit 2026-12-18: optional Cloudflare Turnstile (off without its keys)
+  if (cfg.guest && !cfg.captcha) app.log.warn('guest play is on without the Turnstile check (TURNSTILE_* settings): a bot with many addresses could take the guest places');
   const guests = new Guests(cfg, db, sessions.beta, app.log); gateway.guests = guests;
   guests.world = { room: () => gateway.guestRoom(), busy: id => !!gateway.deleteRefusal(id), gone: (accountId, characterIds, sessionIds) => { gateway.closeSessions(sessionIds); gateway.closeAccount(accountId); for (const id of characterIds) world.characterDeleted(id, true); } };
   registerAuthRoutes(app, cfg, db, sessions, guards, endSessions, watch, captcha, steps, guests, (id, old, now) => gateway.guestKept(id, old, now));

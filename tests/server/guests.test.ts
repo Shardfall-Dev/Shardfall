@@ -73,7 +73,7 @@ test('banned players: not as a guest from their address or their browser; signin
   const moved = new Browser(s); moved.cookies = new Map(g.c.cookies); moved.cookies.delete('sf_session'); assert.equal(code(await moved.guest()), 'guest_unavailable', 'the browser, elsewhere');
   const forged = new Browser(s); forged.cookies.set('sf_known', 'AAAA'); assert.equal((await forged.guest()).status, 200, 'a made-up cookie is nothing');
   const m = new Browser(s, g.c.ip); assert.equal((await m.post('/api/auth/beta', { accept: true })).status, 200);
-  await s.db.query(`update game.account_sanctions set lifted_at = now()`); assert.equal((await new Browser(s, g.c.ip).guest()).status, 200, 'lifted');
+  await s.db.query(`update game.account_sanctions set lifted_at = now(), lifted_by = account_id`); assert.equal((await new Browser(s, g.c.ip).guest()).status, 200, 'lifted');
 });
 
 test('keeping it in the same browser: the same character, the running game goes on, one beta place is taken', async () => {
@@ -174,8 +174,27 @@ test('after seven days: deleted with everything, never while playing, never when
   await purge(s); assert.equal(await n(), 3); await s.db.query(`update game.accounts set created_at = now() - interval '2 hours' where id not in ($1, $2)`, [a.id, (await acct(s, k.id)).id]); await s.db.query(`update game.sessions set last_seen_at = now() - interval '2 hours'`);
   await purge(s); assert.equal(await n(), 2, 'never came into the world');
   await age(s, g.id, 0); await purge(s); assert.ok(await acct(s, g.id), 'in the world: not now');
-  assert.equal((await g.c.session()).authenticated, false, 'but the time is up'); await (s.app.gateway as any).checkSessions(); await w.waitClose(); await untilDeletable(s, g.id);
+  assert.equal((await g.c.session()).authenticated, false, 'but the time is up'); await (s.app.gateway as any).checkSessions(); await (s.app.gateway as any).checkSessions(); await w.waitClose(); await untilDeletable(s, g.id);
   await purge(s); assert.equal(await acct(s, g.id), undefined); const row = await one(s, 'select status, auth_subject, guest_until from game.accounts where id = $1', [a.id]); assert.equal(row.status, 'deleted'); assert.equal(row.guest_until, null);
   assert.equal(Number((await one(s, 'select count(*)::int n from game.items where character_id = $1', [g.id])).n), 0);
   assert.equal((await new Browser(s).post(RT, creation(uniq('No')))).status, 401);
+});
+
+test('a full house: guests who only looked in make room, a claim and real play do not; switched off, nobody made before comes in', async () => {
+  const s = await start({ GUEST_MAX: '3' }), look = await guest(s), played = await guest(s), asked = await guest(s);
+  await asked.c.post('/api/auth/register', { email: uniqueEmail('ask'), password: PASSWORD });
+  await s.db.query(`update game.characters set last_played_at = now() - interval '30 hours'`); await s.db.query(`update game.accounts set created_at = now() - interval '30 hours', greenhand_s = 60`);
+  await s.db.query('update game.accounts set greenhand_s = 600 where id = $1', [(await acct(s, played.id)).id]);
+  assert.equal(code(await new Browser(s).guest()), 'guest_full'); await purge(s);
+  assert.equal(await acct(s, look.id), undefined); assert.ok(await acct(s, played.id)); assert.ok(await acct(s, asked.id)); assert.equal((await new Browser(s).guest()).status, 200);
+  await age(s, asked.id, 2); await purge(s); assert.equal(await acct(s, asked.id), undefined, 'an address never confirmed holds nothing');
+  (s.app.cfg as any).guest = null; const { w } = await WsClient.open(s, played.c); assert.equal((await w!.waitClose())!.reason, 'too many guests');
+});
+
+test('a bounty is not earned by a guest: nothing is left at the bank for an account that goes', async () => {
+  const s = await start(), W = s.app.world as any, g = await guest(s), red = await guest(s), w = await enter(s, g.c, g.id), w2 = await enter(s, red.c, red.id);
+  const a = W.actors.get(g.id), t = W.actors.get(red.id), B = W.contractsOf(a.realmId), real = W.SF.CONTRACT.bountyEarned, c = { id: 'x', reward: 5, dirtyBy: null, k: 'c' }; let won = 0; const list = B.contracts, win = W.contractWin;
+  W.SF.CONTRACT.bountyEarned = () => true; B.contracts = () => [c]; W.contractWin = () => { won++; };
+  try { assert.equal(W.contractBounty(t, a, true), false); assert.equal(won, 0); a.guest = false; assert.equal(W.contractBounty(t, a, true), true); assert.equal(won, 1); } finally { W.SF.CONTRACT.bountyEarned = real; B.contracts = list; W.contractWin = win; a.guest = true; }
+  w.close(); w2.close();
 });

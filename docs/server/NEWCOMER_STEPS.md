@@ -26,6 +26,7 @@ Never print either into a GitHub Actions log: the repository is public.
 | `loaded` | the title or sign-in screen is drawn | page |
 | `play` | Play is pressed on the title | page |
 | `back` | Play was pressed by somebody still signed in (a part of `play`) | page |
+| `guest` | somebody started playing as a guest, before signing up (GUESTS.md); also counted under `play`, `character`, `world` and the minutes | server |
 | `form` | the sign-up form is shown | page |
 | `signup` | the sign-up form was accepted | server |
 | `account` | the first sign-in made the game account: the email is confirmed | server |

@@ -5,7 +5,7 @@ import asyncio, os, secrets, sys
 from playwright.async_api import async_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-HOSTED = "window.SF_PACK = window.SF_PACK || {};"   # the realm's own title without the packed build (src/artload.js: remote)
+HOSTED = "window.SF_PACK = window.SF_PACK || {};"   # the realm's own title, also without the packed build (src/artload.js: remote)
 
 async def guest(b, base, check, shot, email_link, phone):
     tag = 'G_phone' if phone else 'G_desk'

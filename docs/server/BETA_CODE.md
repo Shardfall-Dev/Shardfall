@@ -33,6 +33,10 @@ The first use needs a normal deploy of a version that has this feature. The depl
 - Everyone together can send 250 sign-ups in a day (`MAIL_REALM`), so the 300 e-mails of the free Brevo plan leave room for password resets. Raise it with the mail plan. After that, new players are told to come back tomorrow, and the log says so.
 - How many so far: `select beta_code, count(*) from game.accounts where beta_code is not null group by 1;` (`beta_code` is a keyed fingerprint, never the code).
 
+## Guests
+
+With `BETA_CODE=open` people may play as guests before signing up (`GUEST_PLAY`). They take none of these places until they add an email. With a real code there are no guests. [GUESTS.md](GUESTS.md).
+
 ## Supabase
 
 "Allow new users to sign up" stays **on**: the game server signs people up through it. Anyone can call Supabase directly with the public key and make a Supabase user there, but that user gets no game account without the code, whether they come by password, e-mail link, reset link, Google, Discord or Apple.

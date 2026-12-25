@@ -515,3 +515,9 @@ and stays off everywhere else until the owner says so. `docs/design/WARBAND.md`.
 tick, e-mail confirmation and the account and online limits stay. This replaces the one-code rule below. `docs/server/BETA_CODE.md`.
 
 - No player counter (owner, 2026-12-25: "We should delete this online player counter Ingame. Makes people run away."): players are never shown how many people are online or nearby, Greenhand guides included. Game Master tools and server monitoring keep the number.
+
+## Guests may play before signing up (owner, 2026-12-25)
+
+"Yes, guests can play first." One press puts a stranger in the online world; the guest character is deleted after 7 days unless they add
+an email, and then the same character stays with everything on it. Guests must never be a way round bans, the beta places, the limits per
+address or the 16+ tick. They take no beta place until they add an email. `docs/server/GUESTS.md`.

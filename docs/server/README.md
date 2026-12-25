@@ -34,6 +34,7 @@ gameplay itself is server-authoritative.
 - Hosting, Google / Apple sign-in, backups, rollback: [DEPLOYMENT.md](DEPLOYMENT.md)
 - Backups and the restore drill: [BACKUPS.md](BACKUPS.md); incident runbooks: [RUNBOOKS.md](RUNBOOKS.md)
 - Where newcomers stop, and errors in players' browsers: [NEWCOMER_STEPS.md](NEWCOMER_STEPS.md)
+- Playing before signing up (guests): [GUESTS.md](GUESTS.md)
 - Game Master accounts and the GM password secret: [GAME_MASTER.md](GAME_MASTER.md)
 - Stored items that fail the rules are quarantined at load (MP-02-05): [ITEM_INTEGRITY.md](ITEM_INTEGRITY.md)
 - What was built against the specification, test results and blockers: [STATUS.md](STATUS.md)

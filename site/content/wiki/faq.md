@@ -11,7 +11,7 @@ Yes, in the open beta. It is free, needs no key and is for players 16 or older. 
 
 ## How do I sign in?
 
-Online play uses an account: sign up with an email address and confirm it, or sign in with Google or Apple, and reset a forgotten password by email. The single-player game needs no account.
+Online play uses an account: sign up with an email address and confirm it, or sign in with Google or Apple, and reset a forgotten password by email. When the title shows **Play now**, you can also start as a guest without an email: the character is deleted after 7 days unless you add one, and then it stays with everything on it. The single-player game needs no account.
 
 ## Where is my character saved?
 

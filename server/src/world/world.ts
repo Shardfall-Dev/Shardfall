@@ -9480,6 +9480,10 @@ export class World {
   private contractBounty(a: Actor, from: Actor | null | undefined, red: boolean): boolean {
     if (!this.contractsOn || !red || !from || from === a || from.kind !== 'player' || !from.ch || !a.ch) return false;
     const B = this.contractBooks.get(a.realmId); if (!B || B.frozen) return false; const C = this.SF.CONTRACT; let carried = false;
+    if (from.guest) {   // the bank would keep the gold for an account that is deleted: the bounty stays open for a player
+      if (B.contracts().some(c => C.bountyEarned(c, { target: a.characterId, red, killer: from.characterId, killerAcct: from.accountId }))) this.sink(from, 'combat', { k: 'contract', ph: 'bounty', msg: 'Guests cannot earn a bounty. Add your email first.' });
+      return false;
+    }
     for (const c of B.contracts()) {
       if (!C.bountyEarned(c, { target: a.characterId, red, killer: from.characterId, killerAcct: from.accountId })) continue;
       const w = { id: c.id, killer: from.characterId, acct: from.accountId, name: from.info.name };

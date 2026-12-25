@@ -94,7 +94,7 @@ interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
   seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; urgent: boolean; ps: { p: { tick: number; you: unknown; moves: unknown[] }; seq: number; id?: string; texts: string[] | null } | null; closed: boolean; noGrace: boolean; leaving?: boolean; log: any; resyncAt?: number; resyncWait?: ReturnType<typeof setTimeout> | null;
   openedAt: number; bytesIn: number; bytesOut: number; msgsOut: number;   // traffic of this connection, for the health metrics
-  ip: string; helloTimer: NodeJS.Timeout | null; lined: boolean; guest: boolean;   // lined: let in by the waiting line, its character not yet in the world
+  ip: string; helloTimer: NodeJS.Timeout | null; lined: boolean; guest: boolean; asked?: boolean;   // lined: let in by the waiting line, its character not yet in the world
                             // admission (MP-01-03)
 }
 interface Entry { characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null; leaveAt?: number; lingering?: boolean;
@@ -904,7 +904,7 @@ export class Gateway implements PageWorld, GuideWorld {
      the account's own old connections are closed first (quiet, or never entered), then the oldest one of anybody that has had time
      to say hello and has not; only then does it take a reserved place, all but the Game Masters'. */
   private admit(c: Conn, gm: boolean): 'full' | 'account' | 'ip' | 'guests' | null {
-    if (c.guest && !this.guestRoom() && !this.returning(c.accountId)) return 'guests';
+    if (c.guest && (!this.guests?.on || !this.returning(c.accountId) && !this.guestRoom())) return 'guests';
     const first = this.line.size > 0 && (gm || this.returning(c.accountId));   // asked before their old connections are closed
     const why = this.room(c, gm); if (!this.line.size) return why;
     if (why) { if (why === 'full') this.line.snatched(c.accountId); return why; }
@@ -913,17 +913,18 @@ export class Gateway implements PageWorld, GuideWorld {
     if (this.line.has(c.accountId)) { this.line.opened(c.accountId); c.lined = true; }
     return null;
   }
-  /* guests hold at most a share of the ordinary places, so that they never keep the players out (auth/guests.ts) */
-  guestRoom() { let n = 0; for (const o of this.conns) if (o.guest && o.socket.readyState === 1) n++; return n < Math.floor((this.cfg.admission.total - this.cfg.admission.reserved) * GUEST_SHARE); }
+  /* guests hold at most a share of the ordinary places, so that they never keep the players out (auth/guests.ts), and never
+     stand in the line of a full realm: players come first. Guest play switched off: none comes in, also not one made before */
+  guestRoom() { if (this.line.size) return false; let n = 0; for (const o of this.conns) if (o.guest && o.socket.readyState === 1) n++; return n < Math.floor((this.cfg.admission.total - this.cfg.admission.reserved) * GUEST_SHARE); }
   private freePlaces(except?: Conn) { let n = 0; for (const o of this.conns) if (o !== except && o.socket.readyState === 1) n++; return this.cfg.admission.total - this.cfg.admission.reserved - n; }
   private returning(accountId: string) { return this.cameBack(accountId, [...this.conns].filter(o => o.accountId === accountId && o.socket.readyState === 1), Date.now()); }
   /* the waiting line, for its routes (line.ts). A place is asked for with a session (join), the rest with the ticket it gave.
      come: no line for this one, open a socket (a Game Master, a player coming back: places are kept for them) */
   lineJoin(s: SessionRow, ip: string): (Turn & { ticket: string }) | { state: 'come' | 'playing' | 'closed' | 'address' | 'guests' } {
     const id = s.account_id, k = addrPrefix(ip);
+    if (s.guest_until && !this.returning(id)) return { state: 'guests' };
     if (this.isGm(s) || this.returning(id)) return { state: 'come' };
     for (const o of this.conns) if (o.accountId === id && o.characterId && o.socket.readyState === 1) return { state: 'playing' };
-    if (s.guest_until && !this.guestRoom()) return { state: 'guests' };
     if (!this.line.has(id) && this.openFrom(ip) + this.line.from(k, id) >= this.cfg.admission.perIp) { this.line.counters.refusedIp++; this.noteIpRefusal(ip); return { state: 'address' }; }
     const ticket = this.line.join(id, s.id, k); if (!ticket) return { state: 'closed' };
     return { ...this.lineAsk(ticket, ip)!, ticket };
@@ -1701,6 +1702,7 @@ export class Gateway implements PageWorld, GuideWorld {
      a player banned, deleted or signed out everywhere at Supabase no longer plays on until the session's absolute end.
      PL-11-01: a session gone because of a ban or suspension put on elsewhere ends the socket as that sanction */
   private async checkSessions() { for (const c of [...this.conns]) { if (c.closed) continue; const s = await this.sessions.lookup(c.sessionToken);
+    if (!s && c.guest && !c.asked) { c.asked = true; continue; }   // perhaps being kept just now (guestKept): ended at the next look
     if (!s) { const held = await this.sessions.blockOf(c.accountId); if (held) this.sanctionAccount(c.accountId, held); else this.endConn(c, 'session_ended'); continue; }
     try { if ((await this.sessions.recheck(s as any)) === 'revoked') this.endConn(c, 'session_ended'); } catch { /* the provider check is retried next sweep */ } } }
   /* a sign-out (session_ended) is a logout (D-05): the character leaves by the logout rule; a closed account or a deleted character
@@ -1722,6 +1724,7 @@ export class Gateway implements PageWorld, GuideWorld {
   /* PL-11-01 (gm/sanctions.ts): a ban or suspension ends every socket of the account at once (no grace, no D-05 linger: a GM
      decision), the player told why; a character left lingering from an earlier logout leaves too */
   sanctionAccount(accountId: string, x: Sanction): number {
+    for (const c of this.conns) if (c.accountId === accountId) void this.guests?.saw(accountId, c.ip);
     this.line.dropAccount(accountId); let n = 0; const reason = x.kind === 'ban' ? 'banned' : 'suspended', text = sanctionText(x);
     for (const c of [...this.conns]) if (c.accountId === accountId && !c.closed) { this.send(c, 'kicked', { reason, text }, undefined, true); this.close(c, P.CLOSE.SESSION_ENDED, reason, true); n++; }
     for (const e of [...this.presence.values()]) if (e.accountId === accountId && !e.conn) this.removeEntry(e);

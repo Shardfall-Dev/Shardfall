@@ -30,6 +30,7 @@ import { journalGone } from '../world/ledger';
 
 export const GUEST_DAYS = 7;
 export const GUEST_SHARE = 0.5;   // of the ordinary places in the world
+const IDLE_S = 120, IDLE_HOURS = 24;   // when every place is taken: a guest who played less than two minutes in all and not for a day makes room
 const PER_ADDRESS = 3, PER_WIDE = 9;   // new guests in 24 hours
 const GRACE_DAYS = 1;   // the e-mail was asked for near the end: this much longer to open it, once
 const CLAIM_DAYS = 30;   // a confirmed e-mail whose player has not signed in yet keeps the character this long
@@ -40,7 +41,7 @@ export interface GuestConfig { max: number }
 export function guestConfig(e: Record<string, string | undefined>): GuestConfig | null {
   if (!/^(1|true|yes|on)$/i.test((e.GUEST_PLAY || '').trim())) return null;
   const raw = (e.GUEST_MAX || '').trim(); if (raw && !/^\d{1,5}$/.test(raw)) throw new Error('GUEST_MAX must be a whole number from 0 to 99999');
-  return { max: raw ? Number(raw) : 100 };
+  return { max: raw ? Number(raw) : 300 };
 }
 
 /* the IPv6 /48 of an address; null for IPv4 */
@@ -75,6 +76,7 @@ export async function eraseAccount(c: Tx, accountId: string, why: Record<string,
   await c.query('delete from game.characters where account_id = $1', [accountId]);   // items cascade
   await c.query('delete from game.help_pages where account_id = $1', [accountId]);   // MP-08d: the pages it filed
   await c.query('delete from game.guest_claims where account_id = $1', [accountId]);
+  await c.query(`delete from game.account_addresses where account_id = $1 and not exists (select 1 from game.account_sanctions s where s.account_id = $1 and s.lifted_at is null and (s.until is null or s.until > now()))`, [accountId]);
   const r = await c.query(`update game.sessions set revoked_at = now(), revoked_reason = 'account_deleted' where account_id = $1 and revoked_at is null returning id`, [accountId]);
   await audit(c, accountId, 'account.deleted', why);
   return r.rows.map((x: any) => x.id as string);
@@ -111,7 +113,7 @@ export class Guests {
   private get cookie() { return this.cfg.cookiePrefix + 'sf_known'; }
   /* this browser was signed in to that account (sealed: it says nothing to anyone, and cannot be made up) */
   remember(reply: FastifyReply, accountId: string) {
-    if (!this.on) return;
+    if (!this.cfg.guest) return;
     reply.setCookie(this.cookie, encrypt(this.cfg.sessionKey, accountId, KNOWN_AAD).toString('base64url'), { path: '/', httpOnly: true, secure: this.cfg.cookieSecure, sameSite: 'lax', maxAge: KNOWN_MS / 1000 });
   }
   private knownAccount(req: FastifyRequest): string | null {
@@ -168,24 +170,28 @@ export class Guests {
   }
   /* a Supabase user without a game account signs in: which guest is it? The one in this browser if it asked for this user's e-mail,
      else the one whose sign-up settled the password. An address somebody else typed too is never given to that somebody */
-  async guestOf(subject: string, userTag: unknown, here: string | null): Promise<string | null> {
-    const rows = (await this.db.query('select account_id, tag from game.guest_claims where auth_subject = $1', [subject])).rows as { account_id: string; tag: string }[];
+  async guestOf(subject: string, userTag: unknown, here: string | null, reset = false): Promise<string | null> {   // reset: by a reset link, which does not prove who typed the sign-up: a guest under a sanction is not handed over
+    const rows = (await this.db.query(`select g.account_id, g.tag from game.guest_claims g where g.auth_subject = $1 and not ($2 and exists
+      (select 1 from game.account_sanctions s where s.account_id = g.account_id and s.lifted_at is null and (s.until is null or s.until > now())))`, [subject, reset])).rows as { account_id: string; tag: string }[];
     return rows.find(r => r.account_id === here)?.account_id ?? rows.find(r => userTag === r.tag || userTag === 'choose:' + r.tag)?.account_id ?? null;
   }
 
-  /* ---- hourly: guests whose time is up, and those who never came into the world ---- */
+  /* ---- hourly: guests whose time is up, those who never came into the world, and in a full house those who only looked in ---- */
   async purge(auth: SupabaseAuth): Promise<number> {
+    const full = !!this.cfg.guest && await this.live() >= this.cfg.guest.max;
     await this.db.query(`delete from game.guest_starts where at < now() - interval '2 days'`);
     await this.db.query(`delete from game.account_addresses where seen_at < now() - make_interval(days => ${ADDRESS_DAYS})`);
     const DUE = `a.guest_until is not null and a.status = 'active' and (a.guest_until < now()
       or a.created_at < now() - interval '1 hour' and not exists (select 1 from game.characters c where c.account_id = a.id and c.last_played_at is not null)
-        and not exists (select 1 from game.sessions s where s.account_id = a.id and s.revoked_at is null and s.last_seen_at > now() - interval '1 hour'))`;
-    const due = (await this.db.query(`select a.id, a.guest_until < now() - make_interval(days => ${CLAIM_DAYS}) as late from game.accounts a where ${DUE} order by a.guest_until limit 200`)).rows as { id: string; late: boolean }[];
+        and not exists (select 1 from game.sessions s where s.account_id = a.id and s.revoked_at is null and s.last_seen_at > now() - interval '1 hour')
+      or ${full} and a.greenhand_s < ${IDLE_S} and a.greenhand_end is null and a.created_at < now() - interval '${IDLE_HOURS} hours' and not exists (select 1 from game.characters c where c.account_id = a.id and c.last_played_at > now() - interval '${IDLE_HOURS} hours')
+        and not exists (select 1 from game.guest_claims g where g.account_id = a.id))`;
+    const due = (await this.db.query(`select a.id, a.guest_until < now() - make_interval(days => ${CLAIM_DAYS}) as late, a.guest_until < now() - make_interval(days => ${GRACE_DAYS}) as over from game.accounts a where ${DUE} order by a.guest_until limit 200`)).rows as { id: string; late: boolean; over: boolean }[];
     let n = 0;
-    for (const { id, late } of due) {
+    for (const { id, late, over } of due) {
       const chars = (await this.db.query('select id from game.characters where account_id = $1', [id])).rows.map((r: any) => r.id as string);
       if (chars.some(c => this.world?.busy(c))) continue;   // it leaves the world first; the next hour
-      if (!late && await this.confirmed(auth, id)) continue;   // the e-mail was confirmed: the character waits for its player to sign in
+      if (!late && await this.confirmed(auth, id, !over)) continue;   // the e-mail was confirmed: the character waits for its player to sign in
       const held = await heldInWorld(this.db, id); if (held) { this.log?.error({ account: id, held }, 'a guest whose time is up holds something in the world; not deleted'); continue; }
       const ended = await tx(this.db, async c => {
         const still = await c.query(`select 1 from game.accounts a where a.id = $1 and ${DUE} for update`, [id]);   // kept in the meantime: not touched
@@ -196,10 +202,11 @@ export class Guests {
     if (n) { this.seen = null; this.log?.info({ guests: n }, 'guests whose time was up were deleted'); }
     return n;
   }
-  private async confirmed(auth: SupabaseAuth, accountId: string): Promise<boolean> {
+  private async confirmed(auth: SupabaseAuth, accountId: string, unsure: boolean): Promise<boolean> {
+    if (!auth.hasServiceKey) return false;
     for (const r of (await this.db.query('select auth_subject from game.guest_claims where account_id = $1', [accountId])).rows) {
       try { if ((await auth.adminGetUser(r.auth_subject)).email_confirmed_at) return true; }
-      catch (e) { if (!(e instanceof AuthError) || e.status !== 404) return true; }   // cannot be known now: nothing is deleted on a guess
+      catch (e) { if (unsure && (!(e instanceof AuthError) || e.status !== 404)) return true; }   // cannot be known now: nothing is deleted on a guess, for a day
     }
     return false;
   }

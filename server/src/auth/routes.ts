@@ -266,7 +266,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     catch (e) { req.log.warn({ code: (e as AuthError).code }, 'callback: the earlier password could not be ended'); return reply.redirect(home('signin', { auth_error: (e as AuthError).unavailable ? 'unavailable' : 'failed' }), 303); }
     let created;
     /* the guest who becomes this player: the one who asked for this e-mail or pressed Keep, or (a reset link) whoever's sign-up it was */
-    const guest = flow.kind === 'recovery' ? guests && await guests.guestOf(s.user.id, s.user.user_metadata?.signup, guestId(prev)) : flow.accountId;
+    const guest = flow.kind === 'recovery' ? guests && await guests.guestOf(s.user.id, s.user.user_metadata?.signup, guestId(prev), true) : flow.accountId;
     if (flow.kind === 'oauth' && guest && (await db.query('select 1 from game.accounts where auth_subject = $1', [s.user.id])).rowCount) {   // that Google or Discord has an account already: the guest is not dropped for it
       await refused(s, req.ip); return reply.redirect(home('roster', { auth_error: 'guest_has_account' }), 303);
     }
