@@ -5,7 +5,7 @@
 # offline the choice is saved, read back, and what the house holds stays where it is.
 import sys, os
 from playwright.sync_api import sync_playwright
-f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.340.html')
+f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.341.html')
 chrome = sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')
 fails = []
 def check(ok, msg, got=None):
