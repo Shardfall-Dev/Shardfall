@@ -8,6 +8,10 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 - One new piece stands near each dungeon's stairs down, on every level that has them: the Bell's three drowned bells, the Liar's wall of masks, the Maw's gilded robber, Sorrowstone's walled skulls and Wyrmhold's oath stone, each lit in its dungeon's colour. Pictures only; Hollowdeep has none. Rendered in Blender, 0 Ludo.
 
+## vNEXT — A ping when somebody plays
+
+- The realm server posts a short message to a private Discord channel when somebody starts playing: the character's name and whether they are new. The owner and test accounts are left out, quick returns do not repeat it, and Discord being down changes nothing in the game (`docs/server/PLAYER_ALERTS.md`).
+
 ## v0.335 — A fight in the first minute
 
 - **Rats at the Market.** A new character in Abeerdoom has its first fight where it arrives: three market rats come at it, and putting them down pays 15 gold and a leather cap on the spot, with no giver and no window. Their bites stop at 12 hit points, so they cannot kill; any kill of yours counts, a spell too; it is done once. Then the king's errand follows as before. Offline and online (`GQD.RM1` in `src/game.js`, `docs/server/QUESTS.md`).

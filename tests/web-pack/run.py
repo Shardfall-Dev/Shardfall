@@ -17,6 +17,10 @@ def check(ok, msg, got=None):
 HOLD = """(() => { let a = 7; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   window.__seed = n => { a = n; }; window.__t = 1000; const D = Date, T0 = 1781524800000; performance.now = () => window.__t; window.Date = class extends D { constructor(...x) { if (x.length) super(...x); else super(T0 + window.__t); } static now() { return T0 + window.__t; } };
   let q = []; window.requestAnimationFrame = cb => q.push(cb); window.__frame = ms => { window.__t += ms; const now = q; q = []; for (const c of now) c(window.__t); }; })()"""
+# a name rises at once with what is drawn under it but sinks slowly (e._nh, drawEnt in src/game.js: 8 % of the way a frame, about a second in play).
+# Somebody dressed late was still a pixel or so high eight frames on, and in a crowd one name a pixel high pushes every name above it up a line:
+# 0.9767 % of Mynoc (2026-12-25). So frames are drawn until every name lies still; true = something moved, so what else is awaited is looked at again
+NAMES = """(() => { let i = 0; for (;; i++) { const h = __SF.ents.map(e => e._nh || 0); __frame(0); if (i > 299 || !__SF.ents.some((e, j) => Math.abs((e._nh || 0) - h[j]) > .0005)) return i > 0; } })()"""
 # name, where: a town by its shrine, or a point
 PLACES = [('Abeerdoom', 'abeerdoom'), ('Mynoc', 'mynoc'), ('Vespar', 'vespar'), ('Brackenwold', 'skara'), ('Moonglen', 'moonglen'), ('Saltmarsh Quay', 'quay')]
 MONS = ['skeleton', 'spider', 'boar', 'wisp']
@@ -31,10 +35,11 @@ async def shots(pw, url, tag, fail_every=0):
       if r.request.resource_type == 'fetch': await asyncio.sleep(1)   # clothes unpacked in the background come late, as on a busy machine: main went red on that by chance (2026-12-24)
       await r.continue_()
     await pg.route('**/assets/**', flaky)
-  async def settle():   # until every picture asked for is in, everyone's clothes are unpacked (FIG, src/figcuts.js: in the background, and with the clock held nobody runs out of patience) and put together (two people a frame), and painting asks for no more
+  async def settle():   # until every picture asked for is in, everyone's clothes are unpacked (FIG, src/figcuts.js: in the background, and with the clock held nobody runs out of patience) and put together (two people a frame), painting asks for no more, and every name lies still over its head
     calm = 0
     for _ in range(400):
       await pg.evaluate('__frame(0)'); busy = await pg.evaluate("(() => { const F = __SF.FIG, v = window.__waits; window.__waits = __NPC3D.N3F.waits; const n = performance.getEntriesByType('resource').length, w = window.__was; window.__was = n; return n !== w || !!(SF_ART.st.want > SF_ART.st.got) || !SF_ART.st.quiet || window.__pend > 0 || F.q.length > 0 || F.busy > 0 || __NPC3D.N3F.waits !== v; })()")
+      if not busy: busy = await pg.evaluate(NAMES)
       calm = 0 if busy else calm + 1
       if calm >= 8: return
       await asyncio.sleep(.1)
