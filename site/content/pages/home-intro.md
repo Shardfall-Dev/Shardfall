@@ -72,6 +72,6 @@ Outside the green hours, Anniabreen is full loot: whoever falls leaves their bel
 
 The gates are open: the **open beta** is free and runs in your browser, for players 16 or older.
 [Play now](https://test.anniabreen.com/). There are 200 places and 50 players can be online at once, and characters are wiped
-before launch. The full launch is still to come, and the page does not give a date for it.
+before launch. Everyone who plays keeps their character names and gets a beta cape and a title at launch. The full launch is still to come, and the page does not give a date for it.
 
 *Right-rail text:* Open beta now. New here? Read the Handbook, the World and the Wiki.

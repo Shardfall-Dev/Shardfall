@@ -11,6 +11,7 @@ import type { Db, Tx } from '../db/pool';
 import { randomToken, sha256, encrypt, decrypt, pkcePair, challengeOf } from './crypto';
 import { SupabaseAuth, AuthError, type AuthSession, type AuthUser } from './supabase';
 import { dbJson } from '../db/json';
+import { BetaKeepsake } from '../accounts/beta-keepsake';   // who played the beta, and who is back at launch
 import { Beta, type Newcomer } from './beta';   // closed beta: the shared sign-up code
 
 export interface SessionRow {
@@ -35,7 +36,10 @@ export function displayNameFrom(u: AuthUser): string | null {
 
 export class Sessions {
   beta: Beta;   // one for all copies made by from(): it counts wrong codes and new accounts per address
-  constructor(private db: Db, private cfg: Config, public auth: SupabaseAuth, beta?: Beta) { this.beta = beta || new Beta(cfg, db); }
+  keepsake: BetaKeepsake;
+  constructor(private db: Db, private cfg: Config, public auth: SupabaseAuth, beta?: Beta) { this.beta = beta || new Beta(cfg, db); this.keepsake = new BetaKeepsake(db, this.beta.on); }
+  /* never in the way of a sign-in: what fails here is done at the next one */
+  private async knows(accountId: string, u: AuthUser) { try { await this.keepsake.seen(accountId, u); } catch (e) { console.error('beta keepsake: ' + (e as Error).message); } }
 
   /* the same sessions, whose calls to Supabase Auth are made for the player at this address (auth/supabase.ts). Keep this class free of state of its own */
   from(ip: string): Sessions { const auth = this.auth.from(ip); return auth === this.auth ? this : new Sessions(this.db, this.cfg, auth, this.beta); }
@@ -65,6 +69,7 @@ export class Sessions {
     if (acct.status !== 'active') throw new AuthError(403, 'account_' + acct.status, 'this account cannot sign in');
     const held = await this.blockOf(acct.id);   // PL-11-01: a ban or a suspension in force refuses the sign-in, with its reason
     if (held) { await audit(this.db, acct.id, 'login.refused_sanction', { sanction: held.id, kind: held.kind }); throw new AuthError(403, held.kind === 'ban' ? 'account_banned' : 'account_suspended', sanctionText(held)); }
+    await this.knows(acct.id, s.user);   // before the page asks for the roster, which shows the names kept
     const token = randomToken(32), csrf = randomToken(24);
     const ttl = kind === 'recovery' ? this.cfg.recoveryTtlMs : this.cfg.sessionTtlMs;
     const r = await this.db.query(`insert into game.sessions (token_hash, account_id, kind, csrf_token, provider_tokens, expires_at)
@@ -100,6 +105,7 @@ export class Sessions {
       const fresh = await this.auth.refresh(tok.refresh_token);
       if (!fresh.user || fresh.user.id !== s.auth_subject) { await this.revoke(s.id, 'provider_user_mismatch'); return 'revoked'; }
       await this.db.query('update game.sessions set provider_tokens = $2 where id = $1', [s.id, this.encTokens(fresh)]);
+      await this.knows(s.account_id, fresh.user);   // an address confirmed since the sign-in
       return 'ok';
     } catch (e) {
       /* 429: Supabase is counting this server's refreshes (150 in five minutes from one address unless raised; every player's

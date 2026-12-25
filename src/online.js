@@ -333,7 +333,8 @@ const onAuthMsg = c => c === 'beta_code_required' && !onBetaCode() ? 'Tick the b
 function onBetaHtml() {
   if (!onBetaOn()) return ''; const b = ON.betaVal || {};
   return `${onBetaCode() ? onField('on-beta', 'Beta code', 'text', `autocomplete="off" ${ON_KB} maxlength="100" required value="${onEsc(b.code || '')}"`) : ''}
-    <label class="ccchk onbeta"><input type="checkbox" id="on-betaok"${b.ok ? ' checked' : ''}> <span>I am <b>16 or older</b>, and I understand this is a test: <b>all characters and everything they own are wiped before launch</b>.</span></label>`;
+    <label class="ccchk onbeta"><input type="checkbox" id="on-betaok"${b.ok ? ' checked' : ''}> <span>I am <b>16 or older</b>, and I understand this is a test: <b>all characters and everything they own are wiped before launch</b>.</span></label>
+    <p class="ccnote onkeep"><b>Yours to keep:</b> play a character in the beta and, at launch, its name is still yours, with a beta cape and the title ${onEsc(SF.CREATION.HONOURS.beta)}. We know you by your confirmed email, so use the same one then.</p>`;
 }
 async function onBetaSend(may) {   // nothing to do when the code is not asked for on this screen; may: an empty one is fine (someone else, with an account, signs in here)
   const ok = document.getElementById('on-betaok'), el = document.getElementById('on-beta'); if (!ok || may && !(el ? el.value.trim() : ok.checked)) return;
@@ -437,9 +438,23 @@ function onRosterHtml() {
   const free = R.slots.max - R.slots.used;
   const empty = free > 0 ? `<button type="button" class="oncard onnew" data-c="on-new"${R.realm.status !== 'open' ? ' disabled' : ''}><b>+ New character</b><span class="ccnote">${free} of ${R.slots.max} slots free</span></button>` : `<p class="ccnote">All ${R.slots.max} slots are in use.</p>`;
   const gone = R.deleted.length ? `<details class="ccguide"><summary>Recently deleted (${R.deleted.length})</summary>${R.deleted.map(c => `<div class="ccgi"><b>${onEsc(c.name)}</b> <span class="ccnote">restorable until ${onEsc(new Date(c.purgeAfter).toLocaleDateString())}</span> ${ccBtn('on-restore', 'Restore', { id: c.id }, 'sm')}</div>`).join('')}</details>` : '';
-  return `${ON.left ? `<div class="onleft"><p>Safe travels. Tell us how it went, or find people to play with.</p>${sfDiscordHtml()}</div>` : ''}${realmSel}<div class="oncards">${cards}${empty}</div>${gone}`;
+  /* what the beta leaves you (docs/server/BETA_KEEPSAKE.md): a promise on the beta realm, the names still kept for you on the launch realm */
+  const B = R.beta || {}, title = SF.CREATION.HONOURS.beta, keep = B.keeper ? (B.names.length ? `You played the beta. ${B.names.length > 1 ? 'These names are' : 'This name is'} kept for you: <b>${B.names.map(onEsc).join(', ')}</b>. ` : 'You played the beta. ') + `Each of your characters gets the title ${title} and a beta cape when it enters the world.`
+    : B.listed && onBetaOn() ? `You are on the beta list. At launch the names of the characters you have played are kept for you, with a beta cape and the title ${title}. Use the same email then.` : '';
+  return `${ON.left ? `<div class="onleft"><p>${onLeftText()}</p>${sfDiscordHtml()}</div>` : ''}${keep ? `<p class="ccnote onkeep">${keep}</p>` : ''}${realmSel}<div class="oncards">${cards}${empty}</div>${gone}`;
 }
 const ON_PURGE = 7;
+/* leaving the world: what is half done, and what could come next. Kept in this tab only, for the screen after the page has loaded again */
+function owLeftNote() {
+  const held = Object.keys(gqAll()).filter(id => GQD[id] && gq(id).s === 'active').sort((a, b) => (b === P.cx.track) - (a === P.cx.track) || (gq(b).at || 0) - (gq(a).at || 0));
+  const done = Object.keys(gqAll()).filter(id => GQD[id] && gq(id).s === 'done').pop(), next = held.length ? null : done && gqNextLead(done), n = next && jrGiver(GQD[next]);
+  return { name: P.name, held: held.slice(0, 3).map(id => GQD[id].n + (gqReady(id) ? ' (ready to hand in)' : '')), more: Math.max(0, held.length - 3), next: n ? `${GQD[next].n}, from ${n.name.split(',')[0]}` : '' };
+}
+function onLeftText() {
+  let o = null; try { o = JSON.parse(sessionStorage.getItem('shardfall.left')); } catch (e) { }
+  const list = o && Array.isArray(o.held) ? o.held.map(onEsc).join(', ') : '', half = list ? `${onEsc(o.name)} still has in hand: <b>${list}</b>${o.more ? ` and ${+o.more} more` : ''}. ` : o && o.next ? `Next for ${onEsc(o.name)}: <b>${onEsc(o.next)}</b>. ` : '';
+  return `Safe travels. ${half}Tell us how it went, or find people to play with.`;
+}
 /* ---- Game Master (v0.44): the server checks the GM password against its own secret hash; see server/src/gm/ ---- */
 async function onLoadGm() {
   ON.view = 'gm'; ON.busy = true; ON.gm = ON.gm || { players: null, off: false }; ccRender();
@@ -1530,7 +1545,7 @@ function owEnter(L, w) {
   P.equip = emptyEquip(); P.pack = SF.newContainer('pack', 'p1'); P.bank = SF.newContainer('bank', 'p1');
   for (const it of ch.items || []) { const o = Object.assign(SF.newItem(it.itemDef, it.qty), it.props || {}, { sid: it.id }); if (it.container === 'equip' && it.slot) P.equip[it.slot] = o; else if (it.container === 'bank') P.bank.items.push(o); else P.pack.items.push(o); }
   P.hp = ch.vitals.hp; P.mana = ch.vitals.mana; P.stam = you.stam; P.x = you.x; P.y = you.y; P.sect = you.sect || 0; SHIPV.list = SHIPV.list.filter(o => !o.online); SHIPV.bar = ''; shipOnSelf(you.sh);   // UOR-6: aboard after a login at sea
-  P.charId = ch.id; P.online = true; P.created = { v: SF.CREATION.VERSION, template: ch.template, town: ch.startingTown }; P.bound = ch.boundShrine;
+  P.charId = ch.id; P.online = true; P.honour = ch.honour || null; P.created = { v: SF.CREATION.VERSION, template: ch.template, town: ch.startingTown }; P.bound = ch.boundShrine;
   P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; owQuestState(ch.quests || {}); owTrackAgain(); P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm); hotbarFill(P);   // MP-05-03b: the server's hotbar, all twelve (controls stage 1: the page kept only nine, and the next sync cut the server's tail)
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
   if (typeof hwServer === 'function') hwServer(w.hearthwake || null);   // Hearthwake: the realm's mode (the server decides; src/hearthwake.js)
@@ -4067,7 +4082,9 @@ function owEnded(note) {
   if (!el) { el = document.createElement('div'); el.id = 'owend'; document.body.appendChild(el); }
   el.innerHTML = `<div class="owendbox"><h2>Disconnected</h2><p>${onEsc(note || 'The connection to the server ended.')}</p><button type="button" class="ccb pri big" data-ow="leave">Back to your characters</button>${sfDiscordHtml('Tell us on Discord')}</div>`;
 }
-function owLeave() { const L = ONW && ONW.L; if (L) { onLineLeave(L); L.stop = true; try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } } location.assign('/?online=left'); }
+function owLeave() {
+  try { sessionStorage.setItem('shardfall.left', JSON.stringify(owLeftNote())); } catch (e) { try { sessionStorage.removeItem('shardfall.left'); } catch (x) { } }
+  const L = ONW && ONW.L; if (L) { onLineLeave(L); L.stop = true; try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } } location.assign('/?online=left'); }
 /* online, only walking is live: other keys and HUD actions are held back here, before the offline handlers see them */
 addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,textarea') || e.target.isContentEditable) return;
   if (typeof HSU !== 'undefined' && HSU.on && /^(r|R|Enter|\[|\])$/.test(e.key)) return;   // placing a house: Turn (R), Place (Enter), the rod's plans ([ ]) belong to src/housing-ui.js, registered after this

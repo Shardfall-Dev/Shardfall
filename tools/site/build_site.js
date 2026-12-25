@@ -124,7 +124,7 @@ const BETA_URL = release.gate === 'closed' && release.beta ? release.beta.url : 
 const SEAL = BETA_URL ? 'Open beta: play now' : release.message;
 function betaButton() {
   if (!BETA_URL) return '';
-  return `<div class="beta-play"><a class="btn beta" href="${esc(BETA_URL)}">Play now</a><p class="small beta-note">Free open beta in your browser, 16+. 200 places, 50 online at once. Characters are wiped before launch.</p></div>`;
+  return `<div class="beta-play"><a class="btn beta" href="${esc(BETA_URL)}">Play now</a><p class="small beta-note">Free open beta in your browser, 16+. 200 places, 50 online at once. Characters are wiped before launch, but if you play you keep your character's name and get a beta cape and a title.</p></div>`;
 }
 const topPlay = () => BETA_URL ? `<a class="top-play" href="${esc(BETA_URL)}">Play now</a>` : '';
 // the Discord invite near the top of the home page, seen on a phone without scrolling (owner, 2026-12-23); same link and emblem as the rail

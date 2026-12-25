@@ -515,3 +515,10 @@ and stays off everywhere else until the owner says so. `docs/design/WARBAND.md`.
 tick, e-mail confirmation and the account and online limits stay. This replaces the one-code rule below. `docs/server/BETA_CODE.md`.
 
 - No player counter (owner, 2026-12-25: "We should delete this online player counter Ingame. Makes people run away."): players are never shown how many people are online or nearby, Greenhand guides included. Game Master tools and server monitoring keep the number.
+
+## What beta players keep (owner, 2026-12-25)
+
+On "what should players keep after the wipe before launch?" the owner chose "Name, beta cape and title". Everyone who played the beta
+keeps the names of the characters they played and gets a beta cape and a title at launch. No gold, no other items, no power. Who counts:
+a confirmed e-mail address and a character that has been in the world; no minimum time. The list travels to the launch realm before its
+doors open. The names were not limited further: an account has five character slots. `docs/server/BETA_KEEPSAKE.md`.

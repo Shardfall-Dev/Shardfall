@@ -16,7 +16,7 @@ invite. Opening, posting and inviting each need the owner's yes. The repository 
 - **First wave:** 5 to 10 people the owner knows, then anyone from Discord up to the limit.
 - **Age:** testers are 16 or older.
 - **When:** announced evening sessions.
-- **Wipe:** beta characters are wiped before launch.
+- **Wipe:** beta characters are wiped before launch. Players keep their names and get a beta cape and a title (`docs/server/BETA_KEEPSAKE.md`).
 - **Server:** the bigger test machine (performance-1x, about $0.05 an hour) while a session is on.
 
 - **One shared code** (10:10 UTC, then 11:24): half public, 50 accounts, at most 30 playing at once. The video is out.
@@ -35,7 +35,7 @@ Invite message (draft, send privately):
 > 2. Enter your e-mail, a password (10 characters or more) and the code **<code>**.
 > 3. Open the confirmation link we mail you. Create a character.
 >
-> Read the welcome page: <link>. Test characters will be wiped before launch. Please don't pass the code on.
+> Read the welcome page: <link>. Test characters will be wiped before launch; you keep your character name and get a beta cape and a title. Please don't pass the code on.
 
 ## Fallback: hand-made accounts (no code needed)
 
@@ -67,7 +67,7 @@ Invite message for the fallback (draft):
 > 1. Open https://test.anniabreen.com and press **Play**.
 > 2. Press **Forgot your password?**, enter this e-mail address, and open the link we mail you **in the same browser**, within
 >    an hour. Set your password (10 characters or more).
-> 3. Create a character. Test characters will be wiped before launch.
+> 3. Create a character. Test characters will be wiped before launch; you keep your character name and get a beta cape and a title.
 
 This flow is read from the code (`server/src/auth/routes.ts`) and **has not been run on the test realm**. Run it once with a
 second address of the owner's before inviting anyone.

@@ -9,6 +9,10 @@ order: 90
 
 Yes, in the open beta. It is free, needs no key and is for players 16 or older. There are 200 places and 50 players can be online at once. Press [Play now](https://test.anniabreen.com/), and join our [Discord](https://discord.gg/g5gNRxPzNM). All characters and everything they own are wiped before launch. The first start loads a few MB and usually takes a few seconds. More art and sound load as you explore, so Wi-Fi is nicer the first time. At most five new accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play Online** again; you come back to the same spot. The full launch is still to come.
 
+## What do I keep from the beta?
+
+The names of the characters you have played, a beta cape and the title Beta Veteran, given at launch. You need a confirmed email address and a character that has entered the online world; at launch, sign up with the same email. No gold, items, houses or skills carry over. The cape protects like any plain cape and cannot be sold, traded, dropped or lost.
+
 ## How do I sign in?
 
 Online play uses an account: sign up with an email address and confirm it, or sign in with Google or Apple, and reset a forgotten password by email. The single-player game needs no account.

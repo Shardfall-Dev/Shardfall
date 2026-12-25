@@ -12,7 +12,8 @@ controller of the personal data described here.
 **Your account**
 
 - Your e-mail address and password. Our sign-in provider (Supabase) holds them; the password is stored only as a hash. Our game
-  database does not keep your e-mail address.
+  database does not keep your e-mail address. For beta players it keeps a one-way code made from it and when they first played, so
+  that their character names, beta cape and title can be given back after the wipe before launch.
 - If you sign in with Google or Discord: the identifier, e-mail address and profile details that provider sends.
 - A display name (you may set or clear it; it may start as the name your sign-in provider sends, which can be your real name).
 - Your sign-in sessions: a hashed session key, encrypted sign-in tokens and times.

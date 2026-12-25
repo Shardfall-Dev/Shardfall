@@ -13,13 +13,13 @@ import GH = require('../../../shared/greenhand');   // the Greenhand standing (d
 import { dbJson } from '../db/json';
 
 export const CHAR_COLUMNS = `id, realm_id, name, body, appearance, str, dex, int, stat_locks, skills, skill_pool, template, starting_town, bound_shrine, ghost,
-  hp, stam, mana, position, hotbar, pets, quests, ignores, law, work_orders, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after`;
+  hp, stam, mana, position, hotbar, pets, quests, ignores, law, work_orders, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after, honour`;
 
 export function publicCharacter(r: any, rules: RulesApi, items?: any[]) {
   const out: any = { id: r.id, realmId: r.realm_id, name: r.name, body: r.body, appearance: r.appearance, stats: { str: r.str, dex: r.dex, int: r.int },
     statLocks: r.stat_locks, skills: r.skills, skillPool: r.skill_pool, template: r.template, startingTown: r.starting_town, startingTownName: rules.townName(r.starting_town),
     boundShrine: r.bound_shrine, vitals: { hp: r.hp, stam: r.stam, mana: r.mana }, ghost: !!r.ghost, position: r.position, hotbar: r.hotbar, pets: r.pets ?? [], quests: r.quests ?? {}, ignores: r.ignores ?? [], law: r.law ?? {}, workOrders: r.work_orders ?? {}, rulesVersion: r.rules_version, stateVersion: r.state_version,
-    title: rules.title({ skills: r.skills }), createdAt: r.created_at, lastPlayedAt: r.last_played_at, deletedAt: r.deleted_at, purgeAfter: r.purge_after };
+    honour: r.honour ?? null, title: rules.title({ skills: r.skills, honour: r.honour }), createdAt: r.created_at, lastPlayedAt: r.last_played_at, deletedAt: r.deleted_at, purgeAfter: r.purge_after };
   if (items) out.items = items.map(i => ({ id: i.id, container: i.container, slot: i.slot, position: i.position, itemDef: i.item_def, name: rules.itemName(i.item_def), qty: i.qty, props: i.props, stateVersion: i.state_version }));
   return out;
 }
@@ -51,9 +51,12 @@ export class Characters {
     const realm = await this.realmFor(realmId);
     const acct = (await this.db.query('select character_slots from game.accounts where id = $1', [accountId])).rows[0];
     const rows = (await this.db.query(`select ${CHAR_COLUMNS} from game.characters where account_id = $1 and realm_id = $2 and (deleted_at is null or purge_after > now()) order by created_at`, [accountId, realmId])).rows;
+    const beta = (await this.db.query(`select (a.first_played_at is not null and a.beta_email_key is not null) as listed, k.email_key is not null as keeper,
+        coalesce((select jsonb_agg(n.name order by n.name) from game.beta_names n where n.email_key = k.email_key and not exists (select 1 from game.characters c where c.realm_id = $2 and c.name_key = n.name_key)), '[]'::jsonb) as names
+      from game.accounts a left join game.beta_keepers k on k.account_id = a.id where a.id = $1`, [accountId, realmId])).rows[0];   // docs/server/BETA_KEEPSAKE.md: on the beta's list; at launch, the names still kept for you
     const active = rows.filter((r: any) => !r.deleted_at), deleted = rows.filter((r: any) => r.deleted_at);
     return { realm: { id: realm.id, name: realm.name, status: realm.status }, slots: { used: active.length, max: Math.min(acct.character_slots, realm.max_characters_per_account) },
-      characters: active.map((r: any) => publicCharacter(r, this.rules)), deleted: deleted.map((r: any) => publicCharacter(r, this.rules)) };
+      characters: active.map((r: any) => publicCharacter(r, this.rules)), deleted: deleted.map((r: any) => publicCharacter(r, this.rules)), beta: { listed: !!beta.listed, keeper: !!beta.keeper, names: beta.names } };
   }
 
   /* create: validate with the game's own creation rules, generate everything else, insert atomically.
@@ -84,6 +87,9 @@ export class Characters {
           const made = (await c.query(`select count(*)::int as n from game.characters where account_id = $1 and realm_id = $2 and created_at > now() - interval '24 hours'`, [accountId, realmId])).rows[0].n;
           if (made >= this.newPerDay) throw fail(429, 'too_many_new_characters', `An account can make ${this.newPerDay} new characters a day. Please try again tomorrow.`);
         }
+        /* a name kept for a beta player goes to that player's account alone (docs/server/BETA_KEEPSAKE.md) */
+        const kept = await c.query('select 1 from game.beta_names n join game.beta_keepers k on k.email_key = n.email_key where n.name_key = $1 and k.account_id is distinct from $2', [built.nameKey, accountId]);
+        if (kept.rowCount) throw fail(409, 'name_kept', 'That name is kept for someone who played the beta. If that was you, sign in with the email address you used then.');
         const ins = await c.query(`insert into game.characters (account_id, realm_id, name, name_key, body, appearance, str, dex, int, stat_locks, skills, template, starting_town, bound_shrine,
             hp, stam, mana, position, hotbar, rules_version, creation_key)
           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) returning id`,
@@ -121,8 +127,27 @@ export class Characters {
      played and never saved again; gold moved out is a sink in the economy journal, in the same transaction. Only a load into
      play does this: a character already in the world holds its items in memory and writes them whole. */
   async snapshot(accountId: string, id: string, opts: { quarantine?: boolean } = {}) {
-    if (opts.quarantine) await this.quarantine(accountId, id);
+    if (opts.quarantine) { await this.quarantine(accountId, id); await this.keepsake(accountId, id); }
     return this.snapshotTx(this.db, accountId, id);
+  }
+  /* the beta keepsake (docs/server/BETA_KEEPSAKE.md): a character of a beta player gets its title and its cape as it enters the world,
+     so one made before the account was recognised gets them too. The cape cannot leave its character, so one that is not there was
+     never given (or its write was lost): it is given again, and there is never a second. Like quarantine, only for a character that
+     is not in the world: its saved items are all it has. */
+  private async keepsake(accountId: string, id: string) {
+    const K = this.SF.BETA_KEEPSAKE, due = `select c.realm_id from game.characters c where c.id = $1 and c.account_id = $2 and c.deleted_at is null
+      and (c.honour = $3 or (c.honour is null and exists (select 1 from game.beta_keepers k where k.account_id = c.account_id)))
+      and (c.honour is null or not exists (select 1 from game.items i where i.character_id = c.id and i.item_def = $4))`;
+    const args = [id, accountId, K.HONOUR, K.ITEM]; if (!(await this.db.query(due, args)).rowCount) return;
+    const { id: def, qty, uid, ...props } = K.make();
+    await tx(this.db, async c => {
+      await c.query('select 1 from game.characters where id = $1 for update', [id]);
+      const r = await c.query(due, args); if (!r.rowCount) return;   // another load was first
+      await c.query('update game.characters set honour = $2, updated_at = now() where id = $1', [id, K.HONOUR]);
+      const it = await c.query(`insert into game.items (character_id, container, slot, position, item_def, qty, props)
+        select $1, 'pack', null, coalesce(max(position) + 1, 0), $2, $3, $4 from game.items where character_id = $1 and container = 'pack' returning id`, [id, def, qty, dbJson(props)]);
+      await insertEntries(c, [new Ledger().entry({ realm: r.rows[0].realm_id, op: 'keepsake', actor: id, moves: {}, items: [{ sid: it.rows[0].id, def, qty, to: id }], detail: { for: K.HONOUR } })]);
+    });
   }
   private async quarantine(accountId: string, id: string) {
     const rows = (await this.db.query(`select i.id, i.container, i.slot, i.item_def, i.qty from game.items i join game.characters c on c.id = i.character_id
@@ -360,7 +385,10 @@ export class Characters {
     const r = await this.db.query('select greenhand_s, greenhand_end from game.accounts where id = $1', [accountId]);
     return r.rowCount ? GH.clean({ s: r.rows[0].greenhand_s, end: r.rows[0].greenhand_end }) : GH.veteran();
   }
-  async markPlayed(id: string) { await this.db.query('update game.characters set last_played_at = now() where id = $1', [id]); }
+  async markPlayed(id: string) {
+    await this.db.query('update game.characters set last_played_at = now() where id = $1', [id]);
+    await this.db.query('update game.accounts a set first_played_at = now() from game.characters c where c.id = $1 and a.id = c.account_id and a.first_played_at is null', [id]);   // who played the beta (accounts/beta-keepsake.ts)
+  }
   /* purge characters past their recovery window (items cascade); frees their names */
   /* MP-02-04: the gold a purged character still held leaves the realm (a sink, one journal row each, in the same statement) */
   /* which of these characters are deleted (still restorable) or gone from the database (purged): the guild rolls are cleared of them */
