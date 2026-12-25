@@ -25,6 +25,7 @@ import { loadResources } from './world/gather';
 import { loadTownsfolk } from './world/townsfolk';
 import { loadPopulation, worldClock } from './world/creatures';
 import { Gateway } from './realtime/gateway';
+import { PlayerAlerts } from './ops/player-alerts';
 import { registerLineRoutes } from './realtime/line';
 import { Living } from './world/living';
 import { PgWorldStore } from './world/store';
@@ -88,6 +89,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   world.aftermathOn = cfg.roadAftermath;   // ROAD_AFTERMATH (docs/server/ROAD_AFTERMATH.md)
   world.metrics.watchDb(db);   // MP-03-02: every query, from the boot reads on, is timed
   const gateway = new Gateway(cfg, sessions, chars, world, app.log, release);
+  if (cfg.playerAlerts) gateway.alerts = new PlayerAlerts(cfg.playerAlerts, db, cfg.gm.accounts, app.log);
   /* PL-03-06: the suspicious-activity log (gm/watch.ts): it only counts and writes flags for moderators; it never acts */
   const watch = createWatch(cfg, db, app.log); world.watch = watch; gateway.watch = watch;
   /* Server Living World step 1 (docs/server/LIVING_WORLD.md): every realm that is not offline is made now, before any

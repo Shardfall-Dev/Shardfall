@@ -81,6 +81,15 @@ jobs:
             echo "::error::Backups are off (repository variable BACKUPS_ENABLED) and the realm holds $chars characters. Switch backups on (docs/server/LAUNCH.md step 6), or run again with skip_backup ticked if you accept deploying without one."
             exit 1
           fi
+      - name: The private Discord channel for player pings (test server)
+        # Finds or makes #player-alerts and its webhook with the server's bot and hands the address to the next step, masked
+        # and never printed. A failure here only means no pings: the deploy goes on (docs/server/PLAYER_ALERTS.md).
+        if: inputs.target == 'staging'
+        continue-on-error: true
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_SETUP_TOKEN }}
+          DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID || '1583650437079375986' }}
+        run: node tools/discord/alerts.mjs
       - name: Fly app and secrets from this GitHub environment
         # From a phone (LAUNCH.md "From a phone"): creates the Fly app if it is missing and stores the environment's secrets on it.
         # Skipped (left as is) when the environment has no DATABASE_URL, i.e. the secrets were set with deploy.sh secrets.
@@ -106,6 +115,8 @@ jobs:
           OAUTH_GOOGLE_ENABLED: ${{ vars.OAUTH_GOOGLE_ENABLED }}
           OAUTH_APPLE_ENABLED: ${{ vars.OAUTH_APPLE_ENABLED }}
           OAUTH_DISCORD_ENABLED: ${{ vars.OAUTH_DISCORD_ENABLED }}
+          # PLAYER_ALERT_WEBHOOK and PLAYER_ALERT_MENTION come from the step above. Never ping for these: the owner's own account
+          PLAYER_ALERT_SKIP: ${{ vars.PLAYER_ALERT_SKIP || 'f8e26829-d85d-42db-97b3-83e61a8cbc0a' }}
         run: server/deploy/deploy.sh sync "${{ inputs.target }}"
       - name: Deploy
         env:

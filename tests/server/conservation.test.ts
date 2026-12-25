@@ -27,7 +27,9 @@ const REALM = 'anniabreen', RT = '/api/realms/anniabreen/characters', GUS = 'Gus
 const open: TestServer[] = [];
 let dbName = '';
 const boot = async (dbUrl?: string) => { const s = await startServer({}, { dbUrl, keep: true }); open.push(s); dbName = s.dbUrl.replace(/^.*\//, ''); return s; };
-/* kill -9, as near as one process can (tests/server/ack-commit.test.ts): nothing more is saved, no socket is served */
+/* kill -9, as near as one process can (tests/server/ack-commit.test.ts): nothing more is saved, no socket is served.
+   A write already running is not stopped by this (a real kill aborts its transaction): while writes are set to fail, let the
+   queue run out (`settle`) before healing them, or a retry caught in flight on a slow machine commits after the "crash". */
 const crash = (s: TestServer) => { s.app.world.stop(); s.app.living!.stop(); (s.app.gateway as any).onFenced(); };
 after(async () => {
   for (const s of open.reverse()) await s.close().catch(() => {});
@@ -83,7 +85,7 @@ for (const how of ['another character\'s drop', 'a world save'] as const) for (c
     assert.equal(await units(srv.db, B.ch.id, 'gold'), b0, 'B\'s write is not in');
     assert.equal(await onGround(srv.db, sid), 30, 'so the saved ground still has all 30');
     const a = await auditSupply(srv.app.db, REALM); assert.equal(a.drift, 0, JSON.stringify(a)); assert.equal(a.holdersOffCount, 0, JSON.stringify(a.holdersOff));
-    crash(srv); wa.close(); wb.close(); wc.close(); await healWrites(srv.db);
+    crash(srv); wa.close(); wb.close(); wc.close(); await settle(srv); await healWrites(srv.db);
     srv = await boot(srv.dbUrl);
     assert.equal(await units(srv.db, B.ch.id, 'gold'), b0, 'after the crash B has what it had');
     assert.equal(await onGround(srv.db, sid), 30, 'and the 30 lie on the ground again');
@@ -195,7 +197,7 @@ for (const fail of [true, false]) {
     await srv.app.living!.save(); await settle(srv);
     if (fail) {
       assert.equal(await marksDb(), 1500, 'the world save does not write the debit ahead of the piece'); assert.equal(await swornDb(), undefined);
-      crash(srv); wa.close(); await healWrites(srv.db);
+      crash(srv); wa.close(); await settle(srv); await healWrites(srv.db);
       srv = await boot(srv.dbUrl);
       assert.equal(await marksDb(), 1500, 'after the crash: the marks'); assert.equal(await swornDb(), undefined, 'and the plain piece');
       const b = (srv.app.world as any).bannerOf(REALM); assert.equal(b.members.get(A.ch.id).marks, 1500);
@@ -228,7 +230,7 @@ for (const fail of [true, false]) {
     await srv.app.living!.save(); await settle(srv);
     if (fail) {
       assert.equal(await marksDb(), 1500, 'the world save does not write the debit'); assert.equal(await trapsDb(), 0, 'nor the trap');
-      crash(srv); wa.close(); await healWrites(srv.db);
+      crash(srv); wa.close(); await settle(srv); await healWrites(srv.db);
       srv = await boot(srv.dbUrl);
       assert.equal(await marksDb(), 1500, 'after the crash: the marks'); assert.equal(await ironDb(), 10, 'the iron'); assert.equal(await trapsDb(), 0, 'and no trap');
       assert.equal((srv.app.world as any).bannerOf(REALM).traps.length, 0);

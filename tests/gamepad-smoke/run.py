@@ -44,6 +44,8 @@ def run(pg):
   check(not ev("() => __SF.P.war"), 'peace to begin with')
   press(3); check(ev("() => __SF.P.war"), 'Y switches to War')
   ev("() => __SF.spawnMon('rat', 2.5, 0)"); pg.wait_for_timeout(100)
+  # in town a guard can fell the rat at once, and a selection whose creature dies moves to its remains (seen on CI): keep them up
+  ev("() => __SF.ents.forEach(e => { if (e.kind === 'mon') e.hp = e.max = 1e6; })")
   press(7); check(ev("() => !!__SF.P.sel && __SF.P.sel.kind === 'mon'"), 'RT picks the next target', ev("() => __SF.P.sel && __SF.P.sel.kind"))
   ar0 = ev("() => JSON.stringify([__SF.P.armed, __SF.P.atk, __SF.P.sw && __SF.P.sw.armed])"); press(2); ar1 = ev("() => JSON.stringify([__SF.P.armed, __SF.P.atk, __SF.P.sw && __SF.P.sw.armed])")
   check(ar0 != ar1, 'X arms swings (Space)', [ar0, ar1])
