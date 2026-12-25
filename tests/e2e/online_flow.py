@@ -111,6 +111,7 @@ async def register_and_create(page, email, char_name, tag):
     await shot(page, f'{tag}_05_roster')
     await page.click('[data-c=on-play]'); await page.wait_for_selector('#owbar .ondot.connected', timeout=20000)
     check(await page.locator('#owbar', has_text='Alpha').count() == 1 or tag == 'B', f'{tag}: in the world, the online bar says it is an alpha')
+    check('nearby' not in await page.locator('#owbar').inner_text(), f'{tag}: the online bar shows no player count')
     check(await page.evaluate("document.querySelector('#cc').hidden && document.body.classList.contains('online')"), f'{tag}: the game world is shown, online')
 
 async def mining(pa):

@@ -513,3 +513,5 @@ and stays off everywhere else until the owner says so. `docs/design/WARBAND.md`.
 
 "U know what fuck this password for beta." The closed beta's shared code is dropped: `BETA_CODE` = `open` on the realm. The 16+ and wipe
 tick, e-mail confirmation and the account and online limits stay. This replaces the one-code rule below. `docs/server/BETA_CODE.md`.
+
+- No player counter (owner, 2026-12-25: "We should delete this online player counter Ingame. Makes people run away."): players are never shown how many people are online or nearby, Greenhand guides included. Game Master tools and server monitoring keep the number.

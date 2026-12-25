@@ -62,7 +62,7 @@ test('a call: only Greenhands; guides see it, one takes it, steps once to the si
   const s0 = G.send('guide', { op: 'status' }); const st = (await guideOf(G, s0)).p; assert.equal(st.me, true); assert.deepEqual(st.calls, []);
 
   const c1 = H.send('guide', { op: 'call', text: 'Where\u0000 can I   train?' }); const mine = (await guideOf(H, c1)).p;
-  assert.equal(mine.call.status, 'waiting'); assert.match(mine.msg, /2 guides are/);
+  assert.equal(mine.call.status, 'waiting'); assert.match(mine.msg, /^Your call is out\./); assert.doesNotMatch(mine.msg, /\d|guides? (is|are)/);   // no count for players (owner, 2026-12-25)
   const seen = await told(G2, /asks for a guide/); assert.equal(seen.p.calls[0].name, gh.ch.name); assert.equal(seen.p.calls[0].text, 'Where can I train?');
   const id = seen.p.calls[0].id;
   const c2 = H.send('guide', { op: 'call', text: 'again' }); assert.equal((await guideOf(H, c2)).p.reason, LINES.hasCall);
