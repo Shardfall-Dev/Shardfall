@@ -26,6 +26,7 @@ import { loadTownsfolk } from './world/townsfolk';
 import { loadPopulation, worldClock } from './world/creatures';
 import { Gateway } from './realtime/gateway';
 import { PlayerAlerts } from './ops/player-alerts';
+import { Steps, registerStepRoutes } from './ops/steps';   // where newcomers stop
 import { registerLineRoutes } from './realtime/line';
 import { Living } from './world/living';
 import { PgWorldStore } from './world/store';
@@ -90,6 +91,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   world.metrics.watchDb(db);   // MP-03-02: every query, from the boot reads on, is timed
   const gateway = new Gateway(cfg, sessions, chars, world, app.log, release);
   if (cfg.playerAlerts) gateway.alerts = new PlayerAlerts(cfg.playerAlerts, db, cfg.gm.accounts, app.log);
+  const steps = new Steps(cfg, db, gateway.alerts, app.log); gateway.steps = steps; world.onPlayed = (id, a, b) => steps.played(id, a, b);
   /* PL-03-06: the suspicious-activity log (gm/watch.ts): it only counts and writes flags for moderators; it never acts */
   const watch = createWatch(cfg, db, app.log); world.watch = watch; gateway.watch = watch;
   /* Server Living World step 1 (docs/server/LIVING_WORLD.md): every realm that is not offline is made now, before any
@@ -181,13 +183,14 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   });
   const endSessions = (ids: string[]) => gateway.closeSessions(ids);
   const captcha = new Captcha(cfg.captcha);   // anticheat audit 2026-12-18: optional Cloudflare Turnstile (off without its keys)
-  registerAuthRoutes(app, cfg, db, sessions, guards, endSessions, watch, captcha);
+  registerAuthRoutes(app, cfg, db, sessions, guards, endSessions, watch, captcha, steps);
+  registerStepRoutes(app, cfg, steps);
   registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id), release);
   chars.sworn = id => world.bannerHolds(id);   // BW-03: a sworn character is not deleted
-  registerCharacterRoutes(app, chars, rules, guards, id => { gateway.closeCharacter(id); world.characterDeleted(id); }, id => gateway.deleteRefusal(id));
+  registerCharacterRoutes(app, chars, rules, guards, id => { gateway.closeCharacter(id); world.characterDeleted(id); }, id => gateway.deleteRefusal(id), id => { void steps.character(id); });
   const pages = new HelpPages(db); gateway.attachHelp(pages);   // MP-08d: the help queue
   const guides = new GuideBook(db); gateway.attachGuides(guides);   // UOR-9c: Greenhand guides
-  registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : [], pages, guides);
+  registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : [], pages, guides, steps);
   gateway.register(app);
   registerLineRoutes(app, cfg, guards, gateway);   // the waiting line of a full realm
   registerRestartNotice(app, cfg, gateway);   // the deploy says that a restart is coming; from this Machine only
@@ -238,13 +241,13 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   world.onError = (where, e) => app.log.error({ where, err: e && e.message, stack: e && e.stack }, 'world system failed; the tick goes on');
   world.metrics.start();
   const metricsLog = cfg.metricsLogSeconds > 0 ? setInterval(() => { try { app.log.info({ metrics: world.metrics.summary() }, 'server metrics'); world.metrics.resetWindow(); } catch { /* never stops the server */ } }, cfg.metricsLogSeconds * 1000) : null; metricsLog?.unref();
-  world.start(); if (living) living.start();
+  world.start(); if (living) living.start(); steps.start();
   /* a guild roll still naming a deleted character (deleted before a crash could save the guild, or purged since) is put right */
   const guildSweep = async () => { for (const g of await chars.deletedOf(world.guildRoll())) world.characterDeleted(g.id, g.purged); };
   if (living) void guildSweep().catch(e => app.log.error({ err: e && e.message }, 'guild sweep failed'));
-  const purge = setInterval(() => { chars.purge().then(guildSweep).catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); purgeSuspicions(db).catch(() => {}); watch.prune(); }, 3600_000); purge.unref();
+  const purge = setInterval(() => { chars.purge().then(guildSweep).catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); purgeSuspicions(db).catch(() => {}); steps.purge().catch(() => {}); watch.prune(); }, 3600_000); purge.unref();
   return {
     app, cfg, db, sessions, chars, gateway, world, living, captcha,
-    async close() { clearInterval(purge); if (metricsLog) clearInterval(metricsLog); world.stop(); world.metrics.stop(); await gateway.shutdown(); if (living) { living.stop(); await living.flush(); } await app.close(); if (!opts.db) await db.end(); },
+    async close() { clearInterval(purge); if (metricsLog) clearInterval(metricsLog); world.stop(); world.metrics.stop(); await gateway.shutdown(); if (living) { living.stop(); await living.flush(); } await app.close(); await steps.stop(); if (!opts.db) await db.end(); },
   };
 }

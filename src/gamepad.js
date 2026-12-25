@@ -13,7 +13,7 @@
 var GP = { guard: false, mode: 'kb', lastIn: 0, sig: '', fr: null, skey: '', hintKey: '', on: false, id: '', idx: -1, x: 0, y: 0, run: false, prev: [], held: {}, rs: 0, rsT: 0, focus: null, told: false, pads: 0 };
 const GP_REPEAT = 220;
 const gpDead = () => Math.max(.05, Math.min(.6, SETTINGS.padDead === undefined ? .22 : +SETTINGS.padDead || .22)), gpRs = () => Math.max(.3, Math.min(.9, SETTINGS.padDeadR === undefined ? .6 : +SETTINGS.padDeadR || .6));   // Options > Controls > Gamepad
-const GP_NAV_SEL = 'button:not([disabled]),[data-a],a[href],input:not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])';
+const GP_NAV_SEL = 'button:not([disabled]),[data-a],a[href],summary,input:not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])';
 const gpLayered = () => typeof plLayered === 'function' && plLayered();   // controls C10: the layered layout is the default; Legacy is the old table below
 const gpDeck = id => /steam deck|28de|valve/i.test(id || '');
 const gpKey = (id, def) => { try { const k = typeof kbKeyOf === 'function' ? kbKeyOf(id, def) : def; return k || null; } catch (_) { return def; } };

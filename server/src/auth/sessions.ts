@@ -60,7 +60,7 @@ export class Sessions {
   }
 
   /* create(): a brand-new session for a successful sign-in. Returns the cookie value (only time it exists in clear). */
-  async create(s: AuthSession, kind: 'full' | 'recovery' = 'full', who: Newcomer | null = null): Promise<{ token: string; sessionId: string; accountId: string; csrf: string }> {
+  async create(s: AuthSession, kind: 'full' | 'recovery' = 'full', who: Newcomer | null = null): Promise<{ token: string; sessionId: string; accountId: string; csrf: string; made: boolean }> {
     const acct = await this.upsertAccount(this.db, s.user, who);
     if (acct.status !== 'active') throw new AuthError(403, 'account_' + acct.status, 'this account cannot sign in');
     const held = await this.blockOf(acct.id);   // PL-11-01: a ban or a suspension in force refuses the sign-in, with its reason
@@ -70,7 +70,7 @@ export class Sessions {
     const r = await this.db.query(`insert into game.sessions (token_hash, account_id, kind, csrf_token, provider_tokens, expires_at)
       values ($1, $2, $3, $4, $5, now() + ($6 || ' milliseconds')::interval) returning id`, [sha256(token), acct.id, kind, csrf, this.encTokens(s), String(ttl)]);
     await audit(this.db, acct.id, acct.created ? 'account.created' : 'session.created', { kind, provider: s.user?.app_metadata?.provider || null });
-    return { token, sessionId: r.rows[0].id, accountId: acct.id, csrf };
+    return { token, sessionId: r.rows[0].id, accountId: acct.id, csrf, made: !!acct.created };   // made: this sign-in made the game account
   }
 
   /* lookup(token) → the live session, or null when unknown, revoked, expired, idle too long or the account is not active */

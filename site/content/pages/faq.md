@@ -36,7 +36,7 @@ Yes. The **open beta** is free, runs in your browser and is for players **16 or 
 are wiped before launch**.
 
 The first start loads a few MB and usually takes a few seconds. More art and sound load as you explore, so Wi-Fi is nicer the first time. At most five new
-accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play Online** again; you come back to the same spot.
+accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play** again; you come back to the same spot.
 
 There are two different things:
 

@@ -1,0 +1,173 @@
+/* Where newcomers stop (docs/server/NEWCOMER_STEPS.md, 2026-12-25): how many people take each step from opening the page to half
+   an hour of play, and which errors their browsers meet. Only day totals are kept: no account, address or name is written.
+
+   The first steps are told by the page (POST /api/steps, tools/web/steps.js); from the sign-up on the server counts what it did
+   itself. The page's steps count one visitor once a day: the server remembers a hash of address and browser, made with a random
+   key that is thrown away with the day, in memory only. Our own tests are left out: headless browsers, load bots, the game
+   mailbox's plus-addresses, Game Masters and PLAYER_ALERT_SKIP.
+
+   Nothing in the game waits for any of this and every failure is swallowed here. */
+import crypto = require('node:crypto');
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { Config } from '../config';
+import type { Db } from '../db/pool';
+import { checkMutationOrigin } from '../auth/guard';
+import { addrPrefix } from './addr';
+import { testAccount, type PlayerAlerts } from './player-alerts';
+
+export const PAGE_STEPS = ['open', 'loaded', 'play', 'back', 'form'] as const;
+export const STEPS = [...PAGE_STEPS, 'signup', 'account', 'character', 'world', 'min1', 'min5', 'min10', 'min30'] as const;
+export type Step = (typeof STEPS)[number];
+export const MARKS: [number, Step][] = [[60, 'min1'], [300, 'min5'], [600, 'min10'], [1800, 'min30']];   // seconds of play as a Greenhand, which every new account is
+const FLUSH_MS = 60_000, KEEP_DAYS = 30, TELL_HOUR = 9;
+const SEEN_MAX = 50_000, PER_ADDRESS = 200;   // visitors remembered in a day; steps one address may add in a day
+const KINDS_A_DAY = 200;   // different errors written in a day
+const ZONE = 'Europe/Warsaw';   // whose midnight ends a day: the owner's
+
+const clock = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
+export function dayHour(ms: number): { day: string; hour: number } {
+  const p = Object.fromEntries(clock.formatToParts(ms).map(x => [x.type, x.value])); return { day: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) };
+}
+export const dayBefore = (day: string) => new Date(Date.parse(day + 'T12:00:00Z') - 86400_000).toISOString().slice(0, 10);
+
+/* what an error text may carry about a person goes: addresses, the query of a link, long codes, long quoted text */
+export function scrub(s: string, max: number): string {
+  return s.slice(0, max * 4).replace(/[^\S\n]+/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, '')
+    .replace(/[^\s@"'<>()]+@[^\s@"'<>()/:]+\.[a-z]{2,}/gi, '[email]')
+    .replace(/[?#][^\s)"']*?(?=:\d+(?::\d+)?(?:[\s)]|$)|[\s)"']|$)/g, '')
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, '[address]')
+    .replace(/(["'“`])[^"'“”`\n]{40,}(["'”`])/g, '$1…$2')
+    .replace(/(?=[\w-]*\d)[\w-]{24,}/g, '[code]').slice(0, max);
+}
+/* "Safari 18, iPhone": enough to try it on the same kind of device, too coarse to tell people apart */
+export function browserOf(ua: string): string {
+  const v = (re: RegExp, n: string) => { const m = re.exec(ua); return m ? `${n} ${m[1]}` : ''; };
+  const b = v(/Edg\w*\/(\d+)/, 'Edge') || v(/OPR\/(\d+)/, 'Opera') || v(/SamsungBrowser\/(\d+)/, 'Samsung') || v(/(?:Firefox|FxiOS)\/(\d+)/, 'Firefox') || v(/(?:Chrome|CriOS)\/(\d+)/, 'Chrome') || v(/Version\/(\d+).*Safari/, 'Safari') || 'Other';
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : 'other';
+  return `${b}, ${os}`;
+}
+const ROBOT = /headless|bot\b|crawl|spider|slurp|preview|lighthouse|monitor|facebookexternalhit/i;
+export const ourAddress = (email: string) => /^anniabreen\+/i.test(email.trim());   // sign-up tests on the game's own mailbox
+
+export interface BrowserError { place: string; message: string; stack?: string; build?: string }
+interface ErrRow { day: string; kind: string; build: string; browser: string; place: string; message: string; stack: string; n: number }
+export interface DayReport { day: string; steps: Partial<Record<Step, number>>; errors: { kinds: number; n: number; top: string | null } }
+
+export class Steps {
+  private counts = new Map<string, number>();   // "day step" → not yet written
+  private errors = new Map<string, ErrRow>();   // "day kind" → not yet written
+  private kinds = new Set<string>();
+  private day = ''; private key: Buffer = Buffer.alloc(0); private seen = new Set<string>(); private from = new Map<string, number>();
+  private timer: NodeJS.Timeout | null = null; private busy: Promise<void> | null = null;
+  private told = ''; private tellAfter = 0;
+  constructor(private cfg: Pick<Config, 'gm' | 'playerAlerts'>, private db: Db, private alerts: PlayerAlerts | null,
+    private log: { warn(o: object, m: string): void }, private now: () => number = Date.now) {}
+
+  start() { if (!this.timer) { this.timer = setInterval(() => { void this.flush().then(() => this.tell()); }, FLUSH_MS); this.timer.unref(); } return this; }
+  async stop() { if (this.timer) clearInterval(this.timer); this.timer = null; await this.flush(); }
+
+  private today() {
+    const { day } = dayHour(this.now());
+    if (day !== this.day) { this.day = day; this.key = crypto.randomBytes(32); this.seen.clear(); this.from.clear(); this.kinds.clear(); }
+    return day;
+  }
+  private add(step: Step) { const k = this.today() + ' ' + step; this.counts.set(k, (this.counts.get(k) || 0) + 1); }
+
+  /* a step of somebody not signed in: one visitor counts once a day */
+  visit(step: Step, req: Pick<FastifyRequest, 'ip' | 'headers'>) {
+    const ua = String(req.headers['user-agent'] || ''); if (!ua || ROBOT.test(ua)) return; this.today();
+    const from = addrPrefix(req.ip), id = crypto.createHmac('sha256', this.key).update(`${step}\n${from}\n${ua}`).digest('base64');
+    const n = this.from.get(from) || 0; if (this.seen.has(id) || n >= PER_ADDRESS || this.seen.size >= SEEN_MAX) return;
+    this.seen.add(id); this.from.set(from, n + 1); this.add(step);
+  }
+
+  /* is this account the owner's, a Game Master's or a test's? Unknown counts as a player */
+  private async ours(accountId: string): Promise<boolean> {
+    const skip = this.cfg.playerAlerts?.skip; if (skip?.has(accountId) || this.cfg.gm.accounts?.has(accountId)) return true;
+    const r = (await this.db.query(`select a.auth_subject as subject, array(select lower(c.name) from game.characters c where c.account_id = a.id) as names from game.accounts a where a.id = $1`, [accountId])).rows[0];
+    return !r || String(r.subject).startsWith('loadbot:') || (r.names as string[]).some(n => skip?.has(n)) || await testAccount(this.db, String(r.subject));
+  }
+  private async quietly(f: () => Promise<void>) { try { await f(); } catch (e) { this.log.warn({ err: (e as Error).message }, 'newcomer steps: not counted'); } }
+  /* a step of an account; the caller says it once */
+  account(step: Step, accountId: string) { return this.quietly(async () => { if (!await this.ours(accountId)) this.add(step); }); }
+  /* a character was made: counts when it is the account's first */
+  character(accountId: string) {
+    return this.quietly(async () => { const n = (await this.db.query('select count(*)::int as n from game.characters where account_id = $1', [accountId])).rows[0].n; if (n === 1 && !await this.ours(accountId)) this.add('character'); });
+  }
+  /* a character came into the world: counts when nobody of the account ever did. Call it before the character is marked as played */
+  entered(accountId: string) {
+    return this.quietly(async () => { const r = await this.db.query('select 1 from game.characters where account_id = $1 and last_played_at is not null limit 1', [accountId]); if (!r.rowCount && !await this.ours(accountId)) this.add('world'); });
+  }
+  /* seconds of play went from a to b */
+  played(accountId: string, a: number, b: number) { for (const [s, step] of MARKS) if (a < s && b >= s) void this.account(step, accountId); }
+
+  error(e: BrowserError, ua: string) {
+    if (ROBOT.test(ua)) return;
+    const day = this.today(), build = scrub(e.build || '?', 20), browser = browserOf(ua), place = scrub(e.place, 20), message = scrub(e.message, 300), stack = scrub(e.stack || '', 1200);
+    const kind = crypto.createHash('sha256').update([build, browser, place, message, stack.split('\n').slice(0, 3).join('\n')].join('\n')).digest('hex').slice(0, 16), k = day + ' ' + kind;
+    if (!this.kinds.has(kind)) { if (this.kinds.size >= KINDS_A_DAY) return; this.kinds.add(kind); this.log.warn({ kind, build, browser, place, message }, 'error in a player\'s browser'); }
+    const r = this.errors.get(k); if (r) r.n++; else this.errors.set(k, { day, kind, build, browser, place, message, stack, n: 1 });
+  }
+
+  /* write what was counted. What cannot be written stays for the next time */
+  flush(): Promise<void> { return this.busy ||= this.write().finally(() => { this.busy = null; }); }
+  private async write() {
+    const c = this.counts, e = this.errors; this.counts = new Map(); this.errors = new Map();
+    try {
+      for (const [k, n] of c) { const [day, step] = k.split(' '); await this.db.query(`insert into game.step_counts (day, step, n) values ($1, $2, $3) on conflict (day, step) do update set n = game.step_counts.n + excluded.n`, [day, step, n]); c.delete(k); }
+      for (const [k, r] of e) {
+        await this.db.query(`insert into game.browser_errors (day, kind, build, browser, place, message, stack, n) values ($1,$2,$3,$4,$5,$6,$7,$8)
+          on conflict (day, kind) do update set n = game.browser_errors.n + excluded.n, last_at = now()`, [r.day, r.kind, r.build, r.browser, r.place, r.message, r.stack, r.n]); e.delete(k);
+      }
+    } catch (err) {
+      for (const [k, n] of c) this.counts.set(k, (this.counts.get(k) || 0) + n);
+      for (const [k, r] of e) { const now = this.errors.get(k); if (now) now.n += r.n; else this.errors.set(k, r); }
+      this.log.warn({ err: (err as Error).message }, 'newcomer steps: not written, kept for later');
+    }
+  }
+  async purge() { await this.db.query(`delete from game.browser_errors where day < current_date - $1::int`, [KEEP_DAYS]); }
+
+  /* the last days, newest first */
+  async report(days: number): Promise<{ days: DayReport[]; errors: any[] }> {
+    await this.flush(); const today = this.today();
+    const s = (await this.db.query(`select day::text as day, step, n from game.step_counts where step <> 'told' and day > $1::date - $2::int`, [today, days])).rows;
+    const e = (await this.db.query(`select day::text as day, build, browser, place, message, stack, n, last_at from game.browser_errors where day > $1::date - $2::int order by day desc, n desc`, [today, days])).rows;
+    const out: DayReport[] = [];
+    for (let d = today, i = 0; i < days; i++, d = dayBefore(d)) {
+      const es = e.filter((x: any) => x.day === d);
+      out.push({ day: d, steps: Object.fromEntries(s.filter((x: any) => x.day === d).map((x: any) => [x.step, x.n])), errors: { kinds: es.length, n: es.reduce((a: number, x: any) => a + x.n, 0), top: es.length ? es[0].message : null } });
+    }
+    return { days: out, errors: e.slice(0, 50) };
+  }
+
+  /* once a day, in the morning, yesterday's numbers go to the private channel the player pings use. Nothing happened: nothing said */
+  async tell() {
+    try {
+      const now = this.now(), { day, hour } = dayHour(now), y = dayBefore(day);
+      if (!this.alerts || hour < TELL_HOUR || this.told === y || now < this.tellAfter) return;
+      const r = (await this.report(2)).days[1]; if (!Object.keys(r.steps).length && !r.errors.n) { this.told = y; return; }
+      const mine = await this.db.query(`insert into game.step_counts (day, step, n) values ($1, 'told', 1) on conflict do nothing`, [y]);   // said once, also across restarts
+      if (mine.rowCount && !await this.alerts.say(summary(r))) { await this.db.query(`delete from game.step_counts where day = $1 and step = 'told'`, [y]); this.tellAfter = now + 3600_000; return; }
+      this.told = y;
+    } catch (e) { this.tellAfter = this.now() + 3600_000; this.log.warn({ err: (e as Error).message }, 'newcomer steps: the daily summary was not sent'); }
+  }
+}
+
+export function summary(r: DayReport): string {
+  const n = (s: Step) => r.steps[s] || 0, date = new Date(r.day + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  return [`**Newcomers on ${date}**`,
+    `Opened the page: **${n('open')}**`, `Game loaded: **${n('loaded')}**`, `Pressed Play: **${n('play')}**${n('back') ? ` (${n('back')} already signed in)` : ''}`, `Saw the sign-up form: **${n('form')}**`,
+    `Sent it: **${n('signup')}**`, `Confirmed the email: **${n('account')}**`, `Made a character: **${n('character')}**`, `Entered the world: **${n('world')}**`,
+    `New players who reached 1 / 5 / 10 / 30 minutes: **${n('min1')} / ${n('min5')} / ${n('min10')} / ${n('min30')}**`,
+    r.errors.n ? `Errors in browsers: **${r.errors.n}** of ${r.errors.kinds} kind${r.errors.kinds === 1 ? '' : 's'}, most often \`${(r.errors.top || '').replace(/[`\n]/g, ' ').slice(0, 150)}\`` : 'Errors in browsers: none'].join('\n');
+}
+
+export function registerStepRoutes(app: FastifyInstance, cfg: Config, steps: Steps) {
+  /* open to anyone, so small, from our own page only, and few a minute from one address */
+  app.post<{ Body: { step: Step } }>('/api/steps', { bodyLimit: 256, config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    schema: { body: { type: 'object', additionalProperties: false, required: ['step'], properties: { step: { type: 'string', enum: [...PAGE_STEPS] } } } } },
+  async (req, reply) => { checkMutationOrigin(cfg, req); steps.visit(req.body.step, req); return reply.code(204).send(); });
+  app.post<{ Body: BrowserError }>('/api/browser-error', { bodyLimit: 8192, config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+    schema: { body: { type: 'object', additionalProperties: false, required: ['place', 'message'], properties: { place: { type: 'string', maxLength: 20 }, message: { type: 'string', minLength: 1, maxLength: 600 }, stack: { type: 'string', maxLength: 3000 }, build: { type: 'string', maxLength: 20 } } } } },
+  async (req, reply) => { checkMutationOrigin(cfg, req); steps.error(req.body, String(req.headers['user-agent'] || '')); return reply.code(204).send(); });
+}

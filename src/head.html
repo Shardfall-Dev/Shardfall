@@ -191,7 +191,6 @@ body.warmode #me{border-color:#b8452e}
 .onmsg{padding:8px 12px;border:2px solid #4a6a2a;border-radius:6px;background:#e4efcc;color:#23380f}
 .onerr{padding:8px 12px;border:2px solid #9a2a14;border-radius:6px;background:#f8dccc;color:#5a1408}
 .onbeta{margin:4px 0 12px;min-height:44px}.onform .onbeta input{width:22px}
-.onalpha{padding:8px 12px;border:1px dashed #8a6a3a;border-radius:6px;background:rgba(255,248,228,.6);font-size:14px}
 .onor{display:flex;align-items:center;gap:10px;margin:12px 0;color:var(--dimp);font:12px var(--px)}.onor::before,.onor::after{content:'';flex:1;border-top:1px solid rgba(106,74,38,.45)}
 a.ccb{display:flex;align-items:center;justify-content:center;text-decoration:none}.onprov{min-height:48px}.onapple{background:linear-gradient(#222,#000);border-color:#777}.ondiscord{background:linear-gradient(#6872f5,#4752c4);border-color:#8f96f7;color:#fff}
 .onlinks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
@@ -238,6 +237,11 @@ a.ccb{display:flex;align-items:center;justify-content:center;text-decoration:non
 .cchome>.warn{margin-bottom:10px;text-align:left}
 .ccmodes{display:grid;grid-template-columns:1fr 1fr;gap:14px;text-align:left;width:100%;max-width:680px}
 .ccmodes.one{grid-template-columns:1fr;max-width:380px}
+.cclinks{width:100%;max-width:380px;margin-top:14px}.ccmore{width:100%;max-width:380px;margin-top:18px;text-align:left}.ccmore summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;font:600 14px var(--px);color:#cdb98f;text-decoration:underline;text-underline-offset:3px}
+.onpw{display:flex;gap:8px;align-items:stretch}.onpw input{flex:1;min-width:0}.onpw .ccb{flex:none;min-width:64px}
+.onform .ccnote a{color:#5a2c0c;text-decoration:underline}
+.onleft{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:12px}.onleft p{margin:0;flex:1 1 220px}
+.onsteps{border-collapse:collapse;font-size:13px;white-space:nowrap}.onsteps th,.onsteps td{padding:3px 8px;text-align:right;border-bottom:1px solid rgba(74,46,18,.25)}.onstack{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;margin:4px 0 0}
 .ccmode,.onpage,.ccprev,.ccmain{box-shadow:0 10px 34px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,230,170,.14)}
 .ccmode{padding:14px 16px 16px;border:2px solid var(--brass);border-radius:10px;background:linear-gradient(rgba(46,30,17,.93),rgba(20,11,5,.95))}
 .ccmode h3{margin:0 0 10px;font:700 19px var(--gothic);color:var(--brass2);letter-spacing:.05em;display:flex;align-items:center;gap:8px}
@@ -282,7 +286,7 @@ a.ccb{display:flex;align-items:center;justify-content:center;text-decoration:non
 .onport{image-rendering:pixelated;flex:none}
 .ondel input{width:100%}
 @media (max-width:620px){.oncards{grid-template-columns:1fr}.oncard{flex-direction:row;min-height:0}.onstage{width:118px;flex:none;align-items:center}.onstage .onport{width:110px;height:143px}.oncard .oninfo{flex:1;justify-content:center}.onnew{flex-direction:row;gap:12px;min-height:64px}}
-@media (max-height:500px){.oncards{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.oncard{flex-direction:row;min-height:0}.onstage{width:100px;flex:none;align-items:center}.onstage .onport{width:90px;height:117px}.oncard .oninfo{flex:1;justify-content:center;padding:6px 9px}.onnew{min-height:80px}.onwrap.roster .onpage h2{font-size:18px;margin-bottom:4px}.onwrap.roster .onalpha{display:none}.onwrap.roster .onrealm{display:flex;align-items:center;gap:8px;margin-bottom:6px}.onwrap.roster .onrealm .cclab{margin:0}}
+@media (max-height:500px){.oncards{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.oncard{flex-direction:row;min-height:0}.onstage{width:100px;flex:none;align-items:center}.onstage .onport{width:90px;height:117px}.oncard .oninfo{flex:1;justify-content:center;padding:6px 9px}.onnew{min-height:80px}.onwrap.roster .onpage h2{font-size:18px;margin-bottom:4px}.onwrap.roster .onrealm{display:flex;align-items:center;gap:8px;margin-bottom:6px}.onwrap.roster .onrealm .cclab{margin:0}}
 /* the creator: your traveller as the world draws them stands large; the paper doll (your Character window) sits beside */
 .ccfig{display:grid;grid-template-columns:1fr auto;grid-template-areas:"world doll" "world rot";align-items:end;gap:6px;background:none;padding:0}
 .ccws{display:contents}
@@ -306,17 +310,16 @@ body.online:not(.online-items) .slot, body.online:not(.online-items) #b-page, bo
 body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 56px)}   /* below the online bar */
 body.online #panel{top:calc(50% + 26px);max-height:min(calc(88*var(--vh)),calc(calc(100*var(--vh)) - 76px))}   /* panels (backpack, loot) clear the online bar */
 #owbar .owghost{padding:1px 6px;border-radius:4px;background:#3a4a5a;color:#dfefff;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
-#owbar .owalpha{padding:1px 6px;border-radius:4px;background:#4a2e12;color:#f0c94a;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 #owend,#owline{--parch:#eadcbc;--parch2:#d6c296;--inkp:#2b1f14;--gothic:"Cinzel","Trajan Pro",Georgia,serif;position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(5,4,2,.6)}
 #owend .owendbox,#owline .owendbox{max-width:420px;margin:16px;padding:18px 20px;border:2px solid #6a4a26;border-radius:8px;color:var(--inkp);background:linear-gradient(var(--parch),var(--parch2));text-align:center}
 body:has(#mapScr:not([hidden])) #owbar{display:none}   /* the online bar lay over the map's own bar */
 #ownet{position:fixed;left:50%;top:max(26%,calc(env(safe-area-inset-top) + 210px));transform:translateX(-50%);z-index:42;display:none;padding:6px 14px;border:1px solid var(--brass);border-radius:16px;background:rgba(23,13,7,.92);color:#ffd27a;font:14px var(--px);pointer-events:none;white-space:nowrap}#ownet.on{display:block}@media (max-height:500px){#ownet{top:auto;bottom:calc(env(safe-area-inset-bottom) + 92px)}}   /* a bad line, in words (src/online.js owNet) */
 .owask{position:fixed;z-index:70;display:none;gap:5px;padding:7px 10px;border-radius:12px;background:rgba(23,13,7,.85);pointer-events:none;transform:translate(-50%,calc(-100% - 26px))}.owask.on{display:flex}.owask i{width:6px;height:6px;border-radius:50%;background:#f0c94a;animation:owask .9s infinite}.owask i:nth-child(2){animation-delay:.15s}.owask i:nth-child(3){animation-delay:.3s}@keyframes owask{0%,60%,100%{opacity:.3}30%{opacity:1}}   /* a tap the server has not answered yet */
 #owend h2,#owline h2{margin:0 0 8px;font:700 22px var(--gothic);color:#4a2e12}
-@media (max-height:500px) and (min-width:621px){#owbar{left:calc(50% + 40px);gap:4px;font-size:11px;padding:3px 5px 3px 7px;max-width:calc(100vw - 330px)}#owbar .owalpha{display:none}#owbar .ccb.sm{padding:3px 6px;font-size:11px;min-height:0}}   /* landscape phones: clear the status panel (left) and the minimap (right) - playtest 2026-12-11 */
+@media (max-height:500px) and (min-width:621px){#owbar{left:calc(50% + 40px);gap:4px;font-size:11px;padding:3px 5px 3px 7px;max-width:calc(100vw - 330px)}#owbar .ccb.sm{padding:3px 6px;font-size:11px;min-height:0}}   /* landscape phones: clear the status panel (left) and the minimap (right) - playtest 2026-12-11 */
 @media (max-height:500px) and (min-width:621px) and (max-width:760px){#owbar>b,#owbar>span:not(.ondot):not(.owghost),#owbar .owlw{display:none}}   /* the smallest phones on their side: the buttons need the room */
 @media (min-width:621px) and (max-width:900px) and (orientation:portrait){#owbar{top:max(136px,calc(env(safe-area-inset-top) + 136px))}body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 184px)}}   /* QA-434 W4: on a tablet held upright the bar was as wide as the screen and covered the player frame; it sits under it */
-@media (max-width:620px) and (orientation:portrait){#owbar{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:auto;right:10px;transform:none;gap:6px;font-size:12px;padding:4px 6px 4px 8px}#owbar .owalpha{display:none}}
+@media (max-width:620px) and (orientation:portrait){#owbar{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:auto;right:10px;transform:none;gap:6px;font-size:12px;padding:4px 6px 4px 8px}}
 /* a phone held upright (2026-12-23): the online bar was wider than the screen and lay over the action bar, which itself ran off the left edge.
    Bottom to top now: the online bar as a strip of buttons, the action bar across the width, then Attack and Say. */
 @media (max-width:620px) and (orientation:portrait){body{--pb:0px}body.online{--pb:50px}
@@ -330,7 +333,7 @@ body.portrait:not(.padon):has(#abar.two) #log{bottom:calc(env(safe-area-inset-bo
 @media (pointer:coarse){#owbar .ccb.sm{min-height:40px;min-width:40px}}   /* QA-434 W3: the online bar's buttons were 19 px tall on a landscape phone */
 /* a phone held sideways (2026-12-23 phone test): the bar is narrower than its words on a small phone, and with the ghost's buttons on any phone.
    The buttons keep their size, the words give way (never "Reconnecting"), and what still does not fit scrolls. */
-@media (max-height:500px) and (orientation:landscape) and (max-width:620px){#owbar{left:calc(50% + 54px);max-width:calc(100vw - 290px);flex-wrap:wrap;justify-content:center;font-size:11px;gap:4px;padding:3px 5px}#owbar .owalpha{display:none}#owbar>.ondot.connected~b,#owbar>.ondot.connected~span:not(.owghost){display:none}#owbar .ccb.sm{padding:3px 6px;font-size:11px}}   /* the smallest phones sideways: two short rows between the status panel and the minimap, not a strip over the action bar */
+@media (max-height:500px) and (orientation:landscape) and (max-width:620px){#owbar{left:calc(50% + 54px);max-width:calc(100vw - 290px);flex-wrap:wrap;justify-content:center;font-size:11px;gap:4px;padding:3px 5px}#owbar>.ondot.connected~b,#owbar>.ondot.connected~span:not(.owghost){display:none}#owbar .ccb.sm{padding:3px 6px;font-size:11px}}   /* the smallest phones sideways: two short rows between the status panel and the minimap, not a strip over the action bar */
 @media (max-height:500px) and (orientation:landscape) and (max-width:620px){body.online #ghost{top:calc(env(safe-area-inset-top) + 146px);z-index:41}}   /* a ghost's bar is three rows there: the restore box sits under it, over the action bar a ghost cannot use */
 @media (max-height:500px) and (orientation:landscape) and (min-width:621px) and (pointer:coarse){body.online #ghost{top:auto;bottom:calc(env(safe-area-inset-bottom) + 8px);left:50%;transform:translateX(-50%);width:min(330px,calc(100vw - 430px))}}   /* a sideways phone: under the bar the box lay over the ghost itself; the action bar's place is free, a ghost cannot use it */
 @media (max-height:500px) and (min-width:621px){#owbar .ccb.sm{flex:none}#owbar>b,#owbar>span{white-space:nowrap;flex:none}#owbar{overflow-x:auto}

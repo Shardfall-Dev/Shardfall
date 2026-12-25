@@ -73,6 +73,7 @@ import { cleanIgnores, changeIgnores, ignores } from '../world/ignore';   // MP-
 import { refuseClient, UPDATE_MESSAGE, type Release } from '../release';
 import { lingerLine } from '../world/logout';   // D-05
 import type { PlayerAlerts } from '../ops/player-alerts';
+import type { Steps } from '../ops/steps';
 import HS = require('../../../shared/housing');   // MP-08h-02
 import WX = require('../../../shared/weather');   // UOR-9a: the welcome carries the server's wall clock (src/weather.js wxSync)
 import { isHouseTaken, type House, type HouseStore, type HouseItemWrite } from '../world/housing';
@@ -185,6 +186,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private living: Living | null = null;
   private ledger: Ledger | null = null;
   watch: SuspicionWatch | null = null;   // PL-03-06: action floods and accounts per address
+  steps: Steps | null = null;            // where newcomers stop (ops/steps.ts)
   alerts: PlayerAlerts | null = null;    // a Discord ping when somebody starts playing (ops/player-alerts.ts)
   private fenced = false;
   readonly line: WaitLine;   // who waits for a place in a full realm
@@ -1280,8 +1282,8 @@ export class Gateway implements PageWorld, GuideWorld {
       const store = this.houseStore; store.elsewhere(c.accountId, ch.realmId).then(n => this.world.setHouseAway(characterId, n), e => this.log.warn({ err: (e as Error).message, character: characterId }, 'reading the account\'s houses failed; placing a house waits for the next join'));
     }
     c.log.info({ character: characterId, resumed }, 'joined lobby');
-    /* the ping reads whether the account has played before, so the character is marked as played after it has looked */
-    const looked = this.alerts && !resumed && !inWorld ? this.alerts.entered(c.accountId, ch.name) : Promise.resolve();
+    /* the ping and the count of newcomers read whether the account has played before, so the character is marked as played after they have looked */
+    const looked = !resumed && !inWorld ? Promise.all([this.alerts?.entered(c.accountId, ch.name), this.steps?.entered(c.accountId)]) : Promise.resolve();
     looked.then(() => this.chars.markPlayed(characterId)).catch(() => {});
   }
 

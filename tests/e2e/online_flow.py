@@ -1,7 +1,7 @@
 # Browser flow for Server Foundation v1 against the real stack (server/dev/docker-compose.yml + the Shardfall server):
 # two separate accounts — one on desktop Chrome, one on a phone (WebKit with the iPhone 13 profile when E2E_WEBKIT=1, else a
 # phone-sized touch Chrome) —
-# register, confirm their email from the Mailpit inbox, create a character with the existing creator, enter the alpha lobby and
+# register, confirm their email from the Mailpit inbox, create a character with the existing creator, enter the world and
 # see each other; one signs out and the other sees the leave. The offline save made before is byte-identical afterwards.
 # usage: python3 tests/e2e/online_flow.py   (env: E2E_SHOTS=dir for screenshots, E2E_BASE to use an already running server)
 import asyncio, base64, glob, json, os, re, secrets, subprocess, sys, time, urllib.request
@@ -68,14 +68,15 @@ async def mend_address(page):
     """A mistyped address: the screen shows it, and everything typed is there to be mended (nothing is retyped)."""
     await page.goto(BASE + '/'); await page.click('[data-c=online]'); await page.click('[data-c=on-view][data-v=register]')
     pw = 'correct-horse-battery-7'; wrong = f'mend{time.time_ns()}@gmial.com'; right = wrong.replace('gmial', 'example')
-    await page.fill('#on-name', 'Mender'); await page.fill('#on-email', wrong); await page.fill('#on-pw', pw); await page.fill('#on-pw2', pw)
+    await page.fill('#on-email', wrong); await page.fill('#on-pw', pw)
+    await page.click('[data-c=on-showpw]'); check(await page.get_attribute('#on-pw', 'type') == 'text' and await page.input_value('#on-pw') == pw, 'the password can be looked at, and pressing Show keeps it')
     await page.click('form[data-f=register] button[type=submit]'); await page.wait_for_selector('text=Did you mean')
     await page.click('form[data-f=register] button[type=submit]'); await page.wait_for_selector('text=Check your email')
     check(await page.inner_text('.onsentto') == wrong, 'the screen shows the address the link went to')
     check(await page.locator('[data-c=on-resend]').is_disabled(), 'send again waits a minute')
     await page.click('[data-c=on-fixmail]'); await page.wait_for_selector('form[data-f=register]')
-    kept = [await page.input_value(i) for i in ('#on-name', '#on-email', '#on-pw', '#on-pw2')]
-    check(kept == ['Mender', wrong, pw, pw], 'going back keeps what was typed')
+    kept = [await page.input_value(i) for i in ('#on-email', '#on-pw')]
+    check(kept == [wrong, pw], 'going back keeps what was typed')
     await page.fill('#on-email', right); await page.click('form[data-f=register] button[type=submit]'); await page.wait_for_selector('text=Check your email')
     check(await page.inner_text('.onsentto') == right, 'the mended address is the one shown')
     email_link(right)
@@ -88,7 +89,8 @@ async def register_and_create(page, email, char_name, tag):
     check(await page.locator('a[href="/api/auth/oauth/google"]').count() == 1, f'{tag}: Google button shown (enabled in Supabase Auth fixture)')
     check(await page.locator('a[href="/api/auth/oauth/apple"]').count() == 0, f'{tag}: Apple button hidden (not configured)')
     await page.click('[data-c=on-view][data-v=register]'); await page.wait_for_selector('form[data-f=register]')
-    await page.fill('#on-name', char_name + ' player'); await page.fill('#on-email', email); await page.fill('#on-pw', 'correct-horse-battery-7'); await page.fill('#on-pw2', 'correct-horse-battery-7')
+    check(await page.locator('form[data-f=register] input[type=email], form[data-f=register] input[type=password], form[data-f=register] input[type=text]').count() == 2, f'{tag}: sign-up asks for an email and one password')
+    await page.fill('#on-email', email); await page.fill('#on-pw', 'correct-horse-battery-7')
     await shot(page, f'{tag}_02_register')
     await page.click('form[data-f=register] button[type=submit]'); await page.wait_for_selector('text=Check your email')
     link = email_link(email)
@@ -110,7 +112,7 @@ async def register_and_create(page, email, char_name, tag):
     check(await page.locator(f'text={char_name} has been created').count() == 1, f'{tag}: server created {char_name}')
     await shot(page, f'{tag}_05_roster')
     await page.click('[data-c=on-play]'); await page.wait_for_selector('#owbar .ondot.connected', timeout=20000)
-    check(await page.locator('#owbar', has_text='Alpha').count() == 1 or tag == 'B', f'{tag}: in the world, the online bar says it is an alpha')
+    check(await page.locator('text=/\\balpha\\b/i').count() == 0, f'{tag}: nothing on the page calls the game an alpha')
     check('nearby' not in await page.locator('#owbar').inner_text(), f'{tag}: the online bar shows no player count')
     check(await page.evaluate("document.querySelector('#cc').hidden && document.body.classList.contains('online')"), f'{tag}: the game world is shown, online')
 

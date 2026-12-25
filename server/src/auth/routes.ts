@@ -13,6 +13,7 @@ import { signUp, beforeReset, proven } from './signup';   // whose password a ne
 import { Sessions, audit } from './sessions';
 import { fail, setSessionCookie, clearSessionCookie, setFlowCookie, clearFlowCookie, cookieNames, checkMutationOrigin, makeGuards } from './guard';
 import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
+import { ourAddress, type Steps } from '../ops/steps';   // where newcomers stop
 import { Captcha, CAPTCHA_TOKEN } from './captcha';   // anticheat audit 2026-12-18: optional Cloudflare Turnstile
 
 export const EMAIL = { type: 'string', minLength: 3, maxLength: 254, pattern: '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$' } as const;
@@ -27,7 +28,7 @@ export async function providerStatus(cfg: Config, sessions: Sessions) {
   return { emailPassword: ext.email !== false, google: cfg.oauth.google && !!ext.google, apple: cfg.oauth.apple && !!ext.apple, discord: cfg.oauth.discord && !!ext.discord, authReachable: reachable };
 }
 
-export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, onSessionsEnded: (ids: string[]) => void, watch: SuspicionWatch | null = null, captcha: Captcha = new Captcha(null)) {
+export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, onSessionsEnded: (ids: string[]) => void, watch: SuspicionWatch | null = null, captcha: Captcha = new Captcha(null), steps: Steps | null = null) {
   const callbackUrl = new URL('/api/auth/callback', cfg.publicUrl).toString();
   const home = (state: string, extra: Record<string, string> = {}) => { const u = new URL('/', cfg.publicUrl); u.searchParams.set('online', state); for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v); return u.pathname + u.search; };
   const authLimit = { rateLimit: { max: cfg.rateLimit.authPerMin, timeWindow: '1 minute' } };
@@ -76,6 +77,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       });
       if (refusal) { if (pass) sessions.beta.notSent(); throw refusal; }
       setFlowCookie(cfg, reply, flow);
+      if (steps && !ourAddress(req.body.email)) steps.visit('signup', req);
       return { ok: true, message: 'If this address can be used, a confirmation email is on its way. Open the link in this browser to finish.' };
     });
 
@@ -97,6 +99,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       const old = req.cookies[cookieNames(cfg).session]; if (old) { const prev = await sessions.lookup(old); if (prev) await sessions.revoke(prev.id, 'replaced_by_login'); }
       let created;
       try { created = await sessions.create(s, 'full', sessions.beta.newcomer(req)); } catch (e) { if (/^beta_/.test((e as any).code)) await refused(s, req.ip); throw e; }
+      if (created.made && steps) void steps.account('account', created.accountId);
       if (sessions.beta.on) sessions.beta.clear(reply);
       sessionReply(reply, created);
       return { ok: true, csrfToken: created.csrf };
@@ -230,6 +233,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     try { created = await sessions.create(s, kind, sessions.beta.newcomer(req)); } catch (e) { const c = (e as AuthError).code;
       if (/^beta_/.test(c)) { await refused(s, req.ip); return reply.redirect(home('signin', { auth_error: c }), 303); }
       return reply.redirect(home('signin', { auth_error: c === 'account_banned' || c === 'account_suspended' ? c : 'account_unavailable' }), 303); }   // PL-11-01
+    if (created.made && steps) void steps.account('account', created.accountId);
     if (sessions.beta.on) sessions.beta.clear(reply);
     sessionReply(reply, created, kind);
     if (kind === 'recovery' && flow.kind === 'signup') return reply.redirect(home('reset', { auth_notice: 'choose_password' }), 303);

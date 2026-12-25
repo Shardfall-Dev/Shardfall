@@ -2,7 +2,7 @@
 
 You are one of the first people in the shared world. Things will break. Telling us is the job.
 
-**Get in.** Open https://test.anniabreen.com, press **Play Online**, and follow your invite to make your account. Next time, just sign in.
+**Get in.** Open https://test.anniabreen.com, press **Play**, and follow your invite to make your account. Next time, just sign in.
 (The page may also offer Play Offline. That is a separate single-player game and is not part of this test.)
 
 **Know before you start**

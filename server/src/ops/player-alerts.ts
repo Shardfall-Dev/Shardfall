@@ -48,7 +48,7 @@ export class PlayerAlerts {
       const fresh = !r.played;
       const seen = Math.max(seenHere || 0, r.saved ? new Date(r.saved).getTime() : 0);
       if (!fresh && now - seen < QUIET_MS) return;
-      if (await this.testAccount(String(r.subject))) return;
+      if (await testAccount(this.db, String(r.subject))) return;
       this.sent = this.sent.filter(t => now - t < 3600_000);
       if (this.sent.length >= HOURLY) return;
       this.sent.push(now);
@@ -56,22 +56,25 @@ export class PlayerAlerts {
     } catch (e) { this.log.warn({ err: (e as Error).message }, 'player ping: could not look the player up'); }
   }
 
-  /* our own sign-up tests use plus-addresses of the game's mailbox. The address is compared in the database and never read out;
-     where the table is not there or not readable, the account counts as a player */
-  private async testAccount(subject: string) {
-    try { return !!(await this.db.query(`select 1 from auth.users where id::text = $1 and email like 'anniabreen+%'`, [subject])).rowCount; }
-    catch { return false; }
-  }
+  /* a line for the same channel that pings nobody (ops/steps.ts). True: Discord has it */
+  say(text: string) { return this.post(text, null); }
 
-  private async post(text: string) {
-    const m = this.cfg.mention;
+  private async post(text: string, m = this.cfg.mention): Promise<boolean> {
     try {
       const res = await fetch(this.cfg.webhook, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(5000),
         body: JSON.stringify({ username: 'Town Crier', content: (m ? `<@${m}> ` : '') + text, allowed_mentions: { parse: [], users: m ? [m] : [] } }) });
       await res.body?.cancel();
       if (!res.ok) this.log.warn({ status: res.status }, 'player ping refused by Discord');
-    } catch (e) { this.log.warn({ err: (e as Error).name }, 'player ping not sent'); }   // the name only: a message may carry the address
+      return res.ok;
+    } catch (e) { this.log.warn({ err: (e as Error).name }, 'player ping not sent'); return false; }   // the name only: a message may carry the address
   }
+}
+
+/* our own sign-up tests use plus-addresses of the game's mailbox. The address is compared in the database and never read out;
+   where the table is not there or not readable, the account counts as a player */
+export async function testAccount(db: Db, subject: string): Promise<boolean> {
+  try { return !!(await db.query(`select 1 from auth.users where id::text = $1 and email like 'anniabreen+%'`, [subject])).rowCount; }
+  catch { return false; }
 }
 
 const plain = (name: string) => name.replace(/([\\*_~`|>])/g, '\\$1');
