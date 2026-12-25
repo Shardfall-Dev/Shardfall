@@ -361,7 +361,7 @@ async def main():
             check(await pa.evaluate("localStorage.getItem('shardfall.save.v1')") == offline, 'offline save byte-identical after online play')
             check(not any('shardfall' in k and k != 'shardfall.save.v1' and 'online' in k for k in await pa.evaluate('Object.keys(localStorage)')), 'online play stores nothing in localStorage')
             check(not errors, 'no page errors' + (f': {errors[:3]}' if errors else ''))
-            import guest_flow   # playing before signing up, on the realm's own title
+            import guest_flow   # guest_flow.py: playing before signing up, on the realm's own title
             await guest_flow.run(b, BASE, check, shot, email_link)
             await b.close()
             if wk: await wk.close()
