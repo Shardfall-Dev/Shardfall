@@ -4,13 +4,6 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## v0.341 — One Play button
-
-- **A clean way in** (`src/creation-ui.js`, `src/online.js`). The realm's title has one button, Play. Playing offline and the Game Master sign-in wait under "Other ways to play", which stands open for somebody with an offline character. Signing up takes an email address and one password, which can be shown; the display name (still on the Account screen) and the repeated password are gone, and so are the "Alpha" labels. The offline build keeps both ways to play.
-- **Discord** is one press away on the title, in Help, in How to play, when the connection ends and after leaving the world.
-- **Where newcomers stop** (`server/src/ops/steps.ts`, `tools/web/steps.js`, `docs/server/NEWCOMER_STEPS.md`): the server counts how many people a day open the page, press Play, sign up, confirm, make a character, enter, and play for 1, 5, 10 and 30 minutes, and collects the errors their browsers meet. Totals only, nothing about who. Yesterday's numbers are posted each morning in the private Discord channel, and the Game Master screen shows two weeks.
-- Tests: `tests/server/steps.test.ts`, `tests/server/unit/steps.test.ts`, `tests/e2e/online_flow.py`.
-
 ## vNEXT — What beta players keep
 
 - **Everyone who plays the beta keeps something** (owner, 2026-12-25; `docs/server/BETA_KEEPSAKE.md`): at launch the names of the characters they played are still theirs, and each of their characters gets a beta cape (royal blue with a gold hem) and the title Beta Veteran. No gold, no other items, no power: the cape protects like a plain cape and cannot be sold, traded, dropped or lost. It needs a confirmed email address and a character that has entered the world.
@@ -18,6 +11,13 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - The promise stands on the website, in the FAQ, on Create an account and above your characters.
 - **Leaving the world** says what is still in hand, or what could come next.
 - Tests: `tests/server/beta-keepsake.test.ts`, `tests/server/unit/beta-keepsake.test.ts`.
+
+## v0.341 — One Play button
+
+- **A clean way in** (`src/creation-ui.js`, `src/online.js`). The realm's title has one button, Play. Playing offline and the Game Master sign-in wait under "Other ways to play", which stands open for somebody with an offline character. Signing up takes an email address and one password, which can be shown; the display name (still on the Account screen) and the repeated password are gone, and so are the "Alpha" labels. The offline build keeps both ways to play.
+- **Discord** is one press away on the title, in Help, in How to play, when the connection ends and after leaving the world.
+- **Where newcomers stop** (`server/src/ops/steps.ts`, `tools/web/steps.js`, `docs/server/NEWCOMER_STEPS.md`): the server counts how many people a day open the page, press Play, sign up, confirm, make a character, enter, and play for 1, 5, 10 and 30 minutes, and collects the errors their browsers meet. Totals only, nothing about who. Yesterday's numbers are posted each morning in the private Discord channel, and the Game Master screen shows two weeks.
+- Tests: `tests/server/steps.test.ts`, `tests/server/unit/steps.test.ts`, `tests/e2e/online_flow.py`.
 
 ## v0.340 — No player counter
 
