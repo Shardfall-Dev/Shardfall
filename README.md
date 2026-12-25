@@ -28,6 +28,23 @@ Played online by two to four characters at once, on a computer and a phone: kill
 - Tests: `tests/e2e/house_flow.py`, `tests/server/unit/warband.test.ts`.
 
 ## v0.335 — Sign up without a beta code
+## v0.336 — Places worth finding in the wilds
+
+- **32 small places** in the emptiest parts of the wilds: ruins, abandoned camps, wayside shrines, hidden stashes. Each has a cache that fills again some hours after it is taken, and something to read. None is marked on the map.
+- **16 named enemies** hold half of them. One able fighter can beat any of them; they come back in about an hour, and each has a trophy for your house that nothing else drops (about 1 kill in 25, for show only).
+- **Every region has its own goods**, in the caches and now and then on its stronger creatures.
+- Online and offline. No house plot is lost, nothing near Abeerdoom's gates changed, old saves load. `WILD_PLACES=off` stops the caches online.
+- Design, map and numbers: `docs/design/WILD_PLACES.md` (spoilers). Check: `node tools/economy/wild_places.js`.
+## v0.336 — A tinker in Abeerdoom
+
+- **Odo Cogwell, tinker**, works at Oakheart Joinery in Abeerdoom. He teaches Tinkering up to 33.0, sells the tinker's tools and buys like every tinker, offline and online. Before, the nearest tinkers were in Mynoc and Vespar.
+## v0.336 — No more stutter every few steps on a phone
+
+- The ground, and snow that has settled, are painted ahead of you a small piece at a time. Before, a whole strip was painted in one frame every four tiles or so.
+- Your own clothes stay loaded while you walk. Once a phone's picture limit was reached they were unloaded and loaded again without end.
+- Measured in Safari's engine and Chrome, not on a real iPhone: `docs/qa/PHONE_STUTTER.md`.
+
+## v0.336 — Sign up without a beta code
 
 - A realm with `BETA_CODE` set to `open` asks new players for no code. They still tick that they are 16 or older and that characters are wiped before launch, confirm their e-mail, and the account limit holds. A code that somebody still types is accepted.
 - Nothing changes until the setting is changed (`docs/server/BETA_CODE.md`).

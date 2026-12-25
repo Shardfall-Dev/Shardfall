@@ -89,6 +89,8 @@ import RL = require('../../../shared/roadlife');
 import { WildCamps, campSites, type Site as CampSite, type WildCampHost } from './wildcamps';   // random camps in the wilds
 import { Snares, SNARE, SNARE_LINES, type Snare } from './snares';   // snare kits (Tinkering)
 import { RareSpots, type RareSpotHost } from './rarespots';   // rare spawns (owner 2026-12-19)
+import { WildPlaces, type PlacesHost } from './wildplaces';   // the wild places' caches
+import WPL = require('../../../shared/wildplaces');
 import { GM_EVENT, chestItems, cleanName, type ChestCmd } from '../gm/events';
 import { Guilds, GUILD, LINES as GUILD_LINES, cleanTitle, cleanCharter, isRank, type Guild, type GuildCmd, type RelKind } from './guilds';   // MP-08c
 import { Banner, BANNER, type BannerCmd, type Stone, type StdNews } from './banner';   // BW-03/04: the banner war
@@ -509,12 +511,15 @@ export class World {
   readonly altars: Altars = new Altars(this.altarHost());   // SBX-10: blood altars (nothing of a rite is saved)
   readonly snares = new Snares();   // snare kits (snares.ts; not saved)
   readonly rareSpots: RareSpots = new RareSpots(this.rareSpotHost());   // rare spawns (rarespots.ts; the waits are not saved)
+  readonly wildPlaces: WildPlaces = new WildPlaces(this.wildPlacesHost());   // the wild places' caches (wildplaces.ts; the waits are not saved)
+  wildPlacesOn = process.env.WILD_PLACES !== 'off';   // WILD_PLACES=off leaves the caches out (a test that counts the ground)
   rareSpotsOn = process.env.RARE_SPOTS !== 'off';   // RARE_SPOTS=off leaves them out (a test that counts the ground)
   wildCampsOn = process.env.WILD_CAMPS !== 'off';   // random camps in the wilds (wildcamps.ts): on (Asmax, 2026-12-23); WILD_CAMPS=off takes them down
   private wildCamps = new Map<string, WildCamps>();
   warbandOn = false;   // the warband (warband.ts): WARBAND=on; off until Asmax says so
   private warbands = new Map<string, Warband>();
   private campGround: CampSite[] | null = null;
+  private wprng: () => number = Math.random;
   private rrng: () => number = Math.random;
   wall: () => number = () => Date.now();   // wall-clock ms: notices expire and travellers' offers turn by it (a test sets its own)
   private guildCds = new Map<string, number>();
@@ -698,7 +703,7 @@ export class World {
     /* MP-05-09g: Wyrmhold's blood channels slow a wader (shared/movement.js); set on the ground before any realm view is made, so
        every realm shares them, and sent in the welcome (wades) so the client's prediction slows on the same steps */
     if (terrain && this.res) COL.setWades(terrain.world, this.res.wades);
-    if (opts.combat && opts.creatures) { this.SF = opts.combat.SF; this.crng = opts.creatures.sim.stream(opts.combat.seed ?? 2026, 'combat'); const rr = opts.creatures.sim.stream(opts.combat.seed ?? 2026, 'rarespots'); this.rrng = () => rr(); }
+    if (opts.combat && opts.creatures) { this.SF = opts.combat.SF; this.crng = opts.creatures.sim.stream(opts.combat.seed ?? 2026, 'combat'); const rr = opts.creatures.sim.stream(opts.combat.seed ?? 2026, 'rarespots'); this.rrng = () => rr(); const wr = opts.creatures.sim.stream(opts.combat.seed ?? 2026, 'wildplaces'); this.wprng = () => wr(); }
     if (this.SF && this.SF.SK) { this.SF.SK.locate = locateCh; this.SF.SK.powerOf = keenCh; this.SF.SK.onSquare = squareCh; }   // 8x8 gain squares (SK.MACRO): where a player's gains count; the keen hour (SK.POWER)
     if (this.SF && this.SF.SK.addInscription) this.SF.SK.addInscription();   // MP-05-05: the Inscription recipes, as the game adds them once the spellbook is loaded
     const each = (realmId: string, x: number, y: number, r: number, fn: (b: Body) => void) => {
@@ -1053,6 +1058,7 @@ export class World {
       if (this.populations.size && this.tick % 20 === 17) this.guard('altars', () => this.altars.step());   // SBX-10: the blood altars' rites, once a second
       if (this.snares.list.length || this.tick % SNARE.every === 7) this.guard('snares', () => this.snareStep());   // snare kits: who walked into one, who sees one
       if (this.rareSpotsOn && this.SF && this.terrain && this.populations.size && this.tick % (20 * 10) === 151) this.guard('rarespots', () => this.rareSpots.step());   // rare spawns, every SF.RARES.SPAWN.every s
+      if (this.wildPlacesOn && this.SF && this.terrain && this.populations.size && this.tick % (20 * WPL.CFG.every) === 91) this.guard('wildplaces', () => this.wildPlaces.step());   // the wild places' caches
       if (this.wildCampsOn && this.populations.size && this.tick % 20 === 9) for (const r of this.populations.keys()) this.guard('wildcamps', () => this.wildCampsOf(r).step());   // random camps, once a second; every realm, a brand-new one too (its first save is not waited for)
       if (this.warbandOn && this.populations.size && this.tick % 20 === 14) for (const r of this.populations.keys()) this.guard('warband', () => this.warbandOf(r).step());   // the warband, once a second
       // 1a'''. escort travellers follow their characters; once a second the journeys are looked at (UOR-1d)
@@ -4569,6 +4575,22 @@ export class World {
         const g = this.addRemains(r, { name: this.SF.RARES.SPAWN.name, items: [item], x, y, sect: 0, life: this.SF.RARES.SPAWN.life, pile: true, pk: 'rare' });
         if (this.ledger) this.ledger.ground(r, { op: 'rare.spawn', category: 'loot', gold: 0, moves: {}, items: itemMoves(g.cont.items, undefined, g.id), detail: { remains: g.id, spot } });
         return g.nid;
+      },
+    };
+  }
+  /* ---------- the wild places' caches (wildplaces.ts; places, waits and contents in shared/wildplaces.js) ---------- */
+  private *cachesOf(realmId: string) { for (const g of this.remains.values()) if (g.realmId === realmId && g.pk === 'cache' && g.cont.items.length && g.expires > this.now) { const s = WPL.at(g.s.x, g.s.y); if (s) yield { s, g }; } }
+  private wildPlacesHost(): PlacesHost {
+    const count = (items: any[]) => items.reduce((n, it) => n + (it.qty || 1), 0);
+    return {
+      now: () => this.now, realms: () => [...this.populations.keys()], rng: () => this.wprng(),
+      lying: r => { const out = new Map<string, { n: number; left: number }>(); for (const { s, g } of this.cachesOf(r)) out.set(s.id, { n: count(g.cont.items), left: g.expires - this.now }); return out; },
+      near: (r, s, m) => { for (const a of this.actors.values()) if (a.realmId === r && !a.ghost && Math.hypot(a.s.x - s.x, a.s.y - s.y) < m) return true; return false; },
+      fade: (r, s, left) => { for (const c of this.cachesOf(r)) if (c.s === s) c.g.expires = this.now + left; },
+      fill: (r, s) => {
+        const items = WPL.items(this.SF, s, () => this.wprng()), g = this.addRemains(r, { name: s.c[0], items, x: s.x, y: s.y, sect: 0, life: WPL.CFG.life, pile: true, pk: 'cache' }), gold = goldIn(items);
+        if (this.ledger) this.ledger.ground(r, { op: 'place.cache', category: 'loot', gold, moves: { [GROUND]: gold }, items: itemMoves(g.cont.items, undefined, g.id), detail: { remains: g.id, place: s.id } });
+        return count(items);
       },
     };
   }

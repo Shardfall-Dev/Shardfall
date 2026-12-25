@@ -111,9 +111,9 @@ test('the supply gate passes as shipped, and catches what it is there to catch',
 });
 
 test('stage 3\'s finds: furniture with art and one place each, and nothing hands one out while the roll is off', () => {
-  assert.equal(RA.MORE.length, 54); const seen = new Set<string>();
+  assert.equal(RA.MORE.length, 70); const seen = new Set<string>();
   for (const [id, n, , g, where] of RA.MORE) {
-    const d = SF.ITEMS[id], [kind, k] = where.split(':'), pool = ({ den: D.DENS, fam: D.FAMILY, reg: D.REGIONS } as any)[kind][k];
+    const d = SF.ITEMS[id], [kind, k] = where.split(':'), pool = ({ den: D.DENS, fam: D.FAMILY, reg: D.REGIONS, nam: D.NAMED } as any)[kind][k];
     assert.ok(d && d.furn && d.rare && d.nosell && d.trade && SF.PRICES[id] === 0 && !SF.RECIPE[id], id); assert.ok(SF.FURN.art(id, 0), id + ' has art');
     assert.ok(pool.includes(id) && D.grade(id) === g, id); assert.ok(!seen.has(n), n + ' is one thing'); seen.add(n);
     assert.ok(!DEN.includes(id) && !Object.values(RA.POOL).some((l: any) => l.includes(id)), id + ' is in no live pool');

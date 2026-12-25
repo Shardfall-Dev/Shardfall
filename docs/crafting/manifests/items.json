@@ -112,16 +112,19 @@
    "recipes": [],
    "routes": [
     "gatherable",
+    "loot",
     "player-trade"
    ],
    "soldBy": [],
    "mentions": [
-    "gather"
+    "gather",
+    "loot"
    ],
    "noProductionRoute": true,
    "note": null,
    "acquisition": [
-    "gatherable"
+    "gatherable",
+    "loot"
    ]
   },
   {
@@ -767,17 +770,21 @@
    "routes": [
     "craftable",
     "npc",
+    "loot",
     "player-trade"
    ],
    "soldBy": [
     "apothecary"
    ],
-   "mentions": [],
+   "mentions": [
+    "loot"
+   ],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
     "craftable",
-    "npc"
+    "npc",
+    "loot"
    ]
   },
   {
@@ -2905,16 +2912,19 @@
    "recipes": [],
    "routes": [
     "gatherable",
+    "loot",
     "player-trade"
    ],
    "soldBy": [],
    "mentions": [
-    "gather"
+    "gather",
+    "loot"
    ],
    "noProductionRoute": true,
    "note": null,
    "acquisition": [
-    "gatherable"
+    "gatherable",
+    "loot"
    ]
   },
   {
@@ -2953,16 +2963,19 @@
    "recipes": [],
    "routes": [
     "gatherable",
+    "loot",
     "player-trade"
    ],
    "soldBy": [],
    "mentions": [
-    "gather"
+    "gather",
+    "loot"
    ],
    "noProductionRoute": true,
    "note": null,
    "acquisition": [
-    "gatherable"
+    "gatherable",
+    "loot"
    ]
   },
   {
@@ -3001,16 +3014,19 @@
    "recipes": [],
    "routes": [
     "gatherable",
+    "loot",
     "player-trade"
    ],
    "soldBy": [],
    "mentions": [
-    "gather"
+    "gather",
+    "loot"
    ],
    "noProductionRoute": true,
    "note": null,
    "acquisition": [
-    "gatherable"
+    "gatherable",
+    "loot"
    ]
   },
   {
@@ -3397,16 +3413,19 @@
    "recipes": [],
    "routes": [
     "gatherable",
+    "loot",
     "player-trade"
    ],
    "soldBy": [],
    "mentions": [
-    "gather"
+    "gather",
+    "loot"
    ],
    "noProductionRoute": true,
    "note": null,
    "acquisition": [
-    "gatherable"
+    "gatherable",
+    "loot"
    ]
   },
   {
@@ -3787,14 +3806,18 @@
    ],
    "routes": [
     "craftable",
+    "loot",
     "player-trade"
    ],
    "soldBy": [],
-   "mentions": [],
+   "mentions": [
+    "loot"
+   ],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
-    "craftable"
+    "craftable",
+    "loot"
    ]
   },
   {
@@ -4250,16 +4273,20 @@
    "recipes": [],
    "routes": [
     "npc",
+    "loot",
     "player-trade"
    ],
    "soldBy": [
     "mage"
    ],
-   "mentions": [],
+   "mentions": [
+    "loot"
+   ],
    "noProductionRoute": true,
    "note": null,
    "acquisition": [
-    "npc"
+    "npc",
+    "loot"
    ]
   },
   {
@@ -4361,6 +4388,7 @@
    "routes": [
     "gatherable",
     "npc",
+    "loot",
     "quest",
     "player-trade"
    ],
@@ -4368,6 +4396,7 @@
     "fletcher"
    ],
    "mentions": [
+    "loot",
     "quest",
     "skinning"
    ],
@@ -4376,6 +4405,7 @@
    "acquisition": [
     "gatherable",
     "npc",
+    "loot",
     "quest"
    ]
   },
@@ -6662,16 +6692,19 @@
    "recipes": [],
    "routes": [
     "gatherable",
+    "loot",
     "player-trade"
    ],
    "soldBy": [],
    "mentions": [
+    "loot",
     "skinning"
    ],
    "noProductionRoute": true,
    "note": null,
    "acquisition": [
-    "gatherable"
+    "gatherable",
+    "loot"
    ]
   },
   {
@@ -6686,16 +6719,19 @@
    "recipes": [],
    "routes": [
     "gatherable",
+    "loot",
     "player-trade"
    ],
    "soldBy": [],
    "mentions": [
+    "loot",
     "skinning"
    ],
    "noProductionRoute": true,
    "note": null,
    "acquisition": [
-    "gatherable"
+    "gatherable",
+    "loot"
    ]
   },
   {
@@ -6764,16 +6800,19 @@
    "recipes": [],
    "routes": [
     "gatherable",
+    "loot",
     "player-trade"
    ],
    "soldBy": [],
    "mentions": [
+    "loot",
     "skinning"
    ],
    "noProductionRoute": true,
    "note": null,
    "acquisition": [
-    "gatherable"
+    "gatherable",
+    "loot"
    ]
   },
   {
@@ -8690,16 +8729,20 @@
    "recipes": [],
    "routes": [
     "npc",
+    "loot",
     "player-trade"
    ],
    "soldBy": [
     "tailor"
    ],
-   "mentions": [],
+   "mentions": [
+    "loot"
+   ],
    "noProductionRoute": true,
    "note": null,
    "acquisition": [
-    "npc"
+    "npc",
+    "loot"
    ]
   },
   {
@@ -12448,6 +12491,342 @@
    "cat": "furniture",
    "stack": false,
    "kg": 38,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_brask",
+   "n": "Brask's toll board",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 10,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_gullet",
+   "n": "Old Gullet's cooking pot",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 30,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_halvard",
+   "n": "The unrelieved beacon",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 50,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_ysk",
+   "n": "Climbing rope from the high nests",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 6,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_vargha",
+   "n": "Vargha's tallow totem",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 35,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_greymuzzle",
+   "n": "The twelfth snare",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 5,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_marra",
+   "n": "Marra Quickwater's customs map",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 4,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_coil",
+   "n": "Bones of the Reed Coil",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 40,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_brothers",
+   "n": "The Brothers' fair scales",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 12,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_threnody",
+   "n": "Lantern from the webs",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 5,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_snagtooth",
+   "n": "Gnawed boundary stone",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 55,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_slate",
+   "n": "Monument to nobody",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 60,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_shift",
+   "n": "Gears of the Ninth Shift",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 28,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_thornhide",
+   "n": "Thornhide's scratching log",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 30,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_lodger",
+   "n": "The Last Lodger's mugs",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 2,
+   "trade": true,
+   "nosell": true,
+   "price": 0,
+   "recipes": [],
+   "routes": [
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
+   "id": "rare_np_quillon",
+   "n": "Scholar Quillon's lectern",
+   "cat": "furniture",
+   "stack": false,
+   "kg": 14,
    "trade": true,
    "nosell": true,
    "price": 0,
