@@ -11,7 +11,7 @@ test('an error text loses addresses, queries, long codes and long quotations, an
   assert.equal(scrub(`said "${'word '.repeat(20)}" loudly`, 300), 'said "…" loudly');
   assert.equal(scrub('a\u0000b\u001b[31m', 300), 'ab[31m');
   assert.equal(scrub('x'.repeat(5000), 300).length, 300);
-  for (const nasty of ['a@'.repeat(6000), '?'.repeat(12000), '"'.repeat(12000), '1.'.repeat(6000), 'a-'.repeat(6000)]) { const t = Date.now(); scrub(nasty, 3000); assert.ok(Date.now() - t < 500, 'no slow pattern'); }
+  for (const nasty of ['a@'.repeat(6000), '?'.repeat(12000), '"'.repeat(12000), '1.'.repeat(6000), 'a-'.repeat(6000), 'a@' + 'b.'.repeat(6000), 'a?b"'.repeat(3000)]) { const t = Date.now(); scrub(nasty, 3000); assert.ok(Date.now() - t < 500, 'no slow pattern: ' + nasty.slice(0, 6)); }
 });
 test('the browser is kept as a family and a version', () => {
   assert.equal(browserOf('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'), 'Safari 18, iPhone');
