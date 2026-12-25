@@ -30,14 +30,15 @@ export function dayHour(ms: number): { day: string; hour: number } {
 }
 export const dayBefore = (day: string) => new Date(Date.parse(day + 'T12:00:00Z') - 86400_000).toISOString().slice(0, 10);
 
-/* what an error text may carry about a person goes: addresses, the query of a link, long codes, long quoted text */
+/* what an error text may carry about a person goes: addresses, the query of a link, long codes, long quoted text.
+   Anyone may send one, so every pattern here has to stay quick on a text made to be slow (tests/server/unit/steps.test.ts) */
 export function scrub(s: string, max: number): string {
   return s.slice(0, max * 4).replace(/[^\S\n]+/g, ' ').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, '')
-    .replace(/[^\s@"'<>()]+@[^\s@"'<>()/:]+\.[a-z]{2,}/gi, '[email]')
+    .replace(/[^\s@"'<>()]{1,64}@[^\s@"'<>()/:]{1,190}\.[a-z]{2,}/gi, '[email]')
     .replace(/[?#][^\s)"']*?(?=:\d+(?::\d+)?(?:[\s)]|$)|[\s)"']|$)/g, '')
     .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, '[address]')
     .replace(/(["'“`])[^"'“”`\n]{40,}(["'”`])/g, '$1…$2')
-    .replace(/(?=[\w-]*\d)[\w-]{24,}/g, '[code]').slice(0, max);
+    .replace(/[\w-]{24,}/g, w => /\d/.test(w) ? '[code]' : w).slice(0, max);
 }
 /* "Safari 18, iPhone": enough to try it on the same kind of device, too coarse to tell people apart */
 export function browserOf(ua: string): string {
