@@ -70,6 +70,16 @@ safe on death, shops buy low and sell high from a purse, you choose how far a le
 as a ghost to a healer to be restored.
 
 The welcome carries `givers`: every quest giver's name and place, so the arrow and the quest windows can name one who is out of view.
+It also carries `teachers`, the same for everyone who gives lessons (the watch and outlaws left out), for the Skills window.
+
+### Leads (2026-12-25, `src/leads.js`)
+
+All on the page, nothing saved, nothing accepted for the player. `gqLead(done)`: a Greenhand who hands work in tracks the next giver in the
+same town (work in hand first, then the quest with `after: done`, the creation suggestions, `LEAD_BY` skill, the nearest of `LEAD_ANY`);
+off after Stop tracking or Hide suggestions, and while the king has not been seen. `haunt(types, n)` and `grounds(skill, n)` are for a step's
+`at`: the nearest living place above ground of a creature, and the nearest tree, vein or water; both think at most once a second and
+fall back to the giver. A new hunting or gathering step should use them instead of pointing at its giver. `teachMap()`: the nearest
+teacher of each skill.
 The king's audiences are kept with the quests under `COURT`, a key no quest has: `p[0]` counts them.
 
 Dena and Mara give work and nothing else: they keep a post of kind `quest` (`server/data/economy.json`, exported from

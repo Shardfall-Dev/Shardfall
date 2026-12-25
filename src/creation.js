@@ -223,6 +223,8 @@ CR.kit = v => {
     const w = pos('animaltaming') ? 'crook' : (['musicianship', 'provocation', 'peacemaking', 'hiding', 'stealing', 'lockpicking'].some(pos) ? 'dagger' : null);
     if (w && SF.EQ.strReq({ id: w }) <= v.str) m.wear.weapon = w;
   }
+  // crafters, healers and gatherers too (2026-12-25): with bare hands the first errand's three rats outlasted a new smith for four minutes. Not a wrestler or a mage, whose hands are the point
+  if (!fight.length && !m.wear.weapon && !pos('wrestling') && (!pos('magery') || k.healing > k.magery) && SF.EQ.strReq({ id: 'dagger' }) <= v.str) m.wear.weapon = 'dagger';
   if (pos('parrying') && m.wear.weapon && !SF.WEAPONS[SF.ITEMS[m.wear.weapon].wpn].two) m.wear.shield = 'buckler';
   const tools = new Set(); for (const [s, t] of CR.TOOL_FOR) if (pos(s) && m.wear.weapon !== t) tools.add(t);
   for (const t of tools) m.pack.push([t, 1]);

@@ -163,7 +163,7 @@ function wmYou() {
   const L = levelOf(Math.floor(P.x), Math.floor(P.y)), v = viewPos(); if (!L) return { x: v.x, y: v.y, up: !!v.st };
   const o = surfaceOf(P.x, P.y); return o && Number.isFinite(o.x) && !wmHidden(Math.floor(o.x), Math.floor(o.y)) ? { x: o.x, y: o.y, below: L.name || 'a dungeon' } : { below: L.name || 'a dungeon' };
 }
-function wmGoal() { const o = questObjective(); if (!o || !(o.way || o.at)) return null; const a = o.way || o.at, off = o.way || a.kind ? 0 : .5; return { t: o.t, x: a.x + off, y: a.y + off, n: o.way ? o.way.n : a.kind === 'npc' && a.name ? a.name.split(',')[0] : '' }; }
+function wmGoal() { const o = questObjective(); if (!o || !(o.way || o.at)) return null; const a = o.way || o.at, off = o.way || a.kind ? 0 : .5; return { t: o.t, x: a.x + off, y: a.y + off, n: o.way ? o.way.n : (a.kind === 'npc' || !a.kind) && a.name ? a.name.split(',')[0] : '' }; }
 function wmTag(g, t, x, y, px, col, D) { g.font = `600 ${px}px ${WM_HAND}`; const w = g.measureText(t).width + 10 * D, h = px * 1.5; g.fillStyle = 'rgba(247,237,208,.95)'; g.strokeStyle = col; g.lineWidth = Math.max(1, D); g.beginPath(); g.rect(x - w / 2, y - h / 2, w, h); g.fill(); g.stroke(); g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y + px * .06); g.textBaseline = 'alphabetic'; }
 /* drawn fresh every call: the goal, yourself, a place picked from the Nearby list */
 function wmLive(g, c) {

@@ -629,6 +629,12 @@ test('the welcome’s givers name a post for every quest, so the guide arrow nev
   assert.ok(G.length < 80, 'a short list');
 });
 
+test('the welcome’s teachers name someone for every skill a townsperson teaches, and never an outlaw or the watch', () => {
+  const { w } = world(); const T = w.teachers(); assert.ok(T.length > 20 && T.length < 150, 'a short list: ' + T.length);
+  assert.ok(T.every(t => ECO.trainers[t.role] && t.role !== 'outlaw' && t.role !== 'guard' && t.x > 0 && t.y > 0));
+  for (const k of ['tinkering', 'blacksmithy', 'magery', 'animaltaming', 'healing', 'swordsmanship']) assert.ok(T.some(t => t.town === 'abeerdoom' && ECO.trainers[t.role].includes(k)), k);
+});
+
 test('a new character can fell the trees round Abeerdoom: common pine inside the starter grounds, the same as before past them', () => {
   const at = (x: number, y: number) => { const v = RES.layer[y * RES.W + x]; return (v & 3) === 2 ? v >> 2 : -1; }, gates = [[631.5, 990.5], [302.5, 1112.5], [362.5, 869.5]];
   const near: number[] = [0, 0, 0, 0], far: number[] = [0, 0, 0, 0];

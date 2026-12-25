@@ -1295,6 +1295,8 @@ function interact() {
   if (sel && sel.kind === 'corpse' && dist(sel, P) <= 2) return openCorpse(sel);
   if (sel && sel.kind === 'npc' && dist(sel, P) <= 2.5 && !stationFirst(sel)) return talk(sel);
   if (sel && sel.kind === 'node') { const d = Math.hypot(sel.x + .5 - P.x, sel.y + .5 - P.y); if (d <= (sel.skill === 'fishing' ? 8 : 2)) return startGather(sel); }   // out of reach: fall through to what is next to you
+  /* the errand's own person, in reach, before whoever stands nearer: beside Hale the watch answered instead, beside Tobias his forge opened */
+  { const n = errandPerson(); if (n) { P.sel = n; return talk(n); } }
   // nearest thing in reach
   const near = ents.filter(e => !e.gone && ((e.kind === 'corpse' && dist(e, P) <= 2) || (e.kind === 'npc' && dist(e, P) <= 2.5))).sort((a, b) => dist(a, P) - dist(b, P))[0];
   const stn0 = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']);
@@ -2863,7 +2865,7 @@ for (const k in MON) { const d = MON[k]; if (d._x2) continue; d._x2 = 1; d.dmg =
 const Q = () => P.quest || (P.quest = { beacon: 0 });
 const hasWick = () => SF.count(P.pack, 'wick') > 0;
 const crabAlive = () => ents.find(e => e.kind === 'mon' && e.quest === true && !e.gone && e.hp > 0);
-function questObjective() { const g = guildObjective(); if (g) return g; const a = abObjective(); return a !== undefined ? a : beaconObjective(); }   // v0.77: a character who starts in Abeerdoom is first sent to court (src/abeerdoom.js)
+function questObjective() { const g = teachObjective() || guildObjective(); if (g) return g; const a = abObjective(); return a !== undefined ? a : beaconObjective(); }   // v0.77: a character who starts in Abeerdoom is first sent to court (src/abeerdoom.js)
 function beaconObjective() {
   const s = Q().beacon;
   if (s === 0) return { t: 'Speak to the Quaywarden', at: QW() };
@@ -2998,7 +3000,7 @@ function questMarkers(g, S) {
   if (o.way) { mk(o.way.x, o.way.y, '!', 54); arrow(o.way.x, o.way.y, o.way.n); }   // a way in to find first (the castle gate, then the hall's door): the straight line ended at a wall
   else { const via = arrowVia(o.at.kind ? o.at.x : o.at.x + .5, o.at.kind ? o.at.y : o.at.y + .5);
     if (via) { mk(via.x, via.y, '!', 54); arrow(via.x, via.y, via.n); }
-    else if (!o.at.kind) { mk(o.at.x + .5, o.at.y + .5, '!', 54); arrow(o.at.x + .5, o.at.y + .5, ''); }
+    else if (!o.at.kind) { mk(o.at.x + .5, o.at.y + .5, '!', 54); arrow(o.at.x + .5, o.at.y + .5, (o.at.name || '').split(',')[0]); }
     else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 80); arrow(o.at.x, o.at.y, o.at.name.split(',')[0]); } }
 }
 /* the arrow's way through a doorway (first ten minutes, 2026-12-23). Straight at its goal it led a newcomer into the wall of the room
@@ -4297,7 +4299,7 @@ document.addEventListener('input', e => { const t = e.target; if (!t || !t.datas
 function setTxt(el, v) { v = String(v ?? ''); if (el.textContent !== v) el.textContent = v; }
 function bar(id, v, m, lbl) { const el = $(id), w = cl(v / m * 100, 0, 100) + '%', i = el.querySelector('i'); if (i._w !== w) i.style.width = i._w = w; setTxt(el.querySelector('span'), lbl + ' ' + Math.floor(v) + '/' + m); }
 function refreshHud() {
-  if (!P) return; eqTick(); bar('#hp', P.hp, SF.maxHp(P), 'HP'); bar('#sp', P.stam, SF.maxStam(P), 'ST'); bar('#mp', P.mana, SF.maxMana(P), 'MP');
+  if (!P) return; leadHurt(); eqTick(); bar('#hp', P.hp, SF.maxHp(P), 'HP'); bar('#sp', P.stam, SF.maxStam(P), 'ST'); bar('#mp', P.mana, SF.maxMana(P), 'MP');
   { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : (disguiseWorn() ? ' · as ' + P.mg.disguise.name : '') + lawNameTag()); if (pn.textContent !== tag) { pn.textContent = tag; pn.classList.toggle('long', tag.length > 16); } pn.style.color = P.ghost ? '' : notoOf(P) !== 'criminal' && notoOf(P) !== 'murderer' && ghActive() ? SF_GREENHAND.COLOR : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
   const chips = []; if (P.hidden) chips.push(`hidden ${Math.max(0, P.stepBudget)} steps`); if (P.poison) chips.push('poisoned'); if (P.skillPool > 0) chips.push(f1(P.skillPool) + ' skill points to place'); if (P.meditating) chips.push('meditating'); if (P.war) chips.push('war mode'); if (P.veil && P.veil.until > GT && P.veil.left > 0) chips.push('stoneveil ' + Math.round(P.veil.left)); if (P.fed > GT) chips.push('fed'); { const en = encumb(); if (en.stage) chips.push(en.n.toLowerCase()); } if (inCombat() && !P.ghost) chips.push('in combat'); if (!P.ghost) chips.push(...magicChips());
   setTxt($('#chips'), chips.join(' · '));
@@ -4432,6 +4434,7 @@ function skillsPanel() {
   h += ghLine();   // Greenhand time left (src/greenhand.js)
   h += `<div class="note">Real total ${f1(tot)} / 700.0 · ▲ raise · ■ hold · ▼ lower (gives points back at the cap). ${SKUI.real ? 'Real values: what you trained.' : 'Displayed values include a small lift from your stats; the real value counts toward 700.'}</div>`;
   if (P.skillPool > 0) h += `<div class="sec">Skill reform</div><p class="note">${f1(P.skillPool)} trained points from skills that merged or were retired are waiting. Tap +1.0 on a skill to place them (never past 100.0 or the 700.0 total).</p>`;
+  const tch = teachMap();
   const trained = g => SF.SKILLS.some(sk => sk[2] === g && P.skills[sk[0]].v > 0);   // groups holding something you have trained come first: a new character's three skills sat under 'Miscellaneous' and 'Combat' among 49 rows
   for (const [g, gn] of SF.SKILL_GROUPS.slice().sort((a, b) => trained(b[0]) - trained(a[0]))) {
     const rows = SF.SKILLS.filter(sk => sk[2] === g && (!q || sk[1].toLowerCase().includes(q) || (SF.SKILL_TIP[sk[0]] || '').toLowerCase().includes(q)));
@@ -4443,7 +4446,7 @@ function skillsPanel() {
       const s = P.skills[k], D = SF.SKILL[k], lk = s.lock === 'raise' ? '▲' : s.lock === 'hold' ? '■' : '▼', v = SKUI.real ? s.v / 10 : sv(k), ab = SKILL_ABIL[k];
       const badge = D.state === 'pending' ? ' <span class="badge pend">pending</span>' : D.state === 'partial' ? ' <span class="badge part">partial</span>' : '';
       const req = SF.SK.REQUIRES[k] && !SF.SK.meetsReq(P, k) ? ` <span class="badge req">needs ${esc(SF.SK.reqText(k))}</span>` : '';
-      h += `<div class="row ${D.live ? '' : 'na'}" title="${esc(D.help)}">${D.live && typeof tuSquare === 'function' ? tuSquare(k) : ''}<span class="nm">${n}${badge}${req}<br><span class="note">${esc(D.help)}</span></span><span class="v">${v.toFixed(1)}</span>${P.skillPool > 0 && s.v < SF.SKILL_MAX ? btn('pool', '+1.0', { k }) : ''}${D.live && ab && (ABIL[ab] || ['hide', 'track', 'meditate'].includes(ab)) ? btn('skuse', 'Use', { k }) : ''}${btn('lock', lk, { k })}</div>`;
+      h += `<div class="row ${D.live ? '' : 'na'}" title="${esc(D.help)}">${D.live && typeof tuSquare === 'function' ? tuSquare(k) : ''}<span class="nm">${n}${badge}${req}<br><span class="note">${esc(D.help)}</span>${teachLine(k, tch)}</span><span class="v">${v.toFixed(1)}</span>${P.skillPool > 0 && s.v < SF.SKILL_MAX ? btn('pool', '+1.0', { k }) : ''}${D.live && ab && (ABIL[ab] || ['hide', 'track', 'meditate'].includes(ab)) ? btn('skuse', 'Use', { k }) : ''}${btn('lock', lk, { k })}</div>`;
     }
   }
   h += '<div class="sec">Recent skill checks</div>' + (SKLOG.slice(-14).reverse().map(l => `<div class="note">${SF.SKILL[l.k].n}: ${esc(l.r)}</div>`).join('') || '<p class="note">None yet.</p>');
@@ -4494,7 +4497,8 @@ function startRecs(k, quiet) {
   if (k.magery > 0) { recs.push({ q: 'MG1', skills: ['Magery'] }); say('You chose Magery. Magister Vell Arrant at the Azure Spire offers A First Spell. Open the journal to track him.'); }
   /* everyone else is sent to one person too (2026-12-23): the giver for their strongest skill that has starter work, else the banker,
      whose lesson every newcomer in a full-loot land needs. Before, an archer, a tamer, a rogue or a bard left the court with no one to go to. */
-  if (!recs.length) { const more = { animaltaming: 'TM1', archery: 'WM1', healing: 'BD1', hiding: 'HD1', stealing: 'HD1', lockpicking: 'HD1', lumberjacking: 'TJ1', carpentry: 'TJ1', fishing: 'FS1', camping: 'CF1' };
+  if (!recs.length) { const more = { animaltaming: 'TM1', archery: 'WM1', healing: 'BD1', hiding: 'HD1', stealing: 'HD1', lockpicking: 'HD1', lumberjacking: 'TJ1', carpentry: 'TJ1', fishing: 'FS1', camping: 'CF1', cooking: 'FS1', bowcraft: 'TJ1', veterinary: 'TM1', animallore: 'TM1' };
+    const T = Object.keys(k).filter(s => k[s] > 0).sort((a, b) => k[b] - k[a])[0], tm = T && !more[T] && teachMap()[T]; if (tm) say(`You chose ${SF.SKILL[T].n}. ${tm.n.name.split(',')[0]} teaches it; the Skills window shows the way, and to a teacher of any other skill.`);   // a trade with no starter errand: its own teacher at least (a visitor asked where the tinker was)
     const top = Object.keys(more).filter(s => k[s] > 0 && GQD[more[s]]).sort((a, b) => k[b] - k[a])[0], q = top ? more[top] : (GQD.BK1 ? 'BK1' : null);
     if (q) { const d = GQD[q], G = GUILDS.find(g => g.k === d.guild) || {}, who = (G.giver || G.who || 'A keeper').split(',')[0];
       recs.push({ q, skills: top ? [SF.SKILL[top].n] : [] }); say(`${top ? 'You chose ' + SF.SKILL[top].n + '. ' : ''}${who} ${G.where || 'in the city'} offers ${d.n}. Open the journal to track ${top ? 'them' : 'the bank'}, or ignore it: the whole realm stays open.`); } }
@@ -4939,7 +4943,7 @@ const GQD = {
     steps: [
       { t: () => `Defeat a skeleton at the cemetery gate, north of the castle (${tutDay() ? 'daylight now: a good time' : 'it is night: more of the dead are up, better wait for day'}; retreat east to the watch post if you are hurt)`, short: 'Defeat a skeleton at the cemetery gate', need: 1, ev: e => e.type === 'kill' && e.mon === 'skeleton' && e.practice === 'grave' && TUT_MELEE.includes(e.wskill) ? 1 : 0, at: () => TUT_SPOT.grave() }],
     reward: { gold: 10 }, done: '“That is a soldier’s work. The watch will know your name.”',
-    next: 'Hale’s other drills (archery, wrestling) open in a later build.' },
+    next: 'Hale pays for footpads too, out past the fields (Footpads in the Outer Fields).' },
   ED1: { id: 'ED1', guild: 'abforgeyard', npc: 'smith', town: 'abeerdoom', giver: 'Tobias Ironhand', skill: 'blacksmithy', min: 10, n: 'An Edge for Hammer & Mail',
     say: '“Hammer & Mail sells what I forge, and I take no edge from a stranger without seeing it made. Here are practice bars and straps; tongs too, if you have none. Stand by my anvil, open crafting, choose Weapons, then Dagger, in iron, and forge one. Bring it to me.”',
     grant: [{ id: 'ironbar', qty: 3 }, { id: 'strap', qty: 3 }, { id: 'tongs', qty: 1, starter: true, ifNone: true }],
@@ -4948,7 +4952,7 @@ const GQD = {
       { t: () => `Forge 1 iron dagger at the mine forge anvil with tongs (${tutDaggerPct()}% a try for you; a failed try uses up the bar and the strap)`, short: () => `Forge an iron dagger at the mine forge (${tutDaggerPct()}% a try)`, need: 1, ev: e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' && e.stn === 'anvil' && e.town === 'abeerdoom' ? e.qty : 0, own: e => e.uid, at: () => TUT_SPOT.anvil() },
       { t: 'Give Tobias Ironhand the dagger you forged', short: 'Give Tobias the dagger', deliver: { id: 'dagger', mat: 'iron', n: 1, fresh: true, own: 'ED1' }, at: () => gqNpc(GQD.ED1) }],
     reward: { gold: 20, items: [{ id: 'tongs', starter: true }] }, done: '“A true edge. That one goes on Hammer & Mail’s rack. Take the purse, and fresh tongs: yours are worn by now.”',
-    next: 'More of Tobias’s work opens in a later build.' },
+    next: 'Tobias keeps bigger jobs under Orders, a batch of work at one price.' },
   /* Starter lessons (Stage 4): short errands that teach how the town's services work. plain: no skill header (no skill is asked for). Their steps count
      the counter's own acts (questEvent 'trade': buy, sell, deposit (gold: the coins that went in, 0 for anything else), withdraw, train; 'bandage': a treatment carried through), online too (server/src/world/quests.ts). */
   BK1: { id: 'BK1', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', skill: 'itemidentification', min: 0, plain: true, n: 'A Safe Place for Gold',
@@ -4980,7 +4984,7 @@ const GQD = {
     steps: [
       { t: 'Buy a lesson from any teacher (open Learn, pick a skill, choose how many points)', short: 'Buy a lesson from a teacher', need: 1, ev: e => e.type === 'trade' && e.op === 'train' ? 1 : 0, at: () => gqNpc(GQD.LS1) }],
     reward: { gold: 10 }, done: '“Good. Practise what you were taught. And remember the way back if the dead take you: the nearest healer will restore you.”',
-    next: 'More starter errands open in a later build.' },
+    next: 'Sister Ilse has a longer story to tell (The Winter Ledger).' },
   /* Starter lessons, batch 2 (Stage 5): magic, taming, the war stance and the law. Steps count questEvent 'cast', 'tame', 'war' and 'talk' (server/src/world/quests.ts too). */
   MG1: { id: 'MG1', guild: 'abspire', npc: 'mage', town: 'abeerdoom', giver: 'Magister Vell Arrant', skill: 'magery', min: 1.1, under: 'Buy a lesson from a teacher first (Learn, then Magery).', n: 'A First Spell',
     say: '“A spell wants three things: mana, a page in your spellbook, and one of each reagent it names. Cast it and the reagents are spent; a spell that is cut short gives them back, but not all the mana. You prepare it, hold it for about half a minute, and release it at a target; blows do not spoil it, but moving does. Here are reagents for Lesser Mend and Arcane Arrow, the two spells in a mage’s first book. Open your spellbook, choose one and cast it. Nim Halloway sells reagents on the square, and meditation brings the mana back.”',
@@ -4995,7 +4999,7 @@ const GQD = {
     steps: [
       { t: 'Tame a hare or a rat (use Taming on it and stand still beside it until it accepts you)', short: 'Tame a hare or rat', need: 1, ev: e => e.type === 'tame' && (e.mon === 'hare' || e.mon === 'rat') ? 1 : 0, at: () => gqNpc(GQD.TM1) }],
     reward: { gold: 15 }, done: '“It follows you. Good. Larger beasts need more skill, and more patience. Ask me about lore, if you wish to know what a creature eats.”',
-    next: 'More starter errands open in a later build.' },
+    next: 'Rolf also teaches the stable (A Stall for a Friend).' },
   WM1: { id: 'WM1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', skill: 'swordsmanship', min: 0, plain: true, n: 'Stand and Stand Down',
     say: '“A weapon is drawn only in war mode. Peace is the default; nobody swings in peace, so you cannot start a brawl by accident. Press Tab (the Peace button on a phone, which then reads War) to go to war, pick a target, and Q cycles between targets. A soldier who cannot stand down is a danger to his own side: go to war now, then back to peace.”',
     grant: [],
@@ -5010,20 +5014,20 @@ const GQD = {
     steps: [
       { t: 'Speak to Brother Cael at the House of the White Hand', short: 'Visit Brother Cael', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Brother Cael') ? 1 : 0, at: () => gqNpc(GQD.BD1) }],
     reward: { gold: 10 }, done: '“Then you know the law, and where the dead are raised. Walk lawfully, and the watch is your friend.”',
-    next: 'More starter errands open in a later build.' },
+    next: 'Hale drills recruits in the yard, too (A Blade for the Watch).' },
   /* Starter lessons, batch 3 (Stage 6): gathering, the road and the shadows. Steps count questEvent 'harvest' (lumber, fishing), 'camp' {op: lit | made} and 'hide' (server/src/world/quests.ts too). */
   TJ1: { id: 'TJ1', guild: 'abjoinery', npc: 'carpenter', town: 'abeerdoom', giver: 'Edwin Hartwood', skill: 'lumberjacking', min: 0, plain: true, n: 'Timber for the Hearth',
     say: '“Every beam in this city was a tree once. Walk out through any gate to where the pines stand, take a hatchet (here is one, if you have none), face a tree and chop: each stroke may fell a log or nothing at all, and a tree gives out after a while and grows back. Fell three logs and show me the work. Better wood needs more skill, and the heavy ones are best left to a stronger back.”',
     grant: [{ id: 'hatchet', qty: 1, ifNone: true }],
     steps: [
-      { t: 'Fell 3 logs from trees outside the city walls (select a tree with the hatchet in your pack and keep chopping)', short: 'Fell 3 logs', need: 3, ev: e => e.type === 'harvest' && e.skill === 'lumberjacking' ? e.qty : 0, at: () => gqNpc(GQD.TJ1) }],
+      { t: 'Fell 3 logs from trees outside the city walls (select a tree with the hatchet in your pack and keep chopping)', short: 'Fell 3 logs', need: 3, ev: e => e.type === 'harvest' && e.skill === 'lumberjacking' ? e.qty : 0, at: () => grounds('lumberjacking', 'Trees') || gqNpc(GQD.TJ1) }],
     reward: { gold: 12 }, done: '“Straight and clean. Sell the logs to a bowyer or a smith’s yard, or keep them: planks and arrows start there.”',
     next: 'Dunstan Reel at the Fish Hall teaches the rod (A Line in the Water).' },
   FS1: { id: 'FS1', guild: 'abfishhall', npc: 'fishmonger', town: 'abeerdoom', giver: 'Dunstan Reel', skill: 'fishing', min: 0, plain: true, n: 'A Line in the Water',
     say: '“A rod, a bit of patience and open water: that is all of it. Stand on the bank or the quay, select the water and cast; stay still while you wait, since a step spoils the cast. Some casts bring nothing. A rod wears out with use, too. Here is one if you have none. Land two fish and bring the smell of the quay to my door.”',
     grant: [{ id: 'rod', qty: 1, ifNone: true }],
     steps: [
-      { t: 'Land 2 fish (select open water with a rod in your pack, cast and wait)', short: 'Land 2 fish', need: 2, ev: e => e.type === 'harvest' && e.skill === 'fishing' ? e.qty : 0, at: () => gqNpc(GQD.FS1) }],
+      { t: 'Land 2 fish (select open water with a rod in your pack, cast and wait)', short: 'Land 2 fish', need: 2, ev: e => e.type === 'harvest' && e.skill === 'fishing' ? e.qty : 0, at: () => grounds('fishing', 'Fishing water') || gqNpc(GQD.FS1) }],
     reward: { gold: 12 }, done: '“Good fish. Cooked at a fire they feed you and heal a little; I buy them raw, too.”',
     next: 'Wendel Crane at the Exchange Hall teaches the road (A Fire in the Wild).' },
   CF1: { id: 'CF1', guild: 'aboutfit', npc: 'outfitter', town: 'abeerdoom', giver: 'Wendel Crane', skill: 'camping', min: 0, plain: true, n: 'A Fire in the Wild',
@@ -5040,7 +5044,7 @@ const GQD = {
     steps: [
       { t: 'Hide yourself (use Hiding from the abilities list and stay still until it works)', short: 'Hide successfully', need: 1, ev: e => e.type === 'hide' ? 1 : 0, at: () => gqNpc(GQD.HD1) }],
     reward: { gold: 10 }, done: '“There, and gone. Keep that for the day you need to be somewhere else. Mind the watch: I never saw you.”',
-    next: 'More starter errands open in a later build.' },
+    next: 'Salt Hanna by the royal docks has work for a seasoned blade (The Bell Under the Boats).' },
   /* Starter lessons, batch 4 (Stage 7): the crafting bench, the cooking fire, the banker's notes, the stable and worn gear. Steps count questEvent
      'make' (crook, cooked fish), 'trade' {op: note | cash}, 'stable' {op: in | out} and 'repair' (server/src/world/quests.ts too). */
   CR1: { id: 'CR1', guild: 'abjoinery', npc: 'carpenter', town: 'abeerdoom', giver: 'Edwin Hartwood', after: 'TJ1', skill: 'carpentry', min: 0, plain: true, n: 'A Shepherd’s Crook',
@@ -5056,7 +5060,7 @@ const GQD = {
     steps: [
       { t: 'Cook a fish at a fire (the Castle Kitchens hearth, or a campfire of your own outside the walls; stand beside it, open crafting, Cooking, Grilled perch)', short: 'Cook a fish at the castle hearth', need: 1, ev: e => e.type === 'make' && e.out === 'cookedfish' ? e.qty : 0, at: () => abHearth() || gqNpc(GQD.CK1) }],   // the Fish Hall has no fire: show the way to the Castle Kitchens hearth
     reward: { gold: 10 }, done: '“Hot and good. Eat it when you are hurt, or sell it. Stews and pies come with practice.”',
-    next: 'More starter errands open in a later build.' },
+    next: 'Bess Kettleby at the Mynoc inn wants supper for a whole shift (Supper for the Shift).' },
   NT1: { id: 'NT1', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', after: 'BK1', skill: 'itemidentification', min: 0, plain: true, n: 'A Note for the Road',
     say: '“Gold is heavy and a killer may take it from your body. A bank note is a signed paper for a sum of your gold from the bank: write one here at the counter, carry it, hand it to a friend or a shop and whoever holds it may cash it at any banker. Write a note for a small sum, then cash it back. Mind that a note can be lost or stolen, like anything you carry.”',
     grant: [],
@@ -5064,7 +5068,7 @@ const GQD = {
       { t: 'Write a bank note at the banker’s counter (Notes, choose a sum)', short: 'Write a bank note', need: 1, ev: e => e.type === 'trade' && e.op === 'note' ? 1 : 0, at: () => gqNpc(GQD.NT1) },
       { t: 'Cash a bank note at the counter (it can be yours or a friend’s)', short: 'Cash a bank note', need: 1, ev: e => e.type === 'trade' && e.op === 'cash' ? 1 : 0, at: () => gqNpc(GQD.NT1) }],
     reward: { gold: 10 }, done: '“Signed, sealed and cashed. Pay a large debt with a note and your pack stays light.”',
-    next: 'More starter errands open in a later build.' },
+    next: 'Aldous also explains the notice board (Word on the Board).' },
   ST1: { id: 'ST1', guild: 'abmews', npc: 'stable', town: 'abeerdoom', giver: 'Rolf Tanager', after: 'TM1', skill: 'animaltaming', min: 0, plain: true, n: 'A Stall for a Friend',
     say: '“A tamed beast cannot go everywhere with you: dungeons and some roads are no place for it. Leave it in my stable for a fee (thirty gold, and a little each day past the first week); it waits for you in the stall and any stablemaster in the realm will hand it back. Bring your tamed hare or rat near me, open the stable here and board it. Then collect it again.”',
     grant: [],
@@ -5072,14 +5076,14 @@ const GQD = {
       { t: 'Board a tamed pet in the stable (talk to Rolf, then Stable; the pet must be close by; the fee is 30 gold)', short: 'Stable a pet', need: 1, ev: e => e.type === 'stable' && e.op === 'in' ? 1 : 0, at: () => gqNpc(GQD.ST1) },
       { t: 'Collect it again from the stable', short: 'Collect your pet', need: 1, ev: e => e.type === 'stable' && e.op === 'out' ? 1 : 0, at: () => gqNpc(GQD.ST1) }],
     reward: { gold: 30 }, done: '“Fed and rested. The fee is on me this once: it is a good habit to leave a hurt beast with a stablemaster.”',
-    next: 'More starter errands open in a later build.' },
+    next: 'Wat at the Mynoc stable yard knows horses (A Horse of Your Own).' },
   RP1: { id: 'RP1', guild: 'abforgeyard', npc: 'smith', town: 'abeerdoom', giver: 'Tobias Ironhand', skill: 'blacksmithy', min: 0, plain: true, n: 'Mend What Wears',
     say: '“Gear wears: every blow you take, every swing you make, takes a little off. See the condition in your pack. A worn piece protects less and breaks in the end, and each mending costs it a little of its best. Metal is mended at a forge or anvil with a repair kit, wood and cloth at a bench. Here is a chipped practice dagger, no good to a buyer, and three repair kits (a try can fail and uses up its kit). Take it to the anvil at the mine forge and mend it. Do not wait until your own gear is nearly gone.”',
     grant: [{ id: 'dagger', qty: 1, starter: true, worn: .85 }, { id: 'repairkit', qty: 3 }],   // .85: at Blacksmithy 0 a try succeeds about 6 in 10 (at .55 the repair difficulty put a new character at 0 %, so the 3 kits were always lost)
     steps: [
       { t: 'Mend the chipped practice dagger at an anvil or forge with a repair kit (use the repair option on it in your pack; gear of your own wears the same way)', short: 'Mend the practice dagger', need: 1, ev: e => e.type === 'repair' ? 1 : 0, at: () => gqNpc(GQD.RP1) }],
     reward: { gold: 15 }, done: '“Good as it will get. Mend early, mend often, and buy new when the maximum falls too low.”',
-    next: 'More starter errands open in a later build.' },
+    next: 'Tobias also wants a blade forged (An Edge for Hammer & Mail).' },
   /* Starter lessons, batch 5 (Stage 8): travel by moongate, boat or ferry, the bank's notice board and escorts, parties, guilds, house
      land, hired vendors and Help. Steps count questEvent 'voyage' {kind}, 'board' {op: pin}, 'escort' {op: take | done}, 'party' {op: join},
      'guild' {op: roll | join}, 'house' {op: survey, ok}, 'vendor' {op: buy} and 'help' (server/src/world/quests.ts too). online: the
@@ -5090,7 +5094,7 @@ const GQD = {
     steps: [
       { t: 'Travel by moongate, boat or ferry, there and back (walk into the shimmer east of the East Gate and choose a town; or talk to a captain or ferry hand)', short: 'Travel by gate or boat, there and back', need: 2, ev: e => e.type === 'voyage' ? 1 : 0, at: () => gqNpc(GQD.VY1) }],
     reward: { gold: 15 }, done: '“There and back, and not a blister. The gates go to every great town; learn their names.”',
-    next: 'More starter errands open in a later build.' },
+    next: 'Adda in Vespar has word to send to Moonglen (Word for Moonglen).' },
   NB1: { id: 'NB1', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', after: 'BK1', skill: 'itemidentification', min: 0, plain: true, n: 'Word on the Board',
     say: '“Every bank keeps a notice board. Folk pin what they sell, what they seek and who they are looking for; it stays up a week. Open the board here at my counter (Notice board), give your notice a title and a few honest words, and pin it. Mind your words: the whole town reads them.”',
     grant: [],
@@ -5105,21 +5109,21 @@ const GQD = {
       { t: 'Take on a traveller at a bank’s notice board (Notice board, Escort)', short: 'Take on a traveller', need: 1, ev: e => e.type === 'escort' && e.op === 'take' ? 1 : 0, at: () => gqNpc(GQD.ES1) },
       { t: 'Bring a traveller safely to the bank of the town they asked for, then claim the fee there (ferries and boats carry them, a moongate does not)', short: 'Bring a traveller safely', need: 1, ev: e => e.type === 'escort' && e.op === 'done' ? 1 : 0, at: () => gqNpc(GQD.ES1) }],
     reward: { gold: 20 }, done: '“Delivered whole, and paid at the far end. Honest work, and the roads are safer for it.”',
-    next: 'More starter errands open in a later build.' },
+    next: 'The notice board at every bank has more travellers.' },
   PT1: { id: 'PT1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', skill: 'tactics', min: 0, plain: true, online: true, n: 'Shoulder to Shoulder',
     say: '“Nobody clears a crypt alone. Choose another adventurer, press ⋯ and Invite to party, or say yes when one asks you. A party shares what it sees: members on the map, their health, and loot rights you set yourselves. Find a friend in the yard and stand together. This is work for the online realm, where other folk walk.”',
     grant: [],
     steps: [
       { t: 'Join a party, or have someone join yours (choose a player, ⋯, Invite to party; or accept an invitation)', short: 'Join a party', need: 1, ev: e => e.type === 'party' && e.op === 'join' ? 1 : 0, at: () => gqNpc(GQD.PT1) }],
     reward: { gold: 15 }, done: '“Two blades, one fight. Keep the habit, and keep each other standing.”',
-    next: 'More starter errands open in a later build.' },
+    next: 'Hale pays for footpads, and company helps (Footpads in the Outer Fields).' },
   GD1: { id: 'GD1', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', after: 'BK1', skill: 'itemidentification', min: 0, plain: true, online: true, n: 'The Roll of Guilds',
     say: '“A guild is a sworn company: its name over your head, its fellows at your side, its wars fought lawfully. Every guild’s Charter Stone sits in the bank’s registry, and anyone may read the roll. Open it here at my counter (Guild charter, Read the guild roll). If a guild takes your fancy, ask its master or an officer to invite you. This is work for the online realm.”',
     grant: [],
     steps: [
       { t: 'Read the roll of guilds at a bank (talk to the banker, Guild charter, Read the guild roll), or join a guild', short: 'Read the guild roll', need: 1, ev: e => e.type === 'guild' ? 1 : 0, at: () => gqNpc(GQD.GD1) }],
     reward: { gold: 10 }, done: '“Choose slowly: a guild at war is a guild whose enemies may strike you anywhere, in town too.”',
-    next: 'More starter errands open in a later build.' },
+    next: 'Edwin Hartwood knows about plots and houses (A Plot of One’s Own).' },
   HS1: { id: 'HS1', guild: 'abjoinery', npc: 'carpenter', town: 'abeerdoom', giver: 'Edwin Hartwood', skill: 'carpentry', min: 0, plain: true, online: true, n: 'A Plot of One’s Own',
     say: '“One day you will want walls of your own. Houses stand on open wild land: never in a town, never on guarded ground nor the starter fields by our gates, and only one to an account. Before you buy a deed, walk the land with a surveyor’s rod: it shows where a house may stand and why not. Here is a rod, if you have none. Use it from your pack, walk past the farms, and find good land. This is work for the online realm.”',
     grant: [{ id: 'survey_rod', qty: 1, ifNone: true }],
@@ -5127,21 +5131,21 @@ const GQD = {
       { t: 'Survey the land with a surveyor’s rod (Survey land on the rod in your pack, then walk or tap the ground)', short: 'Survey land with the rod', need: 1, ev: e => e.type === 'house' && e.op === 'survey' ? 1 : 0, at: () => gqNpc(GQD.HS1) },
       { t: 'Find a spot where the rod shows the land is good for a house (out past the starter fields, on open wild ground; the nearest is well north of the city)', short: 'Find land good for a house', need: 1, ev: e => e.type === 'house' && e.op === 'survey' && e.ok ? 1 : 0, at: () => gqNpc(GQD.HS1) }],
     reward: { gold: 15 }, done: '“Good land, and you found it yourself. Deeds come from the architect in Mynoc; the upkeep is weekly, so mind your bank.”',
-    next: 'More starter errands open in a later build.' },
+    next: 'Hal Brightwater knows about hired vendors (Another’s Stall).' },
   VD1: { id: 'VD1', guild: 'abprov', npc: 'provisioner', town: 'abeerdoom', giver: 'Hal Brightwater', after: 'FP1', skill: 'itemidentification', min: 0, plain: true, online: true, n: 'Another’s Stall',
     say: '“Not every shop is mine. Folk who own a house hire vendors to sell for them while they are away, at whatever price they set. Talk to a hired vendor, look over the goods and buy something, even something small. Prices are the owner’s, not the market’s: compare before you pay. This is work for the online realm.”',
     grant: [],
     steps: [
       { t: 'Buy something from a player’s hired vendor (talk to the vendor, choose an item, Buy)', short: 'Buy from a hired vendor', need: 1, ev: e => e.type === 'vendor' && e.op === 'buy' ? 1 : 0, at: () => gqNpc(GQD.VD1) }],
     reward: { gold: 10 }, done: '“A fair deal, I hope. Hire your own vendor one day, and you can sell while you sleep.”',
-    next: 'More starter errands open in a later build.' },
+    next: 'Wendel Crane shows where to turn for help (Where to Turn).' },
   HL1: { id: 'HL1', guild: 'aboutfit', npc: 'outfitter', town: 'abeerdoom', giver: 'Wendel Crane', skill: 'camping', min: 0, plain: true, n: 'Where to Turn',
     say: '“Before the road, know where to turn when it goes wrong. The menu holds a How to play page (Options, How to play) with the keys and the rules. In the online realm the Help button on the bar pages a Game Master, reports someone who harasses you, or walks you to the nearest town if you are truly stuck. Open it once, so you know where it is.”',
     grant: [],
     steps: [
       { t: 'Open Help (Options, How to play; in the online realm the Help button on the bar)', short: 'Open Help', need: 1, ev: e => e.type === 'help' ? 1 : 0, at: () => gqNpc(GQD.HL1) }],
     reward: { gold: 10 }, done: '“Good. Nobody is ever truly lost while someone can hear them call.”',
-    next: 'More starter errands open in a later build.' },
+    next: 'Wendel also teaches the campfire (A Fire in the Wild).' },
   /* Road quests, batch 6 (Stage 9): mid-level work outside the starter lessons. Mynoc (iron for the forge, the old workings, the
      miners' supper, a horse of your own), Vespar (saddle and stable, word for Moonglen, bandage cloth, the drowned dead), Brackenwold
      (arrows), Moonglen (the college lamps) and Abeerdoom's outer fields (footpads). Each asks for a skill minimum, so a fresh
@@ -5151,18 +5155,18 @@ const GQD = {
     say: '“The rail-gang eats iron faster than the seams give it up. Dig me six iron ore, smelt three bars from it, and bring the bars here. Mind the vein: a seam gives only so many strokes, then it wants a rest. I pay for iron, not for stories.”',
     grant: [{ id: 'pickaxe', qty: 1, ifNone: true }],
     steps: [
-      { t: 'Mine 6 iron ore (any iron vein; Mynoc’s mountain is the nearest)', short: 'Mine 6 iron ore', need: 6, ev: e => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' ? e.qty : 0, at: () => gqNpc(GQD.MY1) },
+      { t: 'Mine 6 iron ore (any iron vein; Mynoc’s mountain is the nearest)', short: 'Mine 6 iron ore', need: 6, ev: e => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' ? e.qty : 0, at: () => grounds('mining', 'Rock face') || gqNpc(GQD.MY1) },
       { t: 'Smelt 3 iron bars at a forge', short: 'Smelt 3 iron bars', need: 3, ev: e => e.type === 'smelt' && e.mat === 'iron' ? e.qty : 0, at: () => gqNpc(GQD.MY1) },
       { t: 'Give Brega 3 iron bars', short: 'Give Brega 3 bars', deliver: { id: 'ironbar', n: 3 }, at: () => gqNpc(GQD.MY1) }],
     reward: { gold: 40 }, done: '“Sound bars. That is a week of rails, near enough. Come back when you can dig the dull ore too.”',
-    next: 'More road work opens in a later build.' },
+    next: 'Tollin at the mine stores wants the old workings cleared (Ratmen in the Old Workings).' },
   MY2: { id: 'MY2', guild: 'mystores', npc: 'miner', town: 'mynoc', giver: 'Tollin', skill: 'tactics', min: 10, n: 'Ratmen in the Old Workings',
     say: '“Something moved into the old workings after the lower gallery fell in: ratmen, a dozen of them, and they steal timber and lamp oil by the barrel. They will not leave on asking. Put three of them down with your own blade or spear and I will stand you a purse. Go armed, go with food, and do not fight in the dark more than you must.”',
     grant: [],
     steps: [
-      { t: 'Defeat 3 ratmen with your own weapon (they nest in swamps and ruins, and in the old workings)', short: 'Defeat 3 ratmen', need: 3, ev: e => e.type === 'kill' && e.mon === 'ratman' ? 1 : 0, at: () => gqNpc(GQD.MY2) }],
+      { t: 'Defeat 3 ratmen with your own weapon (they nest in swamps and ruins, and in the old workings)', short: 'Defeat 3 ratmen', need: 3, ev: e => e.type === 'kill' && e.mon === 'ratman' ? 1 : 0, at: () => haunt(['ratman'], 'Ratmen') || gqNpc(GQD.MY2) }],
     reward: { gold: 35, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Quieter already. Here: bandages, for the next gallery. The deeper you go, the better the ore, and the worse the neighbours.”',
-    next: 'More road work opens in a later build.' },
+    next: 'Bess Kettleby at the inn wants supper for the shift (Supper for the Shift).' },
   MY3: { id: 'MY3', guild: 'mytable', npc: 'innkeeper', town: 'mynoc', giver: 'Bess Kettleby', skill: 'cooking', min: 10, n: 'Supper for the Shift',
     say: '“Forty miners come off the shift hungry and I have one spit. Cook me four helpings of roast at a fire, and bring them in while they are hot. Meat you hunt yourself: hares, deer, boar, anything that has not got teeth for you first. I pay in coin.”',
     grant: [],
@@ -5170,12 +5174,12 @@ const GQD = {
       { t: 'Cook 4 slices of meat at a fire', short: 'Cook 4 slices of meat', need: 4, ev: e => e.type === 'make' && e.out === 'cookedmeat' ? e.qty : 0, at: () => gqNpc(GQD.MY3) },
       { t: 'Give Bess 4 cooked slices', short: 'Give Bess 4 slices', deliver: { id: 'cookedmeat', n: 4 }, at: () => gqNpc(GQD.MY3) }],
     reward: { gold: 30 }, done: '“Hot and plain, the way they like it. Sit down, you have earned a bench.”',
-    next: 'More road work opens in a later build.' },
+    next: 'Wat at the stable yard knows horses (A Horse of Your Own).' },
   TM2: { id: 'TM2', guild: 'mystable', npc: 'stable', town: 'mynoc', giver: 'Wat', skill: 'animaltaming', min: 25, n: 'A Horse of Your Own',
     say: '“A hare is a lesson, a horse is a trade. The wild horses of the plains are wary and quick, and a horse that will not take to you will bolt. Find one, keep your distance until it settles, and use your Taming on it. Stand still beside it until it accepts you, and be gentle. Then go see Bree Holloway in Vespar about the saddle.”',
     grant: [],
     steps: [
-      { t: 'Tame a horse (a plains animal; it takes Animal Taming 29 or more to be sure of it)', short: 'Tame a horse', need: 1, ev: e => e.type === 'tame' && e.mon === 'horse' ? 1 : 0, at: () => gqNpc(GQD.TM2) }],
+      { t: 'Tame a horse (a plains animal; it takes Animal Taming 29 or more to be sure of it)', short: 'Tame a horse', need: 1, ev: e => e.type === 'tame' && e.mon === 'horse' ? 1 : 0, at: () => haunt(['horse'], 'Wild horses') || gqNpc(GQD.TM2) }],
     reward: { gold: 40 }, done: '“There is your horse. Feed it, and keep its loyalty up; a neglected beast walks off. Bree in Vespar will show you the saddle.”',
     next: 'Saddle Up (Bree Holloway, Vespar) follows.' },
   RD1: { id: 'RD1', guild: 'vsstable', npc: 'stable', town: 'vespar', giver: 'Bree Holloway', after: 'TM2', skill: 'animaltaming', min: 25, n: 'Saddle Up',
@@ -5185,7 +5189,7 @@ const GQD = {
       { t: 'Ride your tamed horse (stand beside it, then press Ride or R)', short: 'Ride a horse', need: 1, ev: e => e.type === 'ride' && e.op === 'up' ? 1 : 0, at: () => gqNpc(GQD.RD1) },
       { t: 'Board a pet in the stable (the fee is 30 gold; the pet must be close by)', short: 'Stable a pet', need: 1, ev: e => e.type === 'stable' && e.op === 'in' ? 1 : 0, at: () => gqNpc(GQD.RD1) }],
     reward: { gold: 45 }, done: '“Good seat. That fee is refunded once; after that a stable is a bed like any other. Every stablemaster in the realm will hand your horse back.”',
-    next: 'More road work opens in a later build.' },
+    next: 'Adda in Vespar has word to send to Moonglen (Word for Moonglen).' },
   VS1: { id: 'VS1', guild: 'vssupply', npc: 'provisioner', town: 'vespar', giver: 'Adda', skill: 'itemidentification', min: 0, plain: true, n: 'Word for Moonglen',
     say: '“The college at Moonglen has not paid its last order, and my carter is down with fever. Go yourself: a boat from the Vespar landing, the Moonglen ferry, or any moongate you know will do. Find Sela at the college bank and tell her Adda’s account is open. Come back with her word.”',
     grant: [],
@@ -5193,7 +5197,7 @@ const GQD = {
       { t: 'Travel to Moonglen by boat, ferry or moongate', short: 'Travel to Moonglen', need: 1, ev: e => e.type === 'voyage' ? 1 : 0, at: () => gqNpc(GQD.VS1) },
       { t: 'Speak to Sela at the Moonglen college bank', short: 'Speak to Sela', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Sela') ? 1 : 0, at: () => gqNpc(GQD.VS1) }],
     reward: { gold: 30 }, done: '“Paid and settled, you say? Then you have saved me a week. Here, for the boat fare.”',
-    next: 'More road work opens in a later build.' },
+    next: 'Magister Orrin at the college wants the lamps lit (The Lamps of Moonglen).' },
   VS2: { id: 'VS2', guild: 'vstailor', npc: 'tailor', town: 'vespar', giver: 'Merrin', skill: 'tailoring', min: 10, n: 'Cloth for the Wounded',
     say: '“Brother Lune is out of bandages again, and I am out of patience. Cut and roll ten of them at a bench: two cloth makes five, and a try can fail. Bring me five for his shelf and keep the rest for yourself.”',
     grant: [{ id: 'sewkit', qty: 1, ifNone: true }],
@@ -5201,14 +5205,14 @@ const GQD = {
       { t: 'Make 10 bandages at a workbench (2 cloth makes 5; a sewing kit is lent if you have none)', short: 'Make 10 bandages', need: 10, ev: e => e.type === 'make' && e.out === 'bandage' ? e.qty : 0, at: () => gqNpc(GQD.VS2) },
       { t: 'Give Merrin 5 bandages (keep the rest)', short: 'Give Merrin 5 bandages', deliver: { id: 'bandage', n: 5 }, at: () => gqNpc(GQD.VS2) }],
     reward: { gold: 35 }, done: '“Neat work. Lune will pass them round the infirmary by supper.”',
-    next: 'More road work opens in a later build.' },
+    next: 'Brother Lune at the Vespar healing house needs a fighter (The Drowned Dead).' },
   VS3: { id: 'VS3', guild: 'vshouse', npc: 'healer', town: 'vespar', giver: 'Brother Lune', skill: 'tactics', min: 15, n: 'The Drowned Dead',
     say: '“The sea gives back what it cannot keep. Drowned skeletons walk out of the cemetery earth and the Sunken Bell’s lower stairs, and they will not lie still for prayers alone. Put four of them to rest with your own weapon: strike in war mode, and bind your wounds between fights. I will not ask what you find on them.”',
     grant: [],
     steps: [
-      { t: 'Defeat 4 drowned skeletons with your own weapon (cemeteries and the Sunken Bell)', short: 'Defeat 4 skeletons', need: 4, ev: e => e.type === 'kill' && e.mon === 'skeleton' ? 1 : 0, at: () => gqNpc(GQD.VS3) }],
+      { t: 'Defeat 4 drowned skeletons with your own weapon (cemeteries and the Sunken Bell)', short: 'Defeat 4 skeletons', need: 4, ev: e => e.type === 'kill' && e.mon === 'skeleton' ? 1 : 0, at: () => haunt(['skeleton'], 'Skeletons') || gqNpc(GQD.VS3) }],
     reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Rest well, poor souls. Take these; you will bleed more than you think.”',
-    next: 'More road work opens in a later build.' },
+    next: 'Quill at the Vespar bank has work for a veteran (Count What You Take).' },
   BR1: { id: 'BR1', guild: 'brfletch', npc: 'fletcher', town: 'skara', giver: 'Ash', skill: 'bowcraft', min: 10, n: 'Arrows for the Wardens',
     say: '“The wardens of the Brackenwold road shoot faster than I fletch. Forty arrows to the batch at a workbench: a knife, a bundle of shafts cut from a log, ten feathers and a shard for the heads, and fifteen of them come to me. The rest are yours to loose at whatever deserves it.”',
     grant: [{ id: 'knife', qty: 1, ifNone: true }, { id: 'feather', qty: 10, ifNone: true }],
@@ -5216,7 +5220,7 @@ const GQD = {
       { t: 'Make 20 arrows at a workbench (cut a bundle of shafts from a pine log, then 10 feathers and an iron shard; a knife and feathers are lent if you have none)', short: 'Make 20 arrows', need: 20, ev: e => e.type === 'make' && e.out === 'arrow' ? e.qty : 0, at: () => gqNpc(GQD.BR1) },
       { t: 'Give Ash 15 arrows (keep the rest)', short: 'Give Ash 15 arrows', deliver: { id: 'arrow', n: 15 }, at: () => gqNpc(GQD.BR1) }],
     reward: { gold: 40 }, done: '“Straight, and well fletched. The wardens will be glad of them.”',
-    next: 'More road work opens in a later build.' },
+    next: 'Maeve at the inn needs a rope mended (The Rope Across the Strait).' },
   ML1: { id: 'ML1', guild: 'mgorrin', npc: 'mage', town: 'moonglen', giver: 'Magister Orrin', skill: 'magery', min: 20, n: 'The Lamps of Moonglen',
     say: '“Moonglen keeps its lamps lit by working, not by habit: every night someone from the college casts a light over the quad, and we are short of hands. Cast three spells of your own choosing, anything you have in your book and the reagents for, and then go and hear Astronomer Iska on why the lamps matter. Tell her I sent you.”',
     grant: [],
@@ -5224,14 +5228,14 @@ const GQD = {
       { t: 'Cast 3 spells from your spellbook (prepare, then tap a target)', short: 'Cast 3 spells', need: 3, ev: e => e.type === 'cast' ? 1 : 0, at: () => gqNpc(GQD.ML1) },
       { t: 'Speak to Astronomer Iska at the Moonglen college', short: 'Speak to Iska', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0, at: () => gqNpc(GQD.ML1) }],
     reward: { gold: 45 }, done: '“She told you about the long dusk, I expect. Good. The lamps are lit; the college thanks you.”',
-    next: 'More road work opens in a later build.' },
+    next: 'Astronomer Iska has a question about the tide (The Tide That Keeps Its Own Time).' },
   FT1: { id: 'FT1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', after: 'CG1', skill: 'tactics', min: 10, n: 'Footpads in the Outer Fields',
     say: '“Past the starter fields, between the gates and the first farms, footpads have taken to waiting by the roads: ragged men in worn leather, no match for a soldier but plenty for a traveller alone. Put three of them down with your own weapon. They carry little, but what they carry is worn starter leather, and a purse. Stay in war mode, mind your health, and fall back to the gates if it goes wrong.”',
     grant: [],
     steps: [
-      { t: 'Defeat 3 footpads in the outer fields (230 to 285 m out from Abeerdoom’s gates)', short: 'Defeat 3 footpads', need: 3, ev: e => e.type === 'kill' && e.mon === 'footpad' ? 1 : 0, at: () => gqNpc(GQD.FT1) }],
+      { t: 'Defeat 3 footpads in the outer fields (230 to 285 m out from Abeerdoom’s gates)', short: 'Defeat 3 footpads', need: 3, ev: e => e.type === 'kill' && e.mon === 'footpad' ? 1 : 0, at: () => haunt(['footpad'], 'Footpads') || gqNpc(GQD.FT1) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Roads quieter already. The watch owes you one, and so do the farmers.”',
-    next: 'More road work opens in a later build.' },
+    next: 'Salt Hanna by the royal docks has darker work (The Bell Under the Boats).' },
   BN1: { id: 'BN1', guild: 'brinn', npc: 'innkeeper', town: 'skara', giver: 'Maeve', skill: 'tactics', min: 0, plain: true, n: 'The Rope Across the Strait',
     say: '“Don’t tell Wenna I said so, but that ferry rope is more knot than rope. She will not hear it from me. Go over on the ferry and look at it, then ask Dorn at the far paddock what it needs. He splices it every spring and grumbles about it till summer. It will be sinew, I expect. Deer and wolves have it, if you carry a skinning knife.”',
     grant: [{ id: 'knife', qty: 1, ifNone: true }],
@@ -5245,7 +5249,7 @@ const GQD = {
     say: '“A woodcutter’s girl came in last night without her basket and with all her fingers, which is luck. The pack has grown bold past the fields. You can thin it, with your own weapon, three wolves. Or, if you have the gift, win one over: a wolf that follows a person teaches the rest to keep off. Either will do me. I do not care how the road gets quiet.”',
     grant: [],
     steps: [
-      { t: 'Defeat 3 wolves with your own weapon, or tame 1 wolf instead', short: 'Defeat 3 wolves or tame 1', need: 3, ev: e => e.type === 'kill' && ['grey_wolf', 'timber_wolf', 'dire_wolf'].includes(e.mon) ? 1 : e.type === 'tame' && ['grey_wolf', 'timber_wolf', 'dire_wolf'].includes(e.mon) ? 3 : 0, at: () => gqNpc(GQD.BN2) }],
+      { t: 'Defeat 3 wolves with your own weapon, or tame 1 wolf instead', short: 'Defeat 3 wolves or tame 1', need: 3, ev: e => e.type === 'kill' && ['grey_wolf', 'timber_wolf', 'dire_wolf'].includes(e.mon) ? 1 : e.type === 'tame' && ['grey_wolf', 'timber_wolf', 'dire_wolf'].includes(e.mon) ? 3 : 0, at: () => haunt(['grey_wolf', 'timber_wolf', 'dire_wolf'], 'Wolves') || gqNpc(GQD.BN2) }],
     reward: { gold: 40, items: [{ id: 'arrow', qty: 20, n: '20 arrows' }] }, done: '“The girl has gone back for her basket. I told her to take her father. Here, something for the road.”',
     next: 'The rangers will remember who helped.' },
   BN3: { id: 'BN3', guild: 'brheal', npc: 'healer', town: 'skara', giver: 'Old Rowan', skill: 'alchemy', min: 0, plain: true, n: 'Rowan’s Winter Shelf',
@@ -5278,7 +5282,7 @@ const GQD = {
     say: '“My marshroot comes off the low ground, and my gatherer will not go since the harpies started calling to him by name. Put three of them down yourself, or if you are no fighter, practise going unseen until you can slip past them: hide three times where you stand. Then bring me the roots he did not.”',
     grant: [],
     steps: [
-      { t: 'Defeat 3 harpies with your own weapon, or hide successfully 3 times instead', short: 'Defeat 3 harpies or hide 3 times', need: 3, ev: e => e.type === 'hide' || (e.type === 'kill' && (e.mon === 'harpy' || e.mon === 'stone_harpy')) ? 1 : 0, at: () => gqNpc(GQD.MO2) },
+      { t: 'Defeat 3 harpies with your own weapon, or hide successfully 3 times instead', short: 'Defeat 3 harpies or hide 3 times', need: 3, ev: e => e.type === 'hide' || (e.type === 'kill' && (e.mon === 'harpy' || e.mon === 'stone_harpy')) ? 1 : 0, at: () => haunt(['harpy', 'stone_harpy'], 'Harpies') || gqNpc(GQD.MO2) },
       { t: 'Bring Nettle 4 marshroot (gathered in the fens, or bought from an apothecary)', short: 'Bring Nettle 4 marshroot', deliver: { id: 'marshroot', n: 4 }, at: () => gqNpc(GQD.MO2) }],
     reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Muddy, whole, and nobody carried off. That is better than he ever managed.”',
     next: 'The stall is stocked again.' },
@@ -5286,7 +5290,7 @@ const GQD = {
     say: '“Once a week the students eat something that is not bread and argument. The boat has not brought fish, so it falls to whoever will stand on the shore. Land four, cook them at a fire, and bring them hot. The observatory eats last and complains first.”',
     grant: [{ id: 'rod', qty: 1, ifNone: true }],
     steps: [
-      { t: 'Land 4 fish (select open water with a rod in your pack; a rod is lent if you have none)', short: 'Land 4 fish', need: 4, ev: e => e.type === 'harvest' && e.skill === 'fishing' ? e.qty : 0, at: () => gqNpc(GQD.MO3) },
+      { t: 'Land 4 fish (select open water with a rod in your pack; a rod is lent if you have none)', short: 'Land 4 fish', need: 4, ev: e => e.type === 'harvest' && e.skill === 'fishing' ? e.qty : 0, at: () => grounds('fishing', 'Fishing water') || gqNpc(GQD.MO3) },
       { t: 'Give Pell 4 cooked fish (cook them at any fire)', short: 'Give Pell 4 cooked fish', deliver: { id: 'cookedfish', n: 4 }, at: () => gqNpc(GQD.MO3) }],
     reward: { gold: 35 }, done: '“Listen to that: nobody is disputing anything. Sit, there is a plate for you.”',
     next: 'Come by on fish night.' },
@@ -5534,8 +5538,8 @@ function gqClaim(id) {
   q.s = 'done'; q.doneAt = GT; q.pending = d.reward.gold; if (d.reward.items) q.pendingItems = d.reward.items.map(i => Object.assign({}, i));     // mark complete before paying: one reward only
   for (const p of d.reward.pins || []) addPin(p);
   if (d.reward.ledger) P.cx.ledger = true;
-  if (P.cx.track === id) P.cx.track = null;
-  log(`Quest complete: ${d.n}. +${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + (i.n || (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); save(); renderPanel(true);
+  const led = P.cx.track === id; if (led) P.cx.track = null;
+  log(`Quest complete: ${d.n}. +${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + (i.n || (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); if (led || !P.cx.track) gqLead(id); save(); renderPanel(true);
 }
 /* what a quest hands over on Accept: Hale's practice sword for a recruit with no melee weapon, Tobias's bars, straps and (when you have none) tongs.
    All of it goes in or none of it does, so a full pack never half-starts a quest. */
@@ -5653,10 +5657,12 @@ function rowStatus(r) {
   if (!toolState(r, stn.st).ok) return ['need ' + SF.ITEMS[r.tool].n.toLowerCase(), 'miss'];
   return [Math.round(p.chance * 100) + '%', 'ok'];
 }
+/* the page a station opens on: a forge or anvil with ore in your pack and no bars opens on Smelt (Fittings said "missing inputs" on every row) */
+const cwFirstCat = cats => cats.includes('Smelt') && (CUI.st === 'forge' || (P.pack.items.some(i => SF.ITEMS[i.id].cat === 'ore') && !SF.count(P.pack, 'ironbar'))) ? 'Smelt' : CUI.st === 'anvil' && cats.includes('Fittings') ? 'Fittings' : cats[0];
 function craftPanel() {
   if (!CUI) return null; const list = craftList();
   if (CUI.rid) return craftDetail(SF.RECIPE[CUI.rid]);
-  const cats = [...new Set(list.map(recipeCat))]; if (!CUI.cat || !cats.includes(CUI.cat)) CUI.cat = CUI.st === 'forge' ? 'Smelt' : CUI.st === 'anvil' ? 'Fittings' : cats[0];
+  const cats = [...new Set(list.map(recipeCat))]; if (!CUI.cat || !cats.includes(CUI.cat)) CUI.cat = cwFirstCat(cats);
   let h = `<div class="tabs">${cats.map(c => btn('ccat', c, { c }, c === CUI.cat ? 'ac' : '')).join('')}</div>`;
   for (const r of list.filter(r => recipeCat(r) === CUI.cat)) { const [st, cls] = rowStatus(r); const q = r.qty > 1 ? ` ×${r.qty}` : '';
     h += `<button class="crow ${cls}" data-a="crec" data-r="${r.id}">${rowIcon({ id: r.out })}<span class="nm">${esc(recipeName(r))}${q}<br><span class="note">${SF.SKILL[r.skill].n} ${r.min}${r.prim ? '+ · any metal' : ''}${r.fixedMat && r.fixedMat !== 'iron' ? ' · ' + SF.METAL[r.fixedMat].n : ''}</span></span><span class="v">${esc(st)}</span><span class="chev">›</span></button>`; }
@@ -5733,7 +5739,8 @@ Object.assign(ACT, {
   gqacc: d => gqAt(d.q) && gqAccept(d.q), gqclaim: d => gqAt(d.q) && gqClaim(d.q), gqpay: d => { if (!gqAt(d.q)) return; payPending(d.q); save(); renderPanel(true); },
   gqmore: d => gqAt(d.q) && gqMore(d.q),
   gqrechide: () => { P.cx.recHide = true; save(); renderPanel(true); },
-  gqtrack: d => { P.cx.track = P.cx.track === d.q ? null : d.q; renderPanel(true); },
+  gqtrack: d => { P.cx.track = P.cx.track === d.q ? null : d.q; LEAD.off = !P.cx.track; TEACH = null; renderPanel(true); },
+  skteach: d => teachGo(d.k), skteachstop: () => { TEACH = null; renderPanel(true); refreshHud(); },
   jtab: d => { PTAB = d.t; renderPanel(true); snd('ui.page'); } });
 PANELS.craft = craftPanel; PANELS.guild = guildPanel;
 
@@ -6254,7 +6261,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { gqLead, haunt, grounds, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)

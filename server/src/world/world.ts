@@ -8876,6 +8876,8 @@ export class World {
   }
   /* PL-09-01: where the quest givers stand, for the welcome (their actors reach a page only in view) */
   givers() { const B = this.quests; return B && this.eco ? this.eco.posts.filter(p => questsAt(B, p).length).map(p => ({ role: p.role, name: p.name, town: p.town, x: p.x, y: p.y })) : []; }
+  /* who gives lessons and where, for the Skills window (src/leads.js teachMap): the watch and outlaws are left out */
+  teachers() { return this.eco ? this.eco.posts.filter(p => this.eco!.trainers[p.role] && p.role !== 'guard' && p.role !== 'outlaw').map(p => ({ role: p.role, name: p.name, town: p.town, x: p.x, y: p.y })) : []; }
   private counterOp(characterId: string, cmd: CounterCmd): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.eco) return 'Counters are not available.';
     if (a.ghost) return 'The keeper cannot see you.';

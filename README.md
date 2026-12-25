@@ -4,6 +4,18 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The first hour does not run dry
+
+Minutes 10 to 60 played online as a stranger, a fighter on a phone and a blacksmith on a computer, and the places where they stood lost (`src/leads.js`, `docs/server/QUESTS.md` "Leads"):
+
+- **A next lead.** Handing work in used to leave the errand line empty. A Greenhand is now pointed at one more giver (the follow-up, else work for their skills, else what is near). It is a hint: nothing is accepted for you, and Stop tracking ends it. The "opens in a later build" lines on finished work name real work instead.
+- **A hunt's arrow goes to the hunt.** Footpads, ratmen, skeletons, wolves, harpies, wild horses, trees, fishing water and the ore for Brega: the arrow showed the way back to the giver; it now goes to the nearest place, and on to the next when a camp is empty.
+- **Who teaches a skill.** The Skills window names the nearest teacher under each skill that can still be taught, how far and which way; press it and the arrow leads there. A character whose trade has no starter errand (a tinker, a tailor) is told who teaches it.
+- **A dagger for the unarmed.** Crafters, gatherers and healers started with bare hands and could not put the first three rats down. Wrestlers and mages still start with empty hands.
+- **Interact** talks to the errand's own person when they are in reach, not whoever stands nearer. **The forge and anvil** open on Smelt while you carry ore and no bars.
+- Online the giver's window really closes after Accept when the work is elsewhere (the server's next message opened it again).
+- A Greenhand who is badly hurt for the first time is told which button bandages.
+
 ## vNEXT — A ping when somebody plays
 
 - The realm server posts a short message to a private Discord channel when somebody starts playing: the character's name and whether they are new. The owner and test accounts are left out, quick returns do not repeat it, and Discord being down changes nothing in the game (`docs/server/PLAYER_ALERTS.md`).

@@ -12,15 +12,15 @@ const jrGiver = d => { const n = gqNpc(d); return n && !n.gone && Number.isFinit
 function journalNow() {
   const o = questObjective();
   if (!o) return '<div class="jnow none"><i class="jn-seal"></i><div class="jn-main"><p class="jn-line"><b>Tracked:</b> nothing. Pick a quest below and press Track, or go where you like.</p></div></div>';
-  const g = guildObjective(), d = g && GQD[g.id], q = d && gq(g.id), go = wmGoal(), far = go ? jrFar(go.x, go.y) : null;
-  const kick = d ? d.n : abHome() && o !== beaconObjective() ? 'Abeerdoom' : 'A Light for the Quay';
+  const g = o.teach ? null : guildObjective(), d = g && GQD[g.id], q = d && gq(g.id), go = wmGoal(), far = go ? jrFar(go.x, go.y) : null;
+  const kick = o.teach ? 'A lesson' : d ? d.n : abHome() && o !== beaconObjective() ? 'Abeerdoom' : 'A Light for the Quay';
   const rdy = d && gqReady(g.id);
   let h = `<div class="jnow${rdy ? ' rdy' : ''}"><i class="jn-seal">${rdy ? '?' : '!'}</i><div class="jn-main"><p class="jn-k">${esc(kick)}</p><p class="jn-line"><b>Tracked:</b> ${esc(o.t)}</p>`;
   if (far) h += `<p class="jn-sub">${go.n ? esc(go.n) + ' · ' : ''}${far.t}</p>`;
   if (d && q.s === 'active') { const n = d.steps.length, cur = gqStep(g.id), pips = d.steps.map((_, i) => `<i class="${i < cur ? 'ok' : i === cur ? 'cur' : ''}"></i>`).join('');   // the card says where you are in the quest; its row under In hand has every step
     h += `<p class="jn-sub jn-prog"><span class="jn-pips">${pips}</span>${cur >= n ? `All ${n} step${n > 1 ? 's' : ''} done. Hand it in for ${esc(gqRewardText(d))}.` : `Step ${cur + 1} of ${n}`}</p>`; }
   else if (d && q.s === 'none') h += `<p class="jn-sub">Not taken yet: read the work there and decide. Reward: ${esc(gqRewardText(d))}.</p>`;
-  return h + `<div class="jn-btns">${btn('map', 'Show on map', null, 'ac')}${d ? btn('gqtrack', 'Stop tracking', { q: g.id }) : ''}</div></div></div>`;
+  return h + `<div class="jn-btns">${btn('map', 'Show on map', null, 'ac')}${o.teach ? btn('skteachstop', 'Stop tracking') : d ? btn('gqtrack', 'Stop tracking', { q: g.id }) : ''}</div></div></div>`;
 }
 /* every listed piece of work with what can be done about it */
 function jrWork() {
