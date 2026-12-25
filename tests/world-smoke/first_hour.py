@@ -43,9 +43,9 @@ with sync_playwright() as p:
     q.WL1 = { s: 'active', p: [1, 0], at: 9 }; const hard = S.gqTooHard('WL1'); q.BK1 = { s: 'done' }; S.gqLead('BK1'); const low = P.cx.track; P.cx.track = null; P.skills.tactics.v = 450; const fit = !S.gqTooHard('WL1'); S.gqLead('BK1'); P.greenhand = gh0; return { hard, low, fit, high: P.cx.track }; }""")
   check(r['hard'] and r['low'] != 'WL1' and r['fit'] and r['high'] == 'WL1', 'a lead points back at the Winter Ledger only from Tactics 40', r)
 
-  r = J("""() => { const S = __SF, P = S.P; let best = null; for (const n of S.ents) { if (n.kind !== 'npc' || n.gone) continue; for (const d of S.DOORS) { const m = [d.x + .5, d.y + .5], k = Math.hypot(n.x - m[0], n.y - m[1]); if (k > 2 && k < 3.4 && (!best || k < best.k)) best = { n, d, k, m }; } }
-    if (!best) return null; const { n, d, m } = best; if (!d.open) S.setDoor(d, true); d.cd = 0; const t = Math.min(1, 2.2 / best.k); P.x = n.x + (m[0] - n.x) * t; P.y = n.y + (m[1] - n.y) * t; P.sel = null; P.ghost = false; S.interact(); return { who: n.name, open: d.open, sel: P.sel && P.sel.name }; }""")
-  check(r and r['open'] and r['sel'], 'an open door waits: Interact talks to the person in reach', r)
+  r = J("""() => { const S = __SF, P = S.P; let best = null; for (const n of S.ents) { if (n.kind !== 'npc' || n.gone) continue; for (const d of S.DOORS) { const m = d.axis === 'z' ? [d.x, d.y + .5] : [d.x + .5, d.y], k = Math.hypot(n.x - m[0], n.y - m[1]); if (k > 2.8 && k < 3.7 && (!best || k < best.k)) best = { n, d, k, m }; } }
+    if (!best) return null; const { n, d, m, k } = best, t = 1.3 / k; if (!d.open) S.setDoor(d, true); d.cd = 0; P.x = m[0] + (n.x - m[0]) * t; P.y = m[1] + (n.y - m[1]) * t; P.sel = null; P.ghost = false; S.interact(); return { who: n.name, open: d.open, sel: P.sel && P.sel.name }; }""")   # 1.3 m inside the door, the keeper further off than the door
+  check(r and r['open'] and r['sel'], 'an open door waits: Interact talks to the person in reach on your side of it', r)
 
   r = J("""() => { const S = __SF, P = S.P, max = S.SF.maxHp(P), go = () => { P.ghost = true; P.hp = 0; S.resurrect({ x: 426.5, y: 1067.5 }); return Math.round(100 * P.hp / max); }; const g = P.greenhand; P.greenhand = { s: 0, end: null }; const green = go(); P.greenhand = { s: 0, end: 'veteran' }; const vet = go(); P.greenhand = g; return { green, vet }; }""")
   check(r['green'] == 100 and 24 <= r['vet'] <= 27, 'a Greenhand wakes whole, a veteran at a quarter', r)

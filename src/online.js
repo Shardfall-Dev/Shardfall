@@ -3828,15 +3828,15 @@ const owNodeReach = n => n.skill === 'fishing' ? 8 : 2, owNodeDist = n => Math.h
 function owInteractNear() {
   if (P.ghost && owNearShrine()) return owInteract();   // the dead at a shrine or a healer: be restored, whatever door is near
   const hd = hsNearDoor(), dr0 = nearDoor(), dr = hd && (!dr0 || Math.hypot(hsDoorMid(hd.door)[0] - P.x, hsDoorMid(hd.door)[1] - P.y) <= doorDist(dr0)) ? null : dr0, sel = P.sel, nearSel = sel && ((sel.kind === 'node' && !sel.auto && owNodeDist(sel) <= owNodeReach(sel)) || ((sel.kind === 'corpse' || sel.kind === 'npc') && sel.online !== false && dist(sel, P) <= 2.5));
-  const dd = hd && !dr ? Math.hypot(hsDoorMid(hd.door)[0] - P.x, hsDoorMid(hd.door)[1] - P.y) : dr ? doorDist(dr) : 0, first = nearSel || !!errandPerson() || (dd > 0 && owNearerThan((hd && !dr ? hd.door.open : dr && dr.open) ? 9 : dd));   // an open door waits for whoever and whatever is in reach (game.js interact)
+  const dd = hd && !dr ? Math.hypot(hsDoorMid(hd.door)[0] - P.x, hsDoorMid(hd.door)[1] - P.y) : dr ? doorDist(dr) : 0, first = nearSel || !!errandPerson() || (dd > 0 && owNearerThan(hd && !dr ? hd.door : dr, dd));
   if (hd && !dr && !first) hsUseDoor(hd); else if (dr && !first) owUseDoor(dr); else owInteract();
 }
 /* as game.js nearerThanDoor: a keeper, a body, a chest or a station at least as near as the door comes first, so Interact beside a
-   shopkeeper talks to them and does not swing the shop's door */
-function owNearerThan(dd) {
-  const k = owNearest(); if (k && dist(k, P) <= dd) return true;
-  if (ONW.chests) for (const c of CHESTS.values()) { const d = Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y); if (d <= 2 && d <= dd) return true; }
-  if (ONW.craft) for (const s of STATIONS) { const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y); if (d <= 2.2 && d <= dd) return true; }
+   shopkeeper talks to them and does not swing the shop's door; an open door waits for those on your side of it (doorYields) */
+function owNearerThan(dr, dd) {
+  const k = owNearest(); if (k && dist(k, P) <= doorYields(dr, dd, k.x, k.y)) return true;
+  if (ONW.chests) for (const c of CHESTS.values()) { const d = Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y); if (d <= 2 && d <= doorYields(dr, dd, c.x + .5, c.y + .5)) return true; }
+  if (ONW.craft) for (const s of STATIONS) { const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y); if (d <= 2.2 && d <= doorYields(dr, dd, s.x + .5, s.y + .5)) return true; }
   return false;
 }
 /* QA-19 (QA PR #708): online, the target card's own button acts on the selected target only (game.js targetAction offline). The

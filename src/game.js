@@ -1289,7 +1289,7 @@ function interact() {
   if (nearBeacon()) return useBeacon();
   if (annInteract()) return;
   if (typeof shipInteract === 'function' && !shipFishing() && shipInteract()) return;   // player ships: board, the hold, go ashore (src/ships.js)
-  const dr = nearDoor(); if (dr && !nearerThanDoor(dr.open ? 9 : doorDist(dr))) return useDoor(dr);   // an open door waits: E beside a shopkeeper kept swinging their door shut
+  const dr = nearDoor(); if (dr && !nearerThanDoor(dr, doorDist(dr))) return useDoor(dr);
   if (interactExtra()) return;
   const sel = P.sel;
   if (sel && sel.kind === 'corpse' && dist(sel, P) <= 2) return openCorpse(sel);
@@ -1336,12 +1336,15 @@ function targetAction(t) {
   if (t.kind === 'corpse') return openCorpse(t);
   if (t.kind === 'node') { if (P.ghost) return; return startGather(t); }
 }
-/* is something other than the door the more likely intent? explicit selection in reach, or anything usable nearer */
-function nearerThanDoor(dd) {
+/* is something other than the door the more likely intent? explicit selection in reach, or anything usable nearer.
+   An open door waits for whoever and whatever is in reach on your side of it (E beside a shopkeeper kept swinging their door shut);
+   from the doorstep, or within a metre of the doorway, only what is nearer than the door comes first, so it still closes and opens */
+function doorYields(d, dd, x, y) { return d.open && dd > 1 && (d.axis === 'z' ? (x - d.x) * (P.x - d.x) > 0 : (y - d.y) * (P.y - d.y) > 0) ? 9 : dd; }
+function nearerThanDoor(dr, dd) {
   const sel = P.sel; if (sel && ((sel.kind === 'corpse' && dist(sel, P) <= 2) || (sel.kind === 'npc' && dist(sel, P) <= 2.5) || (sel.kind === 'node' && Math.hypot(sel.x + .5 - P.x, sel.y + .5 - P.y) <= 2))) return true;
-  for (const e of ents) if (!e.gone && ((e.kind === 'corpse' && dist(e, P) <= 2) || (e.kind === 'npc' && dist(e, P) <= 2.5)) && dist(e, P) <= dd) return true;   // ties go to the person or object
-  for (const c of CHESTS.values()) { const d = Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y); if (d <= 2 && d <= dd) return true; }
-  for (const st of STATIONS) { const d = Math.hypot(st.x + .5 - P.x, st.y + .5 - P.y); if (d <= 2.2 && d <= dd) return true; }
+  for (const e of ents) if (!e.gone && ((e.kind === 'corpse' && dist(e, P) <= 2) || (e.kind === 'npc' && dist(e, P) <= 2.5)) && dist(e, P) <= doorYields(dr, dd, e.x, e.y)) return true;   // ties go to the person or object
+  for (const c of CHESTS.values()) { const d = Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y); if (d <= 2 && d <= doorYields(dr, dd, c.x + .5, c.y + .5)) return true; }
+  for (const st of STATIONS) { const d = Math.hypot(st.x + .5 - P.x, st.y + .5 - P.y); if (d <= 2.2 && d <= doorYields(dr, dd, st.x + .5, st.y + .5)) return true; }
   return false;
 }
 function startGather(n) {
