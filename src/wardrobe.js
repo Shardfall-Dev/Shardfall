@@ -205,7 +205,7 @@ W.HOSTILE = {
 W.ROLE_ALIAS = { smith: 'blacksmith', qsmith: 'blacksmith', miner: 'merchant', tailor: 'tailor', tinker: 'tinker', provisioner: 'merchant', fishmonger: 'fishmonger',
   innkeeper: 'innkeeper', workshop: 'fletcher', fletcher: 'fletcher', ranger: 'ranger', reagents: 'reagents', mage: 'mage', scholar: 'scholar', banker: 'banker', campbank: 'fence',
   healer: 'healer', apothecary: 'healer', trainer: 'trainer', assay: 'assayer', boat: 'captain_sea', packet: 'captain_sea', ferry: 'sailor', stable: 'farmer',
-  outlaw: 'fence', rogue: 'fence', trader: 'trader', traveller: 'traveller', guard: 'guard', quaywarden: 'guard',
+  outlaw: 'fence', rogue: 'fence', beggar: 'beggar', tracker: 'ranger', trader: 'trader', traveller: 'traveller', guard: 'guard', quaywarden: 'guard',
   vendor: 'merchant',   // UOR-4a: a player's hired vendor
   // Mynoc's establishments (src/mynoc-people.js)
   armourer: 'blacksmith', butcher: 'cook', outfitter: 'merchant', tanner: 'tanner', musician: 'musician', bard: 'musician', crier: 'noble', pilgrim: 'priest', pedlar: 'trader', weighmaster: 'assayer', shiftboss: 'miner', clerk: 'scholar', counsellor: 'elder', architect: 'scholar',
@@ -235,7 +235,7 @@ W.ACTOR_REGION_PREFIX = { 'npc:quay-warden': 'saltmarsh' };
 const F = 'female', M = 'male';
 W.ACTOR_BODY = { 'npc:odile-banker': F, 'npc:harl-smith': M, 'npc:master-vey-trainer': M, 'npc:pell-bowyer': M, 'npc:sorrel-apothecary': F, 'npc:gus-provisioner': M,
   'npc:mara-quay-smith': F, 'npc:dena-assaymaster': F, 'npc:sister-maud-healer': F, 'npc:quaywarden-brann': M, 'npc:old-fenna-camp-healer': F, 'npc:mags-fence': F,
-  'npc:hobb-mynoc-banker': M, 'npc:brega-forgemistress': F, 'npc:tollin-mine-stores': M, 'npc:sister-ewe-healer': F, 'npc:merrin-tailor': F, 'npc:pip-tinker': M, 'npc:odo-cogwell-tinker': M,
+  'npc:hobb-mynoc-banker': M, 'npc:brega-forgemistress': F, 'npc:tollin-mine-stores': M, 'npc:sister-ewe-healer': F, 'npc:merrin-tailor': F, 'npc:pip-tinker': M, 'npc:odo-cogwell-tinker': M, 'npc:old-jem-threadbare-beggar': M, 'npc:runa-tracewell-watch-tracker': F,
   'npc:adda-supplies': F, 'npc:old-cray-fishmonger': M, 'npc:brother-lune-healer': M, 'npc:captain-rhea-moonglen-boat': F, 'npc:captain-ysolde-quay-packet': F,
   'npc:tam-ferryman': M, 'npc:wenna-ferrywoman': F, 'npc:ivo-skara-banker': M, 'npc:maeve-innkeeper': F, 'npc:old-rowan-healer': M, 'npc:ranger-captain-hale': M,
   'npc:dorn-stablehand': M, 'npc:sela-college-bank': F, 'npc:magister-orrin': M, 'npc:nettle-reagent-seller': F, 'npc:pell-innkeeper': M, 'npc:astronomer-iska': F,

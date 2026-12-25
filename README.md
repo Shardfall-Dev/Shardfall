@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Every skill has a teacher in Abeerdoom
+
+- **Nell Cutter**, the dock fixer on the Silver Net quay, now also teaches Snooping, Stealth, Remove Trap and Poisoning. Anyone may learn; there is no guild. Stealth still needs 80 Hiding first, and Remove Trap 50 Lockpicking and 50 Detecting Hidden.
+- **Runa Tracewell, watch tracker**, in the Eastward Watch House, teaches Tracking and Detecting Hidden. **Old Jem Threadbare, beggar**, on Exchange Square, teaches Begging.
+- Lessons go up to 33.0 at the usual price, offline and online. No new shop.
+
 ## vNEXT — A ping when somebody plays
 
 - The realm server posts a short message to a private Discord channel when somebody starts playing: the character's name and whether they are new. The owner and test accounts are left out, quick returns do not repeat it, and Discord being down changes nothing in the game (`docs/server/PLAYER_ALERTS.md`).

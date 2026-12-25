@@ -139,6 +139,15 @@
    "town": "abeerdoom"
   },
   {
+   "key": "beggar|Old Jem Threadbare, beggar",
+   "role": "beggar",
+   "kind": "trainer",
+   "name": "Old Jem Threadbare, beggar",
+   "x": 407.5,
+   "y": 1059.5,
+   "town": "abeerdoom"
+  },
+  {
    "key": "boat|Captain Hollis, Vespar boat",
    "role": "boat",
    "kind": "boat",
@@ -874,6 +883,15 @@
    "x": 1413.66,
    "y": 398.28,
    "town": "mynoc"
+  },
+  {
+   "key": "tracker|Runa Tracewell, watch tracker",
+   "role": "tracker",
+   "kind": "trainer",
+   "name": "Runa Tracewell, watch tracker",
+   "x": 566.5,
+   "y": 996.6,
+   "town": "abeerdoom"
   },
   {
    "key": "trainer|Master Vey, trainer",
@@ -1895,6 +1913,9 @@
    "blacksmithy",
    "armslore"
   ],
+  "beggar": [
+   "begging"
+  ],
   "butcher": [
    "cooking"
   ],
@@ -1967,7 +1988,11 @@
   "rogue": [
    "hiding",
    "lockpicking",
-   "stealing"
+   "stealing",
+   "snooping",
+   "stealth",
+   "removetrap",
+   "poisoning"
   ],
   "scholar": [
    "cartography",
@@ -1993,6 +2018,10 @@
   ],
   "tinker": [
    "tinkering"
+  ],
+  "tracker": [
+   "tracking",
+   "detectinghidden"
   ],
   "trainer": [
    "swordsmanship",

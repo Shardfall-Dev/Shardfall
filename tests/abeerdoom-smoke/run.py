@@ -485,11 +485,21 @@ with sync_playwright() as p:
     const g0 = SF.count(P.pack, 'gold'), l0 = P.skills.lumberjacking.v; S.ACT.train({ k: 'lumberjacking' }); out.learned = [P.skills.lumberjacking.v - l0, g0 - SF.count(P.pack, 'gold')];
     tp(f.x + 1, f.y + 1.5); P.talkTo = f; S.talk(f); out.fp = S.PANEL_K; out.fhtml = ['Hiding', 'Lockpicking', 'Stealing'].every(n => document.body.innerHTML.includes(n));
     const h0 = P.skills.hiding.v; S.ACT.train({ k: 'hiding' }); out.hid = P.skills.hiding.v - h0;""")
-  check(r['j'] and r['f'] and r['fStand'] and r['zone'] == 'abeerdoom' and r['jt'] == ['carpentry', 'lumberjacking'] and r['ft'] == ['hiding', 'lockpicking', 'stealing'],
+  check(r['j'] and r['f'] and r['fStand'] and r['zone'] == 'abeerdoom' and r['jt'] == ['carpentry', 'lumberjacking'] and r['ft'][:3] == ['hiding', 'lockpicking', 'stealing'],
         f"Abeerdoom has a joiner who teaches Carpentry and Lumberjacking and a dock fixer ({r['f']}) who teaches Hiding, Lockpicking and Stealing", r)
   check(r['jp'] == 'shop' and r['html'] and r['learned'][0] > 0 and r['learned'][1] == r['learned'][0], f"the joiner's Lessons tab teaches Lumberjacking at a gold per tenth ({r['learned']})", r)
   check(r['fp'] == 'trainer' and r['fhtml'] and r['hid'] > 0, f"the dock fixer's panel lists the three thief skills and teaches Hiding ({r['hid']} tenths)", r)
   check('Edwin' in r['hint'] and ('Carpentry' in r['hint']), f"a new carpenter's trainer line names the joiner ({r['hint']})", r)
+  # 10b2. every skill has a teacher in the capital (2026-12-25): Nell Cutter's other lessons, the beggar and the watch's tracker, who keep no shop
+  r = run(pg, """const T = S.SF.SK.TRAINERS, here = S.ents.filter(e => e.kind === 'npc' && e.town === 'abeerdoom' && T[e.role] && e.role !== 'guard'), taught = new Set(here.flatMap(e => T[e.role]));
+    out.missing = Object.keys(S.SF.SKILL).filter(k => !taught.has(k)); out.who = {};
+    for (const [role, k] of [['beggar', 'begging'], ['tracker', 'tracking'], ['tracker', 'detectinghidden'], ['rogue', 'snooping'], ['rogue', 'poisoning'], ['rogue', 'stealth'], ['rogue', 'removetrap']]) {
+      const e = here.find(x => x.role === role); if (!e) { out.who[k] = null; continue; }
+      S.SF.addItem(P.pack, S.SF.newItem('gold', 100)); tp(e.x + 1, e.y + .5); S.closePanel(); S.talk(e); const g0 = SF.count(P.pack, 'gold'), v0 = P.skills[k].v; S.ACT.trto({ k, t: v0 + 20 }); S.ACT.train({ k });
+      out.who[k] = [S.canStand({ kind: 'npc' }, e.x, e.y), S.PANEL_K, P.skills[k].v - v0, g0 - SF.count(P.pack, 'gold')]; }""")
+  check(not r['missing'], 'every skill has a teacher in Abeerdoom', r['missing'])
+  check(all(r['who'][k] == [True, 'trainer', 20, 20] for k in ['begging', 'tracking', 'detectinghidden', 'snooping', 'poisoning']), 'the beggar, the watch tracker and the dock fixer each sell a lesson of 2.0 for 20 gold', r['who'])
+  check(all(r['who'][k] == [True, 'trainer', 0, 0] for k in ['stealth', 'removetrap']), 'Stealth and Remove Trap wait for the skills they need, and take no gold', r['who'])
   # 10c. Stage 4 starter lessons: the bank, a purchase and a sale, a bandage, a paid lesson, each counted once and paid once
   r = run(pg, """P.pack.items.length = 0; S.SF.addItem(P.pack, S.SF.newItem('gold', 300)); const near = n => { const e = npcNamed(n); tp(e.x, e.y + 1.5); talkTo(n); return e; }, gold = () => SF.count(P.pack, 'gold') + SF.count(P.bank, 'gold');
     near('Aldous'); out.bankBlock = document.body.innerHTML.includes('A Safe Place for Gold'); const g0 = SF.count(P.pack, 'gold'); S.ACT.gqacc({ q: 'BK1' }); out.bk1 = [S.gq('BK1').s, SF.count(P.pack, 'gold') - g0];

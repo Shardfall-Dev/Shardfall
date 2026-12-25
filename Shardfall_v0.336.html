@@ -2552,7 +2552,8 @@ SK.TRAINERS = {
   guard: ['swordsmanship', 'macefighting', 'fencing', 'wrestling', 'tactics', 'parrying'],
   smith: ['blacksmithy', 'armslore', 'mining'], miner: ['mining'], tailor: ['tailoring'], tinker: ['tinkering'], fishmonger: ['fishing'],
   workshop: ['bowcraft', 'carpentry', 'lumberjacking'], carpenter: ['carpentry', 'lumberjacking'],   // Abeerdoom's joiner (SF-QA-034)
-  rogue: ['hiding', 'lockpicking', 'stealing'],   // the dock fixer in Abeerdoom: a shady teacher, not a hostile outlaw (SF-QA-034)
+  rogue: ['hiding', 'lockpicking', 'stealing', 'snooping', 'stealth', 'removetrap', 'poisoning'],   // the dock fixer in Abeerdoom: a shady teacher, not a hostile outlaw (SF-QA-034); no guild behind her, anyone may learn
+  beggar: ['begging'], tracker: ['tracking', 'detectinghidden'],   // Abeerdoom's beggar and the watch's tracker (src/abeerdoom.js abLateTeachers): no shop
   fletcher: ['bowcraft'],
   apothecary: ['alchemy', 'tasteidentification'], reagents: ['alchemy', 'tasteidentification'],
   healer: ['anatomy', 'healing', 'forensicevaluation', 'spiritspeak'],
@@ -6290,7 +6291,7 @@ W.HOSTILE = {
 W.ROLE_ALIAS = { smith: 'blacksmith', qsmith: 'blacksmith', miner: 'merchant', tailor: 'tailor', tinker: 'tinker', provisioner: 'merchant', fishmonger: 'fishmonger',
   innkeeper: 'innkeeper', workshop: 'fletcher', fletcher: 'fletcher', ranger: 'ranger', reagents: 'reagents', mage: 'mage', scholar: 'scholar', banker: 'banker', campbank: 'fence',
   healer: 'healer', apothecary: 'healer', trainer: 'trainer', assay: 'assayer', boat: 'captain_sea', packet: 'captain_sea', ferry: 'sailor', stable: 'farmer',
-  outlaw: 'fence', rogue: 'fence', trader: 'trader', traveller: 'traveller', guard: 'guard', quaywarden: 'guard',
+  outlaw: 'fence', rogue: 'fence', beggar: 'beggar', tracker: 'ranger', trader: 'trader', traveller: 'traveller', guard: 'guard', quaywarden: 'guard',
   vendor: 'merchant',   // UOR-4a: a player's hired vendor
   // Mynoc's establishments (src/mynoc-people.js)
   armourer: 'blacksmith', butcher: 'cook', outfitter: 'merchant', tanner: 'tanner', musician: 'musician', bard: 'musician', crier: 'noble', pilgrim: 'priest', pedlar: 'trader', weighmaster: 'assayer', shiftboss: 'miner', clerk: 'scholar', counsellor: 'elder', architect: 'scholar',
@@ -6320,7 +6321,7 @@ W.ACTOR_REGION_PREFIX = { 'npc:quay-warden': 'saltmarsh' };
 const F = 'female', M = 'male';
 W.ACTOR_BODY = { 'npc:odile-banker': F, 'npc:harl-smith': M, 'npc:master-vey-trainer': M, 'npc:pell-bowyer': M, 'npc:sorrel-apothecary': F, 'npc:gus-provisioner': M,
   'npc:mara-quay-smith': F, 'npc:dena-assaymaster': F, 'npc:sister-maud-healer': F, 'npc:quaywarden-brann': M, 'npc:old-fenna-camp-healer': F, 'npc:mags-fence': F,
-  'npc:hobb-mynoc-banker': M, 'npc:brega-forgemistress': F, 'npc:tollin-mine-stores': M, 'npc:sister-ewe-healer': F, 'npc:merrin-tailor': F, 'npc:pip-tinker': M, 'npc:odo-cogwell-tinker': M,
+  'npc:hobb-mynoc-banker': M, 'npc:brega-forgemistress': F, 'npc:tollin-mine-stores': M, 'npc:sister-ewe-healer': F, 'npc:merrin-tailor': F, 'npc:pip-tinker': M, 'npc:odo-cogwell-tinker': M, 'npc:old-jem-threadbare-beggar': M, 'npc:runa-tracewell-watch-tracker': F,
   'npc:adda-supplies': F, 'npc:old-cray-fishmonger': M, 'npc:brother-lune-healer': M, 'npc:captain-rhea-moonglen-boat': F, 'npc:captain-ysolde-quay-packet': F,
   'npc:tam-ferryman': M, 'npc:wenna-ferrywoman': F, 'npc:ivo-skara-banker': M, 'npc:maeve-innkeeper': F, 'npc:old-rowan-healer': M, 'npc:ranger-captain-hale': M,
   'npc:dorn-stablehand': M, 'npc:sela-college-bank': F, 'npc:magister-orrin': M, 'npc:nettle-reagent-seller': F, 'npc:pell-innkeeper': M, 'npc:astronomer-iska': F,
@@ -17236,6 +17237,13 @@ function abTinker(npc) {
   const J = AB.b.joinery; if (!J) return;
   const e = npc('tinker', 'Odo Cogwell, tinker', J.x + 7.5, J.y + 2.6); e.town = 'abeerdoom';
 }
+/* the capital's teachers of the skills nobody there taught (2026-12-25): a beggar on Exchange Square and the watch's tracker in the Eastward
+   Watch House. They sell nothing. populate() adds them after everyone else, for the same reason as the tinker */
+function abLateTeachers(npc) {
+  const E = AB.b.eastward; if (!E) return;
+  npc('beggar', 'Old Jem Threadbare, beggar', 407.5, 1059.5).town = 'abeerdoom';
+  npc('tracker', 'Runa Tracewell, watch tracker', E.x + 10.5, E.y + 2.6).town = 'abeerdoom';
+}
 /* the Vespar captain of the royal packet answers on the far end too */
 function abVesparTalk(n) {
   if (n.role !== 'royalboat' || n.town === 'abeerdoom') return false; return abTalk(Object.assign({}, n, { town: 'abeerdoom' }));
@@ -24517,6 +24525,7 @@ function populate() {
   abVesparMate(npc);   // the royal packet's mate at Vespar, who sails it back to the Royal Docks (src/abeerdoom.js); after the lodgers and the road folk, so no older actor's id moves
   if (typeof stablePopulate === 'function') stablePopulate(npc);
   abTinker(npc);   // src/abeerdoom.js; after every older actor, so no id moves
+  abLateTeachers(npc);   // the beggar and the watch's tracker (src/abeerdoom.js); after the tinker
   if (typeof altReset === 'function') altReset();   // SBX-10: every blood altar idle (a rite is never saved; no actor is made here)   // UOR-5a: Vespar's and Moonglen's stablemasters (src/stables.js), after everyone older (the town criers and bards too)
 }
 const SHOPS = { provisioner: ['hatchet', 'pickaxe', 'knife', 'rod', 'tongs', 'sewkit', 'cloth', 'vial', 'bandage', 'lanternoil', 'cookedmeat', 'shirt', 'trousers', 'shoes', 'cloak', 'lute', 'lockpick', 'repairkit'], smith: ['dagger', 'kryss', 'spear', 'sword', 'battleaxe', 'glaive', 'mace', 'waraxe', 'hammer', 'ironbar', 'ringmail_tunic', 'ringmail_sleeves', 'ringmail_gloves', 'ringmail_leggings', 'chain_coif', 'chain_tunic', 'chain_leggings', 'plate_gorget', 'plate_chest', 'plate_arms', 'plate_gauntlets', 'plate_leggings', 'bascinet', 'open_helm', 'closed_helm', 'plate_helm', 'buckler', 'metal_shield', 'kite_shield'], workshop: ['shortbow', 'crossbow', 'heavycrossbow', 'arrow', 'bolt', 'pine', 'buckler', 'wooden_shield', 'strap', 'trapkit', 'repairkit'], apothecary: ['reedash', 'shelldust', 'marshroot', 'lanternoil', 'blacksalt', 'vial', 'draught', 'antidote', 'manatonic', 'stamtonic', 'cinder'], outlaw: ['bandage', 'draught', 'arrow', 'cookedmeat', 'cloth', 'vial', 'reedash', 'marshroot', 'knife', 'dagger', 'lockpick', 'venom', 'trapkit'] };
@@ -27953,7 +27962,7 @@ const GUILDS = [
   { k: 'abfishhall', n: 'Netmenders’ Fish Hall', npc: 'fishmonger', town: 'abeerdoom', giver: 'Dunstan Reel', who: 'Dunstan Reel, fishmonger', where: 'at the Netmenders’ Fish Hall', buys: 'Buys fresh fish, and sells rods.', q: ['FS1', 'CK1'] },
   { k: 'aboutfit', n: 'The Exchange Hall outfitters', npc: 'outfitter', town: 'abeerdoom', who: 'Wendel Crane, outfitter', where: 'at the Exchange Hall', buys: 'Sells bedrolls, kindling and travel gear.', q: ['CF1', 'HL1'] },
   { k: 'abkingsrest', n: 'The King’s Rest', npc: 'innkeeper', town: 'abeerdoom', giver: 'Maud Ashgrove', season: 'hearthwake', who: 'Maud Ashgrove, innkeeper', where: 'at the King’s Rest inn', buys: 'Keeps the King’s Rest, and its great hearth, which burns till dawn on the longest night.', q: ['HW1', 'HW2', 'HW3'] },   // Hearthwake (winter event, shared/hearthwake.js): shown only while the feast runs
-  { k: 'abdock', n: 'The Docks', npc: 'rogue', town: 'abeerdoom', who: 'Nell Cutter, dock fixer', where: 'on the Silver Net quay', buys: 'Teaches hiding, lockpicking and stealing, no questions asked.', q: ['HD1'] },
+  { k: 'abdock', n: 'The Docks', npc: 'rogue', town: 'abeerdoom', who: 'Nell Cutter, dock fixer', where: 'on the Silver Net quay', buys: 'Teaches hiding, stealth, locks, traps, theft and poisons, no questions asked.', q: ['HD1'] },
   /* Road quests, batch 6 (mid-level work in the other towns, using the newer systems): Mynoc, Vespar, Brackenwold, Moonglen, and the outer fields round Abeerdoom */
   { k: 'myforge', n: 'The Mynoc Forge', npc: 'smith', town: 'mynoc', who: 'Brega, forgemistress', where: 'at the Mynoc forge', buys: 'Sells and mends metalwork, and wants iron for the rail-gang.', q: ['MY1'], road: true },
   { k: 'mystores', n: 'Mine Stores', npc: 'miner', town: 'mynoc', who: 'Tollin, mine stores', where: 'at the Mynoc mine stores', buys: 'Sells picks and lamps, and keeps the old workings in his ledger.', q: ['MY2', 'WL3', 'WL6T'], road: true },
@@ -40766,7 +40775,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.336","protocol":8,"rules":"74a67c74c4340d3ceb635415b69988e42ce63ffa72fed9397346be7e7159f9bd"};
+const SF_RELEASE = {"build":"0.336","protocol":8,"rules":"d5995adafdc069b0807e7e5eda62dc1483f71ad58f6fad8ee0b38f93f33df0fc"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
