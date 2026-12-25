@@ -40,12 +40,12 @@ with sync_playwright() as p:
 
     # ---------- signing up ----------
     ctx, pg = boot(UP)
-    cfg = {'online': True, 'protocol': 8, 'providers': {'emailPassword': True, 'google': False, 'apple': False, 'discord': False, 'authReachable': True}, 'serverAuthoritative': False, 'onlineOnly': False, 'notice': 'Test', 'beta': {'open': True}, 'captcha': None}
+    cfg = {'online': True, 'protocol': 8, 'providers': {'emailPassword': True, 'google': False, 'apple': False, 'discord': False, 'authReachable': True}, 'serverAuthoritative': False, 'onlineOnly': False, 'notice': 'Test', 'beta': {'open': True, 'code': False}, 'captcha': None}
     ctx.route('**/api/**', lambda r: r.fulfill(status=200 if r.request.url.endswith('/config') else 401, content_type='application/json', body=json.dumps(cfg if r.request.url.endswith('/config') else {'error': 'signed_out'})))
     pg.reload(); pg.wait_for_timeout(600); pg.locator('[data-c=online]').first.click(); pg.get_by_role('button', name='Create an account').click(); pg.wait_for_timeout(300)
-    pg.locator('input[type=text]:visible').first.fill('Tess'); pg.locator('input[type=email]:visible').fill('tess@example.com'); pw = pg.locator('input[type=password]:visible'); pw.nth(0).fill('a-long-password'); pw.nth(1).fill('another-password')
+    check(pg.locator('#ccin form input:not([type=checkbox]):visible').count() == 2, 'sign-up asks for an email and one password'); pg.locator('input[type=email]:visible').fill('tess@example.com'); pg.locator('input[type=password]:visible').fill('short')
     pg.locator('input[type=checkbox]:visible').first.check(); pg.locator('button[type=submit]:visible', has_text='Create').first.click(); pg.wait_for_timeout(500)
-    r = pg.evaluate("() => { const e = document.querySelector('#ccin .onerr'), i = [...document.querySelectorAll('#ccin input[type=password]')][1]; if (!e || !i) return null; const a = e.getBoundingClientRect(), q = i.getBoundingClientRect(); return { t: e.textContent, top: a.top, bottom: a.bottom, field: q.top, h: innerHeight, box: document.querySelector('#ccin input[type=checkbox]').checked, focus: document.activeElement === i }; }")
+    r = pg.evaluate("() => { const e = document.querySelector('#ccin .onerr'), i = document.querySelector('#ccin input[type=password]'); if (!e || !i) return null; const a = e.getBoundingClientRect(), q = i.getBoundingClientRect(); return { t: e.textContent, top: a.top, bottom: a.bottom, field: q.top, h: innerHeight, box: document.querySelector('#ccin input[type=checkbox]').checked, focus: document.activeElement === i }; }")
     check(r and r['box'], 'sign-up refused: the ticked box stays ticked', r)
     check(r and 0 <= r['top'] and r['bottom'] <= r['h'] and 0 <= r['field'] - r['bottom'] < 60, 'sign-up refused: the reason stands right above the field to mend, on the screen', r)
     ctx.close()
@@ -55,7 +55,8 @@ with sync_playwright() as p:
     ctx.route('**/api/**', lambda r: r.fulfill(status=200 if r.request.url.endswith('/config') else 401, content_type='application/json', body=json.dumps(cfg if r.request.url.endswith('/config') else {'error': 'signed_out'})))
     pg.goto(URL); pg.wait_for_timeout(400); r = pg.evaluate("() => document.querySelector('.ccmenu .pri').dataset.c"); check(r == 'new', 'the offline page keeps offline first', r)
     pg.add_init_script("window.SF_PACK = { figures: {} }"); pg.reload(); pg.wait_for_selector('[data-c=online]')
-    r = pg.evaluate("() => [...document.querySelectorAll('.ccmenu button')].map(e => [e.dataset.c, e.classList.contains('pri')])"); check(r[0] == ['online', True] and r[1] == ['new', False], 'the realm page puts Play Online first', r)
+    r = pg.evaluate("() => [...document.querySelectorAll('.ccmenu button')].map(e => [e.dataset.c, e.classList.contains('pri')])"); check(r[0] == ['online', True] and r[1] == ['new', False], 'the realm page puts Play first', r)
+    check(pg.locator('.ccmodes button:visible').count() == 1 and not pg.locator('[data-c=new]').is_visible() and not pg.locator('[data-c=gm]').is_visible(), 'one Play button; offline play and the Game Master sign-in are out of sight')
     pg.tap('[data-c=online]'); pg.wait_for_selector('form[data-f]'); r = pg.evaluate("() => document.querySelector('form[data-f]').dataset.f"); check(r == 'register', 'a stranger lands on Create an account', r)
     pg.get_by_role('button', name='I already have an account').tap(); r = pg.evaluate("() => document.querySelector('form[data-f]').dataset.f"); check(r == 'signin', 'and one tap leads to Sign in', r); ctx.close()
 
