@@ -223,7 +223,7 @@ W.ACTOR_ROLE = { 'npc:lise-weaver': 'tailor', 'npc:mabry-cook': 'cook', 'npc:yso
   'npc:cecily-fairweather': 'merchant', 'npc:dorian-ashlock': 'scholar', 'npc:eglantine-vo': 'tailor', 'npc:garrow-sparrow': 'fletcher', 'npc:gwendal-prosser': 'musician', 'npc:hettie-brook': 'herbalist', 'npc:ulmer-larkspur': 'farmer',
   'npc:jessamy-cole': 'villager', 'npc:kit-wetherby': 'musician', 'npc:thessaly-dray': 'innkeeper', 'npc:nessa-orchard': 'farmer', 'npc:ozias-penn': 'tinker', 'npc:philippa-rowe': 'noble', 'npc:perdita-hargrave': 'elder' };
 // mob type → hostile preset (only ids that exist in the game; everything else keeps its own creature art untouched)
-W.MOB_ROLE = { bandit: 'bandit_road', footpad: 'footpad', smuggler: 'smuggler', captain: 'drowned_captain',
+W.MOB_ROLE = { bandit: 'bandit_road', footpad: 'footpad', smuggler: 'smuggler', captain: 'drowned_captain', np_brask: 'bandit_road', np_marra: 'smuggler',
   tithe_acolyte: 'tithe_acolyte', tithe_flayer: 'tithe_flayer', tithe_priest: 'tithe_priest', tithe_high_priest: 'tithe_high_priest' };
 // named officers
 W.ACTOR_RANK = { 'npc:quaywarden-brann': 'captain', 'npc:ranger-captain-hale': null };
@@ -235,7 +235,7 @@ W.ACTOR_REGION_PREFIX = { 'npc:quay-warden': 'saltmarsh' };
 const F = 'female', M = 'male';
 W.ACTOR_BODY = { 'npc:odile-banker': F, 'npc:harl-smith': M, 'npc:master-vey-trainer': M, 'npc:pell-bowyer': M, 'npc:sorrel-apothecary': F, 'npc:gus-provisioner': M,
   'npc:mara-quay-smith': F, 'npc:dena-assaymaster': F, 'npc:sister-maud-healer': F, 'npc:quaywarden-brann': M, 'npc:old-fenna-camp-healer': F, 'npc:mags-fence': F,
-  'npc:hobb-mynoc-banker': M, 'npc:brega-forgemistress': F, 'npc:tollin-mine-stores': M, 'npc:sister-ewe-healer': F, 'npc:merrin-tailor': F, 'npc:pip-tinker': M,
+  'npc:hobb-mynoc-banker': M, 'npc:brega-forgemistress': F, 'npc:tollin-mine-stores': M, 'npc:sister-ewe-healer': F, 'npc:merrin-tailor': F, 'npc:pip-tinker': M, 'npc:odo-cogwell-tinker': M,
   'npc:adda-supplies': F, 'npc:old-cray-fishmonger': M, 'npc:brother-lune-healer': M, 'npc:captain-rhea-moonglen-boat': F, 'npc:captain-ysolde-quay-packet': F,
   'npc:tam-ferryman': M, 'npc:wenna-ferrywoman': F, 'npc:ivo-skara-banker': M, 'npc:maeve-innkeeper': F, 'npc:old-rowan-healer': M, 'npc:ranger-captain-hale': M,
   'npc:dorn-stablehand': M, 'npc:sela-college-bank': F, 'npc:magister-orrin': M, 'npc:nettle-reagent-seller': F, 'npc:pell-innkeeper': M, 'npc:astronomer-iska': F,

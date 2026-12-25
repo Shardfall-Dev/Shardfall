@@ -30,6 +30,7 @@ import { ITEMS, PILE_KINDS, pileKindOf, publicItem, type PileKind, type Fig, cle
 import { GM_EVENT } from '../gm/events';   // QA-1812: an event chest keeps its own lifetime through a restart
 import { shipRow, shipFromRow, SHIPS, type ShipRow } from './ships';   // UOR-6 step 2: ships are ground (row kind 's')
 import HS = require('../../../shared/housing');   // owner call 2026-12-13: a fallen house's ruins (HS.RUINS_LIFE_S)
+import WP = require('../../../shared/wildplaces');   // a wild place's cache lies WP.CFG.life
 
 export const GROUND = {
   budget: 1_500_000,   // bytes of a saved row (the limit is LIVING.maxRowBytes, 2 MB); over it the newest untouched creature remains wait
@@ -52,6 +53,7 @@ export function pileLifeMost(pk: PileKind): number {
   if (pk === 'ruins') return Math.max(ITEMS.pileLife, HS.RUINS_LIFE_S);   // owner call 2026-12-13: ruins lie an hour
   if (pk === 'gm') return Math.max(ITEMS.pileLife, GM_EVENT.chestLife);
   if (pk === 'rare') return Math.max(ITEMS.pileLife, adapter.load().SF.RARES.SPAWN.life);   // a rare spot's find lies a day (src/furniture.js RARE.SPAWN)
+  if (pk === 'cache') return Math.max(ITEMS.pileLife, WP.CFG.life);   // a wild place's cache (shared/wildplaces.js)
   return ITEMS.pileLife;
 }
 /* what a body wore (slot to item id), as far as those items are still on it; undefined when none is */

@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.335",
+ "build": "0.336",
  "world": "e856847b",
  "posts": [
   {
@@ -849,6 +849,15 @@
    "town": "mynoc"
   },
   {
+   "key": "tinker|Odo Cogwell, tinker",
+   "role": "tinker",
+   "kind": "shop",
+   "name": "Odo Cogwell, tinker",
+   "x": 427.5,
+   "y": 930.6,
+   "town": "abeerdoom"
+  },
+  {
    "key": "tinker|Pip, tinker",
    "role": "tinker",
    "kind": "shop",
@@ -1687,6 +1696,22 @@
   "rare_moneylender_scale": 0,
   "rare_mourner": 0,
   "rare_mourning_bell": 0,
+  "rare_np_brask": 0,
+  "rare_np_brothers": 0,
+  "rare_np_coil": 0,
+  "rare_np_greymuzzle": 0,
+  "rare_np_gullet": 0,
+  "rare_np_halvard": 0,
+  "rare_np_lodger": 0,
+  "rare_np_marra": 0,
+  "rare_np_quillon": 0,
+  "rare_np_shift": 0,
+  "rare_np_slate": 0,
+  "rare_np_snagtooth": 0,
+  "rare_np_thornhide": 0,
+  "rare_np_threnody": 0,
+  "rare_np_vargha": 0,
+  "rare_np_ysk": 0,
   "rare_old_crusher": 0,
   "rare_old_guard": 0,
   "rare_old_stocks": 0,

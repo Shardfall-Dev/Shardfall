@@ -197,7 +197,7 @@ for (const k in SF.WEAPONS) { const w = SF.WEAPONS[k]; w.dice = [1, w.dmg[1] - w
 /* creatures that fight with a weapon (game.js MON_WPN): their blows roll that weapon's automatic proc, offline and on the server
    (MP-05-02). Orcs club, smugglers and the drowned captain cut, lizardmen thrust, trolls maul, ettins club; Wyrmhold's Tithe
    blades (src/wyrmhold.js) cut too. A creature never parries, so a cutlass's Riposte never fires from one. */
-SF.MON_WPN = { orc: 'club', smuggler: 'cutlass', captain: 'cutlass', lizardman: 'spear', troll: 'maul', ettin: 'club', tithe_acolyte: 'cutlass', tithe_flayer: 'cutlass' };
+SF.MON_WPN = { orc: 'club', smuggler: 'cutlass', captain: 'cutlass', lizardman: 'spear', troll: 'maul', ettin: 'club', tithe_acolyte: 'cutlass', tithe_flayer: 'cutlass', np_marra: 'cutlass', np_brothers: 'club', np_snagtooth: 'maul' };   // np_: named foes, as their kind (shared/wildplaces.js)
 SF.WEAPON_SKILLS = ['swordsmanship', 'macefighting', 'fencing', 'archery', 'wrestling'];
 SF.POINT_BLANK = { melee: .9, ranged: 2, mul: .85 };   // long melee weapons closer than 0.9 m, bows closer than 2 m: hit chance × 0.85 (Shardfall choice)
 /* relative damage before armour mitigation by damage type and the struck armour (spec table; none = 100 %) */

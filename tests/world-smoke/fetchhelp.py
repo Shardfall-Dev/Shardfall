@@ -5,7 +5,7 @@
 # usage: python3 tests/world-smoke/fetchhelp.py Shardfall_vX.html [/path/to/chrome]   (also run by world-smoke/run.py)
 import sys, json, os
 from playwright.sync_api import sync_playwright
-f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.335.html')
+f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.336.html')
 chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 HOLD = "window.__rafHold = true; { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => window.__rafHold ? (window.__rafCb = cb, 0) : raf(cb); }"
 fails = 0

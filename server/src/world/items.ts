@@ -17,6 +17,7 @@
 import crypto = require('node:crypto');
 import { duplicateId } from './integrity';
 import type { ShipState } from './ships';
+import WP = require('../../../shared/wildplaces');   // each region's goods
 import HS = require('../../../shared/housing');   // QA-1812: a fallen house's ruins are named HS.RUINS_PREFIX + its name
 
 export const ITEMS = { reach: 2.2, openReach: 3, corpseLife: 240, bossCorpseLife: 600,
@@ -30,8 +31,8 @@ export const ITEMS = { reach: 2.2, openReach: 3, corpseLife: 240, bossCorpseLife
    rights: a fallen house's ruins (an hour), Tobin's abandoned cargo (he takes back only his own goods), a raider's stolen goods,
    a pack animal's pack, a GM event chest, a fixture's overflow. 'other': a pile of no known kind (never joined). Saved with the
    ground row (pk); an older row without it is classified by its name (pileKindOf). */
-export type PileKind = 'drop' | 'ruins' | 'cargo' | 'stolen' | 'pack' | 'gm' | 'fixture' | 'rare' | 'other';
-export const PILE_KINDS: readonly PileKind[] = ['drop', 'ruins', 'cargo', 'stolen', 'pack', 'gm', 'fixture', 'rare', 'other'];   // rare: a rare spot's find (rarespots.ts)
+export type PileKind = 'drop' | 'ruins' | 'cargo' | 'stolen' | 'pack' | 'gm' | 'fixture' | 'rare' | 'cache' | 'other';
+export const PILE_KINDS: readonly PileKind[] = ['drop', 'ruins', 'cargo', 'stolen', 'pack', 'gm', 'fixture', 'rare', 'cache', 'other'];   // rare: a rare spot's find (rarespots.ts); cache: a wild place's (wildplaces.ts)
 /* QA-1812: the kind of a pile that was not given one (a ground row saved before kinds were, or a caller that names none), from
    the name it was given (world.ts addRemains callers) */
 export function pileKindOf(name: string): PileKind {
@@ -163,6 +164,7 @@ export function rollLoot(SF: any, d: { loot?: Record<string, number[]>; purse?: 
   { const xi = SF.MAGIC_LOOT.tierDrop(d, rng); if (xi) items.push(xi); }   // UOR-7 (game.js killMon): one more magic item now and then, by the creature's tier
   if (o && SF.RARES) { const ri = SF.RARES.kill(o.type || '', d, rng, !!o.winter, { who: o.who || '', x: o.x, y: o.y, dry: o.dry }); if (ri) { o.find = ri; items.push(ri); } }   // SBX-9 (game.js killMon): now and then a rare decoration
   if (d.purse && !pack) { const q = rnd(d.purse[0], d.purse[1]); if (q > 0) items.push(SF.newItem('gold', q)); }
+  if (o && o.who && SF.RARES) { const g = WP.spoils(o.who, SF.RARES.DROPS.place(o.x, o.y).region, d, rng); if (g && SF.ITEMS[g[0]]) items.push(WP.make(SF, g[0], g[1])); }   // what this region is known for, now and then (game.js killMon; shared/wildplaces.js GOODS)
   return items;
 }
 
