@@ -168,11 +168,12 @@ with sync_playwright() as pw:
     J(page, f"(() => {{ const m = {R}; m.hp = 1; __SF.P.sel = m; __SF.toggleArm(); }})()"); page.wait_for_function(f"(() => {{ const m = {R}; return !m || m.dead || m.gone; }})()", timeout=8000); page.wait_for_timeout(300); J(page, "__SF.P.armed = false; __SF.setWar(false, 'quiet')")
     pl = played(page)
     check('killing a rat: swing, flesh impact, species death', 'swing.sword' in pl and 'hit.flesh' in pl and 'rat.death' in pl and 'hit.bone' not in pl, pl)
-    # loot that rat
-    clear(page); J(page, "(() => { const c = __SF.ents.find(e => e.kind === 'corpse' && e.mon === 'rat'); __SF.P.x = c.x + .5; __SF.P.y = c.y; __SF.openCorpse(c); })()"); page.wait_for_function('__SF.P.lootOpen', timeout=5000); page.wait_for_timeout(100)   # the panel opens 0.35 game seconds after the tap: on a slow runner 700 ms of wall time was not always enough, and Take All then found nothing open
+    # loot that rat, not the first dead rat of the whole world: others die far off too, and whoever passes may have emptied them
+    clear(page); J(page, "(() => { const c = __SF.ents.find(e => e.kind === 'corpse' && e.mon === 'rat' && Math.hypot(e.x - 301.5, e.y - 296.5) < 4); __SF.P.x = c.x + .5; __SF.P.y = c.y; __SF.openCorpse(c); })()"); page.wait_for_function('__SF.P.lootOpen', timeout=5000); page.wait_for_timeout(100)   # the panel opens 0.35 game seconds after the tap: on a slow runner 700 ms of wall time was not always enough, and Take All then found nothing open
+    lay = J(page, "(() => { const c = __SF.P.lootOpen; return c && [c.x, c.y, c.cont.items.map(i => i.id + ' ' + i.qty)]; })()")
     J(page, "__SF.ACT.takeall()"); page.wait_for_timeout(150)
     pl = played(page)
-    check('opening the corpse rummages; Take All gives one coin cue', pl.count('loot.rummage') == 1 and pl.count('loot.coin') == 1, pl)
+    check('opening the corpse rummages; Take All gives one coin cue', pl.count('loot.rummage') == 1 and pl.count('loot.coin') == 1, [pl, lay])
     J(page, "__SF.ACT.close()")
     # skeleton (Weapon System V1.1: the swing interval now scales with DEX, so the swing is made ready instead of waiting out the rat kill)
     purge(); sid = spawn('skeleton', 301.6, 296.5, "m.rooted = __SF.GT + 999; m.pacified = __SF.GT + 999"); S_ = f"__SF.ents.find(e => e.id === {sid})"
