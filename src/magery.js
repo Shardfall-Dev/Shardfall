@@ -14,7 +14,7 @@ MG.DATA = SPELL_DATA;
 /* ---------------- reagents & items ---------------- */
 // Eight new reagent items. No existing item is merged into these (Mire silk stays a cloth material).
 MG.REAGENTS = { black_pearl: 'Black pearl', blood_moss: 'Blood moss', garlic: 'Garlic', ginseng: 'Ginseng', mandrake_root: 'Mandrake root', nightshade: 'Nightshade', spider_silk: 'Spider silk', sulfurous_ash: 'Sulfurous ash' };
-MG.REAGENT_PRICE = { black_pearl: 5, blood_moss: 5, garlic: 3, ginseng: 3, mandrake_root: 3, nightshade: 3, spider_silk: 3, sulfurous_ash: 3 };
+MG.REAGENT_PRICE = { black_pearl: 5, blood_moss: 5, garlic: 3, ginseng: 3, mandrake_root: 3, nightshade: 1, spider_silk: 1, sulfurous_ash: 3 };   // PL-08-01: nightshade and spider silk (Inflict Harm) at a coin, so a new mage's kills pay for them
 for (const [id, n] of Object.entries(MG.REAGENTS)) { SF.ITEMS[id] = { n, kg: .02, stack: 1, cat: 'reagent', trade: true }; if (SF.PRICES) SF.PRICES[id] = MG.REAGENT_PRICE[id]; }
 SF.ITEMS.spellbook = { n: 'Spellbook', kg: 1, cat: 'magic', trade: true };
 SF.ITEMS.rune = { n: 'Recall rune', kg: .1, cat: 'magic', trade: true };
@@ -73,6 +73,11 @@ MG.resolveHit = (o, rng) => {
 };
 const d = (n, s, rng) => { let t = 0; for (let i = 0; i < n; i++) t += 1 + Math.floor(rng() * s); return t; };
 MG.dice = d;
+/* PL-08-01 (2026-12-23): a player's attack spell does this many times its damage to a creature, after resist and focus, so a new
+   mage's kill pays for its reagents. Player against player, townsfolk, guards and anyone's pet or summon take it as before.
+   Earthshaker takes a share of hit points, so it is never multiplied. */
+MG.VS_CREATURE = 2;
+MG.vsCreature = sp => sp && sp.effect === 'area_percent_hit' ? 1 : MG.VS_CREATURE;
 // base rolls (before resistance), mirroring docs/magery/magery-math.mjs
 MG.rollBase = (id, M, rng) => ({
   'magery.04': () => Math.floor(M / 10) + d(1, 6, rng), 'magery.05': () => d(1, 4, rng), 'magery.12': () => d(2, 4, rng), 'magery.13': () => d(2, 4, rng),

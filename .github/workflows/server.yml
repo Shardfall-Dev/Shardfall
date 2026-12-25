@@ -28,7 +28,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -79,10 +79,27 @@ jobs:
           E2E_WEBKIT: '1'
         run: |
           python3 tests/e2e/network_flow.py
+      - name: A house and the banner war, played by several browsers, the server killed in the middle
+        env:
+          E2E_SHOTS: ${{ runner.temp }}/e2e-shots
+        run: |
+          python3 tests/e2e/house_flow.py
+          python3 tests/e2e/war_flow.py
+
+      - name: The road and its people online (robberies, travellers)
+        env:
+          E2E_SHOTS: ${{ runner.temp }}/e2e-shots
+        run: |
+          python3 tests/e2e/road_flow.py
       - name: Production image builds and loads the game rules
         run: |
           docker build -f server/Dockerfile -t shardfall-server .
           docker run --rm shardfall-server node -e "const r=require('./shared/game-rules-adapter').load(); console.log('rules ok', Object.keys(r.RULES_VERSION).join(','))"
+      - name: The packed page in that image looks like the single file (tests/web-pack)
+        run: |
+          pip install pillow
+          id=$(docker create shardfall-server); rm -rf web; docker cp "$id":/app/web ./web; docker rm "$id" > /dev/null
+          python3 tests/web-pack/run.py "$(ls Shardfall_v*.html | grep -v _offline | sort -V | tail -n 1)"
       - name: Screenshots
         if: always()
         uses: actions/upload-artifact@v4

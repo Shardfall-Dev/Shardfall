@@ -23,7 +23,7 @@ const TU = { swallow: false, touching: false, sheet: null, lp: null, kbd: 0 };
 @media (max-height:520px){body.padon:has(#abar.fold) #log{max-height:calc(100dvh - env(safe-area-inset-bottom) - 312px)}}   /* with a controller, Say stands above the folded bar's left end: the log ends above it */   /* a controller's diamonds and their badges own the corners: the log ends above them */
 body:has(#abar.two) #qb{bottom:calc(env(safe-area-inset-bottom) + 8px + var(--abh,99px) + 26px)}   /* Quick Bind's strip sits above the two-row bar, never over it */
 body:has(#abar.two) #log{max-height:calc(100dvh - env(safe-area-inset-bottom) - 316px);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;-webkit-mask-image:linear-gradient(transparent,#000 16px);mask-image:linear-gradient(transparent,#000 16px)}   /* the two-row bar and its tabs own the strip above the bottom edge */
-html.kbd-open #panel{top:4px!important;max-height:calc(var(--kbvh,100vh) - 8px)!important;transform:none!important}
+html.kbd-open #panel{top:4px!important;max-height:calc(var(--kbvh,calc(100*var(--vh))) - 8px)!important;transform:none!important}
 @media (pointer:coarse){#abmenu .abl button,#abmenu .abset button{min-height:44px}#abmenu input{min-height:44px}#panel .kbtools{position:sticky;top:0;z-index:3;background:linear-gradient(#2e2015,#2a1d13);padding:4px 0}}`;
   document.head.appendChild(c);
 })();
@@ -101,4 +101,110 @@ function tuKb(h) {   // h: the keyboard's height in px (tests call it with a num
   if (open) { const f = document.activeElement; if (f && f.matches && f.matches('input,textarea,select') && f.closest('#panel')) setTimeout(() => { try { f.scrollIntoView({ block: 'nearest' }); } catch (_) { } }, 30); }
 }
 if (window.visualViewport) { const k = () => tuKb(Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop)); visualViewport.addEventListener('resize', k); visualViewport.addEventListener('scroll', k); }
-if (window.__SF) Object.assign(window.__SF, { TU, tuAddSheet, tuSheetClose, tuKb, tuEntryOf });
+/* ---------- Drag to bar (owner 2026-12-23: "drag and drop items and skills squares too to toolbars as extra option") ----------
+   Anything a window can put on a bar can be dragged onto any slot of any bar: a skill (its square or its row), a spell, a pet order, an
+   ability. Mouse: press and move. Touch: a skill square drags at once; anywhere else hold until the Add to bar sheet opens, then move (the
+   sheet goes away and the finger carries the action). Backpack and worn items drag by src/equipment-ui.js and drop here through abDropItem.
+   While anything is carried the bars stand in front of the windows, which turn see-through, so a phone can reach them. Only the shortcut is
+   written ({ k, id }, abSet); tapping, long press and Add to bar work as before. */
+const TUD = { d: null, kill: 0 };
+(function () { const c = document.createElement('style'); c.id = 'tudcss';
+  c.textContent = `body.dragging:not(.bagdrag) #abar,body.dragging:not(.bagdrag) .abx{z-index:45}body.dragging #panel,body.dragging #eqwin{opacity:.4}body.dragging #abtip{display:none}
+.tusq{flex:none;position:relative;width:40px;height:40px;padding:0;margin:0;border-radius:6px;border:1px solid #120b05;box-shadow:0 0 0 1px #8c6b33;background:#241709 center/cover;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tusq>*,#abghost .abi>*{pointer-events:none}
+.tusq .abg,#abghost .abg{font:700 13px var(--wserif,Georgia,serif);color:#f0d8a0;text-shadow:0 1px 2px #000}
+@media (pointer:coarse){.tusq{width:44px;height:44px}}`;
+  document.head.appendChild(c); })();
+/* the picture of a bar entry, as a slot would draw it */
+function tuPic(entry) {
+  const inf = abInfo(entry) || {};
+  if (inf.url) return { bg: `url(${inf.url})`, html: inf.badge ? `<span class="abbd">${esc(inf.badge)}</span>` : '' };
+  const item = entry.k === 'item' && SF.ITEMS[entry.id] ? entry.id : inf.iconItem && SF.ITEMS[inf.iconItem] ? inf.iconItem : null;
+  return { bg: '', html: item ? bagIcon({ id: item }, 34) + (AB_ACT_MARK[entry.id] || '') : `<span class="abg">${esc(inf.icon || '?')}</span>` };
+}
+/* the square in the Skills window: the first action that uses this skill (the same order as actSkillCover), nothing for a passive skill */
+function tuSkillAction(k) {
+  const ab = typeof SKILL_ABIL !== 'undefined' ? SKILL_ABIL[k] : null;
+  for (const id of [ab && 'act:' + ab, 'act:craft_' + k, 'act:gather_' + k, k === 'mining' && 'act:smelt', k === 'healing' && 'act:firstaid', k === 'magery' && 'ui:spells']) { const a = id && typeof actionOf === 'function' ? actionOf(id) : null; if (a && a.bar) return a; }
+  return null;
+}
+function tuSquare(k) {
+  const a = tuSkillAction(k); if (!a) return '';
+  const pic = tuPic(a.bar), label = 'Drag ' + a.n + ' to an action bar, or press to choose a slot';
+  return `<button type="button" class="tusq" data-a="tusq" data-qbid="${esc(a.id)}" data-skill="${esc(k)}" aria-label="${esc(label)}" title="${esc(label)}"${pic.bg ? ` style="background-image:${esc(pic.bg)}"` : ''}>${pic.html}</button>`;
+}
+if (typeof ACT !== 'undefined') ACT.tusq = d => { const a = tuSkillAction(d.skill); if (a) tuAddSheet({ k: a.bar.k, id: a.bar.id }, a.n, null); };
+
+const tudSlotAt = (x, y) => { const g = document.elementFromPoint(x, y); return g && g.closest && g.closest('#abar .abs, .abx .abs'); };
+function tudBars(on) { if (!!ABX.addOpen === on || (!on && TU.sheet)) return; ABX.addOpen = on; if (P) abApplyLayout(); }   // hidden empty slots show while something is carried
+function tudStart(d) {
+  clearTimeout(d.timer); if (TU.sheet) tuSheetClose(); clearTimeout(TU.lp); TU.lp = null; abPickClose(); abTipHide(); if (typeof hideTip === 'function') hideTip();
+  d.on = true; const pic = tuPic(d.entry), g = document.createElement('div'); g.id = 'abghost'; g.innerHTML = '<span class="abi">' + pic.html + '</span>'; if (pic.bg) g.firstChild.style.backgroundImage = pic.bg;
+  document.body.appendChild(g); d.ghost = g; document.body.classList.add('dragging'); tudBars(true);
+}
+function tudEnd(e) {
+  const d = TUD.d; if (!d) return; TUD.d = null; clearTimeout(d.timer); if (d.sign) d.sign.draggable = true; if (!d.on) return;
+  const over = e && e.type === 'pointerup' ? tudSlotAt(e.clientX, e.clientY) : null;
+  if (d.ghost) d.ghost.remove(); document.body.classList.remove('dragging'); ABX.slots.forEach(x => x.classList.remove('drop')); tudBars(false);
+  TUD.kill = performance.now() + 350;   // the click that follows belongs to the drag
+  if (over) { const i = +over.dataset.i; abSet(i, d.entry); log(d.name + ' is on ' + abSlotName(i).toLowerCase() + '.'); try { snd('ui.click'); } catch (_) { } }
+}
+addEventListener('pointerdown', e => {
+  if (TUD.d) tudEnd();
+  if (!P || e.button > 0 || (typeof QB !== 'undefined' && QB.on) || !e.target.closest) return;
+  const t = e.target; if (!t.closest(TU_WIN) || t.closest('input,select,textarea,.x,.ph,[data-drag],[data-eqmove]')) return;   // [data-drag]: the backpack's own drag
+  const touch = e.pointerType !== 'mouse', img = t.closest('[data-msp]');
+  const sign = img && img.tagName === 'IMG' && img.draggable ? img : null; if (sign && !touch) return;   // a mouse drags a known spell's sign by the browser's own drag (src/magic.js)
+  const h = tuEntryOf(t); if (!h) return;
+  const d = TUD.d = { id: e.pointerId, x: e.clientX, y: e.clientY, entry: h.entry, name: h.name, touch, armed: !touch || !!t.closest('.tusq'), on: false, ghost: null, timer: null, sign };
+  if (sign) sign.draggable = false;   // a finger: no browser drag over ours (put back when it lifts)
+  if (!d.armed) d.timer = setTimeout(() => { if (TUD.d === d) d.armed = true; }, 530);   // after the sheet's own long press (520 ms)
+}, true);
+addEventListener('pointermove', e => {
+  if (typeof DRAG !== 'undefined' && DRAG.on) {   // a backpack or worn item is being carried
+    /* a Classic bag item is placed anywhere inside its window, so there the bars stay behind it (on a phone they lie over the bag) */
+    const w = DRAG.classic && document.getElementById('panel'), r = w && w.getBoundingClientRect(), inBag = !!r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    document.body.classList.toggle('bagdrag', inBag); tudBars(!inBag);
+  }
+  const d = TUD.d; if (!d || e.pointerId !== d.id) return;
+  if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10) return; if (!d.armed) return tudEnd(); tudStart(d); }   // moved before the hold: the window scrolls
+  d.ghost.style.left = e.clientX + 'px'; d.ghost.style.top = e.clientY + 'px';
+  const over = tudSlotAt(e.clientX, e.clientY); ABX.slots.forEach(x => x.classList.toggle('drop', x === over));
+});
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => { if (TUD.d && e.pointerId === TUD.d.id) tudEnd(e); setTimeout(() => { if (typeof DRAG === 'undefined' || !DRAG.on) { document.body.classList.remove('bagdrag'); if (!TUD.d) tudBars(false); } }, 0); });
+addEventListener('touchmove', e => { if (TUD.d && TUD.d.armed) e.preventDefault(); }, { passive: false, capture: true });   // a held finger carries, it does not scroll
+addEventListener('contextmenu', e => { if (TUD.d && TUD.d.touch && (TUD.d.armed || TUD.d.on)) e.preventDefault(); }, true);
+addEventListener('click', e => { if (performance.now() < TUD.kill) { TUD.kill = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+/* the browser's own drag of a spell sign: the bars come forward for it too (after the drag has started, or Chrome drops it) */
+addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('[data-msp]') && !e.defaultPrevented) setTimeout(() => { document.body.classList.add('dragging'); tudBars(true); }, 0); });
+for (const ev of ['dragend', 'drop']) addEventListener(ev, () => { if (!TUD.d && (typeof DRAG === 'undefined' || !DRAG.on)) { document.body.classList.remove('dragging'); tudBars(false); } });
+
+if (window.__SF) Object.assign(window.__SF, { TU, TUD, tuSquare, tuAddSheet, tuSheetClose, tuKb, tuEntryOf });
+
+/* Safari makes a click only for something it takes for clickable: a button, or an element with a click listener of its own or on a parent
+   below the page itself. The game listens on the document, so a tap on the minimap or on your own frame did nothing there
+   (tests/webkit-smoke). A listener that does nothing on each top-level box is enough; the world's canvas has its own touch handling. */
+if (window.CSS && CSS.supports('-webkit-nbsp-mode', 'space')) {
+  const nop = () => { }, arm = n => { if (n.nodeType === 1 && n.id !== 'c') n.addEventListener('click', nop); };
+  for (const n of document.body.children) arm(n);
+  new MutationObserver(l => { for (const m of l) m.addedNodes.forEach(arm); }).observe(document.body, { childList: true });
+}
+/* A second finger (owner, 2026-12-24: "when u walk there is no multitouch"). A browser makes a click only from a single finger, so with
+   one thumb on the walking stick no button answered. A touch that shared the screen with another and lifts on the button it
+   pressed is clicked here; preventDefault keeps a browser that does make its own click from doing it twice. */
+const FING2 = new Map();   // touch id -> { x, y, shared }
+addEventListener('touchstart', e => {
+  for (const t of e.changedTouches) FING2.set(t.identifier, { x: t.clientX, y: t.clientY, shared: false });
+  if (e.touches.length > 1) for (const t of e.touches) { const m = FING2.get(t.identifier); if (m) m.shared = true; }
+}, { capture: true, passive: true });
+addEventListener('touchend', e => {
+  for (const t of e.changedTouches) {
+    const m = FING2.get(t.identifier); FING2.delete(t.identifier);
+    if (!m || !m.shared || Math.hypot(t.clientX - m.x, t.clientY - m.y) > 24) continue;
+    const el = t.target.closest && t.target.closest('button,[data-a],[data-ow],summary'), at = document.elementFromPoint(t.clientX, t.clientY);
+    if (!el || el.disabled || !at || !el.contains(at)) continue;
+    if (e.cancelable) e.preventDefault();
+    at.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX: t.clientX, clientY: t.clientY }));
+  }
+}, { capture: true, passive: false });
+addEventListener('touchcancel', e => { for (const t of e.changedTouches) FING2.delete(t.identifier); }, { capture: true, passive: true });

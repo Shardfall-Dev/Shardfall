@@ -7,7 +7,7 @@
    ?terrain=old turns the world kit off (the Saltmarsh ground as before). */
 const WG_MATS = ['deep', 'shallow', 'road', 'sand', 'dirt', 'marsh', 'meadow', 'forest', 'rock', 'cave', 'field', 'heath'];   // index = blend priority
 const WG_OFF = /[?&#]terrain=old\b/.test(typeof location !== 'undefined' ? location.search + location.hash : '');
-const WG = { on: false, mat: null, typ: null, cache: new Map(), hits: 0, made: 0 };
+const WG = { on: false, mat: null, typ: null, cache: new Map(), tmp: null, hits: 0, made: 0 };
 const WG_NONE = 255;
 /* material of tile type t at (x, y), before the forest / marsh neighbourhood rules */
 function wgBase(t) {
@@ -58,11 +58,11 @@ function worldGroundId(t, x, y) {
   return 'ground_w' + WG_MATS[m] + '_q' + (x & 3) + (y & 3);
 }
 /* sprite at a canvas origin (the tile's top vertex) */
-function wgBlit(g, id, X, Y) { const s = ENV_SPR[id]; if (!s) return; const im = ENVI[s[0]]; if (im) g.drawImage(im, s[1], s[2], s[3], s[4], X - s[5], Y - s[6], s[3], s[4]); }
+function wgBlit(g, id, X, Y) { const s = ENV_SPR[id]; if (!s) return; const im = envIm(s[0]); if (im) g.drawImage(im, s[1], s[2], s[3], s[4], X - s[5], Y - s[6], s[3], s[4]); }
 const WG_SIDES = [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 0]], WG_CORNERS = [['NE', 1, -1, 0, 1], ['SE', 1, 1, 2, 1], ['SW', -1, 1, 2, 3], ['NW', -1, -1, 0, 3]];
 function wgMake(m, q, list, wet) {
   const c = document.createElement('canvas'); c.width = 64; c.height = 34; const g = c.getContext('2d');
-  const tmp = document.createElement('canvas'); tmp.width = 64; tmp.height = 34; const tg = tmp.getContext('2d');
+  if (!WG.tmp) { WG.tmp = document.createElement('canvas'); WG.tmp.width = 64; WG.tmp.height = 34; } const tmp = WG.tmp, tg = tmp.getContext('2d');
   for (const [n, parts] of list) {
     // the neighbour material, cut by the union of its masks, then its lip
     tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, 64, 34); for (const p of parts) wgBlit(tg, 'wm_fill_' + p, 32, 1);
@@ -89,7 +89,7 @@ function worldOverlay(g, t, x, y) {
   const ord = [...list.entries()].sort((p, q) => p[0] - q[0]);
   const q = '' + (x & 3) + (y & 3); key = m + ':' + q + ':' + ord.map(([n, ps]) => n + ps.join('')).join('|');
   let c = WG.cache.get(key);
-  if (!c) { if (WG.cache.size > 1000) WG.cache.clear(); c = wgMake(m, q, ord, m <= 1); WG.cache.set(key, c); WG.made++; } else WG.hits++;
+  if (!c) { c = wgMake(m, q, ord, m <= 1); WG.made++; if (WG.cache.size > 1000) WG.cache.delete(WG.cache.keys().next().value); } else { WG.cache.delete(key); WG.hits++; } WG.cache.set(key, c);   // the one unused longest goes (all of them went at once, and the next steps made them again)
   g.drawImage(c, Math.round(SX(x, y)) - 32, Math.round(SY(x, y)) - 1);
   return true;
 }

@@ -81,12 +81,13 @@ function ccSpriteFrame(cv, t) {
   if (!drawFigure3D(og, { look: CCD.look, equip: ccCloakEquip(CCD.look) }, 'Walk', f, CCD.facing, HERO3D.anchor[0], HERO3D.anchor[1])) return;   // still loading: empty, the next frame tries again
   g.drawImage(o, 24, 14, 80, 104, 0, 0, cv.width, cv.height);
 }
-/* a character of the online list or lobby, standing as the world draws them; false until the 3D sheets are in (or on file: pages) */
+/* a character of the online list or lobby, standing as the world draws them; false until the 3D sheets are in (or on file: pages).
+   Turned a little: they look down as they stand, and from straight ahead the face is in shadow */
 function ccFigure(cv, look, t) {
   if (H3.off || typeof HERO3D === 'undefined') return false;
   const C = HERO3D.cell[0], n = (HERO3D.clips.Idle || { n: 10 }).n, o = CCS.cv || (CCS.cv = document.createElement('canvas'));
   o.width = o.height = C; const og = o.getContext('2d');
-  if (!drawFigure3D(og, { look, equip: ccCloakEquip(look) }, 'Idle', Math.floor(t * 4) % n, 0, HERO3D.anchor[0], HERO3D.anchor[1])) return false;
+  if (!drawFigure3D(og, { look, equip: ccCloakEquip(look) }, 'Idle', Math.floor(t * 4) % n, 1, HERO3D.anchor[0], HERO3D.anchor[1])) return false;
   if (cv.width !== 80 || cv.height !== 104) { cv.width = 80; cv.height = 104; }
   const g = cv.getContext('2d'); g.clearRect(0, 0, 80, 104); g.imageSmoothingEnabled = false; g.drawImage(o, 24, 14, 80, 104, 0, 0, 80, 104); return true;
 }
@@ -108,7 +109,7 @@ function ccArtLoad() {
   if (CCA.st || !SF.CREATION_ART) return; CCA.st = 1;
   const A = SF.CREATION_ART, W = A.w, H = A.h, jobs = [];
   const px = img => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(img, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
-  const load = (b64, mime, fn) => jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { try { fn(px(im)); } catch (e) { } res(); }; im.onerror = res; im.src = 'data:' + mime + ';base64,' + b64; }));
+  const load = (b64, mime, fn) => jobs.push(new Promise(res => { const im = SF_ART.img(SF_ART.b64(b64, mime)); im.onload = () => { try { fn(px(im)); } catch (e) { } res(); }; im.onerror = res; }));
   for (const k of Object.keys(A.bodies)) {
     const E = A.bodies[k], B = CCA.B[k] = { skinMean: E.skinMean, clothMean: E.clothMean, hair: {}, beard: {} };
     load(E.fig, 'image/webp', d => B.fig = d); load(E.skin, 'image/png', d => B.skin = d); load(E.cloth, 'image/png', d => B.cloth = d);
@@ -179,7 +180,7 @@ function ccSwatches(key, list, label) {
 function ccStepHtml() {
   const L = CCD.look, step = CCD.step;
   if (step === 0) return `<h2>Identity &amp; appearance</h2>
-    <div class="ccfield"><label class="cclab" for="ccn">Name</label><input id="ccn" maxlength="24" value="${esc(CCD.name)}" placeholder="2–16 letters" autocomplete="off" autocapitalize="words" spellcheck="false" aria-describedby="ccn-err"><div id="ccn-err" class="ccerr" role="alert"></div></div>
+    <div class="ccfield"><label class="cclab" for="ccn">Name</label><input id="ccn" maxlength="24" value="${esc(CCD.name)}" placeholder="2–16 letters" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" aria-describedby="ccn-err"><div id="ccn-err" class="ccerr" role="alert"></div></div>
     <div class="ccfield"><div class="cclab" id="lab-body">Body</div><div class="ccseg" role="radiogroup" aria-labelledby="lab-body">${CR.BODIES.map(b => `<button type="button" role="radio" aria-checked="${L.body === b.id}" class="${L.body === b.id ? 'on' : ''}" data-c="body" data-v="${b.id}">${b.n}</button>`).join('')}</div><p class="ccnote">Human only for now. Body never changes stats, skills or gear.</p></div>
     ${ccSwatches('skinTone', CR.SKIN, 'Skin tone')}${ccSwatches('hairStyle', CR.hairFor(L.body), 'Hairstyle')}${ccSwatches('hairColor', CR.HAIR_COLORS, 'Hair colour')}
     ${L.body === 'male' ? ccSwatches('facialHairStyle', CR.FACIAL, 'Facial hair') + (L.facialHairStyle !== 'none' ? ccSwatches('facialHairColor', CR.HAIR_COLORS, 'Facial hair colour') : '') : ''}
@@ -245,6 +246,12 @@ function ccHomeHtml() {
     <div class="ccmodes one"><section class="ccmode" aria-labelledby="ccm-on"><h3 id="ccm-on">Play</h3><div class="ccmenu">${ccBtn('online', 'Play Online', {}, 'pri big')}</div>
     <p class="ccnote">Sign in or make an account. Your characters live on the Anniabreen Online server.</p></section></div></div>`;
   const sv0 = CC.bootErr ? null : ccSaved();
+  if (ONLINE.hosted()) return `<div class="cchome">${ccBrandHtml()}${ccRecoverHtml()}
+    <div class="ccmodes"><section class="ccmode" aria-labelledby="ccm-on"><h3 id="ccm-on">Play Online</h3><div class="ccmenu">${ccBtn('online', 'Play Online', {}, 'pri big')}</div>
+    <p class="ccnote">One shared world, free to play. Make an account with your email address and step in.</p></section>
+    <section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play Offline</h3>
+    <div class="ccmenu">${sv0 ? ccBtn('cont', `Continue as ${esc(sv0.char.name)}${sv0.char.ghost ? ' (ghost)' : ''}`, {}, 'big') : ''}${ccBtn('new', 'New character', {}, sv0 ? 'sm' : 'big')}</div>
+    <p class="ccnote">Alone, saved in this browser. Offline characters cannot go online.</p></section></div>${typeof gmTitleHtml === 'function' ? gmTitleHtml() : ''}</div>`;   // the realm's page: online first (src/online.js onHosted)
   // two modes: Offline (the single-player game, saved in this browser, unchanged) and Online (src/online.js, alpha)
   return `<div class="cchome">${ccBrandHtml()}${ccRecoverHtml()}
     <div class="ccmodes"><section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play Offline</h3>
@@ -265,6 +272,7 @@ const ccGoBlocked = v => !v.ok || CCD.creating || (!CCD.online && ccSaved() && !
 function ccRender(focusSel) {
   $('#cc').dataset.screen = CCD.screen; const el = $('#ccin'); el.innerHTML = CCD.screen === 'home' ? ccHomeHtml() : CCD.screen === 'online' ? ONLINE.html() : ccWizHtml(); el.className = CCD.screen;
   if (CCD.screen === 'online') { ONLINE.drawPortraits(); ONLINE.paintLobby(); }
+  if (CCD.screen === 'home' && ccSaved()) setTimeout(() => { if (!P) worldAhead().catch(e => console.error('world', e)); }, 600);   // a saved character waits here: the world is built a slice at a time before Continue is pressed
   if (CCD.screen === 'wiz') { ccPreview(); ccStartAnim(); ccNameErr(); }
   const f = focusSel && el.querySelector(focusSel); if (f) f.focus();
 }
@@ -316,7 +324,7 @@ $('#cc').addEventListener('click', ev => {
   if (c === 'gm') { snd('ui.page'); gmOpenLogin(); return; }
   if (c === 'gm-off') { gmSignOut(); ccRender(); return; }
   if (c.startsWith('on-')) { if (c !== 'on-prov' || document.getElementById('on-beta')) ev.preventDefault(); ONLINE.click(c, d); return; }
-  if (c === 'new') { CCD.screen = 'wiz'; CCD.step = 0; CCD.replace = false; CCD.err = ''; ccRender('#ccn'); snd('ui.page'); return; }
+  if (c === 'new') { worldAhead().catch(e => console.error('world', e));   /* built a slice at a time while the character is being made */ CCD.screen = 'wiz'; CCD.step = 0; CCD.replace = false; CCD.err = ''; ccRender('#ccn'); snd('ui.page'); return; }
   if (c === 'back') { if (CCD.step) ccGoStep(CCD.step - 1); else if (CCD.online) ONLINE.leaveWizard(); else { CCD.screen = 'home'; ccRender('[data-c=new]'); } return; }
   if (c === 'next') { if (CCD.step === 0) { CCD.tried = true; ccNameErr(); if (CR.checkName(CCD.name) || CR.checkLook(CCD.look).length) { const n = $('#ccn'); if (n) n.focus(); return; } } ccGoStep(CCD.step + 1); snd('ui.page'); return; }
   if (c === 'step') { ccGoStep(+d.s); return; }
@@ -373,15 +381,17 @@ window.__CC = {
 function ccScene() {
   const bg = $('#ccbg'); if (!bg || typeof TITLE_ART === 'undefined' || !TITLE_ART) return;
   if ((window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || (navigator.connection && navigator.connection.saveData)) return;
+  if (SF_ART.remote && navigator.connection && navigator.connection.downlink < 3) return;   // a slow line keeps the still: the moving picture (0.35 MB) would hold up the town's pictures
   try {
-    const bytes = Uint8Array.from(atob(TITLE_ART.video), c => c.charCodeAt(0)), v = document.createElement('video');
+    const src = TITLE_ART.video, v = document.createElement('video');   // in the single file a data: URL; packed (tools/web/pack.js) a file of its own
     v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.tabIndex = -1;
     v.addEventListener('playing', () => v.classList.add('on'));
     const run = () => { if ($('#cc').hidden || document.hidden) v.pause(); else { const p = v.play(); if (p) p.catch(() => { }); } };   // refused (low power mode): the still stays
-    v.src = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })); bg.appendChild(v);
+    const show = b => { v.src = URL.createObjectURL(b); bg.appendChild(v); run(); };
+    if (/^data:/.test(src)) show(new Blob([Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), c => c.charCodeAt(0))], { type: 'video/mp4' }));
+    else fetch(src, { priority: 'low' }).then(r => r.ok ? r.blob() : null).then(b => b && show(b)).catch(() => { });   // after everything else, and kept by the browser (a video element's own request is not)
     new MutationObserver(run).observe($('#cc'), { attributes: true, attributeFilter: ['hidden'] });
     document.addEventListener('visibilitychange', run); document.addEventListener('pointerdown', () => { if (v.paused) run(); }, { passive: true });
-    run();
   } catch (e) { console.warn('title scene', e); }
 }
 ONLINE.probeMode(); ccScene(); if (!ONLINE.bootFromUrl()) ccRender(); resize(); requestAnimationFrame(loop);

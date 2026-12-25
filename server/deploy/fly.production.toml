@@ -26,7 +26,7 @@ kill_timeout = "30s"            # the server saves everyone, then the world; it 
   WS_RESERVED_GM = "2"          # of those 12, places only for Game Masters
   WS_MAX_PER_ACCOUNT = "2"      # PL-05: open sockets per account (default 3). 2, not 1: a player reconnecting while the old socket still looks open must get in
   WS_MAX_PER_IP = "10"          # PL-05: open sockets per address (IPv6 by /64; default 30), so a few addresses cannot fill the admission cap. A household or LAN group of 10 still fits. Needs the real player address: Cloudflare orange only with CF_ORIGIN_SECRET (docs/server/LAUNCH.md step 3)
-  TRUST_PROXY = "1"             # Fly's proxy: its appended X-Forwarded-For entry is the player's address. With CF_ORIGIN_SECRET set (Cloudflare in front) the server counts Cloudflare as a second hop by itself
+  TRUST_PROXY = "1"             # Fly's proxy: its appended X-Forwarded-For entry is the player's address. With CF_ORIGIN_SECRET set (Cloudflare in front) the server takes the address Cloudflare states instead (ops/player-address.ts)
   # everything else (PUBLIC_URL, DATABASE_URL, keys …) is a secret: server/deploy/secrets.example.env
 
 [http_service]

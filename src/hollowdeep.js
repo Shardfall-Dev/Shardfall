@@ -61,8 +61,8 @@ function hdProp(kind, x, y, o) { o = o || {};
 const HD_TINT = new Map(), HD_MASKI = {};
 function hdTinted(id, metal) {
   const key = id + '#' + metal; if (HD_TINT.has(key)) return HD_TINT.get(key);
-  const src = typeof ENV_MASK !== 'undefined' && ENV_MASK[id], s = ENV_SPR[id], im = s && ENVI[s[0]]; if (!src || !im) return null;
-  let mk = HD_MASKI[id]; if (!mk) { mk = HD_MASKI[id] = new Image(); mk.src = src; } if (!mk.complete || !mk.naturalWidth) return null;
+  const src = typeof ENV_MASK !== 'undefined' && ENV_MASK[id], s = ENV_SPR[id], im = s && envIm(s[0]); if (!src || !im) return null;
+  let mk = HD_MASKI[id]; if (!mk) { mk = HD_MASKI[id] = SF_ART.img(src); } if (!mk.complete || !mk.naturalWidth) return null;
   const c = document.createElement('canvas'); c.width = s[3]; c.height = s[4]; const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(mk, 0, 0); const M = g.getImageData(0, 0, s[3], s[4]).data; g.clearRect(0, 0, s[3], s[4]); g.drawImage(im, s[1], s[2], s[3], s[4], 0, 0, s[3], s[4]);
   const d = g.getImageData(0, 0, s[3], s[4]), A = d.data, col = SF.METAL[metal].col, Pc = [1, 3, 5].map(j => parseInt(col.slice(j, j + 2), 16)), ref = 140;   // the ore is painted as plain iron (luminance about 140)
@@ -78,7 +78,7 @@ function dunTall(g, t, x, y) {
   let id = t === T.FG ? 'hd_forge' : t === T.LP ? DUN_LAMP[L.dg] || 'hd_lantern' : null, metal = null;
   if (t === T.CH) { const c = CHESTS.get(y * W + x); id = c && c.open ? 'gm_chest_broken' : 'chest_iron'; }
   if (t === T.RK) { const st = RES.get(y * W + x); if (st && st.n <= 0) id = 'hd_vein_spent'; else { id = ['hd_vein_a', 'hd_vein_b', 'hd_vein_c'][hash(x, y) % 3]; const sv = P && P.cx && P.cx.survey && surveyOf(x, y); if (sv && sv.id && sv.id !== 'iron') metal = sv.id; } }
-  const s = ENV_SPR[id]; if (!s || !ENVI[s[0]]) return false;
+  const s = ENV_SPR[id]; if (!s || !envIm(s[0])) return false;
   const tc = metal && hdTinted(id, metal); if (tc) { g.drawImage(tc, Math.round(SX(x + .5, y + .5) - s[5]), Math.round(SY(x + .5, y + .5) - s[6])); return true; }
   envDraw(g, id, x + .5, y + .5); return true;
 }
@@ -156,7 +156,7 @@ function hdArt() {
   const id = 'hollow_mother', a = 'earth_elemental', d = MON[id]; if (BSI[id] || BALIAS[id]) return;
   try {
     if (BESTIARY.src[a] && BESTIARY.mask && BESTIARY.mask[a] && BMOB[a]) { BALIAS[id] = a; BMOB[id] = Object.assign({}, BMOB[a], { id, name: d.n, variants: [{ id: 'natural' }, { id, primary: '#5e7a44' }] }); d.bsVari = 1; return; }
-    if (BESTIARY.src[a]) { if (BSI[a]) { BSI[id] = b2TintSheet(BSI[a], d.tint); BSR[id] = bsRows(BSI[id]); BSL[id] = 1; return; } bsLoad(a); }
+    if (BESTIARY.src[a]) { if (BSI[a]) { bsTintAs(id, a, d.tint); BSL[id] = 1; return; } bsLoad(a); }
     else if (MON_SHEETS[a]) { if (!MON_SHEETS[id]) MON_SHEETS[id] = MON_SHEETS[a]; if (MSI[a]) { MSI[id] = b2TintSheet(MSI[a], d.tint); return; } }
     else return;
   } catch (err) { console.warn('hollowdeep: could not recolour the Hollow Mother', err); return; }

@@ -30,6 +30,7 @@ test('toilOf: the skill and the spot, or the craft; the same array while it goes
   const list = Object.values(SF.RECIPE) as any[], smelt = list.find(r => r.cat === 'Smelt'), sew = list.find(r => r.skill === 'tailoring');
   assert.deepEqual(toilOf({ craft: { op: 'make', rid: smelt.id } }, SF, null), ['smelt']); const s = toilOf({ craft: { op: 'make', rid: sew.id } }, SF, null); assert.deepEqual(s, ['tailoring']);
   assert.equal(toilOf({ craft: { op: 'make', rid: sew.id } }, SF, s), s); assert.deepEqual(toilOf({ craft: { op: 'repair', rid: '' } }, SF, null), ['repair']);
+  for (const r of list.filter(r => r.station === 'anvil')) assert.deepEqual(toilOf({ craft: { op: 'make', rid: r.id } }, SF, null), ['blacksmithy'], r.id);
   assert.equal(toilOf({}, SF, s), null); assert.equal(toilOf({ craft: { op: 'make', rid: 'nope' } }, SF, null), null);
 });
 

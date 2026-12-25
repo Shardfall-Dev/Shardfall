@@ -2,6 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, Client, signUp, uniqueEmail, waitForEmail, PASSWORD, type TestServer, sleep } from './helpers';
+import { AuthError } from '../../server/src/auth/supabase';
 
 let srv: TestServer;
 before(async () => { srv = await startServer(); });
@@ -10,6 +11,7 @@ after(async () => { await srv?.close(); });
 test('config and health', async () => {
   const c = new Client(srv.base);
   assert.equal((await c.get('/api/health')).status, 200);
+  { const h = (await c.get('/api/health')).json; assert.ok('commit' in h && h.build, 'FMR-010: the health answer names the build and the git commit'); assert.deepEqual((await c.get('/api/config')).json.release, { build: h.build, commit: h.commit }, 'and so does the config'); }
   const ready = await c.get('/api/ready'); assert.equal(ready.status, 200, ready.text); assert.equal(ready.json.db, true); assert.equal(ready.json.auth, true);
   const cfg = (await c.get('/api/config')).json;
   assert.equal(cfg.online, true); assert.equal(cfg.serverAuthoritative, false);
@@ -35,7 +37,7 @@ test('register → verification email → confirmed and signed in; account row k
 test('an unverified address cannot sign in; wrong passwords get one generic error', async () => {
   const email = uniqueEmail('unverified'); const c = new Client(srv.base);
   assert.equal((await c.post('/api/auth/register', { email, password: PASSWORD })).status, 200);
-  const r = await c.post('/api/auth/login', { email, password: PASSWORD }); assert.equal(r.status, 403); assert.equal(r.json.error.code, 'email_not_confirmed');
+  const r = await c.post('/api/auth/login', { email, password: PASSWORD }); assert.equal(r.status, 401); assert.equal(r.json.error.code, 'invalid_credentials'); assert.match(r.json.error.message, /Open the link/);
   await waitForEmail(email);   // drain
   const { email: e2 } = await signUp(srv);
   const bad = await new Client(srv.base).post('/api/auth/login', { email: e2, password: 'wrong-password-123' });
@@ -94,6 +96,20 @@ test('a user deleted in Supabase Auth loses the session at the next provider che
   await srv.db.query(`update game.sessions set provider_checked_at = now() - interval '1 hour' where id = (select id from game.sessions order by created_at desc limit 1)`);
   assert.equal((await c.get('/api/realms')).status, 401);
   const r = (await srv.db.query('select revoked_reason from game.sessions order by created_at desc limit 1')).rows[0]; assert.equal(r.revoked_reason, 'provider_revoked');
+});
+
+/* closed beta review 2026-12-23: Supabase limits token refreshes per address, and every player's check comes from the server's own */
+test('a provider check that Supabase rate-limits (429) does not end the session: it is tried again', async () => {
+  const { c } = await signUp(srv); const auth = srv.app.sessions.auth as any, refresh = auth.refresh; let asked = 0;
+  auth.refresh = async () => { asked++; throw new AuthError(429, 'over_request_rate_limit', 'Request rate limit reached'); };
+  try {
+    await srv.db.query(`update game.sessions set provider_checked_at = now() - interval '20 minutes' where id = (select id from game.sessions order by created_at desc limit 1)`);
+    assert.equal((await c.get('/api/realms')).status, 200, 'still signed in'); assert.equal(asked, 1);
+    const r = (await srv.db.query('select revoked_at, provider_checked_at < now() - interval \'15 minutes\' as due from game.sessions order by created_at desc limit 1')).rows[0];
+    assert.equal(r.revoked_at, null); assert.equal(r.due, true, 'the old time is kept, so the next request asks again');
+    assert.equal((await c.get('/api/realms')).status, 200); assert.equal(asked, 2);
+  } finally { auth.refresh = refresh; }
+  assert.equal((await c.get('/api/realms')).status, 200, 'and the real check passes');
 });
 
 test('password recovery: email link in the same browser → recovery session → new password → full session; old password fails', async () => {
@@ -186,6 +202,12 @@ test('the game page and its audio are not rate limited like the API', async () =
     const c = new Client(s2.base); const codes: number[] = [];
     for (let i = 0; i < 15; i++) codes.push((await c.get('/')).status);
     assert.ok(codes.every(x => x === 200), 'page: ' + codes.join(','));
+    /* closed beta review 12-23: the page (about 48 MB) names itself, and the same page is not sent twice */
+    const first = await fetch(s2.base + '/'); const tag = first.headers.get('etag'); await first.body?.cancel();
+    assert.ok(tag && /^W\/"[^"]+"$/.test(tag) && first.headers.get('cache-control') === 'no-cache' && /accept-encoding/i.test(first.headers.get('vary') || ''), 'a weak etag (Cloudflare drops a strong one when it compresses), no-cache, vary: ' + tag);
+    const plain = await fetch(s2.base + '/', { headers: { 'accept-encoding': 'identity' } }); assert.equal(plain.headers.get('etag'), tag, 'the same tag for the plain page'); await plain.body?.cancel();
+    const same = await fetch(s2.base + '/', { headers: { 'if-none-match': tag! } }); assert.equal(same.status, 304); assert.equal((await same.arrayBuffer()).byteLength, 0);
+    const other = await fetch(s2.base + '/', { headers: { 'if-none-match': '"an-older-build"' } }); assert.equal(other.status, 200); await other.body?.cancel();
     const api: number[] = []; for (let i = 0; i < 12; i++) api.push((await c.get('/api/config')).status);
     assert.equal(api[11], 429, 'the API is');
   } finally { await s2.close(); }

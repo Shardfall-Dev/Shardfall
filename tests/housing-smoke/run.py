@@ -85,6 +85,11 @@ with sync_playwright() as p:
     check('data-a="hsrekey"' not in c and 'Leave' in c and 'data-l="coowners"' not in c.split('People near you')[1] and 'data-a="hsunlist"' in c, 'a co-owner keeps friends and bans, leaves the co-owners, cannot add co-owners or change the locks', c[:300])
     check('data-a="hsdemolish"' in o and 'data-a="hsgive"' in o and 'data-a="hsdemolish"' not in c and 'data-a="hsgive"' not in c, 'only the owner sees turn back into a deed and give house (MP-08h-06)', o[-300:])
     check('data-a="hslist"' not in a and 'data-a="hsdoor"' in a and 'Ann' in a and 'you carry a key' in a, 'a stranger reads the sign and may use the door, nothing else', a[:300])
+    # a house that changes hands, or a place on its lists: what you could do there before is asked again (the new owner had no Decorate)
+    r = pg.evaluate("""() => { const { hsSetAll, HSU, hsNews } = __SF, x0 = Math.round(__SF.P.x) + 8, y0 = Math.round(__SF.P.y) - 4, h = o => ({ id: 'a', plan: 'cottage_timber', x: x0, y: y0, side: 'S', name: 'A', owner: o, door: 0 });
+      hsSetAll([h('Ann')]); const st = () => { HSU.store = { id: 'a', role: 'anyone' }; }; st(); hsNews({ k: 'house', op: 'add', h: h('Ann') }); const same = !!HSU.store; hsNews({ k: 'house', op: 'add', h: h('Bob') }); const sold = HSU.store;
+      st(); hsNews({ k: 'house', op: 'listed', id: 'b', list: 'friends', msg: 'x' }); const other = !!HSU.store; hsNews({ k: 'house', op: 'listed', id: 'a', list: 'coowners', msg: 'You are now a co-owner of A.' }); const listed = HSU.store; hsSetAll([]); return { same, sold, other, listed }; }""")
+    check(r['same'] and r['sold'] is None and r['other'] and r['listed'] is None, 'a new owner or co-owner is asked about again, so Decorate and Storage open for them at once', r)
     # MP-08h-04: the storage window's body for the owner (lock down from the backpack, release, a secure lockbox and its contents),
     # a friend at a box set for friends (put and take, no access buttons) and a stranger (locked)
     r = pg.evaluate("""() => { const { hsSetAll, HSU, hsStoreHtml, P } = __SF; const x0 = Math.round(P.x) + 8, y0 = Math.round(P.y) - 4;
@@ -113,6 +118,8 @@ if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath
 if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'furniture.py'), os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.242.html'), sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')]): fails.append('furniture (furniture.py)')
 # SBX-1c: the house decorator (tests/housing-smoke/decorate.py)
 if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'decorate.py'), os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.242.html'), sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')]): fails.append('furniture (decorate.py)')
+# house looks: every choice on every plan, the sign's page online and offline (tests/housing-smoke/looks.py)
+if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'looks.py'), os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.242.html'), sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')]): fails.append('furniture (looks.py)')
 # SBX-2: rune libraries in houses run in the same job (tests/housing-smoke/library.py)
 if subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'library.py'), os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.242.html'), sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')]): fails.append('rune libraries (library.py)')
 # SBX-9: rares run in the same job (tests/housing-smoke/rares.py)

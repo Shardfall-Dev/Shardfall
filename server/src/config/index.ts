@@ -18,22 +18,25 @@ export interface Config {
   authUrl: string;                      // Supabase Auth base, e.g. https://<ref>.supabase.co/auth/v1 (local: http://127.0.0.1:54321/auth/v1)
   authSecretKey: string | null;   // sb_secret_ key: lets the server forward the player's address (Sb-Forwarded-For)
   authAnonKey: string;                  // Supabase publishable / anon key (public by design; sent as the apikey header)
-  authServiceKey: string | null;        // Supabase secret / service_role key — account deletion only; server side only
+  authServiceKey: string | null;        // Supabase secret / service_role key — account deletion and unfinished sign-ups (auth/signup.ts); server side only
   sessionKey: Buffer;                   // 32 bytes: AES-256-GCM key for provider tokens and PKCE verifiers at rest
   cookieSecure: boolean; cookiePrefix: string;
   sessionTtlMs: number; sessionIdleMs: number; recoveryTtlMs: number; reauthWindowMs: number; providerRecheckMs: number; providerGraceMs: number;
   oauth: { google: boolean; apple: boolean; discord: boolean };
   captcha: CaptchaConfig | null;   // TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY: optional Cloudflare Turnstile on email sign-up/sign-in/reset (auth/captcha.ts)
   beta: BetaConfig | null;   // BETA_CODE + BETA_MAX_ACCOUNTS: closed beta, one shared sign-up code (auth/beta.ts); null: sign-up as always
+  warband: boolean;   // WARBAND: the repeating realm event (server/src/world/warband.ts); off until the owner says so
   roadAftermath: boolean;   // ROAD_AFTERMATH: a robbery on the cart road leaves a scene and tracks (server/src/world/aftermath.ts)
   onlineOnly: boolean;   // ONLINE_ONLY (owner, 2026-12-16): the page this realm serves offers no single-player game
   characterPurgeDays: number;
+  newCharactersPerDay: number;   // CHARACTERS_NEW_PER_DAY: how many characters an account may make on a realm in 24 hours, deleted ones counted; 0 is no limit
   serveGame: boolean; repoRoot: string;
   trustProxy: boolean | number | string;   // true: every hop; a number: that many proxy hops (Fly.io: 1); a string: trusted proxy addresses
-  originSecret: string | null;   // CF_ORIGIN_SECRET: behind Cloudflare, only requests carrying it are served (ops/origin.ts); adds Cloudflare's hop to a TRUST_PROXY count
+  originSecret: string | null;   // CF_ORIGIN_SECRET: behind Cloudflare, only requests carrying it are served (ops/origin.ts), with the address Cloudflare states (ops/player-address.ts); adds Cloudflare's hop to a TRUST_PROXY count
   logLevel: string;
   metricsToken: string | null; metricsLogSeconds: number;   // GET /api/metrics bearer token (public aggregates when unset); seconds between 'server metrics' log lines (0 = off)
   rateLimit: { globalPerMin: number; authPerMin: number };
+  authAnswerMs: number;   // sign-up and password reset are answered this long after they are asked, whatever the address (auth/even.ts); 0 (tests): when the work is done
   viewRadius: number;
   /* connection admission (MP-01-03, R-09): open sockets per account and per client address (the address Fastify reports, which
      honours TRUST_PROXY), every socket on this process, and how long a socket may stay open without a hello.
@@ -52,6 +55,7 @@ export interface Config {
   dragons: boolean;   // DRAGONS: the wild dragons' lairs are filled (shared/dragons.js, docs/design/DRAGONS.md); off until their art is in
   npcCustody: boolean;   // NPC_CUSTODY: NPCs keep people's things as themselves (docs/server/NPC_CUSTODY.md); off by default
   roadRescue: boolean;   // ROAD_RESCUE: beasts and brigands can beat down the people on the roads, and a bandage helps them up (server/src/world/rescue.ts)
+  roadWitness: boolean;   // ROAD_WITNESS: the people on the roads tell of what is really about them (server/src/world/witness.ts)
   hearthwake: 'auto' | 'on' | 'off';   // the Hearthwake winter event at start (shared/hearthwake.js): auto follows the calendar; a GM can change it live
   gm: { hash: GmHash | null; accounts: Set<string> | null; roles: Map<string, GmRole>; sessionMs: number; loginPerWindow: number; adminFreshMs: number; requireMfa: boolean };   // Game Master (v0.44): off unless GM_PASSWORD_HASH is set
   /* PL-03-06 (gm/watch.ts): the suspicious-activity limits (SUSPICION_THRESHOLDS, a host secret; secret false = the public
@@ -136,14 +140,16 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     captcha: captchaConfig(e),   // anticheat audit 2026-12-18: off unless both Turnstile keys are set
     beta: betaConfig(e),
     onlineOnly: bool(e.ONLINE_ONLY, false),
-    roadAftermath: bool(e.ROAD_AFTERMATH, false),
+    roadAftermath: bool(e.ROAD_AFTERMATH, true),
+    warband: bool(e.WARBAND, false),
     characterPurgeDays: num(e.CHARACTER_PURGE_DAYS, 7, 0, 90, 'CHARACTER_PURGE_DAYS'),
+    newCharactersPerDay: num(e.CHARACTERS_NEW_PER_DAY, 8, 0, 1000, 'CHARACTERS_NEW_PER_DAY'),
     serveGame: bool(e.SERVE_GAME, true), repoRoot: findRepoRoot(),
     /* a hop count is the safe setting behind one proxy that appends the client's address (Fly.io): `true` trusts the
        left-most X-Forwarded-For entry, which the client itself can write, so per-address limits could be dodged */
-    /* Behind Cloudflare (CF_ORIGIN_SECRET set) there is one more proxy in front of Fly's: Cloudflare appends the player's address
-       to X-Forwarded-For and Fly appends Cloudflare's, so a hop count grows by one. Without it every player would share a few
-       Cloudflare addresses and hit WS_MAX_PER_IP. The secret proves the request came through Cloudflare, so its entry is real. */
+    /* Behind Cloudflare (CF_ORIGIN_SECRET set) the player's address is the one Cloudflare states (ops/player-address.ts). The hop
+       count, one more for Cloudflare, is only the fallback for a request without that header, and it is right only where the
+       host's proxy appends to X-Forwarded-For; behind Fly.io it gives Cloudflare's address. */
     trustProxy: (() => { const t = e.TRUST_PROXY ? (/^true$/i.test(e.TRUST_PROXY) ? true : /^\d+$/.test(e.TRUST_PROXY) ? num(e.TRUST_PROXY, 1, 1, 10, 'TRUST_PROXY') : e.TRUST_PROXY) : false;
       return originSecret && typeof t === 'number' ? t + 1 : t; })(),
     originSecret,
@@ -158,11 +164,13 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     shutdownGraceMs: num(e.SHUTDOWN_GRACE_SECONDS, 25, 1, 3600, 'SHUTDOWN_GRACE_SECONDS') * 1000,   // keep under the host's kill_timeout (30 s on Fly)
     startTown: (() => { const v = (e.START_TOWN || 'abeerdoom').toLowerCase(); if (v === 'chosen') { if (env !== 'test') throw new Error('START_TOWN=chosen is for the test suites only'); return null; } if (v !== 'abeerdoom') throw new Error('START_TOWN must be abeerdoom'); return v; })(),
     roadRescue: bool(e.ROAD_RESCUE, false),
+    roadWitness: bool(e.ROAD_WITNESS, false),
     hearthwake: (() => { const v = (e.HEARTHWAKE || 'auto').toLowerCase(); if (v !== 'auto' && v !== 'on' && v !== 'off') throw new Error('HEARTHWAKE must be auto, on or off'); return v as 'auto' | 'on' | 'off'; })(),
     busyRespawn: bool(e.BUSY_RESPAWN, false),   // PL-07-01: creatures come back sooner where many hunt (world/respawn.ts); off until the owner says so
     dragons: bool(e.DRAGONS, false),
     npcCustody: bool(e.NPC_CUSTODY, false),
     creatures: bool(e.WORLD_CREATURES, true),   // Server Creatures v1: the world's wildlife and monsters (off only for diagnosis)
+    authAnswerMs: num(e.AUTH_ANSWER_MS, 2000, e.NODE_ENV === 'production' ? 1000 : 0, 10_000, 'AUTH_ANSWER_MS'),
     rateLimit: { globalPerMin: num(e.RATE_LIMIT_PER_MINUTE, 300, 10, 100000, 'RATE_LIMIT_PER_MINUTE'), authPerMin: num(e.AUTH_RATE_LIMIT_PER_MINUTE, 10, 1, 10000, 'AUTH_RATE_LIMIT_PER_MINUTE') },
     gm: { hash: gmHash, accounts: gmIds.length ? new Set(gmIds) : null, roles: gmRoles,
       adminFreshMs: num(e.GM_ADMIN_FRESH_MINUTES, 15, 1, 24 * 60, 'GM_ADMIN_FRESH_MINUTES') * 60_000, sessionMs: num(e.GM_SESSION_MINUTES, 120, 5, 24 * 60, 'GM_SESSION_MINUTES') * 60_000,

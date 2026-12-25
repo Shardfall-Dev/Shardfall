@@ -105,16 +105,19 @@ function npRel(e) {
 }
 
 /* ---------- log ---------- */
-function log(t, c, kind) { LOG.push({ t, c: c || '#e8e2d2', at: GT, kind: kind || 'sys' }); if (LOG.length > 300) LOG.shift(); renderLog(); }
+function log(t, c, kind) { LOG.push({ t, c: c || '#e8e2d2', at: GT, kind: kind || 'sys' }); if (LOG.length > 300) LOG.shift(); renderLog(); if (typeof winNote === 'function') winNote(t, c); }
+/* a line a newcomer has to have time to read (the first errand, how to walk): it stays for `keep` seconds instead of the usual 12 */
+function logKeep(t, c, keep) { log(t, c); LOG[LOG.length - 1].keep = keep; }
 function floater(x, y, t, c) { FX.push({ k: 'txt', x, y, t, c, t0: GT, dur: 1.1 }); }
 const CHATR = SF_CHAT;
 function say(e, t, secs, spoken) { e.say = { t, until: GT + (secs || 3), spoken: !!spoken }; }   // NPC barks (3 s) and spoken lines (SF_CHAT.seconds)
 /* ---------- skill checks (src/skills.js, SF.SK): every use goes through one of these and lands in the skill log ---------- */
 const STAT_NAME = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence' };
+const skillTen = (from, to) => Math.floor(to / 100 + 1e-6) > Math.floor(from / 100 + 1e-6);   // owner, 2026-12-24: the gain sound is for each full ten (10.0, 20.0 … 100.0) only; values are in tenths
 function noteLearn(key, r) {
   if (!r) return r;
   SKLOG.push({ k: key, at: GT, r: r.gained ? `+${f1(r.amount)} → ${f1(P.skills[key].v)}` + (r.lowered ? ` (−${f1(r.loweredAmount || r.amount)} ${SF.SKILL[r.lowered].n})` : '') : r.reason || '' }); if (SKLOG.length > 80) SKLOG.shift();
-  if (r.gained) { log(`${SF.SKILL[key].n} +${f1(r.amount)} (${f1(P.skills[key].v)})`, '#7fd4ff', 'skill'); if (GT - SND.gainAt > 1.5) { SND.gainAt = GT; snd('skill.gain'); } }
+  if (r.gained) { log(`${SF.SKILL[key].n} +${f1(r.amount)} (${f1(P.skills[key].v)})`, '#7fd4ff', 'skill'); if (skillTen(P.skills[key].v - r.amount, P.skills[key].v)) snd('skill.gain'); }
   if (r.stat && P.base && typeof recomputeStats === 'function') recomputeStats();
   if (r.stat) { log(`Your ${STAT_NAME[r.stat.stat]} rises to ${r.stat.value}.` + (r.stat.lowered ? ` Your ${STAT_NAME[r.stat.lowered]} falls to ${(P.base || P)[r.stat.lowered]} (it is set to Lower, and 225 is the most anyone can hold).` : ''), '#ffe08a', 'skill');
     simEmit('StatChanged', { actor: aidOf(P), stat: r.stat.stat, value: r.stat.value, lowered: r.stat.lowered || null, skill: key });
@@ -354,7 +357,9 @@ function canStand(e, x, y) { const r = .26; if (SHIPV && SHIPV.list.length) { co
 function moveBy(e, dx, dy) { let moved = 0; if (canStand(e, e.x + dx, e.y)) { e.x += dx; moved += Math.abs(dx); } if (canStand(e, e.x, e.y + dy)) { e.y += dy; moved += Math.abs(dy); } return moved; }
 /* a long move in short pieces (v0.97): an actor stepped with a long dt (tier B, the creature pace) slides round a fence or wall
    instead of jumping across it; a normal 50 ms step is one piece, exactly moveBy */
-function moveSplit(e, dx, dy) { const l = Math.hypot(dx, dy); if (l <= .3) return moveBy(e, dx, dy); const n = Math.ceil(l / .3); let mv = 0; for (let k = 0; k < n; k++) mv += moveBy(e, dx / n, dy / n); return mv; }
+function moveSplit(e, dx, dy, by = moveBy) { const l = Math.hypot(dx, dy); if (l <= .3) return by(e, dx, dy); const n = Math.ceil(l / .3); let mv = 0; for (let k = 0; k < n; k++) mv += by(e, dx / n, dy / n); return mv; }
+/* whoever walks after you (a pet, an escorted traveller) takes a doorway the way you do (shared/movement.js walk; issue #732) */
+function walkBy(e, dx, dy) { return SF_MOVEMENT.walk((x, y) => canStand(e, x, y), e, dx, dy); }
 /* Interact found nothing: say who is only a step or two out of reach, so a newcomer knows to walk up to them */
 function nothingHere() {
   const n = ents.filter(e => !e.gone && !e.far && e.kind === 'npc' && e.name && dist(e, P) <= 6).sort((a, b) => (b === P.sel) - (a === P.sel) || dist(a, P) - dist(b, P))[0];
@@ -363,7 +368,7 @@ function nothingHere() {
 /* one step straight on, or to the side when blocked; never to and fro on the spot (SF_MOVEMENT.SIDE). Returns the ground covered, the
    sidestep's too, so a body sliding along a wall is drawn walking */
 function sideStep(e, dx, dy, s, tx, ty) {
-  const J = e._side || (e._side = {}), x0 = e.x, y0 = e.y, ok = SF_MOVEMENT.sideOk(J, x0, y0, tx, ty); let mv = moveSplit(e, dx, dy); const side = ok && mv < s * .3;
+  const J = e._side || (e._side = {}), x0 = e.x, y0 = e.y, ok = SF_MOVEMENT.sideOk(J, x0, y0, tx, ty); let mv = moveSplit(e, dx, dy, e.kind === 'pet' ? walkBy : moveBy); const side = ok && mv < s * .3;
   if (!ok) { if (!SF_MOVEMENT.sideStay(J, s, x0, y0, e.x, e.y)) return mv; e.x = x0; e.y = y0; return 0; }   // held: no way on, so it stands
   if (side) mv += moveSplit(e, -dy, dx);
   if (side || J.t !== undefined) SF_MOVEMENT.sideNote(J, GT, side, x0, y0, e.x, e.y, tx, ty); return mv;
@@ -372,6 +377,36 @@ function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d
   return !SF_COLLISION.sightCut(W, SCOL, DOORS_SHUT > 0 ? losShutAt : null, a.x, a.y, b.x, b.y, SMASK); }   // O-01: town walls and shut doors (the server's Population.los asks the same)
 /* the closed doors' leaves on tile k (los), or null */
 function losShutAt(k) { const ds = DOORK.get(k); if (!ds) return null; let o = null; for (const d of ds) if (!d.open) (o || (o = [])).push(d.col); return o; }
+/* phones (a finger, and a short side under 500 CSS px): the slim target bar, walk-then-talk and windows kept off the stick's side */
+const phoneUI = () => Math.min(innerWidth, innerHeight) <= 500 && matchMedia('(pointer: coarse)').matches;
+/* Talk on a phone walks you there first. Only your own walk intent is steered, so online the server moves you as ever; the
+   stick, a key or another target ends it */
+const WALKTO = { t: null };
+function walkToTalk(t, reach, run) {
+  const s0 = navSnap(Math.floor(P.x), Math.floor(P.y)), g0 = navSnap(Math.floor(t.x), Math.floor(t.y)), pad = 30;
+  const r = SIM.findPath({ sx: s0[0], sy: s0[1], gx: g0[0], gy: g0[1], passable: navPass({ doors: false }), canStep: navCanStep({ doors: false }), cost: navCost, minCost: .7, maxNodes: 8000, goalR: 1.5,
+    bounds: [Math.min(P.x, t.x) - pad, Math.min(P.y, t.y) - pad, Math.max(P.x, t.x) + pad, Math.max(P.y, t.y) + pad] });
+  if (r.status !== 'found') return false;
+  Object.assign(WALKTO, { t, reach, run, path: r.path, i: 0, at: GT, x: P.x, y: P.y }); return true;
+}
+function walkToStep() {
+  const w = WALKTO, t = w.t; if (!t) return null;
+  if (P.sel !== t || t.gone || P.dead || P.ghost) { w.t = null; return null; }
+  const d = dist(t, P); if (d <= w.reach - .3 && los(P, t)) { w.t = null; setTimeout(w.run, 0); return null; }
+  if (Math.hypot(P.x - w.x, P.y - w.y) > .4) { w.x = P.x; w.y = P.y; w.at = GT; }
+  else if (GT - w.at > 1.5) { w.t = null; log('Walk closer to ' + String(t.name).split(',')[0] + '.', '#ffb070'); return null; }
+  while (w.i < w.path.length - 1 && Math.hypot(w.path[w.i][0] + .5 - P.x, w.path[w.i][1] + .5 - P.y) < .6) w.i++;
+  const last = w.i >= w.path.length - 1, p = w.path[w.i], tx = (last ? t.x : p[0] + .5) - P.x, ty = (last ? t.y : p[1] + .5) - P.y, m = Math.hypot(tx, ty) || 1;
+  return { vx: tx / m, vy: ty / m };
+}
+/* the target bar's Talk / Trade / Bank. On a phone: walk up first if need be, and put the bar away once the talk starts, so it
+   never lies over what is said */
+function phoneTact(reach, run) {
+  const t = P.sel; if (!phoneUI() || !t || t.kind !== 'npc' || P.ghost) return run();
+  const R = reach(t); if ((dist(t, P) > R || !los(P, t)) && walkToTalk(t, R, () => phoneTact(reach, run))) return;
+  const close = dist(t, P) <= R && los(P, t);
+  run(); if (close && P.sel === t && !P.armed) tgtClear('talk');
+}
 function moveIntent() {
   let vx = 0, vy = 0, want = 0;
   if (SCREEN) return { vx, vy, want, sprint: false };   // QA 2026-12-18 UX-10: nobody walks blind behind the full-screen world map (keys, stick, right mouse); online the world goes on
@@ -381,6 +416,8 @@ function moveIntent() {
     const ps = { x: (SX(P.x, P.y) - CAM.x) / CAM.f, y: (SY(P.x, P.y) - CAM.y) / CAM.f }, jx = RMB.x - ps.x, jy = RMB.y - ps.y, m = Math.hypot(jx, jy);
     if (m > RMB_DEAD) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.sprint || !!P.sprintOn; } }
   else if (KEYS.any) { const sx = (KEYS.r ? 1 : 0) - (KEYS.l ? 1 : 0), sy = (KEYS.d ? 1 : 0) - (KEYS.u ? 1 : 0); if (sx || sy) { const tx = sx + sy, ty = sy - sx, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.sprint || !!P.sprintOn; } }   // the eight key directions follow the tile grid, as in the classic client: W+D walks straight along a street (it walked the 45° screen diagonal, a third of a step sideways, so doorways caught the jamb; QA 2026-12-18); one key is unchanged
+  if (want > 0) WALKTO.t = null;
+  else { const to = walkToStep(); if (to) return { vx: to.vx, vy: to.vy, want: 1, sprint: false }; }
   return { vx, vy, want, sprint: JOY.sprint && want > 0 && !P.ghost };
 }
 function playerMove(dt) {
@@ -438,7 +475,7 @@ function playerDies(src) {
   simEmit('ActorKilled', { actor: aidOf(P), killer: aidOf(src), x: P.x, y: P.y }); lawPlayerDied(src);   // an unlawful killer can be reported from the ghost window
   P.hp = 0; P.ghost = true; P.ghostAt = GT; P.opening = 0; if (P.lootOpen || PANEL === 'loot') { closePanel(); P.lootOpen = null; } P.armed = false; P.war = false; P.drawn = false; P.sel = null; P.prep = null; P.held = null; P.task = null; if (P.bandage) { P.bandDone = P.bandage.id; P.bandage = null; } P.hidden = false; P.poison = null; P.meditating = null; AIM = null; P.batch = null; if (PANEL === 'craft') closePanel();
   const gh = ghActive(), protectedRoad = protAt(P.x, P.y) || gh; P.deathSafe = !!protectedRoad;   // a Greenhand keeps the belongings (src/greenhand.js)
-  if (!protectedRoad) { const look = SF.GEAR.snapshot(P), corpse = SF.deathTransaction(P, GT, { x: P.x, y: P.y });   // the look is taken before the items move
+  if (!protectedRoad) { const look = SF.GEAR.snapshot({ look: P.look, equip: Object.fromEntries(Object.entries(P.equip).filter(([, i]) => i && !i.blessed)) }), corpse = SF.deathTransaction(P, GT, { x: P.x, y: P.y });   // the look is taken before the items move; blessed clothes stay on their owner
   addEnt({ kind: 'corpse', mine: true, name: 'your body', x: P.x, y: P.y, cont: corpse, expires: corpse.expires, gear: look, t0: GT, sect: P.sect || 0 }); }
   for (const e of ents) if (e.target === P) { e.target = null; e.state = 'return'; }
   log(`You have died${diedTo(src && (src.name || 'foe'))}. ${gh ? 'Your belongings stay with you.' : protectedRoad ? 'Your belongings stay with you on this protected road.' : 'Your tradeable belongings stay on your body for 12 minutes.'}`, '#ff6a5a'); SFXA.cancelPending(); snd('player.death');
@@ -461,7 +498,12 @@ function surfaceOf(x, y) {
   return SF_COLLISION.surface(SURF_ST, SURF_BOX, x, y);
 }
 /* nearestRes(o): the nearest shrine or healer to o, a place above ground */
-function nearestRes(o = surfaceOf(P.x, P.y)) { let best = null, bd = 1e9; for (const s of SHRINES) { const d = Math.hypot(s.x + .5 - o.x, s.y + .5 - o.y); if (d < bd) { bd = d; best = { x: s.x + .5, y: s.y + .5, n: s.n } } } for (const e of ents) if (e.kind === 'npc' && e.role === 'healer') { const d = dist(e, o); if (d < bd) { bd = d; best = { x: e.x, y: e.y, n: 'healer' } } } return best; }
+let SHRINE_ISLES = null;
+function nearestRes(o = surfaceOf(P.x, P.y)) {
+  const spots = SHRINES.map(s => ({ x: s.x + .5, y: s.y + .5, n: s.n }));
+  if (!SHRINE_ISLES || SHRINE_ISLES.length !== spots.length) SHRINE_ISLES = SF_GREENHAND.islands((x, y) => canStand(P, x, y), spots);   // never across water
+  const reach = SF_GREENHAND.sameLand(spots, SHRINE_ISLES, o.x, o.y);
+  let best = null, bd = 1e9; for (const s of reach) { const d = Math.hypot(s.x - o.x, s.y - o.y); if (d < bd) { bd = d; best = s; } } for (const e of ents) if (e.kind === 'npc' && e.role === 'healer' && SF_GREENHAND.sameSide(SHRINE_ISLES, o.x, o.y, e.x, e.y)) { const d = dist(e, o); if (d < bd) { bd = d; best = { x: e.x, y: e.y, n: 'healer' } } } return best; }
 /* a legal place to wake up (QA B02-004): open ground a body can stand on, no creature or townsperson underfoot, off the shrine
    stone itself and, at a shrine, inside the 2.5 m reach so the ghost can still be restored again. Nearest to the wanted spot first. */
 function restSpot(cx, cy, prefX, prefY, minD, maxD) {
@@ -531,7 +573,7 @@ function legalAttack(a, t, w) {
   return null;
 }
 function provoke(t, a) { if (t.kind !== 'mon' || !alive(t)) return; t.lastHitBy = a; if (!t.target) { t.target = a; if (t.state === 'idle') t.state = 'chase'; } t.hidden = false; }
-function missFx(t, a) { floater(t.x, t.y, t === P ? 'dodge' : 'miss', '#c8c8c8'); if (t && t.kind === 'mon' && a && a !== t) monProvoked(t, a); }
+function missFx(t, a) { try { FEEL.miss(a, t); } catch (e) { }   /* the over-reach and the sway aside (src/fightfeel.js) */ floater(t.x, t.y, t === P ? 'dodge' : 'miss', '#c8c8c8'); if (t && t.kind === 'mon' && a && a !== t) monProvoked(t, a); }
 /* v0.43.1: any attack on a creature, hit or miss, is aggression. A creature heading home turns and fights from where it stands
    (its pursuit is measured from here, not from its old chase start), and it does not heal while someone is attacking it. */
 function monProvoked(m, src) {
@@ -769,6 +811,12 @@ function armOn(t) {
   }
   setWar(true, 'quiet'); P.sel = t; P.armT = t; P.armConfirm = null; P.calmOn = null; P.armed = true; log(armedLine(t)); return true;
 }
+/* a newcomer hammers the attack key (first ten minutes, 2026-12-23): every second press stood the attack down again, so they stood
+   two steps from their first rat pressing Space and nothing ever happened. A press of the key or the button that follows another
+   within ARM_MASH seconds never stands the attack down; one press after a pause does, as before. Escape, Cancel, × and Peace are
+   untouched, and so is code that calls toggleArm itself. */
+const ARM_MASH = 1.2; let armPressAt = -9;
+function armMash() { const t = performance.now() / 1000, fast = t - armPressAt < ARM_MASH; armPressAt = t; return fast && !!P.armed; }
 /* Attack (Space, the HUD button): in peace mode it takes the combat stance first, then engages */
 function toggleArm() {
   if (P.ghost) return;
@@ -823,7 +871,9 @@ function killMon(m, src, hx) {
     log((m.name || d.n) + ' has died.', '#ff6a5a'); return; }   // UOR-5b: a pack animal's pack is anyone's (full loot)   // UOR-5b: a pack animal's pack is anyone's (full loot)
   if (m.quest === true) questCrabKilled();
   const kw = hx && hx.w;   // B03-007: the weapon that dealt the killing blow (a bow whose arrow lands after a swap to a sword is still the bow), never the one in hand now
-  if (src === P && m._kind === 'phys' && kw && kw.skill) questEvent({ type: 'kill', mon: m.type, practice: m.quest || null, wskill: kw.skill, ranged: !!(kw.ammo || hx.ranged) });   // your own weapon's blow: a guard's, a pet's or a spell's kill teaches nothing here
+  if (src === P && m._kind === 'phys' && kw && kw.skill) questEvent({ type: 'kill', mon: m.type, practice: m.quest || null, wskill: kw.skill, ranged: !!(kw.ammo || hx.ranged) });
+  else if (src === P && m.quest === 'market') questEvent({ type: 'kill', mon: m.type, practice: 'market', wskill: '', ranged: true });   // the first errand: a spell or a bleed of yours counts too
+  // your own weapon's blow: a guard's, a pet's or a spell's kill teaches nothing here
   const cont = SF.newContainer('corpse'); const drill = typeof m.quest === 'string';   // a tutorial's practice creature leaves an empty body with nothing to carve, under its own name, whoever killed it: a drill that comes back must not farm loot, hides or meat (Codex QA 12-23)
   if (drill) { /* no loot, rare drop, map or purse */ } else if (m.pack2) cont.items.push(...m.pack2.items); else for (const k in d.loot) { const q = rnd(d.loot[k][0], d.loot[k][1]); if (q > 0) cont.items.push(lootItem(k, q, 100)); }   // a pack that was snooped or robbed is what the body holds: nothing stolen comes back
   for (const [id, ch] of drill ? [] : d.rare || []) if (R() < ch) cont.items.push(magicLoot(lootItem(id, 1, rnd(60, 100)), d.boss ? 5 : 3, d.boss ? 1 : .35));
@@ -833,12 +883,13 @@ function killMon(m, src, hx) {
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
+  if (!drill && m.kind === 'mon') { const g = SF_WILDPLACES.spoils(mine ? 'player' : '', SF.RARES.DROPS.place(m.x, m.y).region, d, R); if (g && SF.ITEMS[g[0]]) cont.items.push(SF_WILDPLACES.make(SF, g[0], g[1])); }   // what this region is known for, now and then (shared/wildplaces.js GOODS; the server: items.ts rollLoot)
   const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: (drill && m.name || d.n) + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: drill || !d.skin, gear: d.scout ? gearSnapOf(m) : null, ...(d.scout ? { fell: m.actorId } : {}), vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
   if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted && cont.items.length) { P.lootHinted = true; log('Tap the body (or press Interact) beside it to loot.', '#ffe08a'); } }   // the hint waits for a first body that holds something: a practice rat's is empty on purpose
   for (const e of ents) if (e.target === m) { e.target = null; if (e.kind === 'mon') e.state = 'return'; }
   if (P.sel === m) { P.sel = mine ? null : corpse; if (!P.armT || P.armT === m) P.armed = false; }   // a swing armed on someone else (controls C8) goes on
-  if (mine) { log((d.boss ? 'You have felled ' : 'You slay the ') + (typeof m.quest === 'string' && m.name || d.n) + '.', '#ffe08a'); if (d.boss) { say(P, d.fallLine || 'The bell falls silent.'); } }
+  if (mine) { log((d.boss || d.named ? 'You have felled ' : 'You slay the ') + (typeof m.quest === 'string' && m.name || d.n) + '.', '#ffe08a'); if (d.boss) { say(P, d.fallLine || 'The bell falls silent.'); } }
   else if (src && src.kind === 'mon' && dist(m, P) < 22) log(`A ${MON[src.type].n} kills a ${d.n}.`, '#b6a68a');
   else if (src && src.kind === 'npc' && dist(m, P) < 22) log(`${(src.name || 'A guard').split(',')[0]} kills the ${d.n}.`, '#b6a68a');   // guards fight back (phase 5)   // creatures fight each other (Living World phase 3)
 }
@@ -882,7 +933,7 @@ function aiMon(m, dt) {
   if (m.hidden && dist(m, P) < 2.4 && !P.ghost && !P.hidden && ecoEnemy(m, P) && !ghHeld(m, true)) { m.hidden = false; m.target = P; m.state = 'tele'; m.st = GT; if (m.sortie) ecoSortieEnd(m); say(m, 'Ambush!'); }
   if (d.flies && drgFly(m)) { m.speed = 0; return; }   // a dragon over its lair (src/dragons.js)
   if (d.breath && (m.state === 'chase' || m.state === 'tele' || m.state === 'rec')) drgFight(m);
-  if (m.state !== 'tele' && m.state !== 'strike') { ecoThink(m); t = m.target; frame(); }   // the decision may have chosen a new target
+  if (m.state !== 'tele' && m.state !== 'strike' && !(m.fetch && m.state === 'flee')) { ecoThink(m); t = m.target; frame(); }   // the decision may have chosen a new target
   switch (m.state) {
     case 'idle': if (m.hidden && !m.sortie) break; if (seeP()) { m.target = P; m.state = 'chase'; if (m.sortie) ecoSortieEnd(m); m.anchor = m.anchor || { x: m.x, y: m.y }; break; } if (m.pacified > GT) break; ecoIdle(m, dt, step); break;
     case 'chase': {
@@ -895,13 +946,18 @@ function aiMon(m, dt) {
       if (d.ranged && dd < (d.keep || 0) - .5) { step(t.x, t.y, d.speed, true); break; }
       if (far && GT > (m.r2At || 0) && los(m, t)) { m.state = 'tele'; m.st = GT; m.mode = 'r2'; m.aim = { x: t.x, y: t.y }; faceToward(m, t.x, t.y); break; }
       if (dd <= d.reach * .92 && (!d.ranged || los(m, t))) { m.state = 'tele'; m.st = GT; m.mode = d.aoe ? 'aoe' : d.ranged ? 'shot' : 'melee'; m.aim = { x: t.x, y: t.y }; faceToward(m, t.x, t.y); }
-      else if (monChaseStep(m, t, d.speed * (hunting ? 1.25 : 1), step, dt)) { m.state = 'return'; m.target = null; m.nav = null; }   // a hunting predator puts on a burst; no way to its quarry: it gives up
+      else { let round = false; const L = m.leader;   // 2026-12-23 (shared/movement.js packFlank; the server's creatures.ts 'stalk'): a pack surrounds you. Its leader comes straight on, each follower takes its own side; never a Greenhand, and straight on where the way round is shut or the leader has fallen
+        if (L && L !== m && t === P && L.target === P && !L.gone && !L.dead && !(m.chaseNav && m.chaseNav.clear === false) && !ghActive()) {
+          const g = SF_MOVEMENT.packFlank(P.x, P.y, L.x, L.y, m.x, m.y, SF_MOVEMENT.packSlot(m.id), d.reach);
+          if (g && canStand(m, g[0], g[1])) { const x0 = m.x, y0 = m.y; step(g[0], g[1], d.speed); round = Math.hypot(m.x - x0, m.y - y0) > d.speed * MOVE_SCALE * dt * .5; if (round) ECOS.flanks = (ECOS.flanks || 0) + 1; } }
+        if (!round && monChaseStep(m, t, d.speed * (hunting ? 1.25 : 1), step, dt)) { m.state = 'return'; m.target = null; m.nav = null; } }   // a hunting predator puts on a burst; no way to its quarry: it gives up
     } break;
     case 'tele': { const tt = m.mode === 'breath' ? DRR.BREATH.tele : m.mode === 'r2' ? d.ranged2.tele : d.tele; if (t && m.mode !== 'aoe' && m.mode !== 'breath') faceToward(m, t.x, t.y);
       if (hunting && t && (t.kind === 'mon' || (m.raid && t.kind === 'npc')) && m.mode === 'melee' && dist(m, t) > d.reach * .6) { step(t.x, t.y, d.speed * 1.25); faceToward(m, t.x, t.y); }   /* a pounce: a hunter keeps after fleeing prey through its wind-up (creature prey, and a raider's NPC quarry since v0.46; the player can still sidestep a telegraph) */ if (m.atkSt !== m.st) { m.atkSt = m.st; m.atkRow = m.sect || 0; } if (GT - m.st >= tt) { m.state = 'strike'; m.st = GT; m.impactT = GT; monStrike(m, t); } } break;
     case 'strike': if (GT - m.st > .15) { m.state = 'rec'; m.st = GT; } break;
     case 'rec': if (GT - m.st >= d.rec * (monT2A(d).dex + 100) / (stamOf(m) + 100)) m.state = m.target ? 'chase' : 'return'; break;   // a winded creature recovers slower (same stamina term as the swing formula)
-    case 'flee': {   // run from a threat until it is out of sight or the scare wears off, then go home (§10: retreat, return to habitat)
+    case 'flee': { if (m.fetch && ecoFetchStep(m, step, dt)) break;   // for help, not just away (src/ecology.js)
+      // run from a threat until it is out of sight or the scare wears off, then go home (§10: retreat, return to habitat)
       const th = m.threat, gone = !th || th.gone || th.dead || th.ghost, dd = gone ? 99 : dist(m, th), safe = Math.max(d.aggro * 1.4, (pr.flight || 6) * 1.6);
       if (gone || (GT > m.fleeUntil && dd > safe) || dd > safe * 1.8) { m.state = 'return'; m.threat = null; m.fleeT0 = 0; if (m.mind) m.mind.act = null; break; }
       if (!m.fleeT0 || GT - m.fleeT0 > 20) m.fleeT0 = GT; const x0 = m.x, y0 = m.y;
@@ -927,7 +983,7 @@ function aiMon(m, dt) {
       if (m.retStuck >= 8 && calm && (P.ghost || dist(m, P) > 24 || !los(m, P))) { m.x = m.home.x; m.y = m.home.y; m.nav = null; ECOS.stuckHomes = (ECOS.stuckHomes || 0) + 1; }
       if (calm) m.hp = Math.min(m.max, m.hp + m.max * .05 * dt);
       const hd2 = Math.hypot(m.x - m.home.x, m.y - m.home.y);
-      if (hd2 < 1.2) { m.state = 'idle'; m.anchor = null; m.chaseKind = null; m.fleeDone = false; m.nav = null; m.retStuck = 0; m.retProg = null; if (calm) m.hp = m.max; if (d.hideChance && R() < d.hideChance) m.hidden = true; }
+      if (hd2 < 1.2) { m.state = 'idle'; m.anchor = null; m.rally = null; m.chaseKind = null; m.fleeDone = false; m.nav = null; m.retStuck = 0; m.retProg = null; if (calm) m.hp = m.max; if (d.hideChance && R() < d.hideChance) m.hidden = true; }
       else if (seeP() && hd2 < d.leash * .6) { m.target = P; m.state = 'chase'; m.nav = null; m.retStuck = 0; m.retProg = null; } } break;
   }
   ecoSeparate(m);
@@ -940,6 +996,7 @@ function monStrike(m, t) {
     for (const v of vs) { if (v === P && (P.ghost || P.hidden)) continue; if (Math.hypot(v.x - m.x, v.y - m.y) <= d.aoe) strikeOne(m, v, d.dmg, false, true); } return; }
   if (m.mode === 'shot' || m.mode === 'r2') { const r = m.mode === 'r2' ? d.ranged2 : d; if (m.mode === 'r2') m.r2At = GT + 5; const aim = m.aim, tt = Math.hypot(aim.x - m.x, aim.y - m.y) / 14; EFX.push({ k: 'proj', x: m.x, y: m.y, tx: aim.x, ty: aim.y, t0: GT, t1: GT + tt, col: d.boss ? '#ffd070' : d.boltCol || '#ff8a30', big: 1, at: GT + tt, fn: () => { if (alive(m) || true) { const hitT = Math.hypot(t.x - aim.x, t.y - aim.y) < 1.1 && !(t === P && (P.ghost || P.hidden)); if (hitT) { if (r.magic) magicStrike(m, t, r.dmg, r.magic); else strikeOne(m, t, r.dmg, true); } else floater(aim.x, aim.y, 'dodged', '#c8c8c8'); } } }); return; }
   const dd = dist(m, t); if (dd > d.reach + .35 || !los(m, t)) return;
+  if (m.quest === 'market' && t === P && P.hp <= TUT_BOLD.floor) return floater(P.x, P.y, 'miss', '#c8c8c8');   // the first errand cannot kill
   strikeOne(m, t, m.soft || d.dmg);   // m.soft: a tutorial's practice creature (tutSpawn) hits for less
 }
 /* a creature's spell (the ash wisp's fire, the Lich Lord's bolt): no armor, no parry; Resisting Spells halves it and is taught by it,
@@ -1219,6 +1276,13 @@ function slotLabel(s) { if (!s) return ['+', 'empty']; if (s.k === 'eq') { const
 /* ---------- world interaction: gather, skin, fish, loot, NPCs, shrines, stations ---------- */
 function nodeAt(x, y) { const t = tAt(x, y); return NODE[t] ? { kind: 'node', x, y, t, skill: NODE[t], name: NODE_NAME[t] } : abMineNode(x, y, t); }   // v0.77: the King's Mine is mined UO-style, mountain and floor (src/abeerdoom.js)
 function nearestStation(kinds) { let best = null, bd = 9; for (const s of STATIONS) if (kinds.includes(s.k) && (!s.home || fnStationOk(s))) { const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y); if (d < bd) { bd = d; best = s; } } return bd <= 2.2 ? best : null; }
+/* a keeper you have dealt with stays your selection, so a smith who bought iron and stepped to the anvil got the shop again at every
+   Interact. Once their window has been open, a station nearer than they are comes first; a tap on them makes them the choice again */
+let SERVED = null;   // whom you dealt with last
+function stationFirst(n) {
+  if (!SERVED || SERVED !== n) return false;
+  const s = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); return !!s && Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) < dist(n, P);
+}
 function interact() {
   if (AIM) { AIM = null; return; }
   if (P.ghost) { const r = nearestRes(); if (r && Math.hypot(r.x - P.x, r.y - P.y) <= 2.5) return resurrect(); return log('Walk to a shrine or healer to be restored. Follow the golden arrow.'); }
@@ -1229,7 +1293,7 @@ function interact() {
   if (interactExtra()) return;
   const sel = P.sel;
   if (sel && sel.kind === 'corpse' && dist(sel, P) <= 2) return openCorpse(sel);
-  if (sel && sel.kind === 'npc' && dist(sel, P) <= 2.5) return talk(sel);
+  if (sel && sel.kind === 'npc' && dist(sel, P) <= 2.5 && !stationFirst(sel)) return talk(sel);
   if (sel && sel.kind === 'node') { const d = Math.hypot(sel.x + .5 - P.x, sel.y + .5 - P.y); if (d <= (sel.skill === 'fishing' ? 8 : 2)) return startGather(sel); }   // out of reach: fall through to what is next to you
   // nearest thing in reach
   const near = ents.filter(e => !e.gone && ((e.kind === 'corpse' && dist(e, P) <= 2) || (e.kind === 'npc' && dist(e, P) <= 2.5))).sort((a, b) => dist(a, P) - dist(b, P))[0];
@@ -1341,7 +1405,7 @@ function openCorpse(c) {
   if (!lootGuard(c, 2)) return;
   const tok = P.opening = GT + .35; at(.35, () => { if (P.opening !== tok) return; P.opening = 0; if (lootGuard(c, 3, true)) { P.lootOpen = c; openPanel('loot'); sndAt('loot.rummage', c); } });
 }
-function talk(n) { if (n.escort) { say(n, pick(['Lead on, I will keep close.', 'Mind the road.', 'How far is it?']), 3); return; }   /* UOR-1d */ if (lawRefuses(n)) return; if (!P.ghost && n.name) questEvent({ type: 'talk', npc: n.name });   /* Stage 5: a starter errand can send you to speak to someone */ if (advTalk(n)) return; if (rlTalk(n)) return; if (n.dev) return say(n, n.nav && n.nav.state === 'moving' ? 'On my way to ' + (n.nav.goal.name || 'somewhere') + '.' : 'Just passing through.'); if (!P.ghost && teachesHere(n)) { P.talkTo = n; return openPanel('trainer'); } if (lifeTalk(n)) return; if (annTalk(n)) return; if (n.role === 'assay' || n.role === 'qsmith') { if (P.ghost) return; P.talkTo = n; return openPanel('guild'); } if (n.role === 'quaywarden') { if (P.ghost) return resurrect(); P.talkTo = n; return openPanel('quest'); } if (n.role === 'healer' || n.role === 'guard') { if (P.ghost) return resurrect(); say(n, n.role === 'guard' ? 'Keep the peace inside the Quay.' : 'Rest easy. Bind at the shrine if you travel.'); return; } P.talkTo = n; openPanel(n.role === 'banker' || n.role === 'campbank' ? 'bank' : n.role === 'trainer' ? 'trainer' : 'shop'); }
+function talk(n) { SERVED = n; if (n.escort) { say(n, pick(['Lead on, I will keep close.', 'Mind the road.', 'How far is it?']), 3); return; }   /* UOR-1d */ if (lawRefuses(n)) return; if (!P.ghost && n.name) questEvent({ type: 'talk', npc: n.name });   /* Stage 5: a starter errand can send you to speak to someone */ if (advTalk(n)) return; if (rlTalk(n)) return; if (n.dev) return say(n, n.nav && n.nav.state === 'moving' ? 'On my way to ' + (n.nav.goal.name || 'somewhere') + '.' : 'Just passing through.'); if (!P.ghost && teachesHere(n)) { P.talkTo = n; return openPanel('trainer'); } if (lifeTalk(n)) return; if (annTalk(n)) return; if (n.role === 'assay' || n.role === 'qsmith') { if (P.ghost) return; P.talkTo = n; return openPanel('guild'); } if (n.role === 'quaywarden') { if (P.ghost) return resurrect(); P.talkTo = n; return openPanel('quest'); } if (n.role === 'healer' || n.role === 'guard') { if (P.ghost) return resurrect(); say(n, n.role === 'guard' ? 'Keep the peace inside the Quay.' : 'Rest easy. Bind at the shrine if you travel.'); return; } P.talkTo = n; openPanel(n.role === 'banker' || n.role === 'campbank' ? 'bank' : n.role === 'trainer' ? 'trainer' : 'shop'); }
 
 /* ---------- world population ---------- */
 function populate() {
@@ -1361,6 +1425,7 @@ function populate() {
   rlPopulate(npc);   // Living World part 2: the town criers and travelling bards (src/roadlife.js), after every older actor
   abVesparMate(npc);   // the royal packet's mate at Vespar, who sails it back to the Royal Docks (src/abeerdoom.js); after the lodgers and the road folk, so no older actor's id moves
   if (typeof stablePopulate === 'function') stablePopulate(npc);
+  abTinker(npc);   // src/abeerdoom.js; after every older actor, so no id moves
   if (typeof altReset === 'function') altReset();   // SBX-10: every blood altar idle (a rite is never saved; no actor is made here)   // UOR-5a: Vespar's and Moonglen's stablemasters (src/stables.js), after everyone older (the town criers and bards too)
 }
 const SHOPS = { provisioner: ['hatchet', 'pickaxe', 'knife', 'rod', 'tongs', 'sewkit', 'cloth', 'vial', 'bandage', 'lanternoil', 'cookedmeat', 'shirt', 'trousers', 'shoes', 'cloak', 'lute', 'lockpick', 'repairkit'], smith: ['dagger', 'kryss', 'spear', 'sword', 'battleaxe', 'glaive', 'mace', 'waraxe', 'hammer', 'ironbar', 'ringmail_tunic', 'ringmail_sleeves', 'ringmail_gloves', 'ringmail_leggings', 'chain_coif', 'chain_tunic', 'chain_leggings', 'plate_gorget', 'plate_chest', 'plate_arms', 'plate_gauntlets', 'plate_leggings', 'bascinet', 'open_helm', 'closed_helm', 'plate_helm', 'buckler', 'metal_shield', 'kite_shield'], workshop: ['shortbow', 'crossbow', 'heavycrossbow', 'arrow', 'bolt', 'pine', 'buckler', 'wooden_shield', 'strap', 'trapkit', 'repairkit'], apothecary: ['reedash', 'shelldust', 'marshroot', 'lanternoil', 'blacksalt', 'vial', 'draught', 'antidote', 'manatonic', 'stamtonic', 'cinder'], outlaw: ['bandage', 'draught', 'arrow', 'cookedmeat', 'cloth', 'vial', 'reedash', 'marshroot', 'knife', 'dagger', 'lockpick', 'venom', 'trapkit'] };
@@ -1398,7 +1463,7 @@ function update(dt) {
     if (!inCombat() && !P.poison) P.hp = Math.min(SF.maxHp(P), P.hp + (P.fed > GT ? 1 : .1) * dt);
     if (P.poison && GT >= P.poison.next) { P.poison.next = GT + SF.POISON_GAP; damagePlayer(SF.POISON[P.poison.tier], null, 'poison'); if (P.poison && --P.poison.ticks <= 0) P.poison = null; }
   } else stairStep();   // a ghost still takes stairs (QA #506)
-  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); rlTick(dt); altTick(); if (typeof rsTick === 'function') rsTick(); navTick(); ecoTick(); bdTick(dt);   /* UOR-1d: an escorted traveller walks your trail (src/boards-ui.js) */ const aiT0 = DEV.on ? performance.now() : 0;
+  procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); rlTick(dt); altTick(); if (typeof rsTick === 'function') rsTick(); wpTick(); navTick(); ecoTick(); bdTick(dt);   /* UOR-1d: an escorted traveller walks your trail (src/boards-ui.js) */ const aiT0 = DEV.on ? performance.now() : 0;
   const dzEp = tierBegin();   // dozing tier C actors are skipped with a few compares (src/tiers.js)
   for (const e of ents.slice()) {                                    // every actor is driven by its controller; corpses are objects that decay
     if (e._dz === dzEp && tierDozes(e)) continue;
@@ -1588,7 +1653,22 @@ const SHRINES = [{ id: 'quay', n: 'Quay shrine', x: 92, y: 300 }, { id: 'camp', 
 const BUILD = [], LIGHTS = [], STATIONS = [];
 function mulberry(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function hash(x, y) { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }
-function genWorld() {
+/* The world is always built in the same order from the same seeds. It takes seconds on a phone, so it is written as steps (a yield between two
+   of them): genWorld() does all that is left at once; worldAhead() does it a step at a time while the player is still choosing a character. */
+let WORLD_GEN = null, WORLD_AT = 0;
+const WORLD_STEPS = 20;   // one more than the yields genWorldSteps makes (only the loading bar reads it)
+function worldStep() {
+  if (worldStep.err) throw worldStep.err; if (!WORLD_GEN) WORLD_GEN = genWorldSteps();
+  let d; try { d = WORLD_GEN.next().done; } catch (e) { worldStep.err = e; throw e; }   // a generator that threw calls itself done: a half-built world must never pass for a whole one
+  if (d) { WORLD_AT = WORLD_STEPS; worldStep.done = true; } else WORLD_AT = Math.min(WORLD_AT + 1, WORLD_STEPS - 1);
+}
+function genWorld() { while (!worldStep.done) worldStep(); }
+const WORLD_SLICE = 24;   // ms of building between two rests: the character list stays alive under the finger
+/* resolves when the world stands. hurry(): true once somebody waits for it (no rests between the steps then) */
+function worldAhead(hurry) {
+  return worldAhead.on || (worldAhead.on = new Promise((res, rej) => { const go = () => { const end = performance.now() + WORLD_SLICE; try { while (!worldStep.done && performance.now() < end) worldStep(); } catch (e) { return rej(e); } if (worldStep.done) return res(); setTimeout(go, hurry && hurry() ? 0 : 16); }; setTimeout(go, 0); }));
+}
+function* genWorldSteps() {
   const r = mulberry(1999);
   const noise = cell => { const gw = Math.ceil(SW / cell) + 2, g = []; for (let i = 0; i < gw * gw; i++) g.push(r()); const s = t => t * t * (3 - 2 * t); return (x, y) => { const fx = x / cell, fy = y / cell, ix = Math.floor(fx), iy = Math.floor(fy), u = s(fx - ix), v = s(fy - iy), a = g[iy * gw + ix], b = g[iy * gw + ix + 1], c = g[(iy + 1) * gw + ix], d = g[(iy + 1) * gw + ix + 1]; return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }; };
   const nCoast = noise(40), nFor = noise(14), nFor2 = noise(5), nRock = noise(11), nMarsh = noise(9), nMarsh2 = noise(4);
@@ -1638,7 +1718,7 @@ function genWorld() {
   // practice ring marker (M2) — dirt circle
   disc(110, 314, 4, (x, y, d) => { if (tAt(x, y) === T.G) tSet(x, y, d > .8 ? T.FN : T.DI); }); tSet(106, 314, T.DI); tSet(114, 314, T.DI);
   // Brine Roads: quick road and two slower cover trails
-  genBrine(r, carve, disc); dressQuay();
+  yield; genBrine(r, carve, disc); dressQuay(); yield;
   // thin forests: kit trees have wide canopies
   // v0.20: a quarter of the trees and few boulders stay (Pinewatch included); with trunk-only collision, woods and rock fields are walkable
   for (let y = 0; y < SW; y++) for (let x = 0; x < SW; x++) { const t = map[y * W + x]; if ((t !== T.TR && t !== T.RK) || levelAt(x, y)) continue; const h = hash(x, y);
@@ -1655,36 +1735,38 @@ function genWorld() {
      is rubble now and the way down is the new ruin by Abeerdoom (genBellSite). The north Ashfen hatch below still leads to level 1. */
   const b = ZONES.bell; disc(b.cx, b.cy, b.r, (x, y, d) => tSet(x, y, d > .82 ? (r() < .7 ? T.WL : T.DI) : T.DI)); tSet(b.cx, b.cy, T.DI); tSet(b.cx + 1, b.cy - 1, T.BL); for (let k = 0; k < 3; k++) tSet(b.cx - b.r + k, b.cy, T.DI);
   disc(432, 216, 3.5, (x, y) => tSet(x, y, T.DI)); tSet(432, 216, T.SD); carve([[432, 219], [432, 250], [440, 276]], 1, T.DI);
-  genDungeon(r, carve);
+  genDungeon(r, carve); yield;
   for (const [x, y] of [[234, 288], [320, 304], [397, 279]]) placeChest(x, y, 0);
   placeChest(470, 300, 1); placeChest(362, 168, 0);
   // Homestead Belt lease plots (decor)
   for (let px = 240; px < 410; px += 26) for (const py of [88, 108]) for (let i = 0; i < 14; i++) for (let j = 0; j < 12; j++) { if (tAt(px + i, py + j) === T.WA) continue; const e = i === 0 || j === 0 || i === 13 || j === 11; if (e && !(i === 6 || i === 7)) tSet(px + i, py + j, T.FN); else if (!e) tSet(px + i, py + j, T.G); }
   placeQuayNodes();
-  genAnniabreen(carve, disc); genFrontier(carve, disc); genAbeerdoom(carve, disc);   // v0.77: the Crownlands and the royal capital (src/abeerdoom.js)
+  yield* genAnniabreen(carve, disc); yield; yield* genFrontier(carve, disc); yield; yield* genAbeerdoom(carve, disc); yield;   // v0.77: the Crownlands and the royal capital (src/abeerdoom.js)
   genHollowdeep();   // Hollowdeep's three levels and its open mouth (src/hollowdeep.js; own seeded stream, nothing else moves)
-  genLiarsKeep();   // Liar's Keep's three levels and its open door (src/liarskeep.js; own seeded stream, after Hollowdeep, nothing else moves)
-  genGiltMaw();   // Gilt Maw's three levels and its open cave (src/giltmaw.js; own seeded stream, after Liar's Keep, nothing else moves)
-  genSorrowstone();   // Sorrowstone's four levels and its open crypt (src/sorrowstone.js; own seeded stream, after Gilt Maw, nothing else moves)
-  genWyrmhold();   // Wyrmhold's four levels and its open cave (src/wyrmhold.js; own seeded stream, after Sorrowstone, nothing else moves)
-  genCemeteries();   // a cemetery outside every town (src/cemeteries.js; fixed plots, no dice), before the decoration fills the towns
-  townDecor();   // the town decoration kit: street furniture, greenery, yards and shop displays (src/towndecor.js)
+  yield; genLiarsKeep();   // Liar's Keep's three levels and its open door (src/liarskeep.js; own seeded stream, after Hollowdeep, nothing else moves)
+  yield; genGiltMaw();   // Gilt Maw's three levels and its open cave (src/giltmaw.js; own seeded stream, after Liar's Keep, nothing else moves)
+  yield; genSorrowstone();   // Sorrowstone's four levels and its open crypt (src/sorrowstone.js; own seeded stream, after Gilt Maw, nothing else moves)
+  yield; genWyrmhold();   // Wyrmhold's four levels and its open cave (src/wyrmhold.js; own seeded stream, after Sorrowstone, nothing else moves)
+  yield; genCemeteries();   // a cemetery outside every town (src/cemeteries.js; fixed plots, no dice), before the decoration fills the towns
+  yield; yield* townDecor(); yield;   // the town decoration kit: street furniture, greenery, yards and shop displays (src/towndecor.js)
   genShopSigns();   // a painted hanging sign beside every shop's door, the same in every town (src/shopicons.js; props only, no dice)
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
-  wtrInit();   // moving water (src/water.js), before the terrain kit paints any shore
-  wgInit();   // world terrain kit: materials and blended transitions (src/envkit-world.js)
-  ecoGenerate();   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
+  yield; wtrInit();   // moving water (src/water.js), before the terrain kit paints any shore
+  wgInit(); yield;   // world terrain kit: materials and blended transitions (src/envkit-world.js)
+  yield* ecoGenerate(); yield;   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
   genBellSite();   // the Sunken Bell's entrance by Abeerdoom: after every population, on its own stream, so no spawner moves
   genStoreys();   // two-storey buildings: upper floors in sealed sea pockets, stairs, lifted roofs (src/storeys.js; fixed data, no dice, after everything else)
   genStrongholds();   // BW-02: the banner war's two strongholds and the four town standards (src/banner.js; last of all, nothing else moves)
   genDragons();   // the dragons' lairs, only while they are on (src/dragons.js; spawners only, last of all)
   genAltars();   // SBX-10: the four blood altars' stones (src/altars.js; props only, nothing blocks, no tile changes, after everything else)
-  homeFurnish();   // furnished homes and inns (src/homefurnish.js): pictures only, no colliders, no dice, after the stairs have taken their places
-  royalDress();   // the royal castle (src/royalcastle.js): pictures only
-  streetLife();   // market goods and street furniture, town by town (src/streetlife.js): pictures only, no colliders, no dice
-  dungeonFurnish();   // each dungeon's own things (src/dungeonfurnish.js): pictures only, after everything else
-  scolBuild();   // O-01: the sight walls where they finally stand
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
+  genWildPlaces();   // the wild places: pictures and their named foes' spawners (src/wildplaces.js; nothing blocks, no tile changes, last of the spawners)
+  yield; homeFurnish();   // furnished homes and inns (src/homefurnish.js): pictures only, no colliders, no dice, after the stairs have taken their places
+  yield; royalDress();   // the royal castle (src/royalcastle.js): pictures only
+  yield; yield* streetLife();   // market goods and street furniture, town by town (src/streetlife.js): pictures only, no colliders, no dice
+  yield; dungeonFurnish();   // each dungeon's own things (src/dungeonfurnish.js): pictures only, after everything else
+  yield; scolBuild();   // O-01: the sight walls where they finally stand
+  yield; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
+  if (typeof hwOn === 'function' && hwOn()) { yield; yield* hwMaskSteps(); }   // the feast's snow (src/hearthwake.js), else worked out when it first falls
 }
 const RES = new Map();
 
@@ -1767,15 +1849,25 @@ const ENVI = {}; let ENVOK = false, ENVI_FAIL;
    three times; envDraw skips a sprite whose atlas is missing, so a lost atlas used to show as a building with no walls (Discord report,
    2026-12-19: Abeerdoom's West Bank on an Android phone). After the last try the game goes on and says so once in the console. */
 ENVI_FAIL = [];
-{ let n = 0; const cats = Object.keys(ENV_ATLAS), done = () => { if (++n === cats.length) ENVOK = true; };
-  const load = (c, tries) => { const im = new Image(); im.src = ENV_ATLAS[c];
-    const ok = () => { ENVI[c] = im; done(); }, bad = () => { if (tries > 0) setTimeout(() => load(c, tries - 1), 250); else { ENVI_FAIL.push(c); console.warn('environment art "' + c + '" did not load'); done(); } };
-    if (im.decode) im.decode().then(ok, bad); else { im.onload = ok; im.onerror = bad; } };
-  for (const c of cats) load(c, 3); }
+/* Packed (SF_ART.remote) the atlases are files: the ones every first screen needs come first (ENV_START, only a hint: an atlas that is missing
+   from it is fetched the moment something of it is drawn, and the ground is painted again when it lands), the rest once the world is quiet. */
+const ENV_START = ['ground', 'world', 'world2', 'nature', 'props', 'walkways', 'buildings', 'fences', 'town', 'mining', 'abgrey', 'trees', 'trees2'];
+let ENVN = 0, envStartOk; const ENVQ = {}, ENV_FIRST = new Promise(r => { envStartOk = r; });   // ENVN: late atlases the ground layer had to leave out (part of the ground cache's key)
+function envWant(c, o) {
+  if (ENVQ[c] || !ENV_ATLAS[c]) return ENVQ[c]; let tries = 3;
+  const load = () => SF_ART.ready(SF_ART.img(ENV_ATLAS[c], o)).then(im => { if (im) { ENVI[c] = im; if (ENVOK && GCACHE.miss.has(c)) ENVN++; return; }
+    if (tries-- > 0) return new Promise(r => setTimeout(r, 250)).then(load); ENVI_FAIL.push(c); console.warn('environment art "' + c + '" did not load'); });
+  return ENVQ[c] = load();
+}
+const envIm = c => ENVI[c] || (GCACHE.painting && GCACHE.miss.add(c), ENVQ[c] || envWant(c, { count: true }), null);   // the atlas, or null while it is on its way
+{ const all = Object.keys(ENV_ATLAS), first = SF_ART.remote ? all.filter(c => ENV_START.includes(c)) : all;
+  Promise.all(first.map(c => envWant(c, { count: true }))).then(() => { ENVOK = true; envStartOk(); });
+  for (const c of all) if (!first.includes(c)) SF_ART.whenQuiet(() => SF_ART.saver() ? null : envWant(c, { low: true })); }
 const HPX = 39.19;   // screen px per world unit of height
 function envDraw(g, id, wx, wy, h, alpha) {
-  const fire = VFX.FIRES[id]; const s = ENV_SPR[fire ? VFX.fireCold(id) : id]; if (!s) return; const im = ENVI[s[0]]; if (!im) return;
+  const fire = VFX.FIRES[id]; const s = ENV_SPR[fire ? VFX.fireCold(id) : id]; if (!s) return; const im = envIm(s[0]); if (!im) return;
   const X = Math.round(SX(wx, wy) - s[5]), Y = Math.round(SY(wx, wy) - (h || 0) * HPX - s[6]);
+  if (GCACHE.painting) { const b = GCACHE.box; if (X > b[2] + 8 || Y > b[3] + 8 || X + s[3] < b[0] - 8 || Y + s[4] < b[1] - 8) return; }   // the ground is painted a block at a time (gcPaint)
   if (s[7]) return envDrawFlip(g, im, s, X, Y, alpha);
   const sw = typeof wxSway === 'function' ? wxSway(id, wx, wy, s[6]) : 0;   // trees lean with the wind, feet still (src/weather-fx.js)
   if (alpha !== undefined && alpha < 1) { const a = g.globalAlpha; g.globalAlpha = a * alpha; if (sw) wxLeaning(g, im, s[1], s[2], s[3], s[4], X, Y, sw); else g.drawImage(im, s[1], s[2], s[3], s[4], X, Y, s[3], s[4]); g.globalAlpha = a; }
@@ -1840,7 +1932,7 @@ function doorAtScreen(wx, wy) { for (const d of DOORS) { const [mx, my] = doorMi
    every three tiles and a beam (kit art when the material has it); chimney = [x, y, id] places a stack */
 function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
   if (((doorSide === 'E' || doorSide === 'W') && !(o && o.gable)) || (o && o.turn && (doorSide === 'S' || doorSide === 'N'))) return kitBuildingZ(x, y, w, d, doorSide, mat, role, o);
-  o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat };
+  o = o || {}; const K = o.kmat || kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat };   // o.kmat: a material set of its own (a player house's look, src/houselooks.js)
   const open = o.open === true ? doorSide : o.open, openY = open === 'S' ? y + d : open === 'N' ? y : null, kitOpen = !!ENV_SPR.post_timber;
   const gab = o.gable && (doorSide === 'E' || doorSide === 'W');   // gable door: on a short end wall (east or west) of the ridge-along-X building
   const doorX = !doorSide ? null : gab ? (doorSide === 'E' ? x + w : x) : o.doorAt !== undefined ? o.doorAt : x + (w >> 1), doorY = gab ? (o.doorAt !== undefined ? o.doorAt : y + (d >> 1)) : doorSide === 'S' ? y + d : y;
@@ -1867,7 +1959,7 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
       if (doorSide === 'E') { place('foundation_step_z', ex, y + j, { d: ex + y + j + .3 }); place('lantern_wall_lit', ex + .12, y + j + .88, { h: 1.58, d: ex + y + j + 1.05, grp, near: true }); LIGHTS.push({ x: ex + .3, y: y + j + 1, r: 4 }); } } }
   for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) if (!(corner0 && corner0.has(cx + ',' + cy))) place(cy === openY && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
   // roof: gabled pairs along X, back to front; drawn as one group just behind the front corner
-  const vF = K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vN = K.roofNear.replace('roof_slate_', 'roof_slate_verge_');   // slate overhang past each gable
+  const vF = K.vergeFar || K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vN = K.vergeNear || K.roofNear.replace('roof_slate_', 'roof_slate_verge_'), KIT_VALLEY = K.valley || KIT_VALLEY0;   // slate overhang past each gable
   const joinW = o.join === 'W' && o.valley, va = o.valley && o.valley.a0 !== undefined ? o.valley : null;   // L wings: see kitBuildingL
   const roof = []; for (let z = y; z < y + d; z += 2) {
     // back to front: the far gable end and its verge first, so the slopes cover it; the near gable end and its verge last
@@ -1878,6 +1970,7 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
       const vi = va && z + 2 >= y + d && x + i >= va.a0 && x + i < va.a1 ? (x + i - va.a0) & 1 : -1;   // the main roof's half of the valley over a wing
       roof.push([alt(vi < 0 ? K.roofNear : vi ? KIT_VALLEY.b : KIT_VALLEY.a, x + i), x + i, z + 1]); }
     roof.push([K.gableFar, x + w, z], [K.gableNear, x + w, z + 1]);
+    if (vF === K.roofFar) roof.push([vF, x + w - 1 / 32, z], [vN, x + w - 1 / 32, z + 1]);   // a shingle roof reaches past the gable with one more tile: a pixel of overlap, or the gable shows through the joint as a dotted line
     if (vF && ENV_SPR[vF]) roof.push([vF, x + w, z], [vN, x + w, z + 1]); }
   if (o.chimney === false) { } else if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .45, y + .8]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
@@ -1888,7 +1981,7 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
    pieces mirrored (kitMirror), which is exactly the X building with the world X and Y swapped. Mirrored slopes sit on the long Z
    walls and mirrored gables on the short X walls, so they are lifted or lowered by the height difference between those walls. */
 function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
-  o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat, axis: 'z' };
+  o = o || {}; const K = o.kmat || kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat, axis: 'z' };
   const open = o.open === true ? doorSide : o.open, openX = open === 'E' ? x + w : open === 'W' ? x : null, kitOpen = !!ENV_SPR.post_timber;
   const gab = doorSide === 'S' || doorSide === 'N';   // gable door: on a short end wall (south or north), as the unturned building's door
   const doorX = !doorSide ? null : gab ? (o.doorAt !== undefined ? o.doorAt : x + (w >> 1)) : doorSide === 'E' ? x + w : x, doorY = gab ? (doorSide === 'S' ? y + d : y) : o.doorAt !== undefined ? o.doorAt : y + (d >> 1);
@@ -1919,7 +2012,7 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
   // roof: the X building's pieces mirrored, pairs along Y, back (west) to front (east)
   const wx = ENV_SPR[`wall_${wall}_x`], wz = ENV_SPR[`wall_${wall}_z`], lift = wx && wz ? (wz[6] - wx[6]) / 32 : 0;   // + : the Z walls stand taller
   const M = kitMirror, rF = M(K.roofFar), rN = M(K.roofNear), gF = M(K.gableFar), gN = M(K.gableNear);
-  const vF0 = K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vF = ENV_SPR[vF0] ? M(vF0) : null, vN = vF ? M(K.roofNear.replace('roof_slate_', 'roof_slate_verge_')) : null;
+  const vF0 = K.vergeFar || K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vF = ENV_SPR[vF0] ? M(vF0) : null, vN = vF ? M(K.vergeNear || K.roofNear.replace('roof_slate_', 'roof_slate_verge_')) : null, KIT_VALLEY = K.valley || KIT_VALLEY0;
   const S = (id, px, py, up) => [id, px - up, py - up];   // raise a piece by `up` (x+y) units: SY drops 2·HH px per unit
   const joinN = o.join === 'N' && o.valley, va = o.valley && o.valley.a0 !== undefined ? o.valley : null;   // L wings: see kitBuildingL
   const roof = []; for (let z = x; z < x + w; z += 2) {
@@ -1930,6 +2023,7 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
       const vj = va && z + 2 >= x + w && y + j >= va.a0 && y + j < va.a1 ? (y + j - va.a0) & 1 : -1;   // the main roof's half of the valley beside a wing
       roof.push(S(vj < 0 ? alt(rN, y + j) : M(alt(vj ? KIT_VALLEY.b : KIT_VALLEY.a, y + j)), z + 1, y + j, lift)); }
     roof.push(S(gF, z, y + d, -lift), S(gN, z + 1, y + d, -lift));
+    if (vF0 === K.roofFar && vF) roof.push(S(vF, z, y + d - 1 / 32, lift), S(vN, z + 1, y + d - 1 / 32, lift));   // as in kitBuilding: no gable showing through the joint
     if (vF) roof.push(S(vF, z, y + d, lift), S(vN, z + 1, y + d, lift)); }
   if (o.chimney === false) { } else if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .8, y + .45]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
@@ -1948,25 +2042,25 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
    The wing is its own KBUILD record (role 'wing', .main = the main block): rectangle tests, floors and decor see both rectangles;
    insideBuild answers with the main block, so the whole roof fades together. Needs the slate roof (the kit's valley art); other
    roofs get the same footprint with the wing's gable butted against the main eave. */
-const KIT_VALLEY = { a: 'roof_slate_valley_a_x', b: 'roof_slate_valley_b_x', c: 'roof_slate_valley_c_x', d: 'roof_slate_valley_d_x' };
+const KIT_VALLEY0 = { a: 'roof_slate_valley_a_x', b: 'roof_slate_valley_b_x', c: 'roof_slate_valley_c_x', d: 'roof_slate_valley_d_x' };
 function kitCut(c, x, y, w, d) {
   if (!c) return () => false; const a0 = c.a0 !== undefined ? c.a0 : -1e9, a1 = c.a1 !== undefined ? c.a1 : 1e9;
   if (c.side === 'S' || c.side === 'N') { const ey0 = c.side === 'S' ? y + d : y; return (ax, ex, ey) => ax === 'x' && ey === ey0 && ex >= a0 && ex < a1; }
   const ex0 = c.side === 'E' ? x + w : x; return (ax, ex, ey) => ax === 'z' && ex === ex0 && ey >= a0 && ey < a1;
 }
 function kitBuildingL(x, y, w, d, doorSide, mat, role, o) {
-  const wg = o.wing, K = kitMat(mat), slate = K.roofFar === 'roof_slate_far_x' && ['a', 'b', 'c', 'd'].every(k => !!ENV_SPR[KIT_VALLEY[k]]);
+  const wg = o.wing, K = o.kmat || kitMat(mat), KIT_VALLEY = K.valley || KIT_VALLEY0, slate = (K.roofFar === 'roof_slate_far_x' || !!K.valley) && ['a', 'b', 'c', 'd'].every(k => !!ENV_SPR[KIT_VALLEY[k]]);
   const base = Object.assign({}, o); delete base.wing; delete base.turn;
   const corners = (bx, by, bw, bd) => new Set([[bx, by], [bx + bw, by], [bx, by + bd], [bx + bw, by + bd]].map(c => c[0] + ',' + c[1]));
   let A, Wg; const turned = !!o.turn || ((doorSide === 'E' || doorSide === 'W') && !o.gable);   // as kitBuilding decides: an east or west door turns the block
   if (!turned) {   // main ridge along X; the wing hangs south from one end
     const wx = wg.at === 'E' ? x + w - wg.w : x, wy = y + d;
     A = kitBuilding(x, y, w, d, doorSide, mat, role, Object.assign(base, { cut: { side: 'S', a0: wx, a1: wx + wg.w }, valley: slate && { a0: wx, a1: wx + wg.w } }));
-    Wg = kitBuildingZ(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'N', valley: slate, cut: { side: 'N' }, skipCorners: corners(x, y, w, d), chimney: false });
+    Wg = kitBuildingZ(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'N', valley: slate, cut: { side: 'N' }, skipCorners: corners(x, y, w, d), chimney: false, kmat: o.kmat });
   } else {         // main ridge along Y; the wing runs east from one end
     const wy = wg.at === 'S' ? y + d - wg.d : y, wx = x + w;
     A = kitBuildingZ(x, y, w, d, doorSide, mat, role, Object.assign(base, { cut: { side: 'E', a0: wy, a1: wy + wg.d }, valley: slate && { a0: wy, a1: wy + wg.d } }));
-    Wg = kitBuilding(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'W', valley: slate, cut: { side: 'W' }, skipCorners: corners(x, y, w, d), gable: wg.door === 'E', chimney: false });
+    Wg = kitBuilding(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'W', valley: slate, cut: { side: 'W' }, skipCorners: corners(x, y, w, d), gable: wg.door === 'E', chimney: false, kmat: o.kmat });
   }
   Wg.main = A; Wg.floor = A.floor; A.wings = [Wg]; A.lshape = turned ? 'E' + wg.at : 'S' + wg.at;
   return A;
@@ -2023,9 +2117,11 @@ function envTall(g, t, x, y) {
   return false;
 }
 function insideQuayBox(x, y) { const q = ZONES.quay; return x >= q.x0 - 1 && x <= q.x1 + 1 && y >= q.y0 - 1 && y <= q.y1 + 1; }
+const PIECE_IN = { f: -1, x: 0, y: 0, b: null };   // the building the player stands in, looked up once a frame, not once for every wall in view
 function drawPiece(g, p) {
   if (p.draw) return p.draw(g, p);
-  const ST = VIEW, inB = P && (ST ? ST.host : insideBuild(P.x, P.y)), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block; upstairs you are in the storey's host
+  if (P && (PIECE_IN.f !== NPM.frame || PIECE_IN.x !== P.x || PIECE_IN.y !== P.y)) { PIECE_IN.f = NPM.frame; PIECE_IN.x = P.x; PIECE_IN.y = P.y; PIECE_IN.b = insideBuild(P.x, P.y); }
+  const ST = VIEW, inB = P && (ST ? ST.host : PIECE_IN.b), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block; upstairs you are in the storey's host
   if (G && G.storey && storeyHides(p, G, inB, ST)) return;   // two storeys (src/storeys.js): the floor you are not on stays hidden
   if (p.roof) { const inside = inB === G, lift = G.storey ? STOREY_H : 0; if (inside && lift) return; for (const [id, x, y] of p.grp.roof) envDraw(g, id, x, y, lift, inside ? .12 : roofTileHides(p.grp, x, y, lift) ? .3 : 1); return; }
   const al = p.part ? (wallHides(p) ? .3 : 1) : p.near && inB === G && (!ST || p.up) ? .35 : p.grp && inB !== G && wallHides(p) ? .3 : 1;
@@ -2069,7 +2165,7 @@ const cdLeft = id => Math.max(0, ((P.cdA || {})[id] || 0) - GT);
 function skillDelay(id, s) { P.cdA = P.cdA || {}; P.cdA[id] = GT + s; }
 const hasInstrument = () => SF.count(P.pack, 'lute') > 0;
 const monDiff = m => (MON[m.type] && MON[m.type].diff) || 30;
-const HUMANOID = { smuggler: 1, bandit: 1, footpad: 1, captain: 1, orc: 1, lizardman: 1 };          // creatures that carry a pack worth snooping
+const HUMANOID = { smuggler: 1, bandit: 1, footpad: 1, captain: 1, orc: 1, lizardman: 1, np_brask: 1, np_marra: 1 };          // creatures that carry a pack worth snooping
 const isAnimal = m => m && m.kind === 'mon' && SPECIES_CLASS[m.type] === 'animal';
 const packOwner = e => e && !e.gone && ((e.kind === 'mon' && alive(e) && HUMANOID[e.type]) || (e.kind === 'npc' && e.role !== 'guard' && !e.dev));
 /* a prompt for a creature or person: uses the current selection when it fits, otherwise waits for the next tap (15 s, Escape cancels) */
@@ -2344,7 +2440,7 @@ const TASKS = {
     if (R() >= SKD.vetChance(vet)) return log('You fail to stop the bleeding.');
     const [lo, hi] = SKD.vetRange(vet, lore), b = p.hp; p.hp = Math.min(p.max, p.hp + lo + Math.floor(R() * (hi - lo + 1))); floater(p.x, p.y, '+' + Math.round(p.hp - b), '#7ee08a'); log(`You treat ${p.name} for ${Math.round(p.hp - b)}.`, '#7ee08a'); },
   steal: t => { const e = t.e; if (e.gone || (e.kind === 'mon' && !alive(e)) || dist(e, P) > SKD.STEAL.range + .3) return log('Your mark slips away.');
-    const pack = npcPack(e), items = pack.items.filter(i => SF.ITEMS[i.id].trade);
+    const pack = npcPack(e), items = pack.items.filter(i => SF.ITEMS[i.id].trade && !i.blessed);   // blessed clothes cannot be stolen (SF.BLESS)
     const it = t.uid ? items.find(i => i.uid === t.uid) : items[Math.floor(R() * items.length)];
     if (!it) return log(t.uid ? 'That is no longer there.' : 'Their pack is empty.');
     const unitW = SF.unitWt(it); let qty = 1;   // GA2-01: the item's own weight (material, contents)
@@ -2818,43 +2914,18 @@ function questPanel() {
    three never disagree. An Abeerdoom character gets an Abeerdoom tab (court, what next, where the guard protects you); the Saltmarsh
    errand stays in its own tab and is only "now" for a character who took it. */
 const abHome = () => !!(P.created && P.created.town === 'abeerdoom');
-function journalNow() { const o = questObjective(); return `<p class="jnow"><b>Tracked:</b> ${o ? esc(o.t) : 'nothing. Pick a quest below and press Track, or go where you like.'}</p>`; }
-function capitalJournal() {
-  const aud = ((P.cx || {}).abAud || {}).n > 0;
-  let h = '<h3>Abeerdoom, the royal capital</h3><p class="dim">Every newcomer to the capital presents themselves to the king first. After that the city sets you no errand: the realm is yours to make.</p>';
-  h += `<ol><li style="${aud ? 'opacity:.5;text-decoration:line-through' : 'color:#ffe08a'}">Present yourself at court: speak to Lord Scottish in the Great Hall, through the castle gate west of Crown Green</li></ol>`;
-  if (aud) h += '<p>You have been received at court (it sits from nine bells to six, if you wish to return). From here: take work in the city (see Guilds), learn a trade from the keepers, or leave by the east or west gate into the Crownlands to hunt.</p>';
-  h += gqRecHtml();
-  h += '<p class="dim">Protected: Abeerdoom’s streets, squares, castle and docks. The guard keeps the peace there, and if you fall you keep your belongings. Unguarded: the cemetery north of the city. Outside the walls and gates (the outskirts and the Crownlands) is full-loot wilderness: die there and everything you carry stays on your body. The place name beside your character’s name always says which you are in.</p>';
-  return h + `<div class="row">${btn('map', 'Open map')}</div>`;
-}
-function journalPanel() {
-  const home = abHome(), def = home ? (P.cx && P.cx.track ? 'guilds' : 'capital') : (Object.keys(gqAll()).length || Q().beacon >= 3 ? 'guilds' : 'quay');
-  const tab = PTAB && (PTAB !== 'capital' || home) ? PTAB : def;
-  const tabs = `<div class="tabs">${home ? btn('jtab', 'Abeerdoom', { t: 'capital' }, tab === 'capital' ? 'ac' : '') : ''}${btn('jtab', 'Guilds', { t: 'guilds' }, tab === 'guilds' ? 'ac' : '')}${btn('jtab', 'A Light for the Quay', { t: 'quay' }, tab === 'quay' ? 'ac' : '')}</div>` + journalNow();
-  if (tab === 'capital') return ['Journal', tabs + capitalJournal()];
-  if (tab === 'guilds') return ['Journal', tabs + guildJournal()];
-  const s = Q().beacon, o = beaconObjective(), far = home && s === 0;   // an Abeerdoom newcomer has not met the Quaywarden: the errand is on offer at Saltmarsh, not "now"
-  const steps = ['Speak to Quaywarden Brann at Saltmarsh Quay', 'Take the wick up Lantern Road and light the Shore Beacon', 'Return to the Quaywarden', 'Done'];
-  return ['Journal', tabs + `<h3>A Light for the Quay</h3><p class="dim">${QW_TEXT}</p><ol>${steps.map((t, i) => `<li style="${i < Math.min(s, 3) ? 'opacity:.5;text-decoration:line-through' : i === Math.min(s, 3) && !far ? 'color:#ffe08a' : ''}">${t}</li>`).join('')}</ol>${far ? '<p class="note">An errand at Saltmarsh Quay, for when your travels take you there. Not started.</p>' : o ? `<p><b>Next step:</b> ${o.t}</p>` : '<p>Quest complete. The Brine Roads are open to you.</p>'}<p class="dim">At Saltmarsh, protected ground is the Quay, Lantern Road, the beacon headland and Brine Road up to the gate. Beyond them is full-loot wilderness.</p><div class="row">${btn('map', 'Open map')}</div>`];
-}
+/* journalNow, capitalJournal, quayJournal and journalPanel live in src/journal.js, with the list of all work (guildJournal) */
 
 /* ---------- screens: menu and area map ---------- */
 let SCREEN = null;
 function openScreen(k) {
   closePanel(); SCREEN = k; PT = null; RMB.on = false; JOY.on = false;   // QA 2026-12-18 UX-10: held walking keys stay held (moveIntent stands still behind a screen), so letting go or closing the map behaves
   if (typeof closeMenu === 'function') closeMenu(true); document.body.classList.add('scr-open'); $('#mapScr').hidden = k !== 'map';
-  if (k === 'map') { sizeMap(); mapFit(); drawMap(); }
+  if (k === 'map') { mapOpened(); sizeMap(); mapStart(); drawMap(); }
 }
 function closeScreen() { SCREEN = null; document.body.classList.remove('scr-open'); $('#mapScr').hidden = true; }
 const MV = { s: 1, ox: 0, oy: 0 }; let mapBase = null, mapProt = null;
-function buildMapImgs() {
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(miniImg, 0, 0); g.fillStyle = '#1e5a96';
-  for (const L of LEVELS) g.fillRect(L.x0, L.y0, LV, LV); mapBase = c;
-  const p = document.createElement('canvas'); p.width = W; p.height = H; const pg = p.getContext('2d'); const id = pg.createImageData(W, H);
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (!PROT[i]) continue; const edge = !PROT[i - 1] || !PROT[i + 1] || !PROT[i - W] || !PROT[i + W]; const o = i * 4; if (edge) { id.data[o] = 255; id.data[o + 1] = 70; id.data[o + 2] = 50; id.data[o + 3] = 255; } else { id.data[o] = 255; id.data[o + 1] = 214; id.data[o + 2] = 100; id.data[o + 3] = 60; } }
-  pg.putImageData(id, 0, 0); mapProt = p;
-}
+/* buildMapImgs and drawMap (the chart itself) live in src/worldmap.js */
 function sizeMap() { const c = $('#mapc'), r = c.getBoundingClientRect(); c.width = Math.round(r.width * DPR); c.height = Math.round(r.height * DPR); }
 /* Fit frames the land you are on (Saltmarsh or Anniabreen); World shows both */
 /* v0.93: both maps are turned 45° to match the isometric camera, as UO's radar is: screen-left on the map is screen-left in
@@ -2865,31 +2936,6 @@ function mapFit(all) { const c = $('#mapc'); const b = all ? [0, 0, W, H] : P &&
   const cs = [MAPROT(b[0], b[1]), MAPROT(b[2], b[1]), MAPROT(b[0], b[3]), MAPROT(b[2], b[3])], us = cs.map(q => q[0]), vs = cs.map(q => q[1]);
   const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs);
   MV.s = Math.min(c.width / (u1 - u0), c.height / (v1 - v0)); MV.ox = (u0 + u1) / 2 - c.width / 2 / MV.s; MV.oy = (v0 + v1) / 2 - c.height / 2 / MV.s; }
-function drawMap() {
-  const c = $('#mapc'); if (!c || !P) return; if (!mapBase) buildMapImgs(); const g = c.getContext('2d'), s = MV.s;
-  const X = (x, y) => mapPt(x, y)[0], Y = (x, y) => mapPt(x, y)[1];   // world -> turned map canvas
-  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1e5a96'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false;
-  g.setTransform(s * MAPK, s * MAPK, -s * MAPK, s * MAPK, -MV.ox * s, -MV.oy * s); g.drawImage(mapBase, 0, 0); g.drawImage(mapProt, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0);
-  const f = Math.max(11, Math.min(16, 4 + s * 3)) * DPR / 1.6 + 4;
-  g.textAlign = 'center'; g.lineJoin = 'round'; g.font = `600 ${f}px ${PXF}`; g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.85)';
-  const small = c.width < 700 * DPR || s < 1.1;   // phone or zoomed out: towns and travel symbols first
-  if (!small || s > 1.6) for (const k in LM) { const m = LM[k]; const x = X(m.x, m.y), y = Y(m.x, m.y); g.fillStyle = '#ffe9b0'; g.beginPath(); g.arc(x, y, 3 * DPR, 0, 7); g.fill(); g.strokeText(m.n, x, y - 7 * DPR); g.fillText(m.n, x, y - 7 * DPR); }
-  else { const x = X(LM.quay.x, LM.quay.y), y = Y(LM.quay.x, LM.quay.y); g.font = `bold ${f * 1.15}px ${PXF}`; g.fillStyle = '#ffe9b0'; g.strokeText('Saltmarsh Quay', x, y - 8 * DPR); g.fillText('Saltmarsh Quay', x, y - 8 * DPR); g.font = `600 ${f}px ${PXF}`; }
-  annMapDraw(g, X, Y, s, f, small);
-  shopMapDraw(g, X, Y, s, DPR, f);   // shop and service badges (v0.87)
-  // gate boundary label
-  { const x = X(LM.gate.x + 6, LM.gate.y + 9), y = Y(LM.gate.x + 6, LM.gate.y + 9); g.font = `${f * .8}px ${PXF}`; g.fillStyle = '#ff8a6a'; g.strokeText('full-loot beyond', x, y + 10 * DPR); g.fillText('full-loot beyond', x, y + 10 * DPR); }
-  // pins from the guilds and the last vein surveyed
-  for (const pn of (P.cx.pins || []).concat(P.cx.vein ? [{ n: 'Surveyed: ' + P.cx.vein.n, x: P.cx.vein.x, y: P.cx.vein.y }] : [])) { const x = X(pn.x + .5, pn.y + .5), y = Y(pn.x + .5, pn.y + .5); g.font = `${f * .8}px ${PXF}`; g.fillStyle = '#9fe0dc'; g.beginPath(); g.arc(x, y, 2.5 * DPR, 0, 7); g.fill(); g.strokeText(pn.n, x, y + 12 * DPR); g.fillText(pn.n, x, y + 12 * DPR); }
-  // quest marker
-  const o = questObjective(); if (o && o.at) { const x = X(o.at.x + .5, o.at.y + .5), y = Y(o.at.x + .5, o.at.y + .5), b = Math.sin(GT * 5) * 3 * DPR; g.font = `bold ${f * 1.6}px ${PXF}`; g.fillStyle = '#ffd23a'; g.strokeText('!', x, y - 10 * DPR + b); g.fillText('!', x, y - 10 * DPR + b); }
-  // player arrow: screen-space facing converted to world heading
-  const [ux, uy] = mapHeading(P);
-  const px = X(P.x, P.y), py = Y(P.x, P.y), R2 = 9 * DPR; g.fillStyle = '#ffffff'; g.strokeStyle = '#000'; g.lineWidth = 2 * DPR;
-  g.beginPath(); g.moveTo(px + ux * R2, py + uy * R2); g.lineTo(px - ux * R2 * .7 - uy * R2 * .6, py - uy * R2 * .7 + ux * R2 * .6); g.lineTo(px - ux * R2 * .3, py - uy * R2 * .3); g.lineTo(px - ux * R2 * .7 + uy * R2 * .6, py - uy * R2 * .7 - ux * R2 * .6); g.closePath(); g.stroke(); g.fill();
-  if (levelAt(Math.floor(P.x), Math.floor(P.y))) { g.font = `${f}px ${PXF}`; g.fillStyle = '#fff'; g.fillText('You are underground', c.width / 2, c.height - 20 * DPR); }
-  compassN(g, c.width - 26 * DPR, 26 * DPR, 18 * DPR);
-}
 { const ptrs = new Map(); let last = null;
   const mc = () => $('#mapc');
   const st = () => { const v = [...ptrs.values()]; if (v.length === 1) return { x: v[0].x, y: v[0].y, d: 0 }; const [a, b] = v; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
@@ -2898,9 +2944,9 @@ function drawMap() {
     c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); c.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX * DPR, y: e.clientY * DPR }); last = st(); });
     c.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; e.preventDefault(); ptrs.set(e.pointerId, { x: e.clientX * DPR, y: e.clientY * DPR }); const n = st();
       if (last) { if (n.d && last.d) { const k = n.d / last.d, wx = n.x / MV.s + MV.ox, wy = n.y / MV.s + MV.oy; MV.s = Math.max(.4, Math.min(14, MV.s * k)); MV.ox = wx - n.x / MV.s; MV.oy = wy - n.y / MV.s; } MV.ox -= (n.x - last.x) / MV.s; MV.oy -= (n.y - last.y) / MV.s; }
-      last = n; drawMap(); });
+      last = n; drawMap(false, true); });
     const up = e => { ptrs.delete(e.pointerId); last = ptrs.size ? st() : null; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
-    c.addEventListener('wheel', e => { e.preventDefault(); const k = e.deltaY < 0 ? 1.15 : 1 / 1.15, x = e.offsetX * DPR, y = e.offsetY * DPR, wx = x / MV.s + MV.ox, wy = y / MV.s + MV.oy; MV.s = Math.max(.4, Math.min(14, MV.s * k)); MV.ox = wx - x / MV.s; MV.oy = wy - y / MV.s; drawMap(); }, { passive: false });
+    c.addEventListener('wheel', e => { e.preventDefault(); const k = e.deltaY < 0 ? 1.15 : 1 / 1.15, x = e.offsetX * DPR, y = e.offsetY * DPR, wx = x / MV.s + MV.ox, wy = y / MV.s + MV.oy; MV.s = Math.max(.4, Math.min(14, MV.s * k)); MV.ox = wx - x / MV.s; MV.oy = wy - y / MV.s; drawMap(false, true); }, { passive: false });
   }, 0); }
 
 /* ---------- contextual HUD buttons ---------- */
@@ -2914,24 +2960,55 @@ function canInteract() {
   const fx = Math.floor(P.x), fy = Math.floor(P.y); for (let y = fy - 1; y <= fy + 1; y++) for (let x = fx - 1; x <= fx + 1; x++) { const t = tAt(x, y); if (NODE[t] || t === T.SD || t === T.SU) return true; if (t === T.WA && SF.count(P.pack, 'rod')) return true; }
   return false;
 }
+/* where the HUD stands, for the golden arrow; read a few times a second */
+const ARW = { at: -1e9, r: [], last: null };
+/* where message lines can be seen: older ones run out over the top of the log's box and are cut there, but still have a place on the page */
+function logRects() { const el = document.getElementById('log'); if (!el || el.hidden) return []; const box = el.getBoundingClientRect(), cut = getComputedStyle(el).overflowY !== 'visible';
+  return [...el.children].map(e => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width, top: cut ? Math.max(r.top, box.top) : r.top, bottom: cut ? Math.min(r.bottom, box.bottom) : r.bottom }; }).filter(r => r.width && r.bottom > r.top); }
+function arrowHud() {
+  const now = performance.now(); if (now - ARW.at < 300) return ARW.r; ARW.at = now; ARW.r = [];
+  for (const el of document.querySelectorAll('#me,#obj,#owbar,#topr,#tgt,#abar,#abar .abtg button,#abar .qbtab,#abar .pftab,#act button,#b-say')) { const r = el.getBoundingClientRect(); if (r.width && r.height && getComputedStyle(el).visibility !== 'hidden') ARW.r.push(r); }
+  const lg = document.getElementById('log'); if (lg && !lg.classList.contains('hush')) ARW.r.push(...logRects());
+  return ARW.r;
+}
 function questMarkers(g, S) {
   const o = questObjective(); const mk = (wx, wy, ch, h) => { const [x, y] = S(wx, wy); const yy = y - h / CAM.f - 14 + Math.sin(GT * 4) * 3; g.font = `bold 22px ${PXF}`; g.lineWidth = 4; g.strokeStyle = '#000'; g.strokeText(ch, x, yy); g.fillStyle = '#ffd23a'; g.fillText(ch, x, yy); };
   const s = Q().beacon, qw = ents.find(e => e.role === 'quaywarden');
   if (qw && (s === 0 || s === 2 || (s === 1 && !hasWick()) || beaconOwed())) mk(qw.x, qw.y, s === 2 || beaconOwed() ? '?' : '!', 80);
   if (s === 1 && hasWick()) mk(LM.beacon.x + .5, LM.beacon.y + .5, '!', 70);
   for (const G of GUILDS) { if (!G.npc) continue; const n = gqNpc(GQD[G.q[0]]); if (!n || n.gone || n.far) continue; let ch = null;
-    for (const id of G.q) { const q = gq(id), d = GQD[id]; if (gqSeasonOff(id)) continue; if (gqReady(id) || (q.s === 'done' && gqOwed(id))) { ch = '?'; break; } if (!ch && q.s === 'none' && sv(d.skill) >= d.min && (!d.after || gq(d.after).s === 'done')) ch = '!'; }
+    for (const id of G.q) { const q = gq(id), d = GQD[id]; if (gqSeasonOff(id)) continue; if (gqReady(id) || (q.s === 'done' && gqOwed(id))) { ch = '?'; break; } if (!ch && q.s === 'none' && sv(d.skill) >= d.min && (!d.after || gq(d.after).s === 'done') && !gqShut(id)) ch = '!'; }
     if (ch) mk(n.x, n.y, ch, 94); }
   const lead = o && (o.id || o.lead);   // lead: an errand that is no quest (the court) has the arrow too: its line said to follow one and there was none
   if (!lead || !o.at || P.ghost) return;
-  /* the arrow on the edge of the view toward what is out of it: a golden head, the name and the metres */
+  /* the arrow on the edge of the view toward what is out of it: a golden head, the name and the metres. Both keep off the HUD: on a
+     phone held sideways an errand to the south had its arrow under the action bar, held upright under Interact. The head comes in along
+     its line until it is clear, else stands a little aside and still points the way; the words take the first clear place around it. */
   const arrow = (wx, wy, name) => { const d = Math.hypot(wx - P.x, wy - P.y), [tx, ty] = S(wx, wy), [px, py] = S(P.x, P.y); if (d <= 4 || (tx > 40 && tx < VW - 40 && ty > 70 && ty < VH - 70)) return;
-    const a = Math.atan2(ty - py, tx - px), rad = Math.min(VW, VH) * .34, cx = VW / 2 + Math.cos(a) * rad, cy = VH / 2 + Math.sin(a) * rad, t = (name ? name + ' · ' : '') + Math.round(d) + ' m';
+    const a = Math.atan2(ty - py, tx - px), t = (name ? name + ' · ' : '') + Math.round(d) + ' m', R0 = arrowHud(), hit = (l, u, r, b) => l < 0 || u < 0 || r > VW || b > VH || R0.some(q => l < q.right && r > q.left && u < q.bottom && b > q.top);
+    const far = Math.min(VW, VH) * .34, spot = (t, r) => [VW / 2 + Math.cos(t) * r, VH / 2 + Math.sin(t) * r]; let c = null;
+    for (const da of [0, .3, -.3, .6, -.6, .9, -.9, 1.2, -1.2, 1.5, -1.5]) { for (let r = far; r >= 50 && !c; r -= 8) { const q = spot(a + da, r); if (!hit(q[0] - 16, q[1] - 16, q[0] + 16, q[1] + 16)) c = q; } if (c) break; }
+    const [cx, cy] = c || spot(a, far);
     g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = '#ffd23a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -12); g.lineTo(-4, 0); g.lineTo(-10, 12); g.closePath(); g.fill(); g.stroke(); g.restore();
-    g.font = `bold 12px ${PXF}`; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(t, cx, cy + 26); g.fillStyle = '#ffd23a'; g.fillText(t, cx, cy + 26); };
+    g.font = `bold 12px ${PXF}`; g.lineWidth = 3; const hw = g.measureText(t).width / 2 + 3, mid = cl(cx, hw + 3, Math.max(hw + 3, VW - hw - 3)), at = [[mid, cy + 26], [cx + 22 + hw, cy + 4], [cx - 22 - hw, cy + 4], [mid, cy - 20], [cx + 22 + hw, cy - 14], [cx + 22 + hw, cy + 22], [cx - 22 - hw, cy - 14], [cx - 22 - hw, cy + 22], [mid, cy - 38], [mid, cy + 44]], me = playerKeepOut(), own = q => q[0] - hw < me.right + 40 && q[0] + hw > me.left - 40 && q[1] - 11 < me.bottom && q[1] + 4 > me.top - 16,   /* nor over your own name */
+      ok = at.filter(q => !hit(q[0] - hw, q[1] - 11, q[0] + hw, q[1] + 4)), [lx, ly] = ok.find(q => !own(q)) || ok[0] || at[0];
+    g.strokeStyle = '#000'; g.strokeText(t, lx, ly); g.fillStyle = '#ffd23a'; g.fillText(t, lx, ly); ARW.last = { head: [cx, cy], text: [lx - hw, ly - 11, lx + hw, ly + 4], t }; };
+  /* underground or upstairs, with the errand out in the open: the stairs that lead there. The straight line pointed at a dungeon's wall */
+  const T1 = o.way || (o.at.kind ? o.at : { x: o.at.x + .5, y: o.at.y + .5 }), up = surfaceOf(P.x, P.y).stair; if (up && !surfaceOf(T1.x, T1.y).stair) { mk(up[0] + .5, up[1] + .5, '!', 54); arrow(up[0] + .5, up[1] + .5, 'the way out'); return; }
   if (o.way) { mk(o.way.x, o.way.y, '!', 54); arrow(o.way.x, o.way.y, o.way.n); }   // a way in to find first (the castle gate, then the hall's door): the straight line ended at a wall
-  else if (!o.at.kind) { mk(o.at.x + .5, o.at.y + .5, '!', 54); arrow(o.at.x + .5, o.at.y + .5, ''); }
-  else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 80); arrow(o.at.x, o.at.y, o.at.name.split(',')[0]); }
+  else { const via = arrowVia(o.at.kind ? o.at.x : o.at.x + .5, o.at.kind ? o.at.y : o.at.y + .5);
+    if (via) { mk(via.x, via.y, '!', 54); arrow(via.x, via.y, via.n); }
+    else if (!o.at.kind) { mk(o.at.x + .5, o.at.y + .5, '!', 54); arrow(o.at.x + .5, o.at.y + .5, ''); }
+    else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 80); arrow(o.at.x, o.at.y, o.at.name.split(',')[0]); } }
+}
+/* the arrow's way through a doorway (first ten minutes, 2026-12-23). Straight at its goal it led a newcomer into the wall of the room
+   they stood in (from the throne to the barracks: into the Great Hall's corner) or to the back wall of the house the goal is in.
+   Inside a building the goal is not in: that building's door first. Outside the building the goal is in: its door. Else null. */
+function arrowVia(tx, ty) {
+  const here = insideBuild(P.x, P.y), there = insideBuild(tx, ty); if (here === there) return null;
+  const b = here || there, d = b && b.door; if (!d || !d.side) return null;
+  const o = here ? 1.7 : -1, s = d.side;   // on the way out a step past the doorway, on the way in a step inside it, so the next leg starts on the far side of the wall
+  return { x: d.x + .5 + (s === 'E' ? o : s === 'W' ? -o : 0), y: d.y + .5 + (s === 'S' ? o : s === 'N' ? -o : 0), n: here ? 'The door' : (b.n || 'The door') };
 }
 
 /* ================= RENDERING: low-res isometric buffer, fixed camera (yaw 45°, ~2:1 pitch) ================= */
@@ -2979,7 +3056,7 @@ function npTrack(g, a) {
 let CAM = { x: 0, y: 0, f: 1 };
 function resize() {
   DPR = Math.min(3, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; const pw = Math.round(VW * DPR), ph = Math.round(VH * DPR);
-  DP = SIM.backBuffer(VW, VH, DPR, ZOOM, { budget: BB_BUDGET, phone: Math.min(VW, VH) < 600 }); LB.width = Math.ceil(pw / DP); LB.height = Math.ceil(ph / DP);
+  DP = SIM.backBuffer(VW, VH, DPR, ZOOM, { budget: BB_BUDGET, phone: Math.min(VW, VH) < 600 }); DP = detlDivisor(DP, pw, ph); LB.width = Math.ceil(pw / DP); LB.height = Math.ceil(ph / DP);
   CVK = detlScale(DPR, DP); cv.width = Math.round(pw * CVK); cv.height = Math.round(ph * CVK);   // CVK: a slow phone's coarser screen canvas (src/detail.js); the back buffer, and so the view, never changes
   lc.width = Math.ceil(LB.width / LIGHT_Q); lc.height = Math.ceil(LB.height / LIGHT_Q);
   document.body.classList.toggle('portrait', VH > VW);
@@ -3097,7 +3174,9 @@ function playerClip() {
    the Scout sheets below. ?hero3d=0 turns it off. */
 // Off with ?hero3d=0, and when the page is opened from disk (file://): there every loaded sheet counts as cross-origin and
 // would taint the game canvas, so getImageData (nameplates, picking) would throw. Served builds (Pages, http.server) use it.
-const H3 = { img: {}, ghost: {}, face: {}, miss: 0, off: (() => { try { return location.protocol === 'file:' || new URLSearchParams(location.search).get('hero3d') === '0'; } catch (_) { return false; } })() };
+/* when each species and each figure sheet was last needed, by the clock of artNear (below) */
+const BSU = {}, BSMEM = { max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 64e6 : 192e6; } catch (_) { return 96e6; } })(), idle: 30000, next: 0, gone: 0 }; let bsNow = 0;
+const H3 = { img: {}, use: {}, rec: null, mine: null, face: {}, miss: 0, off: (() => { try { return location.protocol === 'file:' || new URLSearchParams(location.search).get('hero3d') === '0'; } catch (_) { return false; } })() };
 function h3Outfit() {
   const q = P.equip || {}, ch = (q.chest && q.chest.id) || '';
   if (/^plate/.test(ch)) return 'plate'; if (/^(chain|ringmail)/.test(ch)) return 'chain'; if (/^(leather|studded|bone|dragon)/.test(ch)) return 'leather';
@@ -3160,13 +3239,19 @@ function h3Box(clip) { const b = (HERO3D.clips[clip] || {}).box, c = HERO3D.cell
    Measured from the sheets (lowest 8 rows of the common outfit), so a re-render needs the table again. */
 const H3_HIT = {"male":[[[0,0],[1,16],[-2,27],[1,28]],[[0,0],[-33,13],[-35,19],[-38,20]],[[0,0],[-44,-2],[-47,3],[-55,1]],[[0,0],[-25,-16],[-36,-13],[-35,-19]],[[0,0],[0,-19],[-11,-28],[-2,-27]],[[0,0],[23,-13],[32,-21],[37,-20]],[[0,0],[31,-3],[56,-2],[55,0]],[[0,0],[25,10],[40,19],[39,20]]],"female":[[[0,0],[1,16],[-1,26],[2,27]],[[0,0],[-31,13],[-34,18],[-30,20]],[[0,0],[-42,-2],[-46,3],[-53,1]],[[0,0],[-25,-15],[-36,-12],[-35,-18]],[[0,0],[-1,-20],[-11,-27],[-2,-27]],[[0,0],[23,-12],[31,-21],[36,-19]],[[0,0],[30,-2],[54,-2],[53,0]],[[0,0],[23,9],[38,17],[38,18]]]};
 function h3HitShift(body, clip, dir, fr) { if (clip !== 'Hit') return null; const t = (H3_HIT[body] || H3_HIT.male)[dir || 0]; return t && t[Math.min(fr | 0, t.length - 1)] || null; }
-function h3Sheet(body, job, clip, ghost) {
-  const H = HERO3D.have[body]; if (!H || !H[job] || H[job].indexOf(clip) < 0) return null; const k = body + '/' + job + '/' + clip;
-  let im = H3.img[k]; if (!im) { im = H3.img[k] = new Image(); im.src = HERO3D.base + k + '.png'; }
-  if (!im.complete || !im.naturalWidth) { H3.miss++; return null; } if (!ghost) return im;
-  let c = H3.ghost[k]; if (c) return c; c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
-  const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 60; a[i + 1] = l * .8 + 80; a[i + 2] = l + 110; a[i + 3] = 150; }
-  g.putImageData(d, 0, 0); H3.ghost[k] = c; return c;
+/* packed page: your own figure standing, walking and running, asked for before the cover lifts (true once all three are in), and the stance and blow clips when the world is quiet */
+const artOwn = clip => { FIG.late = 0; h3Ahead(P, clip, true); if (FIG.late) return false; const c = document.createElement('canvas'); c.width = c.height = 8; H3.miss = 0; drawFigure3D(c.getContext('2d'), P, clip, 0, P.sect || 0, 0, 0); return !H3.miss; };
+function artMine() {
+  if (!artMine.on) { artMine.on = true; SF_ART.whenQuiet(() => { const w = P && P.equip && P.equip.weapon, fam = w && SF.WEAPONS[w.id] && SF.WEAPONS[w.id].fam; for (const c of ['WarIdle', 'WarWalk', 'WarRun', 'Hit', HERO3D.families[fam]]) if (c && HERO3D.clips[c]) h3Ahead(P, c, true); }); }
+  return H3.off || typeof HERO3D === 'undefined' || ['Idle', 'Walk', 'Run'].map(artOwn).every(Boolean);
+}
+function h3Sheet(body, job, clip) {
+  const H = HERO3D.have[body]; if (!H || !H[job] || H[job].indexOf(clip) < 0) return null; const k = body + '/' + job + '/' + clip; H3.use[k] = bsNow; if (H3.rec) H3.rec.add(job);
+  const s = H3.img[k] || (H3.img[k] = new FigSheet(body, job, clip)); if (!s.ready) { H3.miss++; return null; } return s;   // cut to its paint when first drawn from (src/figcuts.js)
+}
+/* a drawn figure turned into a ghost: pale blue and half see-through (your own, and other people's in src/npc3d.js) */
+function h3Shade(a) {
+  for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 60; a[i + 1] = l * .8 + 80; a[i + 2] = l + 110; a[i + 3] = 150; }
 }
 /* gait (v0.118, animation overhaul): the walk and run cycles advance with the ground an actor covers, not with the clock, so the
    feet stay planted at any speed (slowed, encumbered, sprinting, a hasted NPC). HERO3D.clips[c].stride is the tiles one full
@@ -3201,18 +3286,61 @@ function h3Clip(k, f) {
 }
 /* a looping clip by the clock at its own frame rate, offset per actor (idles breathe out of step) */
 function h3Loop(c, e) { const C = HERO3D.clips[c] || { n: 1, fps: 4 }; return Math.floor(GT * (C.fps || 4) + gaitSeed(e) * C.n) % C.n; }
+/* work at a node or the anvil (tools/art-pipeline/build_work_moves.py): the clip, and the tool that takes the weapon's place while
+   the shield is put away. The blow lands as src/worldfx.js throws the chips: gathering strikes fall every .35 of the task (frame 6 of
+   the loop), hammer blows at the anvil on the beats it records in the task (frame 5 of today's swing, where that swing hits) */
+const H3_WORKC = ['Mine', 'Chop', 'Fish'];   // fetched when somebody works, never beforehand, and let go like any other sheet afterwards (docs/qa/PHONE_MEMORY_PASS.md)
+const H3_WORK = { mine: ['Mine', 'weapon_pickaxe', 5], chop: ['Chop', 'weapon_hatchet', 5], fish: ['Fish', 'weapon_rod', 0], anvil: ['Bash1h', 'weapon_war_hammer', 4] };
+function h3WorkAt(kind, t0, t1, beat, next) {
+  const w = H3_WORK[kind]; if (!w || GT < t0 || GT > t1) return null;
+  const [clip, tool, hit] = w; if (kind === 'fish') return [clip, Math.min(7, Math.floor((GT - t0) * 6)), tool];   // one cast, then the line is held
+  let ph;
+  if (kind === 'anvil') {
+    if (beat !== undefined && beat >= t0 && next > beat) ph = (GT - beat) / (next - beat);
+    else { const m = ((GT - t0 - .3) % 1.155 + 1.155) % 1.155; ph = m < .605 ? m / .605 : (m - .605) / .55; }   // worldfx's beats: from .3 s in, .605 s and .55 s in turn
+  } else ph = (GT - t0) / Math.max(.1, (t1 - t0) * .35);
+  return [clip, (Math.floor(Math.max(0, ph) * 8) + hit) % 8, tool];
+}
+function h3TaskKind(t) {
+  if (!t) return null;
+  if (t.kind === 'gather' && t.node) return { mining: 'mine', lumberjacking: 'chop', fishing: 'fish' }[t.node.skill] || null;
+  if (t.kind === 'craft' || t.kind === 'repair') { const r = SF.RECIPE && SF.RECIPE[t.r]; return r && r.station === 'anvil' ? 'anvil' : null; }
+  return null;
+}
+/* every layer of the figure has its sheet of a work clip: until then (and for a look without one) the figure stands as before */
+function h3WorkReady(body, clip, tool) {
+  const q = P.equip || {}, wh = h3Whole(), pcs = !wh && h3Pieces(), L = P.look || {};
+  const jobs = [...(wh ? [wh.job] : pcs || ['outfit_' + h3Outfit()]), tool, n3HelmJob(q.head && q.head.id), n3NeckJob(q.neck && q.neck.id), n3BeltJob(q.belt && q.belt.id), q.cloak ? capeJob(q.cloak.id) : null,
+    wh && HERO3D.pieces ? 'piece_' + HERO3D.pieces.head_from + '_' + HERO3D.pieces.head_slot : null];
+  for (const [pre, st] of [['hair_', L.hairStyle], ['beard_', L.facialHairStyle]]) if (st && (HERO3D.have[body] || {})[pre + st]) jobs.push(pre + st);
+  return jobs.filter(Boolean).map(j => {
+    const s = h3Sheet(body, j, clip); if (!s || P.tool || s.rows || s.bg < 0) return !!s; figSoon(s, true); return !!s.rows; }).every(Boolean);   // your own: unpacked in the background too (other people's figures: h3Ahead)
+}
+const H3_CORE = ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', 'Hit', 'Death'];
 function drawPlayer3D(g, e, x, y, still) {
   if (H3.off || typeof HERO3D === 'undefined') return false;
-  const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', 0] : playerClip(), [clip, fr] = e.clipAt ? e.clipAt : still ? ['Idle', 0] : h3Clip(k, f);   // e.clipAt = [clip, frame]: the graphics sweep (tests/gm-smoke/clips.py) draws any clip frame
-  const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + wj + pcs + (whj ? whj.job : '');
-  const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '') + (q0.cloak ? q0.cloak.id : '');
-  if (H3.pre !== pk2) { H3.pre = pk2; for (const j of [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id), P.ghost ? null : capeJob(q0.cloak && q0.cloak.id)].concat(pcs || [])) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
+  const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', 0] : playerClip();
+  let [clip, fr] = e.clipAt ? e.clipAt : still ? ['Idle', 0] : h3Clip(k, f), tool = P.tool || null;   // e.clipAt = [clip, frame]: the graphics sweep (tests/gm-smoke/clips.py) draws any clip frame; P.tool: a figure at work (drawFigure3D)
+  if (!e.clipAt && !still && !P.ghost && !(P.speed > .3) && !P.once && !P.prep && !P.held && clip !== 'Hit') {
+    const t = P.task, w = t && h3WorkAt(h3TaskKind(t), t.t0, t.t1, t.beat, t.beatNext); if (w) [clip, fr, tool] = w;
+  }
+  if (tool && !h3WorkReady(body, clip, tool)) { clip = 'Idle'; fr = 0; tool = null; }
+  if (e === P && !still && !e.clipAt && !P.ghost && H3.shown && !tool && clip !== H3.last) {   // you begin something whose sheets were closed meanwhile: a moment longer in what you did before, while they are unpacked in the background
+    FIG.late = 0; h3Ahead(P, clip, true); const now = performance.now(); if (FIG.late && H3.last && now - (H3.lateAt || (H3.lateAt = now)) < 300) { clip = H3.last; fr = Math.min(fr, figFrames(clip) - 1); } else { H3.last = clip; H3.lateAt = 0; }
+  }
+  const job = 'outfit_' + h3Outfit(), w0 = P.ghost ? null : h3Weapon(), wj = P.ghost ? null : tool || w0, pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + w0 + pcs + (whj ? whj.job : '');
+  const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '') + (q0.cloak ? q0.cloak.id : '') + (still ? clip : '');
+  const pre = still || e !== P ? 'preOf' : 'pre';   // another person's picture and your own remember apart: they took turns, so every townsman dressed asked for all of your own sheets anew
+  if (H3[pre] !== pk2 && !(SF_ART.remote && e.clipAt)) { H3[pre] = pk2; const js = [job, w0, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id), P.ghost ? null : capeJob(q0.cloak && q0.cloak.id)].concat(pcs || []), atk = HERO3D.families[(SF.WEAPONS[q0.weapon && q0.weapon.id] || {}).fam] || 'Bash1h';   // still: another person's picture (n3FigureFrame): the clips people use, not the bow and spell clips of everyone in sight
+    if (!still && e === P) { H3.mine = [body, js]; H3.atk = atk; H3.spare = pcs ? job : null; }   // spare: the whole outfit, which pieces are worn instead of
+    const all = () => { for (const j of js) for (const c of (j && HERO3D.have[body][j]) || []) if (still ? H3_CORE.includes(c) || c === atk || c === clip : !H3_WORKC.includes(c)) { h3Sheet(body, j, c); if (!still && e === P && (H3_CORE.includes(c) || c === atk) && c !== 'Death' && j !== H3.spare) figSoon(H3.img[body + '/' + j + '/' + c], false, true); } }; if (SF_ART.st.quiet) all(); else SF_ART.whenQuiet(all); }   // load every clip of this look at once: no Scout flicker on the first swing. Packed page: only for your own figure in the world, once the town's pictures are in; a character on the list asks for the one clip it stands in
   const hs = h3HitShift(body, clip, e.sect, fr); if (hs) { x += hs[0]; y += hs[1]; }   // a flinch stays on its shadow
-  const B = h3Box(clip), C = B.w, row = (e.sect || 0) * B.h, X = Math.round(x - B.x), Y = Math.round(y - B.y); g.imageSmoothingEnabled = false;
-  const wh = P.ghost ? null : h3Whole(), whim = wh && h3Sheet(body, wh.job, clip, false);
+  if (!still && e === P && !H3.shown && !P.ghost) { FIG.late = 0; h3Ahead(P, clip, true); if (FIG.late) return false; H3.shown = true; }   // the very first look at yourself: a moment later, but unpacked in the background like everyone else
+  const B = h3Box(clip), X = Math.round(x - B.x), Y = Math.round(y - B.y); g.imageSmoothingEnabled = false;
+  const wh = P.ghost ? null : h3Whole(), whim = wh && h3Sheet(body, wh.job, clip);
   const tn = P.ghost || N3.noTint || clip === 'Death' ? null : h3ClothTint();   // creator shirt colour (and dyed trousers) tint the worn linen
   const hairJ = HERO3D.pieces ? 'piece_' + HERO3D.pieces.head_from + '_' + HERO3D.pieces.head_slot : '', hairMode = P.ghost ? 0 : h3HairMode(P.equip && P.equip.head);   // a helmet hides the hair (the head piece carries the face and the hair together)
-  const hairIm = hairJ && !wh ? h3Sheet(body, hairJ, clip, false) : null, LK0 = P.ghost ? null : h3LookOf(P);
+  const hairIm = hairJ && !wh ? h3Sheet(body, hairJ, clip) : null, LK0 = P.ghost ? null : h3LookOf(P);
   const L0 = (!P.ghost && P.look) || {}, hairOv = !hairMode && h3HairSheet(body, 'hair_', L0.hairStyle, clip), beardOv = hairMode !== 2 && h3HairSheet(body, 'beard_', L0.facialHairStyle, clip);
   const LK = LK0 && hairOv && !wh ? Object.assign({}, LK0, { bald: true, key: LK0.key + '/bare' }) : LK0;   // another hairstyle: the rendered hair comes off under it
   const ps = !wh && pcs && pcs.map(j => { const r = ((j, im) => {
@@ -3222,19 +3350,30 @@ function drawPlayer3D(g, e, x, y, still) {
     if (LK && LK.skin && /^piece_(common|work)_hands$/.test(j)) { const t0 = tn ? n3Strip({ key: 'pl' + body + j + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im) : null; return h3SkinEntry(body + '/' + j + '/' + clip + (t0 ? tn.s + tn.t : ''), t0 ? { tint: t0 } : im, clip, e.sect || 0, LK.skin); }   // 2: closed helm, nothing of the head shows; 1: open helm, coif or cap, the face only
     const pm = /^piece_(leather|chain|plate|boots|shoes)_(legs|feet|chest|arms|hands)$/.exec(j), mit = pm && (P.equip || {})[/^(boots|shoes)$/.test(pm[1]) ? 'feet' : pm[2] === 'feet' ? 'legs' : pm[2]];   // GM-003: armour pieces in their material (feet follow the leggings; worn boots and shoes take their own hide)
     if (pm) { const st = mit ? matStrip(body + '/' + j + '/' + clip, im, e.sect || 0, matTintSpec(mit), true) : null; return st ? { tint: st } : im; }
-    if (!tn || !/^piece_(common|work)_/.test(j)) return im; const st = n3Strip({ key: 'pl' + body + j + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im); return st ? { tint: st } : im; })(j, h3Sheet(body, j, clip, false)); return r && j !== hairJ && hairIm ? h3Unhair(r, hairIm, clip, e.sect || 0) : r; });
-  if (whim) { const st = wh.shirt && !N3.noTint ? n3Strip({ key: 'pl' + body + wh.job + wh.shirt, body, shirt: wh.shirt, trous: null, mode: wh.mode, force: true }, clip, e.sect || 0, whim) : null; if (st) g.drawImage(st, fr * C, 0, C, B.h, X, Y, C, B.h); else g.drawImage(whim, fr * C, row, C, B.h, X, Y, C, B.h);   // robe, tabard or cloak outfit
+    if (!tn || !/^piece_(common|work)_/.test(j)) return im; const st = n3Strip({ key: 'pl' + body + j + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im); return st ? { tint: st } : im; })(j, h3Sheet(body, j, clip)); return r && j !== hairJ && hairIm ? h3Unhair(r, hairIm, clip, e.sect || 0) : r; });
+  if (whim) { const st = wh.shirt && !N3.noTint ? n3Strip({ key: 'pl' + body + wh.job + wh.shirt, body, shirt: wh.shirt, trous: null, mode: wh.mode, force: true }, clip, e.sect || 0, whim) : null; figBlit(g, st || whim, clip, fr, e.sect || 0, X, Y);   // robe, tabard or cloak outfit
     /* QA 2026-12-18: the whole-outfit sheets are rendered bald, so a player in the default hairstyle lost their hair (and its colour) under
        a robe or a cloak. Their own head piece goes back on top (face only under an open helm, nothing under a closed one); another
        hairstyle is drawn as its overlay below, as before. */
-    if (hairJ && hairMode !== 2 && !hairOv) { const him = h3Sheet(body, hairJ, clip, false); if (him) { const hs = LK ? h3HeadStrip(body, clip, him, e.sect || 0, LK, hairMode === 1) : null, fs = !hs && hairMode === 1 ? h3FaceStrip(body + '/' + hairJ + '/' + clip, clip, him, e.sect || 0) : null, t = hs || fs; if (t) g.drawImage(t, fr * C, 0, C, B.h, X, Y, C, B.h); else g.drawImage(him, fr * C, row, C, B.h, X, Y, C, B.h); } } }
-  else if (ps && ps.every(Boolean)) g.drawImage(h3Stack(ps, fr * C, row, B), X - 1, Y - 1);   // every piece of this clip loaded: the stacked figure
-  else { const im = h3Sheet(body, job, clip, P.ghost); if (!im) return false; const st = tn && /^outfit_(common|work)$/.test(job) ? n3Strip({ key: 'pl' + body + job + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im) : null; if (st) g.drawImage(st, fr * C, 0, C, B.h, X, Y, C, B.h); else g.drawImage(im, fr * C, row, C, B.h, X, Y, C, B.h); }   // else the whole outfit (ghosts, sets not split yet)
-  const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), nj = P.ghost ? null : n3NeckJob(q.neck && q.neck.id), bj = P.ghost ? null : n3BeltJob(q.belt && q.belt.id), sj = P.ghost || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
+    if (hairJ && hairMode !== 2 && !hairOv) { const him = h3Sheet(body, hairJ, clip); if (him) { const hs = LK ? h3HeadStrip(body, clip, him, e.sect || 0, LK, hairMode === 1) : null, fs = !hs && hairMode === 1 ? h3FaceStrip(body + '/' + hairJ + '/' + clip, clip, him, e.sect || 0) : null, t = hs || fs; figBlit(g, t || him, clip, fr, e.sect || 0, X, Y); } } }
+  else if (ps && ps.every(Boolean)) { const c = h3Stack(ps, clip, fr, e.sect || 0), b = c.ext; g.drawImage(c, X - 1, Y - 1); if (FIG.ext) figSeen(X + b[0] - 2, Y + b[1] - 2, X + b[2], Y + b[3]); }   // every piece of this clip loaded: the stacked figure
+  else { const im = h3Sheet(body, job, clip); if (!im) return false; const st = P.ghost ? h3LookCache('ghost/' + im.k + '/' + (e.sect || 0), () => { const d = figPx(im, clip, e.sect || 0); h3Shade(d.data); return figCut(d, im, clip, e.sect || 0); }) : tn && /^outfit_(common|work)$/.test(job) ? n3Strip({ key: 'pl' + body + job + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im) : null; figBlit(g, st || im, clip, fr, e.sect || 0, X, Y); }   // else the whole outfit (ghosts, sets not split yet)
+  const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), nj = P.ghost ? null : n3NeckJob(q.neck && q.neck.id), bj = P.ghost ? null : n3BeltJob(q.belt && q.belt.id), sj = P.ghost || tool || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
   const over = (j, it) => matOver(g, body, j, clip, fr, e.sect || 0, it, X, Y, true);   // v0.88: shield, weapon, helmet overlays (src/npc3d.js), each in its material (src/mattint.js)
   if (!P.ghost && q.cloak) capeOver(g, body, capeJob(q.cloak.id), clip, fr, e.sect || 0, q.cloak, P.look, X, Y, !!(still || e.clipAt));   // the back cape: over the figure, under the neck, belt, hair, shield, weapon and helmet
   over(nj, q.neck); over(bj, q.belt); h3Hair(g, body, clip, fr, e.sect || 0, beardOv, L0.facialHairColor, X, Y); h3Hair(g, body, clip, fr, e.sect || 0, hairOv, L0.hairColor, X, Y); over(sj, q.shield); over(wj, q.weapon); over(hj, q.head);   // neck and belt first: the helmet, weapon and shield sit over them
   return true;
+}
+/* have every sheet a character's figure is made of in a clip unpacked in the background (the list drawPlayer3D draws from); FIG.late counts those
+   that are not yet. now: it waits to be drawn */
+function h3Ahead(ch, clip, now, keep) {
+  const P0 = P; P = Object.assign({ equip: {}, ghost: false }, ch);
+  try {
+    const q = P.equip || {}, L = P.look || {}, body = h3Body(), wh = h3Whole(), pcs = h3Pieces(), hm = h3HairMode(q.head), head = HERO3D.pieces ? 'piece_' + HERO3D.pieces.head_from + '_' + HERO3D.pieces.head_slot : null;
+    const own = wh ? [wh.job, hm === 2 ? null : head] : pcs || ['outfit_' + h3Outfit()], hair = !hm && L.hairStyle && 'hair_' + L.hairStyle, beard = hm !== 2 && L.facialHairStyle && 'beard_' + L.facialHairStyle;
+    for (const j of own.concat(hair, beard, P.tool || h3Weapon(), n3HelmJob(q.head && q.head.id), P.tool || q.weapon && EQ.twoHanded(q.weapon) ? null : n3ShieldJob(q.shield && q.shield.id), n3NeckJob(q.neck && q.neck.id), n3BeltJob(q.belt && q.belt.id), capeJob(q.cloak && q.cloak.id))) {
+      if (!j) continue; const s = h3Sheet(body, j, clip) || H3.img[body + '/' + j + '/' + clip]; if (s && s.rows) s.t = performance.now(); else if (s && !keep && s.bg >= 0) { if (s.ready) FIG.late++; figSoon(s, now); } }   // open and wanted by somebody near: in use. A finished figure is drawn from its own strip, so its sheets looked idle, were closed 20 s later and opened again within the second, for as long as the budget was full (docs/qa/PHONE_STUTTER.md)
+  } finally { P = P0; }
 }
 /* another character's figure through the very same code (the creator's world preview): drawPlayer3D reads the player, so the
    character stands in for P during the call. ch = { look, equip }; clip and frame are given. */
@@ -3243,18 +3382,17 @@ function drawFigure3D(g, ch, clip, fr, sect, x, y) {
   try { return drawPlayer3D(g, { sect, speed: 0, clipAt: [clip, fr] }, x, y, true); } finally { P = P0; }
 }
 /* creator hairstyles and beards: grey overlay sheets (tools/art-pipeline/blender/make_hair.py) tinted with the chosen colour */
-function h3HairSheet(body, pre, style, clip) { const im = style ? h3Sheet(body, pre + style, clip, false) : null; return im && { im, key: body + '/' + pre + style + '/' + clip }; }
+function h3HairSheet(body, pre, style, clip) { const im = style ? h3Sheet(body, pre + style, clip) : null; return im && { im, key: body + '/' + pre + style + '/' + clip }; }
 function h3Hair(g, body, clip, fr, sect, ov, colorId, x, y) {
-  if (!ov) return; const B = h3Box(clip), C = B.w, H = B.h, col = (SF.CREATION && SF.CREATION.HCOL_ID[colorId] || {}).hex || '#3b2618';
+  if (!ov) return; const col = (SF.CREATION && SF.CREATION.HCOL_ID[colorId] || {}).hex || '#3b2618';
   const c = h3LookCache(ov.key + '/' + sect + '/' + col, () => {
-    const s = document.createElement('canvas'); s.width = ov.im.width; s.height = H; const q = s.getContext('2d'); q.drawImage(ov.im, 0, sect * H, s.width, H, 0, 0, s.width, H);
-    const d = q.getImageData(0, 0, s.width, H), a = d.data, T = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)); let ls = 0, ln = 0;
+    const d = figPx(ov.im, clip, sect), a = d.data, T = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)); let ls = 0, ln = 0;
     for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 40) { const l = h3Lum(a, i); if (l > 40) { ls += l; ln++; } }
     const ref = ln ? ls / ln : 80;
     for (let i = 0; i < a.length; i += 4) { if (a[i + 3] <= 40) continue; const k = h3Lum(a, i) / ref; for (let j = 0; j < 3; j++) { const v = k > 1 ? T[j] + (255 - T[j]) * Math.min(.35, (k - 1) * .3) : T[j] * k; a[i + j] = v > 255 ? 255 : v; } }
-    q.putImageData(d, 0, 0); return s;
+    return figCut(d, ov.im, clip, sect);
   });
-  if (c) g.drawImage(c, fr * C, 0, C, H, x, y, C, H);
+  if (c) figBlit(g, c, clip, fr, sect, x, y);
 }
 /* stack one frame of each piece back to front, then outline the whole figure once (piece sheets carry no outline, so no seams
    are drawn inside the body); the pack step's outline is 1 px, 4-neighbour, in the same brown */
@@ -3263,11 +3401,10 @@ function h3Hair(g, body, clip, fr, sect, ov, colorId, x, y) {
 const H3_CLOSED = /^(closed_helm|plate_helm|great_helm|bone_helm|dragon_helm)$/, H3_OPEN = /^(open_helm|norse_helm|bascinet|chain_coif|leather_cap|cloth_cap)$/;
 function h3HairMode(it) { const id = it && it.id; return !id || !HERO3D.helmets || !HERO3D.helmets[id] ? 0 : H3_CLOSED.test(id) ? 2 : H3_OPEN.test(id) ? 1 : 0; }
 function h3FaceStrip(key, clip, im, sect) {
-  const k = key + '#' + sect, C = h3Box(clip).h; let c = H3.face[k]; if (c) return c;
-  c = H3.face[k] = document.createElement('canvas'); c.width = im.width; c.height = C; const g = c.getContext('2d'); g.drawImage(im, 0, sect * C, im.width, C, 0, 0, im.width, C);
-  const d = g.getImageData(0, 0, c.width, C), a = d.data;
+  const k = key + '#' + sect; let c = H3.face[k]; if (c) return c;
+  const d = figPx(im, clip, sect), a = d.data;
   for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const r = a[i], gg = a[i + 1], b = a[i + 2]; if (!((r >= 140 && r - b >= 48) || (r + gg + b) / 3 >= 160)) a[i + 3] = 0; }
-  g.putImageData(d, 0, 0); return c;
+  return H3.face[k] = figCut(d, im, clip, sect);
 }
 /* the creator's look on the 3D figure (hair colour, bald, skin tone). The sheets are rendered with one head (one hairstyle, light skin,
    brown hair) and no beards, so the look is applied to the head piece's pixels (h3HeadStrip below): hair takes the chosen colour
@@ -3286,7 +3423,7 @@ function h3LookOf(ch) {
 }
 function h3LookCache(k, make) {
   if (!H3.looks) H3.looks = new Map(); let c = H3.looks.get(k); if (c) { H3.looks.delete(k); H3.looks.set(k, c); return c; }
-  c = make(); if (!c) return null; H3.looks.set(k, c); while (H3.looks.size > 48) H3.looks.delete(H3.looks.keys().next().value); return c;
+  c = make(); if (!c) return null; H3.looks.set(k, c); while (H3.looks.size > 160) H3.looks.delete(H3.looks.keys().next().value); return c;
 }
 const h3Lum = (a, i) => a[i] * .299 + a[i + 1] * .587 + a[i + 2] * .114;
 const h3Skin = (a, i, F) => { for (let j = 0; j < 3; j++) { const v = a[i + j] * F[j]; a[i + j] = v > 255 ? 255 : v; } };
@@ -3305,8 +3442,7 @@ function h3TrimKnot(a, w) {
    took most of that head away with the hair, so bald figures had no head.) */
 function h3HeadStrip(body, clip, im, sect, LK, faceOnly) {
   return h3LookCache(body + '/' + clip + '/' + sect + '/' + (LK ? LK.key : '') + (faceOnly ? '/face' : ''), () => {
-    const C = h3Box(clip).h, w = im.width, c = document.createElement('canvas'); c.width = w; c.height = C; const g = c.getContext('2d');
-    g.drawImage(im, 0, sect * C, w, C, 0, 0, w, C); const d = g.getImageData(0, 0, w, C), a = d.data, F = LK && LK.skin, T = LK && LK.hair;
+    const d = figPx(im, clip, sect), w = d.width, a = d.data, F = LK && LK.skin, T = LK && LK.hair;
     const hair = new Uint8Array(a.length >> 2), sum = [0, 0, 0]; let ls = 0, ln = 0, sn = 0;
     for (let i = 0, p = 0; i < a.length; i += 4, p++) {
       if (a[i + 3] <= 40) continue; const l = h3Lum(a, i);
@@ -3320,50 +3456,58 @@ function h3HeadStrip(body, clip, im, sect, LK, faceOnly) {
       if (F) h3Skin(a, i, F);
     }
     if (body === 'female' && (faceOnly || (LK && LK.bald))) h3TrimKnot(a, w);
-    g.putImageData(d, 0, 0); return c;
+    return figCut(d, im, clip, sect);
   });
 }
 /* the bare hands of the common and work clothes in the skin tone (entry: a sheet, or { tint } a one-row strip) */
 function h3SkinEntry(key, entry, clip, sect, F) {
   const src = entry.tint || entry; if (!src || !src.width) return entry;
   const out = h3LookCache('sk/' + key + '/' + sect + '/' + F.join(','), () => {
-    const C = h3Box(clip).h, w = src.width, c = document.createElement('canvas'); c.width = w; c.height = C; const g = c.getContext('2d');
-    g.drawImage(src, 0, entry.tint ? 0 : sect * C, w, C, 0, 0, w, C); const d = g.getImageData(0, 0, w, C), a = d.data;
+    const d = figPx(src, clip, sect), a = d.data;
     for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const r = a[i], b = a[i + 2]; if (r - b >= 30 && r >= a[i + 1]) h3Skin(a, i, F); }   // warm skin; cuffs and outline stay
-    g.putImageData(d, 0, 0); return c;
+    return figCut(d, src, clip, sect);
   });
   return out ? { tint: out } : entry;
 }
 /* every non-common armour set's piece sheets carry a copy of the head with that set's own hair, bigger than the real head piece, so hair
    showed round helmets and above plate and mail. The real head (HERO3D.pieces.head_from) is the one head: hair-coloured pixels of the
    other pieces that lie in that head's box (a few px wider, down to the jaw) are erased; the head piece draws last and covers the rest. */
-const hairBoxes = (im, clip, sect) => { const k = 'hb' + im.src + sect; let b = H3.face[k]; if (b) return b; const B = h3Box(clip), C = B.w, H = B.h, n = Math.floor(im.width / C); b = H3.face[k] = [];
-  const c = document.createElement('canvas'); c.width = im.width; c.height = H; const g = c.getContext('2d'); g.drawImage(im, 0, sect * H, im.width, H, 0, 0, im.width, H); const a = g.getImageData(0, 0, im.width, H).data;
+const hairBoxes = (im, clip, sect) => { const k = 'hb' + im.k + sect; let b = H3.face[k]; if (b) return b; const B = h3Box(clip), C = B.w, H = B.h, n = Math.floor(im.width / C), a = figPx(im, clip, sect).data; b = H3.face[k] = [];
   for (let f = 0; f < n; f++) { let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (let y = 0; y < H; y++) for (let x = f * C; x < f * C + C; x++) if (a[(y * im.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } b.push(x1 < 0 ? null : [x0 - f * C, x1 - f * C, y0, y1]); }
   return b; };
 function h3Unhair(entry, hairIm, clip, sect) {
-  const src = entry.tint || entry; if (!hairIm.complete && !hairIm.width) return entry; const k = 'uh' + sect, key = entry.tint ? src : src; if (!H3.uh) H3.uh = new WeakMap(); let m = H3.uh.get(key); if (m && m[k]) return m[k];
-  const B = h3Box(clip), C = B.w, H = B.h, boxes = hairBoxes(hairIm, clip, sect), w = src.width, c = document.createElement('canvas'); c.width = w; c.height = H; const g = c.getContext('2d');
-  g.drawImage(src, 0, entry.tint ? 0 : sect * H, w, H, 0, 0, w, H); const d = g.getImageData(0, 0, w, H), a = d.data;
+  const src = entry.tint || entry; if (!hairIm.complete && !hairIm.width) return entry; const k = 'uh' + sect, key = entry.tint ? src : src; if (!H3.uh) H3.uh = new WeakMap(); let m = H3.uh.get(key); if (m && m[k]) { m[k].t = performance.now(); return m[k]; }
+  const B = h3Box(clip), C = B.w, H = B.h, boxes = hairBoxes(hairIm, clip, sect), d = figPx(src, clip, sect), w = d.width, a = d.data;
   boxes.forEach((bx, f) => { if (!bx) return; const xa = Math.max(0, bx[0] - 5), xb = Math.min(C - 1, bx[1] + 5), ya = Math.max(0, bx[2] - 9), yb = bx[3] - 6;
     for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { const i = (y * w + f * C + x) * 4; if (!a[i + 3]) continue; const r = a[i], gg = a[i + 1], b = a[i + 2], L = .299 * r + .587 * gg + .114 * b;
       if (L < 62 && y <= bx[2] + 6 || r >= gg && gg >= b * .9 && L < 150 && r - b >= (L < 90 ? 7 : 14)) a[i + 3] = 0; } });   // L < 62: the very dark edge of the extra head, above the shoulders
-  g.putImageData(d, 0, 0); const out = { tint: c }; if (!m) H3.uh.set(key, m = {}); m[k] = out; return out;
+  const out = { tint: figCut(d, src, clip, sect), t: performance.now() }; if (!m) H3.uh.set(key, m = {}); m[k] = out; h3UnhairKeep(m, k, out); return out;
+}
+/* Closed beta review, 2026-12-23: these copies were kept for as long as their sheet, one for every sheet and facing ever drawn:
+   89 MB after two and a half minutes in Abeerdoom on a phone-sized page, and rising with every new outfit in view. A phone's
+   browser ends a page that holds too much. (Since the sheets are cut to their paint these copies are about a tenth of the size, and so is the limit.) Past H3_UH_MAXPX the copies not drawn for longest go (never one drawn in the last
+   few seconds, so a full screen of figures is not made again every frame); a copy that is wanted again is made again. */
+const H3_UH_MAXPX = (() => { try { return matchMedia('(pointer:coarse)').matches ? 1.5e6 : 5e6; } catch (_) { return 3e6; } })(), H3_UH_FRESH = 4000;
+function h3UnhairKeep(m, k, out) {
+  const L = H3.uhL || (H3.uhL = []); L.push({ m, k, out }); H3.uhPx = (H3.uhPx || 0) + out.tint.width * out.tint.height; if (H3.uhPx <= H3_UH_MAXPX) return;
+  const now = performance.now(); L.sort((a, b) => a.out.t - b.out.t); let n = 0;
+  while (n < L.length && H3.uhPx > H3_UH_MAXPX * .75 && now - L[n].out.t > H3_UH_FRESH) { const e = L[n++], c = e.out.tint; if (e.m[e.k] === e.out) delete e.m[e.k]; H3.uhPx -= c.width * c.height; setTimeout(() => { c.width = c.height = 0; }, 0); }   // emptied after this frame's drawing: Safari frees a canvas late otherwise
+  if (n) L.splice(0, n);
 }
 /* the stacked figure, kept: the last 64 pictures by exactly which pieces they were made of (a piece's sheet or tinted strip is never redrawn in place) and
    which frame, so standing and walking stack each frame once instead of 60 times a second */
 const H3K = [];
-function h3Stack(ps, sx, sy, B) {
-  const src = ps.filter(im => !im.skip).map(im => im.tint || im), k = sx + ',' + sy + ',' + B.w + ',' + B.h;
+function h3Stack(ps, clip, fr, dir) {
+  const src = ps.filter(im => !im.skip).map(im => im.tint || im), B = h3Box(clip), k = fr + ',' + dir + ',' + B.w + ',' + B.h;
   for (let i = H3K.length - 1; i >= 0; i--) { const q = H3K[i]; if (q.k === k && q.src.length === src.length && q.src.every((s, j) => s === src[j])) return q.c; }
-  const o = h3StackNew(ps, sx, sy, B), c = document.createElement('canvas'); c.width = o.width; c.height = o.height; c.getContext('2d').drawImage(o, 0, 0); c.npAs = o;   // npAs: the overhead name measures one figure, as it always did
+  const e0 = FIG.ext, ext = FIG.ext = [Infinity, Infinity, -Infinity, -Infinity], o = h3StackNew(ps, clip, fr, dir, B), c = document.createElement('canvas'); FIG.ext = e0; c.ext = ext; c.width = o.width; c.height = o.height; c.getContext('2d').drawImage(o, 0, 0); c.npAs = o;   // npAs: the overhead name measures one figure, as it always did
   if (H3K.length > 63) H3K.shift(); H3K.push({ k, src, c }); return c;
 }
-function h3StackNew(ps, sx, sy, B) {
+function h3StackNew(ps, clip, fr, dir, B) {
   const W = B.w, H = B.h; if (!H3.cv) { H3.cv = document.createElement('canvas'); H3.ov = document.createElement('canvas'); }
   if (H3.cv.width !== W + 2 || H3.cv.height !== H + 2) { H3.cv.width = H3.ov.width = W + 2; H3.cv.height = H3.ov.height = H + 2; }
   const a = H3.cv.getContext('2d'), o = H3.ov.getContext('2d'); a.globalCompositeOperation = 'source-over'; a.clearRect(0, 0, W + 2, H + 2); a.imageSmoothingEnabled = false;
-  for (const im of ps) { if (im.skip) continue; const t = im.tint; a.drawImage(t ? t : im, sx, t ? 0 : sy, W, H, 1, 1, W, H); }   // a tinted piece is a one-row strip (n3Strip)
+  for (const im of ps) if (!im.skip) figBlit(a, im.tint || im, clip, fr, dir, 1, 1);
   o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, W + 2, H + 2); for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) o.drawImage(H3.cv, dx - 1, dy - 1);
   o.globalCompositeOperation = 'source-in'; o.fillStyle = '#1c140e'; o.fillRect(0, 0, W + 2, H + 2); o.globalCompositeOperation = 'source-over'; o.drawImage(H3.cv, 0, 0); return H3.ov;
 }
@@ -3427,7 +3571,7 @@ function beastSprite(e) {
 const ADV_COL = { navy: '#2a3a6a', wine: '#6a2a32', forest: '#2f5a32', plum: '#5a2a6a', oatmeal: '#8a7a5a', charcoal: '#2e2e30', ochre: '#7a5a22' };   // charcoal, ochre: the outlaws (v0.39)
 const NPC_COL = { traveller: '#3a6a5a', assay: '#4a6a7a', qsmith: '#7a3a22', banker: '#2a3a8a', smith: '#6a4a2a', trainer: '#8a2a2a', workshop: '#6a6a2a', apothecary: '#5a2a6a', provisioner: '#8a6a2a', guard: '#5a5a62', healer: '#d8d0c0', outlaw: '#3a2a22' };
 /* ---- 8-direction creature sheets: rows S,SW,W,NW,N,NE,E,SE; cols 0-3 walk, 4 wind-up, 5 strike, 6 hit, 7 dead ---- */
-const MSI = {}; for (const k in MON_SHEETS) { const im = new Image(); im.onload = () => { MSI[k] = im; }; im.src = MON_SHEETS[k].src; }
+const MSI = {}; for (const k in MON_SHEETS) { SF_ART.whenQuiet(() => { const im = SF_ART.img(MON_SHEETS[k].src, { low: true }); im.onload = () => { MSI[k] = im; }; if (im.complete && im.naturalWidth) MSI[k] = im; }); }
 function sheetFrame(e) {
   if (e.state === 'tele') return 4; if (e.state === 'strike' || (e.state === 'rec' && GT - (e.st || 0) < .25)) return 5;
   if (e.hitT && GT - e.hitT < .16) return 6; if (e.speed > .3) return Math.floor(GT * 9 + e.id) % 4; return 0;
@@ -3452,14 +3596,79 @@ function bsRows(src) {
   for (let r = 0; r < n; r++) { const c = document.createElement('canvas'); c.width = W; c.height = F.height; c.getContext('2d').drawImage(src, 0, r * F.height, W, F.height, 0, 0, W, F.height); rows.push(c); }
   return rows;
 }
+/* Phone memory pass, 2026-12-24 (docs/qa/PHONE_MEMORY_PASS.md): one wide sheet is 26 to 37 MB of pixels, about 85 % of them empty, and with its rows
+   and its colour mask a species held three times that for as long as the page was open; a walk through the wilds left 570 MB of canvases behind.
+   Now only the painted part of each cell is kept (BESTIARY.box, measured by tools/embed_bestiary.py), side by side in one canvas per facing,
+   and the mask the same way; the sheet itself is let go as soon as they are cut. row.ix = where each column's part starts in the canvas,
+   row.bx = its box in the cell [left, top, width, height] four by four. BSI[k] of such a species only says that it is there, and its size. */
+const BSBOX = {};
+function bsBoxes(k) { if (BSBOX[k] !== undefined) return BSBOX[k]; const b = BESTIARY.box && BESTIARY.box[k]; return (BSBOX[k] = b ? Uint8Array.from(atob(b), ch => ch.charCodeAt(0)) : null); }
+/* on the screen now and not cut up yet. In the background a sheet takes several frames to arrive; one that nobody has seen before cannot wait for
+   that (older art would show meanwhile), so its <img> is asked for as well and the first to arrive is taken. Packed page: the line decides */
+const BSWANT = new Set(), BSNOW = {}, bsUrgent = t => { const k = BALIAS[t] || t; BSWANT.add(k); if (BSNOW[k] && !BSR[k] && !SF_ART.remote) { const f = BSNOW[k]; delete BSNOW[k]; f(); } return false; };
+async function bsPack(src, B, k) {
+  const F = BESTIARY.frame, sw = src.naturalWidth || src.width, n = Math.round((src.naturalHeight || src.height) / F.height), N = Math.round(sw / F.width), rows = [];
+  for (let r = 0; r < n; r++) {
+    if (r && !BSWANT.has(k)) await new Promise(ok => setTimeout(ok, 0));   // a facing at a time, so no frame waits for all eight; at once when somebody is looking at it
+    const bx = B.subarray(r * N * 4, (r + 1) * N * 4), ix = new Int32Array(N); let w = 0, h = 1; for (let q = 0; q < N; q++) { ix[q] = w; w += bx[q * 4 + 2]; h = Math.max(h, bx[q * 4 + 3]); }
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.ix = ix; c.bx = bx; const g = c.getContext('2d');
+    for (let q = 0; q < N; q++) { const [x, y, bw, bh] = bx.subarray(q * 4, q * 4 + 4); g.drawImage(src, q * F.width + x, r * F.height + y, bw, bh, ix[q], 0, bw, bh); }
+    rows.push(c); }
+  if (src.close) src.close(); return rows;
+}
+/* the pixels of a wide sheet, decoded off the main thread where the browser can: as an <img> it was decoded in the middle of the frame that first
+   drew it, a tenth of a second or more on a phone. An <img> still does it where that fails (and asks again for a file lost on the line) */
+const bsImg = src => new Promise((ok, no) => { const im = SF_ART.img(src); im.onload = () => ok(im); im.onerror = () => no(new Error('lost')); });
+const bsPixels = src => (typeof createImageBitmap === 'function' ? fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => createImageBitmap(b)) : Promise.reject(new Error('no createImageBitmap')))
+  .catch(() => bsImg(src));
+/* a species that was let go keeps two cells a facing, standing and lying dead (0.1 to 2 MB): met again after a jump across the map
+   it stands still for the moment its sheet takes, instead of being drawn in older art. row.map: which kept cell stands in for each column */
+function bsStub(k, rows) {
+  const A = BMOB[k].layout.animations, dead = A.death ? A.death.frames : [], last = dead[dead.length - 1], idle = A.idle ? A.idle.frames[0] : dead.length ? last : 0;
+  return rows.map(R => { const N = R.ix.length, keep = last == null || last === idle ? [idle] : [idle, last], bx = new Uint8Array(N * 4), ix = new Int32Array(N), map = new Uint8Array(N), at = {}, c = document.createElement('canvas'); let w = 0, h = 1;
+    for (const q of keep) { at[q] = w; w += R.bx[q * 4 + 2]; h = Math.max(h, R.bx[q * 4 + 3]); } c.width = w; c.height = h; const g = c.getContext('2d');
+    for (const q of keep) { const bw = R.bx[q * 4 + 2], bh = R.bx[q * 4 + 3]; g.drawImage(R, R.ix[q], 0, bw, bh, at[q], 0, bw, bh); }
+    for (let q = 0; q < N; q++) { const o = map[q] = dead.includes(q) ? last : idle; ix[q] = at[o]; bx.set(R.bx.subarray(o * 4, o * 4 + 4), q * 4); }
+    c.ix = ix; c.bx = bx; c.map = map; return c; });
+}
+const bsShut = im => ({ naturalWidth: im.naturalWidth || im.width, naturalHeight: im.naturalHeight || im.height, width: im.width, height: im.height, packed: true });
+/* a species' rows in another colour (b2TintSheet, src/bestiary2.js): a small sheet as a whole, a packed one row by row */
+function bsTintAs(id, k, tint) {
+  if (BSI[k].packed) { BSI[id] = bsShut(BSI[k]); BSR[id] = BSR[k].map(r => { const c = b2TintSheet(r, tint); c.ix = r.ix; c.bx = r.bx; return c; }); }
+  else { BSI[id] = b2TintSheet(BSI[k], tint); BSR[id] = bsRows(BSI[id]); }
+}
+/* one cell out of a species' rows (or its mask's), at ox, oy, as if the whole frame were drawn there */
+function bsPart(g, row, col, ox, oy) {
+  const F = BESTIARY.frame; if (!row.ix) { g.drawImage(row, col * F.width, 0, F.width, F.height, ox, oy, F.width, F.height); return; }
+  const [x, y, w, h] = row.bx.subarray(col * 4, col * 4 + 4); g.drawImage(row, row.ix[col], 0, w, h, ox + x, oy + y, w, h);
+}
+/* ... on a frame of its own: what is drawn at another size is resampled from the whole frame, so its edges stay as they were */
+let bsFullC = null;
+function bsFull(img, col, ox, oy) {
+  const F = BESTIARY.frame, c = bsFullC || (bsFullC = document.createElement('canvas')); if (c.width !== F.width) { c.width = F.width; c.height = F.height; }
+  const g = c.getContext('2d'); g.clearRect(0, 0, F.width, F.height); if (col == null) g.drawImage(img, ox, oy); else bsPart(g, img, col, 0, 0); return c;
+}
 function bsSync(k) { for (const a in BALIAS) if (BALIAS[a] === k) { if (BSR[k]) BSR[a] = BSR[k]; if (BSI[k]) BSI[a] = BSI[k]; if (BSM[k]) BSM[a] = BSM[k]; } }   // a variant shares its base's decoded sheet rows, sheet and mask
 function bsLoad(k) {
   if (BALIAS[k]) { bsLoad(BALIAS[k]); bsSync(BALIAS[k]); return; }
   if (BSL[k] || !BESTIARY.src[k]) return; BSL[k] = 1;
-  const im = new Image(); im.onload = () => { BSR[k] = bsRows(im); BSI[k] = im; bsSync(k); }; im.onerror = () => console.warn('bestiary sheet failed to load:', k); im.src = BESTIARY.src[k];
-  if (BESTIARY.mask && BESTIARY.mask[k]) { const mk = new Image(); mk.onload = () => { BSM[k] = mk; bsSync(k); }; mk.onerror = () => console.warn('bestiary mask failed to load:', k); mk.src = BESTIARY.mask[k]; }
+  BSU[k] = performance.now(); const box = bsBoxes(k), src = BESTIARY.src[k], msk = BESTIARY.mask && BESTIARY.mask[k], lost = what => () => { BSF[k] = 1; console.warn('bestiary ' + what + ' failed to load:', k); };
+  if (box) {
+    /* one of the two pictures, from whichever way brings it first; the other way's is thrown away */
+    const one = u => { let done = false; const cut = im => { if (done) { if (im.close) im.close(); return new Promise(() => { }); } done = true; const shut = bsShut(im); return bsPack(im, box, k).then(R => [R, shut]); };
+      return new Promise((ok, no) => { bsPixels(u).then(cut).then(ok, no); now.push(() => bsImg(u).then(cut).then(ok, () => { })); }); }, now = [];
+    const art = one(src), mask = msk ? one(msk) : null, put = ([R, shut]) => { BSR[k] = R; BSI[k] = shut; BSWANT.delete(k); delete BSNOW[k]; bsSync(k); }, putM = ([M]) => { BSM[k] = M; bsSync(k); };
+    BSNOW[k] = () => now.forEach(f => f());
+    if (BSR[k]) Promise.all([art, mask]).then(([a, M]) => { put(a); if (M) putM(M); }).catch(lost('sheet'));   // back again: sheet and mask together, or the new cells would take their colours from the mask of the kept ones
+    else { art.then(put).catch(lost('sheet')); if (mask) mask.then(putM).catch(lost('mask')); }
+    return; }
+  const im = SF_ART.img(src); im.onload = () => { BSR[k] = bsRows(im); BSI[k] = im; bsSync(k); }; im.onerror = lost('sheet');
+  if (msk) { const mk = SF_ART.img(msk); mk.onload = () => { BSM[k] = mk; bsSync(k); }; mk.onerror = lost('mask'); }
 }
-for (const k in BESTIARY.src) if (!(BMOB[k] && BMOB[k].layout)) bsLoad(k);
+/* packed page: a creature whose sheet (or colour mask) is still on its way over the network is its shadow for that moment, never older art or the wrong colour; one that is lost for good falls back as before */
+const BSF = {}, bsComing = t => { if (!SF_ART.remote) return false; const k = BALIAS[t] || t; return !!(BESTIARY.src[k] && BSL[k] && !BSF[k] && (!BSI[k] || (BESTIARY.mask && BESTIARY.mask[k] && !BSM[k]))); };
+const bsWarm = t => { if (!SF_ART.remote) return; const k = BALIAS[t] || t; if (BESTIARY.src[k] && !BSL[k]) { SF_ART.warm(BESTIARY.src[k]); if (BESTIARY.mask) SF_ART.warm(BESTIARY.mask[k]); } };   // it came into range: fetch, decode only when it is on the screen
+for (const k in BESTIARY.src) if (!(BMOB[k] && BMOB[k].layout)) SF_ART.whenQuiet(() => bsLoad(k));
 const BA = BESTIARY.animations, BWALK = BA.walk.durationMs.reduce((a, b) => a + b, 0);
 /* creatures from bestiary v1.2.0 on (Ludo model + clips, rendered in Blender) carry their own layout: more frames per animation, a hit
    reaction and a death whose last frame is the corpse. Their walk advances with the distance actually moved (walk.strideTiles = tiles per
@@ -3476,7 +3685,9 @@ function bsVariantOf(e) { const hue = e.hue && SF_RAREHUES.ok(e.type || e.mon, e
    at embed time (BESTIARY.maskRef); a sheet embedded without it is measured here the first time. */
 const BSC = new Map(), BSREF = {};
 /* a variant's record: one of the species' ordinary coats (an index), or a rare coat ('h:<hue>', shared/rarehues.js), painted in its colour */
-const bsVr = (type, v) => typeof v === 'string' ? (v.startsWith('h:') && SF_RAREHUES.colour(v.slice(2)) ? { id: v, primary: SF_RAREHUES.colour(v.slice(2)), rare: 1, a: SF_RAREHUES.alpha(v.slice(2)) } : null) : v && BMOB[type] && BMOB[type].variants ? BMOB[type].variants[v] : null;
+const bsSpirit = v => { const [, c, a] = v.split(':'); return { id: v, primary: c, rare: 1, a: +a }; };   // 's:#rrggbb:alpha', a conjured elemental (src/magic.js SUMMON_ART)
+const bsVr = (type, v) => typeof v === 'string' && v.startsWith('s:') ? bsSpirit(v) : typeof v === 'string' ? (v.startsWith('h:') && SF_RAREHUES.colour(v.slice(2)) ? { id: v, primary: SF_RAREHUES.colour(v.slice(2)), rare: 1, a: SF_RAREHUES.alpha(v.slice(2)) } : null) : v && BMOB[type] && BMOB[type].variants ? BMOB[type].variants[v] : null;
+const bsAlpha = vr => !vr ? 1 : vr.a != null ? vr.a : (cmMat(vr.id) || {}).a || 1;   // how solid a variant is drawn: a rare coat's own, else its material's
 function bsRef(type) {
   type = BALIAS[type] || type;
   if (BSREF[type] != null) return BSREF[type];
@@ -3489,19 +3700,66 @@ function bsRef(type) {
 function bsCell(type, v, row, col) {
   const key = type + '#' + v + '#' + row + '#' + col; let c = BSC.get(key); if (c) { BSC.delete(key); BSC.set(key, c); return c; }
   const F = BESTIARY.frame, W = F.width, H = F.height, vr = bsVr(type, v), mk = BSM[type], ref = mk ? bsRef(type) : 0, Pc = [1, 3, 5].map(j => parseInt(vr.primary.slice(j, j + 2), 16));
-  c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
-  let M = null; if (mk) { g.drawImage(mk, col * W, row * H, W, H, 0, 0, W, H); M = g.getImageData(0, 0, W, H).data; g.clearRect(0, 0, W, H); }
-  g.drawImage(BSR[type][row], col * W, 0, W, H, 0, 0, W, H); const d = g.getImageData(0, 0, W, H), A = d.data;
+  const R0 = BSR[type][row], [ox, oy, w, h] = R0.ix ? R0.bx.subarray(col * 4, col * 4 + 4) : [0, 0, W, H];   // only the painted part (c.ox, c.oy: where it sits in the frame)
+  c = document.createElement('canvas'); c.width = w; c.height = h; c.ox = ox; c.oy = oy; const g = c.getContext('2d', { willReadFrequently: true });
+  let M = null; if (mk) { if (mk[row]) bsPart(g, mk[row], col, -ox, -oy); else g.drawImage(mk, col * W, row * H, W, H, 0, 0, W, H); M = g.getImageData(0, 0, w, h).data; g.clearRect(0, 0, w, h); }
+  bsPart(g, R0, col, -ox, -oy); const d = g.getImageData(0, 0, w, h), A = d.data;
   let rf = ref; if (!M) { let ls = 0, n = 0; for (let i = 0; i < A.length; i += 4) if (A[i + 3] > 128) { ls += .299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]; n++; } rf = n ? ls / n : 128; }   // a sheet with no colour mask (a rare coat only): the whole body, by this cell's own mean
-  for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || (M && !M[i])) continue; const wp = M ? M[i] / 255 : .72, t = (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) / rf;
-    for (let j = 0; j < 3; j++) A[i + j] = A[i + j] * (1 - wp) + bsTone(Pc[j], t) * wp; }
+  const mt = cmMat(vr.id), gl = mt && mt.gloss || 1, Sc = mt && mt.shade ? [1, 3, 5].map(j => parseInt(mt.shade.slice(j, j + 2), 16)) : null;   // a painted boss's material (src/creature-motion.js CMAT): deeper shadows of their own colour
+  for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || (M && !M[i])) continue; const wp = M ? M[i] / 255 : .72; let t = (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) / rf; if (gl !== 1) t = Math.pow(t, gl);
+    if (Sc && t < 1) { const k = Math.sqrt(t); for (let j = 0; j < 3; j++) A[i + j] = A[i + j] * (1 - wp) + (Sc[j] + (Pc[j] - Sc[j]) * t) * k * wp; }
+    else for (let j = 0; j < 3; j++) A[i + j] = A[i + j] * (1 - wp) + bsTone(Pc[j], t) * wp; }
   g.putImageData(d, 0, 0); BSC.set(key, c); if (BSC.size > 500) BSC.delete(BSC.keys().next().value); return c;
 }
+/* A creature drawn larger or smaller than its art (artScale: the great bosses at up to 2.3, the lesser wolves at .86) was stretched pixel by
+   pixel on every draw, which leaves blocks of uneven size on a big body and drops pixels on a small one. Each cell is now resampled once to
+   the size it is drawn at (smooth, then its inner detail sharpened again; edges keep their own softness) and kept in a cache bounded by
+   memory, oldest out first. A phone on low detail (src/detail.js) skips the sharpening, which is the only read-back. */
+const BSS = new Map(), BSSM = { bytes: 0, max: Math.min(innerWidth, innerHeight) < 600 ? 16e6 : 40e6 };
+/* a coloured creature whose colour mask is still loading: it is drawn in its plain colours until then */
+const bsPlain = (type, vr) => { const k = BALIAS[type] || type; return !!(vr && vr.primary && !vr.rare && !BSM[type] && BESTIARY.mask && BESTIARY.mask[k] && !BSF[k]); };
+/* where a cell's creature is in its frame (its first and last painted column and row), read once per cell of a species' sheet */
+const BSBX = new Map();
+function bsBox(type, row, col) {
+  type = BALIAS[type] || type; const key = type + '#' + row + '#' + col; let b = BSBX.get(key); if (b) return b;
+  const R0 = BSR[type][row]; if (R0.ix) { const [x, y, w, h] = R0.bx.subarray(col * 4, col * 4 + 4); BSBX.set(key, b = [x, y, x + w - 1, y + h - 1]); return b; }
+  const F = BESTIARY.frame, W = F.width, H = F.height, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(BSR[type][row], col * W, 0, W, H, 0, 0, W, H); const A = g.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0, i = 3; y < H; y++) for (let x = 0; x < W; x++, i += 4) if (A[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+  b = x1 < 0 ? [0, 0, 0, 0] : [x0, y0, x1, y1]; BSBX.set(key, b); return b;
+}
+/* Only the part of the frame the creature fills is kept (most of a cell is empty): a phone's 16 MB held 110 whole cells, too few for a mixed
+   crowd, so every frame made the same cells again. c.ox, c.oy: where the kept part sits in the full cell. whole: keep the full cell (cmDraw). */
+function bsScaled(type, v, row, col, dw, dh, whole) {
+  const key = type + '#' + v + '#' + row + '#' + col + '#' + dw + 'x' + dh + (whole ? 'w' : ''); let c = BSS.get(key); if (c) { BSS.delete(key); BSS.set(key, c); return c; }
+  const F = BESTIARY.frame, vr = bsVr(type, v), low = typeof detlMode === 'function' && (detlMode() === 'low' || DETL.lv >= 2);
+  let ox = 0, oy = 0, w = dw, h = dh;
+  if (!whole) { const b = bsBox(type, row, col), k = dw / F.width, m = Math.ceil(2 * k) + 2; ox = Math.max(0, Math.floor(b[0] * k) - m); oy = Math.max(0, Math.floor(b[1] * k) - m); w = Math.min(dw, Math.ceil((b[2] + 1) * k) + m) - ox; h = Math.min(dh, Math.ceil((b[3] + 1) * k) + m) - oy; }   // the smoothing reaches two source pixels out
+  c = document.createElement('canvas'); c.width = w; c.height = h; c.ox = ox; c.oy = oy; const g = c.getContext('2d', low ? undefined : { willReadFrequently: true }); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) { const q = bsCell(type, v, row, col); g.drawImage(bsFull(q, null, q.ox, q.oy), 0, 0, F.width, F.height, -ox, -oy, dw, dh); }
+  else g.drawImage(bsFull(BSR[type][row], col), 0, 0, F.width, F.height, -ox, -oy, dw, dh);
+  if (!low) { const d = g.getImageData(0, 0, w, h), A = d.data, B = new Uint8ClampedArray(A), w4 = w * 4, k = dw > F.width ? .9 : .45;
+    for (let y = 1; y < h - 1; y++) for (let i = y * w4 + 4, e = (y + 1) * w4 - 4; i < e; i += 4) { if (B[i + 3] < 200 || B[i - 1] < 200 || B[i + 7] < 200 || B[i + 3 - w4] < 200 || B[i + 3 + w4] < 200) continue;
+      for (let j = 0; j < 3; j++) A[i + j] = B[i + j] + (B[i + j] - (B[i + j - 4] + B[i + j + 4] + B[i + j - w4] + B[i + j + w4]) / 4) * k; }
+    g.putImageData(d, 0, 0); }
+  if (bsPlain(type, vr)) return c;   // drawn plain for now, never kept that way
+  BSS.set(key, c); BSSM.bytes += w * h * 4;
+  while (BSSM.bytes > BSSM.max && BSS.size > 1) { const k0 = BSS.keys().next().value, c0 = BSS.get(k0); BSSM.bytes -= c0.width * c0.height * 4; BSS.delete(k0); }
+  return c;
+}
+/* where one cell of a species' sheet is drawn from, at the size asked for: [image, x of the part kept, its offset in the cell (x, y), its size]; recoloured by the variant when it has one.
+   Made once for each cell and kept with its picture: this runs for every creature in every frame, and a fresh list each time cost a phone more than the drawing */
+function bsSrc(type, v, row, col, dw, dh, whole) {
+  const F = BESTIARY.frame, vr = bsVr(type, v), R0 = BSR[type][row]; BSU[BALIAS[type] || type] = bsNow; if (R0.map) { col = R0.map[col]; bsUrgent(type); }
+  if (dw !== F.width || dh !== F.height) { const c = bsScaled(type, v, row, col, dw, dh, whole); return c.at || (c.at = [c, 0, c.ox, c.oy, c.width, c.height]); }
+  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) { const c = bsCell(type, v, row, col); return c.at || (c.at = [c, 0, c.ox, c.oy, c.width, c.height]); }
+  if (R0.ix) { const at = R0.at || (R0.at = []), q = col * 4, B = R0.bx; return at[col] || (at[col] = [R0, R0.ix[col], B[q], B[q + 1], B[q + 2], B[q + 3]]); }
+  return [BSR[type][row], col * F.width, 0, 0, dw, dh];
+}
 function bsBlit(g, type, v, row, col, dx, dy, dw, dh) {   // one cell of a species' sheet, recoloured by the variant when it has one
-  const F = BESTIARY.frame, vr = bsVr(type, v);
-  const a0 = g.globalAlpha; if (vr && vr.a < 1) g.globalAlpha = a0 * vr.a;   // owner 12-19: the ultra-rare spectral coat is half see-through
-  if (vr && vr.primary && (BSM[type] || vr.rare) && BSI[type]) g.drawImage(bsCell(type, v, row, col), 0, 0, F.width, F.height, dx, dy, dw, dh);
-  else g.drawImage(BSR[type][row], col * F.width, 0, F.width, F.height, dx, dy, dw, dh);
+  const vr = bsVr(type, v), src = bsSrc(type, v, row, col, dw, dh), al = bsAlpha(vr);
+  const a0 = g.globalAlpha; if (al < 1) g.globalAlpha = a0 * al;   // owner 12-19: the ultra-rare spectral coat is half see-through
+  g.drawImage(src[0], src[1], 0, src[4], src[5], dx + src[2], dy + src[3], src[4], src[5]);
   g.globalAlpha = a0;
 }
 function bsTimed(an, ms, hold) { let f = 0; for (; f < an.frames.length - 1; f++) { if (ms < an.durationMs[f]) break; ms -= an.durationMs[f]; } return hold || ms < an.durationMs[f] ? an.frames[f] : null; }
@@ -3516,22 +3774,24 @@ function bsLayoutPose(e, L) {
     const f = w.strideTiles ? Math.floor((((e._wd || 0) / w.strideTiles) % 1) * n) % n : Math.floor(((GT * 1000 + (e.id || 0) * 37) % w.durationMs.reduce((a, b) => a + b, 0)) / (w.durationMs[0] || 100)) % n;
     return { row, col: w.frames[f], ph: run ? 'run' : 'walk', step: f }; }
   const I = (war && (A.stance || A.ready)) || A.idle || { frames: [0], durationMs: [1000] }, tot = I.durationMs.reduce((a, b) => a + b, 0);
-  return { row, col: bsTimed(I, (GT * 1000 + (e.id || 0) * 53) % tot, true), ph: war && I !== A.idle ? 'stance' : 'idle' };
+  const q = cmIdle(I, (GT * 1000 + (e.id || 0) * 53) % tot);   // the frame, and how far it has melted into the next (src/creature-motion.js)
+  return { row, col: q.col, nx: q.nx, mix: q.mix, ph: war && I !== A.idle ? 'stance' : 'idle' };
 }
-function bestiaryPose(e) {
+function bestiaryPose(e) { return cmTurn(e, bestiaryPose0(e)); }   // a creature turns through the facings between (src/creature-motion.js)
+function bestiaryPose0(e) {
   const L = bsLayout(e.type);
-  if (L) { if (e._wx != null) e._wd = (e._wd || 0) + Math.min(1, Math.hypot(e.x - e._wx, e.y - e._wy)); e._wx = e.x; e._wy = e.y;   // distance walked, for stride-locked walks
+  if (L) { if (e._wx != null) e._wd = (e._wd || 0) + cmStride(e, L, Math.min(1, Math.hypot(e.x - e._wx, e.y - e._wy))); e._wx = e.x; e._wy = e.y;   // distance walked, for stride-locked walks (a charge keeps a pace its legs can have: src/creature-motion.js)
     return bsLayoutPose(e, L); }
   const atk = BA.attack, ci = atk.contactIndex, row = e.sect || 0;
   if (e.state === 'tele') return { row: e.atkSt === e.st ? e.atkRow : row, col: atk.frames[ci - 1], ph: 'windup' };
   if (e.impactT != null) { let ms = (GT - e.impactT) * 1000; for (let i = ci; i < atk.frames.length; i++) { if (ms < atk.durationMs[i]) return { row: e.atkRow ?? row, col: atk.frames[i], ph: i === ci ? 'impact' : 'recover' }; ms -= atk.durationMs[i]; } }
-  if (e.speed > .3) { let ms = (GT * 1000 + (e.id || 0) * 37) % BWALK; for (let i = 0; i < BA.walk.frames.length; i++) { if (ms < BA.walk.durationMs[i]) return { row, col: BA.walk.frames[i], ph: 'walk' }; ms -= BA.walk.durationMs[i]; } }
-  return { row, col: BA.idle.frames[0], ph: 'idle' };
+  return cmPose(e, row);   // walking and standing: src/creature-motion.js (steps follow the ground covered; a standing creature breathes)
 }
 function drawBestiary(g, e, x, y) {
   if (!BSR[e.type]) return false; const F = BESTIARY.frame, s = MON[e.type].artScale || 1;
   const p = bestiaryPose(e); e.pose = p;
-  g.imageSmoothingEnabled = false; bsBlit(g, e.type, bsVariantOf(e), p.row, p.col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
+  g.imageSmoothingEnabled = false;
+  if (!cmDraw(g, e, p, x, y, s)) bsBlit(g, e.type, bsVariantOf(e), p.row, p.col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
   if (e.rooted > GT && !VFX.stateReady(e)) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); }
   return true;
 }
@@ -3543,7 +3803,7 @@ function bsDeadKey(id) {
   if (base === id || !md.tint) { bsLoad(k); return k; }
   const own = id + '~dead'; if (BSI[own]) return own;
   bsLoad(k); if (!BSI[k]) return k;
-  BSI[own] = b2TintSheet(BSI[k], md.tint); BSR[own] = bsRows(BSI[own]); BMOB[own] = BMOB[k]; BSL[own] = 1; return own;
+  bsTintAs(own, k, md.tint); BMOB[own] = BMOB[k]; BSL[own] = 1; return own;
 }
 function drawBestiaryCorpse(g, e, x, y) {
   const key = bsDeadKey(e.mon); bsLoad(key);
@@ -3553,11 +3813,49 @@ function drawBestiaryCorpse(g, e, x, y) {
   if (e.cont && (e.cont.items.length || e.full)) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x + 9), Math.round(y - 12), 2, 2); }
   return true;
 }
+/* what is far away is let go (phone memory pass, 2026-12-24). Once a second everything near the screen (well past its edge, a few seconds' walk)
+   says which species it needs: those are loaded before they are seen and kept. Past a budget the species nobody near has needed for half a
+   minute go, the longest unused first; they come back the same way. A body, a mount and its rider's half count like the creature. */
+const bsBytes = k => [BSR[k], BSM[k]].reduce((n, R) => n + (Array.isArray(R) ? R.reduce((a, c) => a + c.width * c.height * 4, 0) : 0), 0);
+function bsNeed(t) { const k = BALIAS[t] || t; if (k.endsWith('~dead')) { if (BSI[k]) BSU[k] = bsNow; return; } if (!BESTIARY.src[k] || !bsLayout(k)) return; BSU[k] = bsNow; if (!BSL[k]) bsLoad(k); }
+function bsDrop(k) {
+  const all = [BSR[k], BSM[k]].filter(Array.isArray).flat(), as = [k, ...Object.keys(BALIAS).filter(a => BALIAS[a] === k)], own = !BESTIARY.src[k];   // own: a recoloured death strip, made again from its base
+  const R = own ? null : bsStub(k, BSR[k]), M = R && BSM[k] ? bsStub(k, BSM[k]) : null;
+  for (const a of as) if (R) { BSR[a] = R; if (M) BSM[a] = M; } else { delete BSR[a]; delete BSI[a]; } delete BSL[k]; delete BSU[k]; BSMEM.gone++;
+  setTimeout(() => { for (const c of all) c.width = c.height = 0; }, 0);   // emptied after this frame's drawing: Safari frees a canvas late otherwise
+}
+function artNear() {
+  bsNow = performance.now(); if (bsNow < BSMEM.next || !P) return; BSMEM.next = bsNow + 1000;
+  const x0 = CAM.x - 500, y0 = CAM.y - 400, x1 = CAM.x + LB.width + 500, y1 = CAM.y + LB.height + 500;
+  for (const e of ents) { if (e.gone || !(e === P || e.type || e.mon || e.mount || e.form || e.actorId || e.kind === 'remote')) continue; const [x, y] = pxOf(e.x, e.y); if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    if (e.kind === 'corpse') { if (e.mon) bsNeed(BMOB[e.mon + '~dead'] ? e.mon + '~dead' : e.mon); } else if ((e.kind === 'mon' || e.kind === 'pet') && e.type) bsNeed(e.type);
+    const m = e === P ? P.mount && P.mount.type : e.mount; if (typeof m === 'string') { bsNeed(m); if (RIDE_ART.over[m]) bsNeed(RIDE_ART.over[m]); } if (typeof e.form === 'string') bsNeed(e.form);
+    if (typeof n3Near === 'function') n3Near(e); }
+  if (P.mount && P.mount.type) { bsNeed(P.mount.type); if (RIDE_ART.over[P.mount.type]) bsNeed(RIDE_ART.over[P.mount.type]); } if (P.mg && P.mg.form) bsNeed(P.mg.form.type);
+  let sum = 0; const old = []; for (const k in BSR) { if (BALIAS[k]) continue; const n = bsBytes(k); if (!n || !(bsLayout(k) || BESTIARY.src[k])) continue; if (!BSR[k][0].ix || BSR[k][0].map || (BESTIARY.mask && BESTIARY.mask[k] && !BSM[k])) continue; sum += n; if (bsNow - (BSU[k] || 0) > BSMEM.idle && (BESTIARY.src[k] || k.endsWith('~dead'))) old.push([BSU[k] || 0, k, n]); }
+  old.sort((a, b) => a[0] - b[0]); for (const [, k, n] of old) { if (sum <= BSMEM.max) break; bsDrop(k); sum -= n; }
+  h3Far();
+}
+/* the figure sheets the same way: every clip of every piece anybody ever wore stayed loaded (975 sheets, 90 MB before decoding, after seven
+   minutes). Past H3FAR.max those that nobody near has worn for a minute and a half go; people coming near have theirs asked for again (n3Near, src/npc3d.js). The
+   whole outfits' standing and walking sheets always stay: a person is drawn from them while the pieces load. */
+const H3FAR = { max: (() => { try { return matchMedia('(pointer:coarse)').matches ? 600 : 1400; } catch (_) { return 700; } })(), idle: 90000, gone: 0 };
+/* your own sheets for what you do now (at peace: standing, walking, running; at war: those of war) stay open and are not counted in the budget of
+   figcuts.js. All your clips together are more than that whole budget on a phone, so they were closed and unpacked again without end */
+function h3Keep() {
+  FIG.own = 0; if (!H3.mine || !P || P.ghost) return; const set = new Set(P.war ? ['WarIdle', 'WarWalk', 'WarRun', 'Hit', H3.atk] : ['Idle', 'Walk', 'Run']); if (H3.last) set.add(H3.last);
+  for (const j of new Set(H3.mine[1])) if (j && j !== H3.spare) for (const c of set) { const s = H3.img[H3.mine[0] + '/' + j + '/' + c]; if (!s) continue; s.t = bsNow; if (s.rows) FIG.own += s.c.width * s.c.height; else figSoon(s, false, true); }
+}
+function h3Far() {
+  if (H3.mine) for (const j of H3.mine[1]) for (const c of (j && HERO3D.have[H3.mine[0]][j]) || []) if (!H3_WORKC.includes(c)) H3.use[H3.mine[0] + '/' + j + '/' + c] = bsNow;   // your own: never
+  h3Keep(); figTidy(bsNow); const ks = Object.keys(H3.img); let over = ks.length - H3FAR.max; if (over <= 0) return;
+  for (const [t, k] of ks.map(k => [H3.use[k] || 0, k]).sort((a, b) => a[0] - b[0])) { if (over <= 0 || bsNow - t < H3FAR.idle) break; if (/\/outfit_.*\/(Idle|Walk)$/.test(k)) continue; H3.img[k].close(); delete H3.img[k]; delete H3.use[k]; H3FAR.gone++; over--; }
+}
 /* draws one actor and records its real height above the feet for its overhead name (e._nh, back-buffer px; rises fast, settles slowly) */
 function drawEnt(e) {
   if (e.towing && typeof mynocTow === 'function') mynocTow(e, false);   // a towed cart behind its puller (not part of the puller's name height)
   const c0 = ctx; NPM.on = ctx === lbx; NPM.minY = Infinity; try { drawEnt0(e); } finally { NPM.on = false; ctx = c0; }
-  e._npF = NPM.frame; if (NPM.minY === Infinity) return;
+  e._npF = NPM.frame; if (NPM.minY === Infinity) return; if (e._flF === NPM.frame && e._nh) return;   // a knocked body keeps its name where it was (src/fightfeel.js)
   const h = cl(pxOf(e.x, e.y)[1] - CAM.y - NPM.minY, 6, 420); e._nh = e._nh ? e._nh + (h - e._nh) * (h > e._nh ? .5 : .08) : h;
 }
 /* the creature or person you are attacking (armed on it) gets a red outline around its sprite (v0.82); a target you only selected
@@ -3572,8 +3870,10 @@ function olBegin(g0, x, y) {
   const g = O.g; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, O.W, O.H);
   g.setTransform(m.a, m.b, m.c, m.d, m.e - O.ox, m.f - O.oy); g.globalAlpha = g0.globalAlpha; g.imageSmoothingEnabled = false; O.my = NPM.minY; NPM.minY = Infinity; return g;
 }
-function olEnd(g0) {
+function olEnd(g0, bare, flash) {   // bare: no outline, only the sprite; flash: 0-1, the sprite whitened for the instant a blow lands (src/fightfeel.js)
   const O = OUTL, s = O.sg; O.g.setTransform(1, 0, 0, 1, 0, 0);
+  if (flash > 0) { O.g.globalCompositeOperation = 'source-atop'; O.g.globalAlpha = Math.min(1, flash); O.g.fillStyle = '#fff6e0'; O.g.fillRect(0, 0, O.W, O.H); O.g.globalAlpha = 1; O.g.globalCompositeOperation = 'source-over'; }
+  if (bare) { g0.save(); g0.setTransform(1, 0, 0, 1, 0, 0); g0.globalAlpha = 1; g0.imageSmoothingEnabled = false; npDraw.call(g0, O.c, O.ox, O.oy); g0.restore(); NPM.minY = Math.min(O.my, NPM.minY === Infinity ? Infinity : NPM.minY + O.oy); return; }
   s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, O.W, O.H); s.drawImage(O.c, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = O.col; s.fillRect(0, 0, O.W, O.H); s.globalCompositeOperation = 'source-over';
   g0.save(); g0.setTransform(1, 0, 0, 1, 0, 0); g0.globalAlpha = 1; g0.imageSmoothingEnabled = false;
   for (const [dx, dy] of OUTL.k) npDraw.call(g0, O.s, O.ox + dx, O.oy + dy);
@@ -3594,7 +3894,8 @@ function drawEnt0(e) {
   if (e.kind === 'pet') { g.strokeStyle = '#5aa8ff'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, 14 * big, 7 * big, 0, 0, 7); g.stroke(); }
   if (P.sel === e && !P.ghost) { g.strokeStyle = relColor(e); g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 20 * big, 10 * big, 0, 0, 7); g.stroke(); }
   else if (!P.ghost && typeof tgtIsLast === 'function' && tgtIsLast(e)) { g.save(); g.strokeStyle = relColor(e); g.globalAlpha = .7; g.lineWidth = 1.5; g.setLineDash([4, 4]); g.beginPath(); g.ellipse(x, y, 20 * big, 10 * big, 0, 0, 7); g.stroke(); g.restore(); }   // controls C8: your last target, a dashed ring
-  const ol = attackOutlined(e) && ctx === lbx; if (ol) { g = ctx = olBegin(g0, x, y); }   // the attacked target: sprite into the scratch canvas (ctx too: some renderers draw on ctx)
+  const fp = FEEL.pose(e), fla = fp && ctx === lbx && big <= 3 ? fp.flash : 0; if (fp) { FEEL.apply(g, fp, x, y); e._flF = NPM.frame; }   // the weight of a blow: knocked, stepping in, giving under it (src/fightfeel.js); the shadow and the rings stay
+  const ol = attackOutlined(e) && ctx === lbx; if (ol || fla > 0) { g = ctx = olBegin(g0, x, y); }   // the attacked target: sprite into the scratch canvas (ctx too: some renderers draw on ctx)
   const rt = (e === P || e.kind === 'remote') && typeof rideTypeOf === 'function' ? rideTypeOf(e) : null, rs = rt ? rideSeat(g, e, rt, x, y) : null;   // UOR-5c: a rider: the horse, then the rider in its saddle (src/mounts.js)
   if ((e.kind === 'player' || e.kind === 'remote') && drawForm(g, e, x, y)) { }
   else if (drawGearActor(g, e, x, y)) { }                                            // layered equipment renderer (src/gear-render.js), when on
@@ -3604,24 +3905,30 @@ function drawEnt0(e) {
   else if (e.kind === 'player') drawPlayer3D(g, e, x, y);                              // the player: the 3D sheets (drawPlayer3D); nothing but the shadow until they load
   // creature art, best first: a decoded bestiary sheet, a legacy MON_SHEETS sheet, the scout tint, then procedural art.
   // A sheet that is still decoding (or failed to load) falls through, so a creature is never drawn invisible.
-  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && (BSL[e.type] || bsLoad(e.type), BSI[e.type]) && drawBestiary(g, e, x, y)) { }
+  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && (BSL[e.type] || bsLoad(e.type), BSI[e.type] || bsUrgent(e.type)) && !bsComing(e.type) && drawBestiary(g, e, x, y)) { }
+  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && bsComing(e.type)) { }
   else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && MSI[e.type]) { const a0 = g.globalAlpha; g.globalAlpha = a0 * rareAlpha(e); drawSheet(g, e.type, e.sect, sheetFrame(e), x, y); g.globalAlpha = a0; }
   else if (e.kind === 'mon' || (e.kind === 'pet' && e.type)) { const s = beastSprite(e), a0 = g.globalAlpha; g.imageSmoothingEnabled = false; g.globalAlpha = a0 * rareAlpha(e); g.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy)); g.globalAlpha = a0; if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); } }
   else if (e.summon) drawSummon(g, e, x, y);
   else if (e.kind === 'pet') { g.globalAlpha = .85; g.fillStyle = '#7ab060'; g.beginPath(); g.ellipse(x, y - 14, 8, 12, 0, 0, 7); g.fill(); g.fillStyle = '#c8e890'; g.fillRect(x - 4, y - 20, 2, 2); g.fillRect(x + 2, y - 20, 2, 2); g.strokeStyle = '#5a8a40'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, y - 24); g.lineTo(x - 10, y - 36); g.moveTo(x + 5, y - 24); g.lineTo(x + 9, y - 38); g.stroke(); }
   if (rs) rideSeatEnd(g, e, rs);
-  if (ol) { ctx = lbx; olEnd(g0); }
+  if (ol || fla > 0) { ctx = lbx; olEnd(g0, !ol, fla); }
   if ((e === P || e.kind === 'remote') && typeof owStdDraw === 'function') owStdDraw(g0, e, x, y);   // BW-06: a town's standard over the bearer's shoulder
   if (e.ward > 0 || e.rooted > GT) VFX.state(g0, e, x, y, big);                       // a ward that stands, roots that hold
   g0.restore(); if (e.towing && typeof mynocTow === 'function') mynocTow(e, true);   // a towed cart in front of its puller (src/mynoc.js)
 }
-function drawCorpse(e) {
+function drawCorpse(e) {   // a fresh body still carries its last blow: knocked along it, lit by it (src/fightfeel.js)
+  if (!e.pile && !e.chestKey && !e.online && GT - (e.t0 || -9) < .4) FEEL.fell(e, corpseIsPerson(e) && !corpseIsScout(e));
+  const fp = e._flC ? FEEL.corpse(e) : null; if (!fp) return drawCorpse0(e);
+  const g = ctx; g.save(); g.translate(fp.dx, fp.dy); try { drawCorpse0(e); } finally { g.restore(); }
+}
+function drawCorpse0(e) {
   const g = ctx, x = SX(e.x, e.y), y = SY(e.x, e.y);
   if (!e.pile && !e.chestKey && !e._pxFell && !e.online && GT - (e.t0 || -9) < .4) VFX.fell(e, corpseIsPerson(e) && !corpseIsScout(e));   // dust, and a person's soul (online: the death event does it)
   if (!e.pile && !e.chestKey) drawBlood(g, e, x, y);                                // a pool under every body (src/corpses.js)
   if (corpseIsPerson(e) && drawHeroCorpse(g, e, x, y)) { corpseGlint(g, e, x, y); return; }   // the person themselves, lying down: their Death clip's last frame
   if (e.gear && drawGearCorpse(e)) return;                                           // the owner's last appearance (src/gear-render.js)
-  if (e.mon && drawBestiaryCorpse(g, e, x, y)) return;
+  if (e.mon && (drawBestiaryCorpse(g, e, x, y) || bsComing(e.mon))) return;
   if (e.mon && MSI[e.mon]) { drawSheet(g, e.mon, e.sect, GT - (e.t0 || 0) < .3 ? 6 : 7, x, y); if (e.cont && (e.cont.items.length || e.full)) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x + 9), Math.round(y - 12), 2, 2); } return; }
   if (e.mon) { const s = Math.max(.8, Math.min(2, MON[e.mon].size || 1)), px = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x + a * s), Math.round(y + b * s), Math.ceil(w * s), Math.ceil(h * s)); };
     g.fillStyle = 'rgba(110,10,10,.4)'; g.beginPath(); g.ellipse(x, y, 13 * s, 5 * s, 0, 0, 7); g.fill();
@@ -3648,7 +3955,7 @@ let groundIcons = null;
 /* a thing on the ground, drawn as its backpack picture (BAG_ICONS), with a soft shadow and the faint glint of something to pick up */
 function drawGroundItem(g, e, x, y, it) {
   if (typeof BAG_ICONS === 'undefined') return false; const d = SF.ITEMS[it.id], r = BAG_ICONS.rect[it.id] || (d && d.icon && BAG_ICONS.rect[d.icon]); if (!r) return false;
-  if (!groundIcons) { groundIcons = new Image(); groundIcons.src = BAG_ICONS.src; } if (!groundIcons.complete || !groundIcons.naturalWidth) return false;
+  if (!groundIcons) { groundIcons = SF_ART.img(BAG_ICONS.src); } if (!groundIcons.complete || !groundIcons.naturalWidth) return false;
   const z = d && (d.rare || d.furn) ? 32 : 26;   // a rare or a piece of furniture a little larger than a dagger
   g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + 1, z * .42, z * .16, 0, 0, 7); g.fill();
   g.drawImage(groundIcons, r[0], r[1], r[2], r[3], Math.round(x - z / 2), Math.round(y - z * .82), z, z);
@@ -3657,7 +3964,8 @@ function drawGroundItem(g, e, x, y, it) {
 }
 function drawPile(g, e, x, y) {   // a ground pile (kind corpse, pile): a small crate and a sack with a glint while it holds anything
   { const one = groundOne(e); if (one && drawGroundItem(g, e, x, y, one)) return; }   // one thing lies there: drawn as itself
-  if (ENV_SPR.rm_heap) envDraw(g, 'rm_heap', e.x, e.y);
+  if (wpArt(e)) envDraw(g, wpArt(e), e.x, e.y);   // a wild place's cache (src/wildplaces.js)
+  else if (ENV_SPR.rm_heap) envDraw(g, 'rm_heap', e.x, e.y);
   else {
     const px = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x + a), Math.round(y + b), w, h); };
     g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(x, y + 1, 14, 5, 0, 0, 7); g.fill();
@@ -3696,24 +4004,71 @@ function drawEffects() {
 function hourOfDay() { return WS ? WS.clock.hourAt(GT) : (GT / 60 + 9) % 24; }   // the world clock (src/world.js, src/living.js)
 function darkness() { return lightNow().dark; }   // kept for callers; the light model is lightNow() in src/living.js
 const PXF = '"Anniabreen Digits", "Pixelify Sans", ui-monospace, monospace';
+/* ---- layers that follow the camera (docs/qa/PHONE_STUTTER.md) ----
+   What lies still on the ground is painted once into a canvas larger than the view and copied from it each frame. The canvas is cut into
+   LAYB px blocks and wraps round: a block that falls behind you is painted over with the one that comes into reach ahead, in its place, so
+   nothing is ever moved. Blocks are painted one a frame, before they are seen, those you walk towards first. Until 24 December the
+   whole uncovered strip was painted in one frame each time you had walked four tiles: the stutter "every few steps" on a warm phone.
+   A new key (another map, snow, view size) paints what is in view at once.
+   paint(L, [x, y, w, h]): paints that rectangle of world pixels; L.x, L.y is the world pixel at the canvas's own 0, 0 for it. */
+const LAYB = 128;
+function newLayer(alpha) { return { alpha, c: null, g: null, x: 0, y: 0, cols: 0, rows: 0, key: null, bx: null, by: null, camX: 0, camY: 0, vx: 0, vy: 0, builds: 0, scrolls: 0, last: 0 }; }   // builds: painted anew; scrolls: blocks painted ahead; last: blocks painted this frame
+const layMod = (v, n) => ((v % n) + n) % n;
+function layPaint(L, paint, bx, by, nx, ny) {   // nx by ny blocks that do not run over the canvas's edge
+  const cx = layMod(bx, L.cols), cy = layMod(by, L.rows); L.x = (bx - cx) * LAYB; L.y = (by - cy) * LAYB; paint(L, [bx * LAYB, by * LAYB, nx * LAYB, ny * LAYB]); L.last += nx * ny;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = (cy + j) * L.cols + cx + i; L.bx[k] = bx + i; L.by[k] = by + j; }
+}
+/* true once everything in view is there; behind the loading cover (slow) a fifth of the view is painted a frame */
+function layReady(L, camX, camY, vw, vh, key, paint, slow) {
+  const cols = Math.ceil(vw / LAYB) + 3, rows = Math.ceil(vh / LAYB) + 3; L.last = 0;
+  if (!L.c) { L.c = document.createElement('canvas'); L.g = L.c.getContext('2d', { alpha: L.alpha }); }
+  if (L.cols !== cols || L.rows !== rows) { L.cols = cols; L.rows = rows; L.c.width = cols * LAYB; L.c.height = rows * LAYB; L.bx = new Int32Array(cols * rows); L.by = new Int32Array(cols * rows); L.key = null; }
+  if (L.key !== key) { L.key = key; L.bx.fill(0x7fffffff); L.builds++; }
+  const has = (x, y) => { const k = layMod(y, rows) * cols + layMod(x, cols); return L.bx[k] === x && L.by[k] === y; };
+  const x0 = Math.floor(camX / LAYB), y0 = Math.floor(camY / LAYB), x1 = Math.ceil((camX + vw) / LAYB) - 1, y1 = Math.ceil((camY + vh) / LAYB) - 1, miss = [];
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!has(x, y)) miss.push([x, y]);
+  const jump = Math.abs(camX - L.camX) > vw || Math.abs(camY - L.camY) > vh; L.vx = jump ? 0 : L.vx * .8 + (camX - L.camX) * .2; L.vy = jump ? 0 : L.vy * .8 + (camY - L.camY) * .2; L.camX = camX; L.camY = camY;
+  if (miss.length) {
+    if (slow) { for (const m of miss.splice(0, Math.ceil((x1 - x0 + 1) * (y1 - y0 + 1) / GC_STRIPS))) layPaint(L, paint, m[0], m[1], 1, 1); return !miss.length; }
+    if (miss.length < 8) for (const m of miss) layPaint(L, paint, m[0], m[1], 1, 1);
+    else {   // most of the view: in the (at most four) pieces the canvas's edges cut it into, which is less work than block by block
+      const cut = (a, b, n) => { const e = (Math.floor(a / n) + 1) * n; return e > b ? [[a, b]] : [[a, e - 1], [e, b]]; };
+      for (const [ya, yb] of cut(y0, y1, rows)) for (const [xa, xb] of cut(x0, x1, cols)) if (miss.some(([x, y]) => x >= xa && x <= xb && y >= ya && y <= yb)) layPaint(L, paint, xa, ya, xb - xa + 1, yb - ya + 1);
+    }
+    return true;
+  }
+  /* one block round the view: which comes into sight first, in frames, as the camera moves now */
+  const next = [], when = (gap, v) => v > .05 ? gap / v : 1e4 + gap;
+  for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) { if (x >= x0 && x <= x1 && y >= y0 && y <= y1 || has(x, y)) continue;
+    next.push([Math.max(x < x0 ? when(camX - x0 * LAYB, -L.vx) : x > x1 ? when(x * LAYB - camX - vw, L.vx) : 0, y < y0 ? when(camY - y0 * LAYB, -L.vy) : y > y1 ? when(y * LAYB - camY - vh, L.vy) : 0), x, y]); }
+  if (!next.length) return true; next.sort((a, b) => a[0] - b[0]);
+  let n = 1; next.forEach((q, i) => { n = Math.max(n, Math.ceil((i + 1) / Math.max(1, q[0]))); });   // more only when they would come too late (few frames a second, a galloping horse)
+  for (const q of next.slice(0, n)) { layPaint(L, paint, q[1], q[2], 1, 1); L.scrolls++; }
+  return true;
+}
+/* the rectangle x, y, w, h (world pixels, painted before) copied into g at the same world pixels */
+function layCopy(L, g, x, y, w, h) {
+  const cw = L.cols * LAYB, ch = L.rows * LAYB;
+  for (let yy = y; yy < y + h;) { const sy = layMod(yy, ch), hh = Math.min(ch - sy, y + h - yy); for (let xx = x; xx < x + w;) { const sx = layMod(xx, cw), ww = Math.min(cw - sx, x + w - xx); g.drawImage(L.c, sx, sy, ww, hh, xx, yy, ww, hh); xx += ww; } yy += hh; }
+}
 /* ---- the ground cache (performance pass, Deck and phones): ground tiles, their overlays (shorelines, verges, floors) and the
-   Hearthwake ground snow do not change from frame to frame, so they are drawn once into a layer GCACHE.M px larger than the view
-   on every side and copied each frame (one drawImage instead of ~1200). When the view nears the layer's edge the layer scrolls:
-   the part still in view is copied across and only the newly uncovered strips are drawn (clipped, every tile that touches them,
-   in the same order), so walking never redraws the whole ground at once. The whole layer is redrawn when the map, a building,
-   the snow or the view size changes. Overworld only (dungeons animate their fallback water). ?gcache=off draws the ground every
-   frame as before. Pixel-identical: every tile lands on the same whole pixel, and a clipped redraw equals a full one. */
-const GCACHE = { on: !/[?&#]gcache=off\b/.test(location.search + location.hash), c: null, g: null, c2: null, g2: null, x: 0, y: 0, w: 0, h: 0, key: '', mask: null, builds: 0, scrolls: 0, M: 160, moves: new Set() };   // moves: dungeon levels with floor tiles that change by themselves (fallback water, no kit art), drawn every frame as before
+   Hearthwake ground snow do not change from frame to frame, so they are drawn once into such a layer and copied each frame (a few drawImage
+   instead of ~1200). A block is drawn clipped, with every tile that touches it, in the same order as the whole. The whole layer is
+   redrawn when the map, a building, the snow or the view size changes. Overworld and dungeons (those whose fallback water moves are drawn
+   every frame). ?gcache=off draws the ground every frame as before. Pixel-identical: every tile lands on the same whole pixel, and a clipped
+   redraw equals a full one. */
+const GCACHE = Object.assign(newLayer(false), { on: !/[?&#]gcache=off\b/.test(location.search + location.hash), mask: null, maskN: 0, moves: new Set(), miss: new Set(), painting: false, box: [0, 0, 0, 0], copy: (g, x, y, w, h) => layCopy(GCACHE, g, x, y, w, h) });   // miss: atlases a painted tile wanted that were not in yet (only their arrival redraws the layer: every late atlas used to, a dozen whole redraws in the first seconds online); moves: dungeon levels with floor tiles that change by themselves (fallback water, no kit art), drawn every frame as before; box: what is being painted, so that envDraw leaves out what lies outside it
+const GC_STRIPS = 5;   // a new layer is drawn in about this many frames while the loading cover hides the world
 function tileBounds(cx, cy, w, h) {
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2], cs = [inv(cx, cy), inv(cx + w, cy), inv(cx, cy + h), inv(cx + w, cy + h)];
   return [Math.floor(Math.min(...cs.map(c => c[0]))) - 2, Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, Math.floor(Math.min(...cs.map(c => c[1]))) - 2, Math.ceil(Math.max(...cs.map(c => c[1]))) + 4];
 }
-/* draws the ground passes for the world-pixel rectangles rs ([x, y, w, h], inside the layer) into the layer g, clipped to them */
-function gcPaint(g, rs, up, dun) {
-  const C = GCACHE; g.save(); g.setTransform(1, 0, 0, 1, -C.x, -C.y); g.beginPath(); for (const r of rs) g.rect(r[0], r[1], r[2], r[3]); g.clip();
-  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = dun ? '#000' : '#0a1a30'; for (const r of rs) g.fillRect(r[0], r[1], r[2], r[3]); g.imageSmoothingEnabled = false;
-  const cx = Math.min(...rs.map(r => r[0])), cy = Math.min(...rs.map(r => r[1])), w = Math.max(...rs.map(r => r[0] + r[2])) - cx, h = Math.max(...rs.map(r => r[1] + r[3])) - cy;
-  const hit = (X, Y) => { for (const r of rs) if (X >= r[0] - 96 && X <= r[0] + r[2] + 96 && Y >= r[1] - 96 && Y <= r[1] + r[3] + 64) return true; return false; };
+/* draws the ground passes for the world-pixel rectangle r ([x, y, w, h], inside the layer) into the layer g, clipped to it */
+function gcPaint(g, r, up, dun) { GCACHE.painting = true; GCACHE.box = [r[0], r[1], r[0] + r[2], r[1] + r[3]]; try { gcTiles(g, r, up, dun); } finally { GCACHE.painting = false; } }
+function gcTiles(g, r, up, dun) {
+  const C = GCACHE, [cx, cy, w, h] = r; g.save(); g.setTransform(1, 0, 0, 1, -C.x, -C.y); g.beginPath(); g.rect(cx, cy, w, h); g.clip();
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = dun ? '#000' : '#0a1a30'; g.fillRect(cx, cy, w, h); g.imageSmoothingEnabled = false;
+  const hit = (X, Y) => X >= cx - 96 && X <= cx + w + 96 && Y >= cy - 96 && Y <= cy + h + 64;
   const [x0, x1, y0, y1] = tileBounds(cx - 96, cy - 96, w + 192, h + 160);
   if (dun) {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y) || VOID[y * W + x] || levelAt(x, y) !== dun) continue; const t = tAt(x, y), gid = dunGroundId(t, x, y); if (gid) envDraw(g, gid, x, y); else { g.drawImage(ground(t, x, y, 0), X - 34, Y - 2); if (t === T.WA || t === T.SH || t === T.RB || t === T.MR) GCACHE.moves.add(dun); } if (gid) dunGroundOver(g, t, x, y); }
@@ -3726,37 +4081,25 @@ function gcPaint(g, rs, up, dun) {
   g.restore();
 }
 function groundCached(g0, camX, camY, vw, vh, up, dun) {
-  const C = GCACHE, M = C.M, w = vw + 2 * M, h = vh + 2 * M, hwOn = typeof HWK !== 'undefined', hw = hwOn ? (HWK.applied ? 1 : 0) + (SETTINGS.snow !== false ? 2 : 0) : 0, mask = hwOn ? HWK.mask : null;
-  const key = MAPV + '|' + KBUILD.length + '|' + (typeof WG !== 'undefined' && WG.on ? 1 : 0) + '|' + hw + '|' + (up ? 1 : 0) + '|' + vw + 'x' + vh + '|' + (dun || 0);
-  const inside = C.c && camX - M / 4 >= C.x && camY - M / 4 >= C.y && camX + vw + M / 4 <= C.x + C.w && camY + vh + M / 4 <= C.y + C.h;
-  if (!C.c || key !== C.key || mask !== C.mask) {   // everything again
-    if (!C.c) { C.c = document.createElement('canvas'); C.g = C.c.getContext('2d', { alpha: false }); C.c2 = document.createElement('canvas'); C.g2 = C.c2.getContext('2d', { alpha: false }); }
-    for (const c of [C.c, C.c2]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    C.x = camX - M; C.y = camY - M; C.w = w; C.h = h; C.key = key; C.mask = mask; C.builds++; gcPaint(C.g, [[C.x, C.y, w, h]], up, dun);
-  } else if (!inside) {   // scroll: keep what is still in the layer, draw the uncovered strips
-    const nx = camX - M, ny = camY - M, ox = C.x, oy = C.y, g2 = C.g2; g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalAlpha = 1; g2.globalCompositeOperation = 'copy'; g2.drawImage(C.c, ox - nx, oy - ny); g2.globalCompositeOperation = 'source-over';
-    [C.c, C.c2] = [C.c2, C.c]; [C.g, C.g2] = [C.g2, C.g]; C.x = nx; C.y = ny; C.scrolls++;
-    const rs = [], ix0 = Math.max(nx, ox), ix1 = Math.min(nx + w, ox + w), iy0 = Math.max(ny, oy), iy1 = Math.min(ny + h, oy + h);
-    if (ix0 >= ix1 || iy0 >= iy1) rs.push([nx, ny, w, h]);
-    else { if (iy0 > ny) rs.push([nx, ny, w, iy0 - ny]); if (iy1 < ny + h) rs.push([nx, iy1, w, ny + h - iy1]); if (ix0 > nx) rs.push([nx, iy0, ix0 - nx, iy1 - iy0]); if (ix1 < nx + w) rs.push([ix1, iy0, nx + w - ix1, iy1 - iy0]); }
-    if (rs.length) gcPaint(C.g, rs, up, dun);
-  }
-  g0.drawImage(C.c, camX - C.x, camY - C.y, vw, vh, camX, camY, vw, vh);
+  const C = GCACHE, hwOn = typeof HWK !== 'undefined', hw = hwOn ? (HWK.applied ? 1 : 0) + (SETTINGS.snow !== false ? 2 : 0) : 0; if (hwOn && HWK.mask !== C.mask) { C.mask = HWK.mask; C.maskN++; }
+  const key = MAPV + '|' + ENVN + '|' + KBUILD.length + '|' + (typeof WG !== 'undefined' && WG.on ? 1 : 0) + '|' + hw + '|' + C.maskN + '|' + (up ? 1 : 0) + '|' + vw + 'x' + vh + '|' + (dun || 0); if (C.key !== key) C.miss.clear();
+  if (!layReady(C, camX, camY, vw, vh, key, (L, r) => gcPaint(L.g, r, up, dun), SF_ART.covered())) return false;   // not whole yet
+  layCopy(C, g0, camX, camY, vw, vh); return true;
 }
 function render() {
-  if (!P) return; if (DETL.dirty) detlApply(); const LW = LB.width, LH = LB.height, vw = LW, vh = LH;
+  if (!P) return; if (DETL.dirty) detlApply(); artNear(); const LW = LB.width, LH = LB.height, vw = LW, vh = LH;
   /* upstairs (src/storeys.js) the camera looks at the place over the host building, a storey up: the town is drawn in its own frame (camX, camY);
      the pocket's people in theirs (CAM, which input, names and effects use), so a pocket point lands exactly over its host point */
   const ST = VIEW = storeyView(), sox = ST ? ST.dx : 0, soy = ST ? ST.dy : 0, slift = ST ? STOREY_PX : 0, pvx = P.x - sox, pvy = P.y - soy;
-  let camX = SX(pvx, pvy) - vw / 2, camY = SY(pvx, pvy) - slift - 34 - vh / 2; camX = Math.round(camX); camY = Math.round(camY); CAM.x = camX + SX(sox, soy); CAM.y = camY + SY(sox, soy) + slift; CAM.f = DPR / DP; NPM.frame++;
+  let camX = SX(pvx, pvy) - vw / 2, camY = SY(pvx, pvy) - slift - 34 - vh / 2; camX = Math.round(camX); camY = Math.round(camY); { const fk = FEEL.cam(); if (fk) { camX += fk[0]; camY += fk[1]; } }   /* the camera's kick when a blow lands (src/fightfeel.js) */ CAM.x = camX + SX(sox, soy); CAM.y = camY + SY(sox, soy) + slift; CAM.f = DPR / DP; NPM.frame++;
   const inDun = levelAt(Math.floor(pvx), Math.floor(pvy)); ctx.setTransform(1, 0, 0, 1, 0, 0); if (!ENVOK || !GCACHE.on || GCACHE.moves.has(inDun)) { ctx.fillStyle = inDun ? '#000' : '#0a1a30'; ctx.fillRect(0, 0, LW, LH); }   /* the ground cache covers every pixel itself */
   ctx.setTransform(1, 0, 0, 1, -camX, -camY); ctx.imageSmoothingEnabled = false;
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2]; const cs = [inv(camX, camY), inv(camX + vw, camY), inv(camX, camY + vh), inv(camX + vw, camY + vh)];
   const x0 = Math.floor(Math.min(...cs.map(c => c[0]))) - 2, x1 = Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, y0 = Math.floor(Math.min(...cs.map(c => c[1]))) - 2, y1 = Math.ceil(Math.max(...cs.map(c => c[1]))) + 4;
   const wf = Math.floor(GT * 2) % 3, vis = []; DAYL.frame(inDun);
   const gc = ENVOK && GCACHE.on;   // the ground, its overlays and the ground snow come from the ground cache (one blit, not ~1200); a dungeon's floor too, unless its tiles move (gcDun)
-  if (gc && inDun && !GCACHE.moves.has(inDun)) groundCached(ctx, camX, camY, vw, vh, false, inDun);
-  if (gc && !inDun) groundCached(ctx, camX, camY, vw, vh, !!ST, 0); else if (!gc || GCACHE.moves.has(inDun)) {
+  if (gc && inDun && !GCACHE.moves.has(inDun) && !groundCached(ctx, camX, camY, vw, vh, false, inDun)) return;   // behind the loading cover the ground goes in strips, and nothing else is drawn until it is whole
+  if (gc && !inDun) { if (!groundCached(ctx, camX, camY, vw, vh, !!ST, 0)) return; } else if (!gc || GCACHE.moves.has(inDun)) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y >= camY + vh + TH) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); { const gid = ENVOK ? (!inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : dunGroundId(t, x, y)) : null; if (gid) { envDraw(ctx, gid, x, y); if (inDun) dunGroundOver(ctx, t, x, y); } else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } }
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; worldDecor(ctx, tAt(x, y), x, y); }
@@ -3822,12 +4165,13 @@ function npOverlay(g, S) {
     lb.e = e; lb.x = Math.round(x); lb.y = Math.round(top); lb.text = text; lb.color = r.color; lb.glow = typeof owStdCarrier === 'function' && !!owStdCarrier(e); lb.bar = bar; lb.tele = tele; lb.say = say; lb.dim = (self && !!P.hidden) || (!!e.ghost && !self);   // BW-06: glow = a standard bearer's name glows purple
     lb.w = Math.max(text ? npW(font, text) + 4 : 0, bar ? 36 : 0, tele ? 12 : 0); lb.h = (text ? fs + 2 : 0) + (bar ? 6 : 0) + (tele ? 18 : 0);
     if (say) {   // QA-12 (PR #690): the speech bubble is part of the label's box, so bubbles and names step out of each other's way too
-      g.font = `13px ${PXF}`; if (e.say._w !== e.say.t) { e.say._w = e.say.t; e.say._l = CHATR.wrap(e.say.t, s => g.measureText(s).width, 190); }
+      g.font = `13px ${PXF}`; const sw = VH < 500 && VW > VH ? 280 : 190; if (e.say._w !== e.say.t || e.say._s !== sw) { e.say._w = e.say.t; e.say._s = sw; e.say._l = CHATR.wrap(e.say.t, s => g.measureText(s).width, sw); }   // wider on a phone held sideways: a tall bubble hid whoever spoke
       lb.sw = Math.max(...e.say._l.map(s => g.measureText(s).width)) + 12; lb.sh = e.say._l.length * 16 + 4; lb.w = Math.max(lb.w, lb.sw); lb.h += lb.sh + 1; g.font = font;
     }
-    lb.pri = sel ? 0 : self ? 1 : (tele || (e.kind === 'mon' && e.target === P)) ? 2 : isC ? 4 : 3; lb.d = Math.round(Math.hypot(e.x - P.x, e.y - P.y) * 100); lb.key = String(e.actorId || e.aid || e.id || e.name || ''); lb.oy = 0; lb.crowded = false;
+    lb.pri = sel ? 0 : self ? 1 : (tele || (e.kind === 'mon' && e.target === P)) ? 2 : isC ? 4 : say ? 2.5 : 3; lb.d = Math.round(Math.hypot(e.x - P.x, e.y - P.y) * 100); lb.key = String(e.actorId || e.aid || e.id || e.name || ''); lb.oy = 0; lb.crowded = false;
   }
   L.length = n; NPL.layout(L, { gap: 1, maxShift: 10 }); NPM.shown = n;
+  if (L.some(l => l.say) && phoneUI()) speechClear(L); else if (SPQ.hush) speechHush(false);
   g.textAlign = 'center'; g.lineJoin = 'round';
   for (const lb of L) {
     const e = lb.e; let b = lb.y - lb.oy; g.globalAlpha = lb.dim ? .6 : lb.crowded ? .8 : 1;
@@ -3836,10 +4180,34 @@ function npOverlay(g, S) {
     else if (lb.text) { g.font = font; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,10,.92)'; if (lb.glow) { g.save(); g.shadowColor = '#b070ff'; g.shadowBlur = 10; g.strokeText(lb.text, lb.x, b + 1); g.restore(); } else g.strokeText(lb.text, lb.x, b + 1); g.fillStyle = lb.color; g.fillText(lb.text, lb.x, b + 1); b -= fs + 2; }
     if (lb.tele) { g.font = `bold 18px ${PXF}`; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText('!', lb.x, b + 2); g.fillStyle = '#ff5040'; g.fillText('!', lb.x, b + 2); b -= 18; }
     g.textBaseline = 'alphabetic';
+    lb.sb = b;
+  }
+  for (let i = L.length - 1; i >= 0; i--) {   // 2026-12-24: what is said is drawn after every name and bar, the nearest speaker last, so nothing in a crowded inn covers a speech bubble
+    const lb = L[i], e = lb.e, b = lb.sb;
     if (lb.say) { g.globalAlpha = 1; g.font = `13px ${PXF}`; const sp = !!e.say.spoken;
       const ls = e.say._l, lh = 16, tw = lb.sw, th = lb.sh, ty = b - 6 - th + 18; g.fillStyle = sp ? 'rgba(20,16,6,.9)' : 'rgba(14,20,36,.88)'; g.fillRect(lb.x - tw / 2, ty - 13, tw, th); g.strokeStyle = sp ? '#ffd060' : '#c8a860'; g.lineWidth = 1; g.strokeRect(lb.x - tw / 2 + .5, ty - 12.5, tw - 1, th - 1); g.fillStyle = sp ? '#fff2b8' : '#f2ecdc'; ls.forEach((l, i) => g.fillText(l, lb.x, ty + i * lh)); }
   }
   g.globalAlpha = 1; g.textBaseline = 'alphabetic';
+}
+/* on a phone nothing covers what is being said: a bubble is moved below (or beside) the top bar, the status panel, the errand
+   line, the minimap and the target bar, and kept on the screen. The message lines lie over the world too: a bubble steps below them
+   when that is a small step, otherwise they fade until the speaker is done (a line lives 12 s, a bubble 3) */
+const SPQ = { hush: false, box: null };   // box: where the last bubble was drawn (tests)
+function speechHush(on) { if (SPQ.hush === on) return; SPQ.hush = on; const el = $('#log'); if (el) el.classList.toggle('hush', on); }
+function speechClear(L) {
+  const boxes = []; for (const q of ['#owbar', '#me', '#obj', '#topr', '#tgt']) { const el = $(q); if (!el || el.hidden) continue; const r = el.getBoundingClientRect(); if (r.width && r.height && r.top < VH / 2) boxes.push(r); }
+  const lines = logRects(), ab = $('#abar'), floor = ab && !ab.hidden ? ab.getBoundingClientRect().top || VH : VH; let hush = false;
+  for (const lb of L) { if (!lb.say) continue;
+    const hw = lb.sw / 2; lb.x = Math.round(cl(lb.x, hw + 4, VW - hw - 4));
+    let top = lb.y - lb.oy - lb.h; const was = top;
+    for (let k = 0; k < 2; k++) for (const r of boxes) if (lb.x + hw > r.left && lb.x - hw < r.right && top < r.bottom + 2 && top + lb.sh > r.top) top = r.bottom + 2;
+    if (top < 4) top = 4;
+    const over = r => lb.x + hw > r.left && lb.x - hw < r.right && top < r.bottom && top + lb.sh > r.top, base = top;
+    for (const r of lines) if (over(r)) top = r.bottom + 2;
+    if (top - base > 44 || top + lb.sh > floor) { top = base; hush = hush || lines.some(over); }
+    lb.y += Math.round(top - was); SPQ.box = [lb.x - hw, top, lb.x + hw, top + lb.sh];
+  }
+  speechHush(hush);
 }
 /* crisp text overlay in CSS pixels. Ghosts get no names, health or enemy information (§4). */
 function drawOverlay(camX, camY) {
@@ -3868,14 +4236,24 @@ function drawOverlay(camX, camY) {
   if (TRACKS && TRACKS.until > GT) for (const t of TRACKS.list) { const a = (t.bearing - 90) * Math.PI / 180, rad = Math.min(VW, VH) * .38, cx = VW / 2 + Math.cos(a) * rad, cy = VH / 2 + Math.sin(a) * rad * .8; g.fillStyle = 'rgba(110,198,255,.9)'; g.font = `12px ${PXF}`; g.fillText(t.label, cx, cy); }
   if (JOY.on) { g.globalAlpha = .45; g.strokeStyle = '#c8a860'; g.lineWidth = 2; g.beginPath(); g.arc(JOY.x0, JOY.y0, 56, 0, 7); g.stroke(); const vx = JOY.x - JOY.x0, vy = JOY.y - JOY.y0, m = Math.min(56, Math.hypot(vx, vy)) / (Math.hypot(vx, vy) || 1); g.fillStyle = JOY.sprint ? '#ffd060' : '#6ec6ff'; g.beginPath(); g.arc(JOY.x0 + vx * m, JOY.y0 + vy * m, 20, 0, 7); g.fill(); g.globalAlpha = 1; }
 }
-let miniImg = null, miniCtx = null;
-function buildMini() { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); const id = g.createImageData(W, H); const col = { 30: [255, 190, 80], 31: [220, 80, 60], [T.G]: [74, 138, 60], [T.TR]: [30, 80, 44], [T.WA]: [30, 90, 150], [T.RK]: [110, 104, 98], [T.SA]: [216, 192, 138], [T.RD]: [150, 144, 132], [T.FL]: [160, 106, 58], [T.WL]: [180, 172, 156], [T.CW]: [150, 148, 142], [T.DI]: [124, 92, 60], [T.SH]: [74, 110, 88], [T.FG]: [200, 90, 40], [T.AN]: [60, 60, 60], [T.BR]: [154, 106, 60], [T.DR]: [74, 40, 16], [T.AK]: [255, 214, 120], [T.LP]: [255, 210, 122], [T.BN]: [176, 124, 68], [T.ST]: [138, 106, 74], [T.FP]: [255, 120, 30], [T.RB]: [138, 160, 64], [T.SB]: [240, 230, 210], [T.HB]: [122, 192, 80], [T.SC]: [220, 216, 206], [T.FN]: [154, 116, 72], [T.BL]: [90, 106, 90], [T.MR]: [58, 48, 40], [T.CL]: [92, 84, 76], [T.CF]: [70, 64, 58], [T.SBR]: [196, 188, 170], [T.GV]: [120, 130, 110], [T.CP]: [150, 130, 70] };
-  for (let i = 0; i < W * H; i++) { const c3 = col[map[i]] || [0, 0, 0]; id.data[i * 4] = c3[0]; id.data[i * 4 + 1] = c3[1]; id.data[i * 4 + 2] = c3[2]; id.data[i * 4 + 3] = 255; } g.putImageData(id, 0, 0); miniImg = c; miniCtx = $('#mini').getContext('2d'); }
+/* the map's colours, one pixel a tile. The small map shows about 41 tiles round you, so only a window of MINI_W tiles is kept (the whole realm was 16 MB) */
+let miniCol = null, miniCtx = null, miniWin = null; const MINI_W = 160;
+function buildMini() { miniCol = { 30: [255, 190, 80], 31: [220, 80, 60], [T.G]: [74, 138, 60], [T.TR]: [30, 80, 44], [T.WA]: [30, 90, 150], [T.RK]: [110, 104, 98], [T.SA]: [216, 192, 138], [T.RD]: [150, 144, 132], [T.FL]: [160, 106, 58], [T.WL]: [180, 172, 156], [T.CW]: [150, 148, 142], [T.DI]: [124, 92, 60], [T.SH]: [74, 110, 88], [T.FG]: [200, 90, 40], [T.AN]: [60, 60, 60], [T.BR]: [154, 106, 60], [T.DR]: [74, 40, 16], [T.AK]: [255, 214, 120], [T.LP]: [255, 210, 122], [T.BN]: [176, 124, 68], [T.ST]: [138, 106, 74], [T.FP]: [255, 120, 30], [T.RB]: [138, 160, 64], [T.SB]: [240, 230, 210], [T.HB]: [122, 192, 80], [T.SC]: [220, 216, 206], [T.FN]: [154, 116, 72], [T.BL]: [90, 106, 90], [T.MR]: [58, 48, 40], [T.CL]: [92, 84, 76], [T.CF]: [70, 64, 58], [T.SBR]: [196, 188, 170], [T.GV]: [120, 130, 110], [T.CP]: [150, 130, 70] };
+  miniWin = null; miniCtx = $('#mini').getContext('2d'); }
+function miniPixels(x0, y0, w, h) {
+  const id = new ImageData(w, h), d = id.data; for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { const X = x0 + x, Y = y0 + y; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const c = miniCol[map[Y * W + X]]; if (c) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; } d[i + 3] = 255; }
+  return id;
+}
+function miniAround(px, py) {
+  const m = miniWin; if (m && Math.abs(px - m.x - MINI_W / 2) < 24 && Math.abs(py - m.y - MINI_W / 2) < 24) return m; const c = m ? m.c : document.createElement('canvas'); if (!m) c.width = c.height = MINI_W;
+  const x = Math.round(px) - MINI_W / 2, y = Math.round(py) - MINI_W / 2; c.getContext('2d').putImageData(miniPixels(x, y, MINI_W, MINI_W), 0, 0); return miniWin = { c, x, y };
+}
 function drawMini() {
   if (!miniCtx || !P) return; const s = miniCtx.canvas.width, K = s / 180, sc = 2.2 * K, g = miniCtx; g.save(); g.clearRect(0, 0, s, s); g.beginPath(); g.arc(s / 2, s / 2, s / 2, 0, 7); g.clip(); g.fillStyle = '#0a1a30'; g.fillRect(0, 0, s, s); g.imageSmoothingEnabled = false;   // K: the canvas is drawn at 2× (380 px) so the big computer minimap stays sharp; the view still spans the same ground
-  g.translate(s / 2, s / 2); g.rotate(Math.PI / 4); g.scale(sc, sc); const VP = viewPos(); g.drawImage(miniImg, -VP.x, -VP.y);   // upstairs: the place over the building   // turned 45° like the camera and the full map (v0.93): north is up-right, as on UO's radar
+  g.translate(s / 2, s / 2); g.rotate(Math.PI / 4); g.scale(sc, sc); const VP = viewPos(); const MW = miniAround(VP.x, VP.y); g.drawImage(MW.c, MW.x - VP.x, MW.y - VP.y);   // upstairs: the place over the building   // turned 45° like the camera and the full map (v0.93): north is up-right, as on UO's radar
   annMiniDraw(g);
   shopMiniDraw(g, sc);   // shop and service badges (v0.87)
+  wbMini(g, VP);   // the warband (src/warband.js)
   if (typeof owPartyMini === 'function') owPartyMini(g, VP);   // MP-08b: your party online
   if (!P.ghost) for (const e of ents) { if (e.gone || e === P || e.hidden) continue; if (e.kind !== 'mon' && e.kind !== 'npc' && e.kind !== 'ally' && !(e.kind === 'corpse' && e.mine)) continue; const dx = e.x - VP.x, dy = e.y - VP.y; if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = e.kind === 'corpse' ? '#f0c94a' : relColor(e); g.fillRect(dx - 1, dy - 1, 2, 2); }
   for (const sh of SHRINES) { g.fillStyle = '#ffd678'; g.fillRect(sh.x - VP.x - 2, sh.y - VP.y - 2, 4, 4); }
@@ -3914,24 +4292,27 @@ SFXA.setVolume('music', SETTINGS.musicVol === undefined ? 1 : SETTINGS.musicVol 
 
 document.addEventListener('input', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.vol) return; const v = Math.max(0, Math.min(100, +t.value || 0)); SETTINGS[t.dataset.vol === 'amb' ? 'ambVol' : 'musicVol'] = v; saveSettings(); SFXA.setVolume(t.dataset.vol, v / 100); });
 /* ---------- HUD ---------- */
-function bar(id, v, m, lbl) { const el = $(id); el.querySelector('i').style.width = cl(v / m * 100, 0, 100) + '%'; el.querySelector('span').textContent = lbl + ' ' + Math.floor(v) + '/' + m; }
+/* the HUD is refreshed eight times a second and mostly says what it said before. Writing the same words again still makes the browser lay
+   the box out and paint it, and Safari's engine paid for every one (docs/qa/IPHONE_SAFARI.md): write only what changed. */
+function setTxt(el, v) { v = String(v ?? ''); if (el.textContent !== v) el.textContent = v; }
+function bar(id, v, m, lbl) { const el = $(id), w = cl(v / m * 100, 0, 100) + '%', i = el.querySelector('i'); if (i._w !== w) i.style.width = i._w = w; setTxt(el.querySelector('span'), lbl + ' ' + Math.floor(v) + '/' + m); }
 function refreshHud() {
   if (!P) return; eqTick(); bar('#hp', P.hp, SF.maxHp(P), 'HP'); bar('#sp', P.stam, SF.maxStam(P), 'ST'); bar('#mp', P.mana, SF.maxMana(P), 'MP');
-  { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : (disguiseWorn() ? ' · as ' + P.mg.disguise.name : '') + lawNameTag()); if (pn.textContent !== tag) pn.textContent = tag; pn.style.color = P.ghost ? '' : notoOf(P) !== 'criminal' && notoOf(P) !== 'murderer' && ghActive() ? SF_GREENHAND.COLOR : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
+  { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : (disguiseWorn() ? ' · as ' + P.mg.disguise.name : '') + lawNameTag()); if (pn.textContent !== tag) { pn.textContent = tag; pn.classList.toggle('long', tag.length > 16); } pn.style.color = P.ghost ? '' : notoOf(P) !== 'criminal' && notoOf(P) !== 'murderer' && ghActive() ? SF_GREENHAND.COLOR : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
   const chips = []; if (P.hidden) chips.push(`hidden ${Math.max(0, P.stepBudget)} steps`); if (P.poison) chips.push('poisoned'); if (P.skillPool > 0) chips.push(f1(P.skillPool) + ' skill points to place'); if (P.meditating) chips.push('meditating'); if (P.war) chips.push('war mode'); if (P.veil && P.veil.until > GT && P.veil.left > 0) chips.push('stoneveil ' + Math.round(P.veil.left)); if (P.fed > GT) chips.push('fed'); { const en = encumb(); if (en.stage) chips.push(en.n.toLowerCase()); } if (inCombat() && !P.ghost) chips.push('in combat'); if (!P.ghost) chips.push(...magicChips());
-  $('#chips').textContent = chips.join(' · ');
-  { const z = zoneAt(Math.floor(P.x), Math.floor(P.y)); $('#zone').textContent = (z === 'abeerdoom' && !protAt(P.x, P.y) ? 'Abeerdoom outskirts · wilderness' : ZONE_NAME[z]) || ''; }   // the city's box reaches past its walls and gates: only guarded ground says protected
-  { const ck = $('#clock'); ck.textContent = clockText(); ck.title = PERIOD_NAME[SIM.periodOf(hourOfDay())] + ' · day ' + (WS ? WS.clock.dayAt(GT) : 1); }
-  const sb = $('#b-run'); sb.classList.toggle('on', !!P.sprintOn); sb.textContent = P.sprintOn ? 'Sprint on' : 'Sprint';
+  setTxt($('#chips'), chips.join(' · '));
+  { const z = zoneAt(Math.floor(P.x), Math.floor(P.y)); setTxt($('#zone'), (z === 'abeerdoom' && !protAt(P.x, P.y) ? 'Abeerdoom outskirts · wilderness' : ZONE_NAME[z]) || ''); }   // the city's box reaches past its walls and gates: only guarded ground says protected
+  { const ck = $('#clock'); setTxt(ck, clockText()); ck.title = PERIOD_NAME[SIM.periodOf(hourOfDay())] + ' · day ' + (WS ? WS.clock.dayAt(GT) : 1); }
+  const sb = $('#b-run'); sb.classList.toggle('on', !!P.sprintOn); setTxt(sb, P.sprintOn ? 'Sprint on' : 'Sprint');
   if (typeof rideHud === 'function') rideHud();   // UOR-5c: Dismount shows only while riding
-  { const wb = $('#b-war'); if (wb) { wb.classList.toggle('on', !!P.war); wb.textContent = P.war ? 'War' : 'Peace'; wb.setAttribute('aria-pressed', P.war ? 'true' : 'false'); } document.body.classList.toggle('warmode', !!P.war); }
-  const ab = $('#b-atk'); ab.classList.toggle('on', !!P.armed); ab.querySelector('b').textContent = P.armed ? 'Armed' : 'Attack'; { const w = wDef(), left = SF.swingLeft(P.sw, GT, P.stam, w, dexOf(P), maxStamOf(P)); ab.querySelector('small').textContent = weaponLabel(P) + (left > 0 ? ' · ' + left.toFixed(1) + ' s' : ' · ready'); }
-  P.hbPage = P.hbPage || 0; $('#b-page').textContent = 'Bar ' + (P.hbPage + 1) + '/' + HOTBAR_PAGES;
-  document.querySelectorAll('.slot').forEach((b, i0) => { const i = i0 + P.hbPage * 3; const s = P.hotbar[i]; const [a, c] = slotLabel(s); b.querySelector('b').textContent = a; b.querySelector('small').textContent = c; const held = s && s.k === 'spell' && P.held && P.held.sp.id === s.id, prep = s && s.k === 'spell' && P.prep && P.prep.sp.id === s.id; b.classList.toggle('held', !!held); b.classList.toggle('prep', !!prep); let cd = 0; if (s && s.k === 'item' && SF.CONSUMABLES[s.id] && P.cd) cd = Math.max(0, (P.cd[SF.CONSUMABLES[s.id].fam] || 0) - GT); b.querySelector('em').textContent = cd ? Math.ceil(cd) : ''; }); magicSlots();
+  { const wb = $('#b-war'); if (wb) { wb.classList.toggle('on', !!P.war); setTxt(wb, P.war ? 'War' : 'Peace'); wb.setAttribute('aria-pressed', P.war ? 'true' : 'false'); } document.body.classList.toggle('warmode', !!P.war); }
+  const ab = $('#b-atk'); ab.classList.toggle('on', !!P.armed); setTxt(ab.querySelector('b'), P.armed ? 'Armed' : 'Attack'); { const w = wDef(), left = SF.swingLeft(P.sw, GT, P.stam, w, dexOf(P), maxStamOf(P)); setTxt(ab.querySelector('small'), weaponLabel(P) + (left > 0 ? ' · ' + left.toFixed(1) + ' s' : ' · ready')); }
+  P.hbPage = P.hbPage || 0; setTxt($('#b-page'), 'Bar ' + (P.hbPage + 1) + '/' + HOTBAR_PAGES);
+  document.querySelectorAll('.slot').forEach((b, i0) => { const i = i0 + P.hbPage * 3; const s = P.hotbar[i]; const [a, c] = slotLabel(s); setTxt(b.querySelector('b'), a); setTxt(b.querySelector('small'), c); const held = s && s.k === 'spell' && P.held && P.held.sp.id === s.id, prep = s && s.k === 'spell' && P.prep && P.prep.sp.id === s.id; b.classList.toggle('held', !!held); b.classList.toggle('prep', !!prep); let cd = 0; if (s && s.k === 'item' && SF.CONSUMABLES[s.id] && P.cd) cd = Math.max(0, (P.cd[SF.CONSUMABLES[s.id].fam] || 0) - GT); setTxt(b.querySelector('em'), cd ? Math.ceil(cd) : ''); }); magicSlots();
   const g = $('#ghost'); g.hidden = !P.ghost;
-  if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(); g.querySelector('p').textContent = (body ? `Your body is ${Math.round(dist(body, P))} m away, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'; const b = g.querySelector('button'); b.disabled = left > 0; b.textContent = left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`;  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) rb.textContent = 'Report murder by ' + P.report.name; }
+  if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(), away = !body && typeof owBodies === 'function' && owBodies()[0]; setTxt(g.querySelector('p'), (away ? `Your body lies ${owBodyWhere(away)}, crumbling in ${Math.ceil((away.until - GT) / 60)} min. ` : body ? `Your body is ${Math.round(dist(body, P))} m away, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'); const b = g.querySelector('button'); b.disabled = left > 0; setTxt(b, left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`);  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) setTxt(rb, 'Report murder by ' + P.report.name); }
   $('#b-int').hidden = !canInteract(); $('#b-cancel').hidden = !((AIM && !P.held) || P.task);
-  const o = questObjective(), ob = $('#obj'), jl = !o && document.body.classList.contains('online'); ob.hidden = !o && !jl; if (o || jl) ob.querySelector('span').textContent = o ? o.t : 'Journal';   // online there is no menu button, so with nothing tracked this line stays as the way into the journal (a phone has no L key)
+  const o = questObjective(), ob = $('#obj'), jl = !o && document.body.classList.contains('online'); ob.hidden = !o && !jl; if (o || jl) setTxt(ob.querySelector('span'), o ? o.t : 'Journal');   // online there is no menu button, so with nothing tracked this line stays as the way into the journal (a phone has no L key)
   document.body.classList.toggle('pan-open', !!PANEL && !['loot', 'picker', 'quest'].includes(PANEL));
   if (SCREEN === 'map') drawMap();
   renderTarget();
@@ -3952,11 +4333,14 @@ function renderTarget() {
   const html = `<div class="trow">${body}<button class="x" data-a="desel" aria-label="Clear target">×</button></div>${btns ? '<div class="acts">' + btns + '</div>' : ''}`; if (el._h !== html) { el.innerHTML = html; el._h = html; }
 }
 const cap1 = s => s[0].toUpperCase() + s.slice(1);
-function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG.filter(l => GT - l.at < (l.kind === 'gm' ? 60 : 12)).slice(-6).map(l => `<div style="color:${l.c}">${esc(l.t)}</div>`).join(''); }
+/* QAF-070: the same line said again right after itself is shown once with a count; LOG itself keeps every line */
+function logFold(ls) { const out = []; for (const l of ls) { const p = out[out.length - 1]; if (p && p.l.t === l.t && p.l.c === l.c) p.n++; else out.push({ l, n: 1 }); } return out; }
+const logTxt = f => esc(f.l.t) + (f.n > 1 ? ` <span class="note">×${f.n}</span>` : '');
+function renderLog() { const el = $('#log'); if (!el) return; const html = logFold(LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12)))).slice(-6).map(f => `<div style="color:${f.l.c}">${logTxt(f)}</div>`).join(''); if (el._h !== html || (html && !el.firstChild)) { el.innerHTML = html; el._h = html; } }
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
-function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; HELD.clear(); RUNK.clear(); for (const key in KEYS) KEYS[key] = 0; }
+function resetInput() { PT = PT2 = null; JOY.on = false; JOY.sprint = false; RMB.on = false; HELD.clear(); RUNK.clear(); for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
 document.addEventListener('visibilitychange', () => { if (document.hidden) resetInput(); });   // a hidden tab never hears the key going up
 function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } PANEL = k; PTAB = tab || null; if (k === 'help' && P && P.cx && !(typeof ONW !== 'undefined' && ONW)) questEvent({ type: 'help' }); renderPanel(true); }   // batch 5: Where to Turn (online the server counts the Help page)   // v0.64: Gear, Equip and the paper doll are one Character window   // QA 2026-12-18 UX-05: a window opening never lets go of a held walking key, the right mouse or the stick (UO style: windows are not modal; a text field, chat, blur and a hidden tab still release them)
@@ -4059,7 +4443,7 @@ function skillsPanel() {
       const s = P.skills[k], D = SF.SKILL[k], lk = s.lock === 'raise' ? '▲' : s.lock === 'hold' ? '■' : '▼', v = SKUI.real ? s.v / 10 : sv(k), ab = SKILL_ABIL[k];
       const badge = D.state === 'pending' ? ' <span class="badge pend">pending</span>' : D.state === 'partial' ? ' <span class="badge part">partial</span>' : '';
       const req = SF.SK.REQUIRES[k] && !SF.SK.meetsReq(P, k) ? ` <span class="badge req">needs ${esc(SF.SK.reqText(k))}</span>` : '';
-      h += `<div class="row ${D.live ? '' : 'na'}" title="${esc(D.help)}"><span class="nm">${n}${badge}${req}<br><span class="note">${esc(D.help)}</span></span><span class="v">${v.toFixed(1)}</span>${P.skillPool > 0 && s.v < SF.SKILL_MAX ? btn('pool', '+1.0', { k }) : ''}${D.live && ab && (ABIL[ab] || ['hide', 'track', 'meditate'].includes(ab)) ? btn('skuse', 'Use', { k }) : ''}${btn('lock', lk, { k })}</div>`;
+      h += `<div class="row ${D.live ? '' : 'na'}" title="${esc(D.help)}">${D.live && typeof tuSquare === 'function' ? tuSquare(k) : ''}<span class="nm">${n}${badge}${req}<br><span class="note">${esc(D.help)}</span></span><span class="v">${v.toFixed(1)}</span>${P.skillPool > 0 && s.v < SF.SKILL_MAX ? btn('pool', '+1.0', { k }) : ''}${D.live && ab && (ABIL[ab] || ['hide', 'track', 'meditate'].includes(ab)) ? btn('skuse', 'Use', { k }) : ''}${btn('lock', lk, { k })}</div>`;
     }
   }
   h += '<div class="sec">Recent skill checks</div>' + (SKLOG.slice(-14).reverse().map(l => `<div class="note">${SF.SKILL[l.k].n}: ${esc(l.r)}</div>`).join('') || '<p class="note">None yet.</p>');
@@ -4108,6 +4492,12 @@ function startRecs(k, quiet) {
   const fight = TUT_MELEE.filter(s => k[s] > 0); if (fight.length) { recs.push({ q: 'BW1', skills: fight.map(s => SF.SKILL[s].n) }); say(`You chose ${fight.map(s => SF.SKILL[s].n).join(' and ')}. Sergeant-at-arms Roderic Hale drills recruits at the Royal Barracks in the castle courtyard: A Blade for the Watch. Open the journal to track him.`); }
   if (k.blacksmithy > 0) { recs.push({ q: 'ED1', skills: ['Blacksmithy'] }); say('You chose Blacksmithy. Tobias Ironhand at the mine forge offers An Edge for Hammer & Mail. Open the journal to track him.'); }
   if (k.magery > 0) { recs.push({ q: 'MG1', skills: ['Magery'] }); say('You chose Magery. Magister Vell Arrant at the Azure Spire offers A First Spell. Open the journal to track him.'); }
+  /* everyone else is sent to one person too (2026-12-23): the giver for their strongest skill that has starter work, else the banker,
+     whose lesson every newcomer in a full-loot land needs. Before, an archer, a tamer, a rogue or a bard left the court with no one to go to. */
+  if (!recs.length) { const more = { animaltaming: 'TM1', archery: 'WM1', healing: 'BD1', hiding: 'HD1', stealing: 'HD1', lockpicking: 'HD1', lumberjacking: 'TJ1', carpentry: 'TJ1', fishing: 'FS1', camping: 'CF1' };
+    const top = Object.keys(more).filter(s => k[s] > 0 && GQD[more[s]]).sort((a, b) => k[b] - k[a])[0], q = top ? more[top] : (GQD.BK1 ? 'BK1' : null);
+    if (q) { const d = GQD[q], G = GUILDS.find(g => g.k === d.guild) || {}, who = (G.giver || G.who || 'A keeper').split(',')[0];
+      recs.push({ q, skills: top ? [SF.SKILL[top].n] : [] }); say(`${top ? 'You chose ' + SF.SKILL[top].n + '. ' : ''}${who} ${G.where || 'in the city'} offers ${d.n}. Open the journal to track ${top ? 'them' : 'the bank'}, or ignore it: the whole realm stays open.`); } }
   if (recs.length) P.cx.recs = recs;
   return recs;
 }
@@ -4142,7 +4532,7 @@ function trainerPanel() { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4
   if (!work.length) return [n.name, gold + stab + trainerRows(n)];
   const tab = PTAB === 'work' || PTAB === 'learn' ? PTAB : (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id)) || (id === (P.cx && P.cx.track) && gq(id).s === 'none')) ? 'work' : 'learn');   // the work you were sent here for opens first; online sets PTAB 'buy' for every counter
   PTAB = tab;   // sticky: after a hand-in the next task (or the pay-out) stays on screen instead of the panel flipping back to the lessons
-  return [n.name, `<div class="tabs">${btn('tab', stab ? 'Stable' : 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '')}${btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !(GQD[id].after && gq(GQD[id].after).s !== 'done')) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '')}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold</span></div>` + (tab === 'work' ? work.map(gqBlock).join('') : stab + trainerRows(n))]; }
+  return [n.name, `<div class="tabs">${btn('tab', stab ? 'Stable' : 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '')}${btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !(GQD[id].after && gq(GQD[id].after).s !== 'done') && !gqShut(id)) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '')}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold</span></div>` + (tab === 'work' ? work.map(gqBlock).join('') : stab + trainerRows(n))]; }
 /* natural attributes with their locks (src/stats.js). Effective values (spells, equipment) show beside when they differ. */
 function statRowsHtml() { const b = SF.STATS.natural(P), L = P.statLocks || SF.STATS.newLocks(), sym = { raise: '▲', hold: '■', lower: '▼' };
   return SF.STATS.KEYS.map(k => { const eff = k === 'dex' ? P.dex + (P.eqDex || 0) : P[k]; const tip = SF.STATS.NAME[k] + ' is trained by ' + SF.STATS.trainedBy(k).join(', ');
@@ -4171,13 +4561,14 @@ const PANELS = {
     for (const it of c.cont.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('take', 'Take', { u: it.uid })}${it.qty > 1 ? btn('take', 'Half', { u: it.uid, half: 1 }) : ''}</div>`;
     if (c.mon && !c.skinned) h += '<p>' + btn('skin', 'Carve the remains', {}) + '</p>';
     return [cap1(c.name), h]; },
-  bank: () => { let h = `<div class="note">Bank storage is safe when you die. One account at every bank: the Quay, Mynoc, Vespar, Brackenwold, Moonglen and the camp strongbox.</div>${btn('depgold', 'Deposit all gold', {}, 'ac')}${P.talkTo && npcAvail(P.talkTo) ? gqHere(P.talkTo).map(gqBlock).join('') : ''}<div class="sec">Bank (${SF.count(P.bank, 'gold')} gold)</div>`;
+  bank: () => { const bw = P.talkTo && npcAvail(P.talkTo) ? gqHere(P.talkTo) : [], bankNow = id => gq(id).s === 'active' || (gq(id).s === 'done' && gqOwed(id));   /* the banker's work: what is in hand on top (to claim it), the rest under your own things */ let h = `<div class="note">Bank storage is safe when you die. One account at every bank in Anniabreen, and at a camp's strongbox.</div>${btn('depgold', 'Deposit all gold', {}, 'ac')}${bw.filter(id => bankNow(id)).map(gqBlock).join('')}<div class="sec">Bank (${SF.count(P.bank, 'gold')} gold)</div>`;
     h += noteRow();   // UOR-1a: write a bank note
     if (!P.bank.items.length) h += '<p class="note">Empty.</p>'; for (const it of P.bank.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${it.qty > 1 && SF.ITEMS[it.id].stack ? `<input id="bankq-${it.uid}" type="number" inputmode="numeric" min="1" max="${it.qty}" step="1" value="${Math.max(1, Math.floor(it.qty / 2))}" style="width:5em" aria-label="How many to take out">${btn('wd', 'Take', { u: it.uid, part: 1 })}` : ''}${btn('wd', it.qty > 1 ? 'Take all' : 'Withdraw', { u: it.uid })}</div>`;
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${it.id === 'bank_note' ? btn('notecash', 'Cash', { u: it.uid }, 'ac') : ''}${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
+    const open = id => gq(id).s === 'none' && (!GQD[id].after || gq(GQD[id].after).s === 'done') && !gqShut(id); h += [...bw.filter(open), ...bw.filter(id => !open(id) && !bankNow(id))].map(gqBlock).join('');   // offers, then what is still locked or done
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
-  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = mktShopIds(n), work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id)) || (id === (P.cx && P.cx.track) && gq(id).s === 'none')) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${SF.NPC_REPAIR.roles[n.role] ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}${typeof woCraft === 'function' && woCraft(n) ? btn('tab', 'Orders', { t: 'orders' }, tab === 'orders' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
+  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = mktShopIds(n), work = gqHere(n), oc = typeof owShopNums === 'function' ? owShopNums(n) : null; const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id)) || (id === (P.cx && P.cx.track) && gq(id).s === 'none')) ? 'work' : 'buy'); PTAB = tab;   /* sticky, as the trainer's: the keeper's last words after a hand-in stay up instead of flipping to Buy */ let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none' && !gqShut(id)) ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${SF.NPC_REPAIR.roles[n.role] ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}${typeof woCraft === 'function' && woCraft(n) ? btn('tab', 'Orders', { t: 'orders' }, tab === 'orders' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && (oc ? oc.purse !== undefined : mktPurse(n) !== null) ? ' · keeper has ' + (oc ? oc.purse : mktPurse(n)) : ''}</span></div>`;
     { const tn = (tab === 'buy' || tab === 'sell') && typeof mktTradeNote === 'function' ? mktTradeNote(n) : ''; if (tn) h += `<div class="note">${esc(tn)}</div>`; }   // SBX-5: what this town has plenty of and lacks (shared/towntrade.js)
     if (tab === 'work') h += work.map(gqBlock).join('');
     else if (tab === 'learn') h += trainerRows(n);
@@ -4188,7 +4579,7 @@ const PANELS = {
     if (tab === 'sell') for (const it of P.pack.items) { if (SF.npcSellRefusal(it)) continue; const p = oc && oc.offers ? oc.offers[it.sid] : mktSellPrice(n, it); if (p === undefined) continue; h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${SF.LOT_RATE[it.id] !== undefined && !(it.magic || it.charm) ? `<span class="v">${SF.lotGold(it, it.qty, p)} gp for ${it.qty}</span>${SF.lotGold(it, it.qty, p) >= 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}` : `<span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}`}</div>`; }   // GP-01: a good under a coin each is sold by the lot
     return [n.name, h]; },
   trainer: () => trainerPanel(),
-  log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
+  log: () => ['Combat and system log', logFold(LOG.slice(-150)).reverse().map(f => `<div style="color:${f.l.c};padding:2px 0">${logTxt(f)}</div>`).join('')],
   picker: () => ['Which one?', PICK.map((e, i) => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(1)} m</span>${btn('pick', 'Select', { i })}</div>`).join('')],
   menu: () => optionsPanel(),
   quest: () => questPanel(), journal: () => journalPanel(),
@@ -4209,7 +4600,7 @@ function optionsPanel() {
   h += row('Controls hint', onoff('opthint', SETTINGS.ctrlHint !== false), 'A small box on the left that shows which key or controller button does what, for the window you have open.');
   h += row('Winter snow', onoff('optsnow', SETTINGS.snow !== false), 'During Hearthwake (18 December to 6 January): falling snow, and snow on the ground in towns. Turn it off on a slow phone; the festive lights stay.');
   h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Blood becomes dark water everywhere, Wyrmhold\'s severed heads carved wooden effigies, its carcasses sacks. Nothing else changes.');
-  h += row('Reduced effects', onoff('optfx', SETTINGS.fx === 'reduced'), 'Fewer sparks and no bursts of light: calmer for the eyes, and lighter work for a slow phone.');
+  h += row('Reduced effects', onoff('optfx', SETTINGS.fx === 'reduced'), 'Fewer sparks, no bursts of light and no camera shake when a blow lands: calmer for the eyes, and lighter work for a slow phone.');
   if (typeof wxOptionRow === 'function') h += wxOptionRow(row, seg);   // UOR-9a (src/weather.js)
   if (typeof ONW !== 'undefined' && ONW && ONW.ignores) {   // MP-08a: online, the players whose speech you do not hear
     h += '<div class="sec">Ignored players</div>' + (ONW.ignores.length ? ONW.ignores.map(e => `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span>${btn('ignore', 'Hear again', { id: e.id, op: 'remove' })}</div>`).join('') : '<p class="note">Nobody. Choose another player, press ⋯ and Ignore to stop hearing what they say.</p>');
@@ -4231,7 +4622,7 @@ const ACT = {
   bagsort: d => { bagSort = d.s; renderPanel(); },
   baginspect: d => { bagUid = bagUid === d.u ? null : d.u; renderPanel(); },
   close: () => { closePanel(); snd('ui.close'); }, open: d => uiOpen(d.p), bag: () => uiOpen('bag'), gear: () => uiOpen('gear'), skills: () => uiOpen('skills'), spells: () => uiOpen('spells'), menu: () => uiOpen('menu'), logp: () => uiOpen('log'),
-  hudmenu: () => { toggleMenu(); }, map: () => { closeMenu(); openScreen('map'); snd('ui.open'); }, scrclose: () => { closeMenu(); closeScreen(); snd('ui.close'); }, mapfit: () => { mapFit(); drawMap(); }, mapall: () => { mapFit(true); drawMap(); }, journal: () => { closeScreen(); uiOpen('journal'); },
+  hudmenu: () => { toggleMenu(); }, map: () => { closeMenu(); openScreen('map'); snd('ui.open'); }, scrclose: () => { closeMenu(); closeScreen(); snd('ui.close'); }, mapfit: () => { mapFit(); drawMap(); }, mapall: () => { mapFit(true); drawMap(); }, mapme: () => { mapFindMe(); drawMap(); }, mapgoal: () => { mapShowGoal(); drawMap(); }, mapnear: () => { mapNearToggle(); drawMap(); }, mapgo: d => { mapGo(d.i); drawMap(); }, journal: () => { closeScreen(); uiOpen('journal'); },
   mgo: d => { closeMenu(true); closeScreen(); if (d.p === 'eqwin') openCharacter(); else ACT[d.p](); },
   qaccept: () => { if (Q().beacon !== 0) return; if (!atBrann()) return; const r = SF.addItem(P.pack, SF.newItem('wick', 1), cap()); if (!r.ok) return log(`You have no room for the wick (${r.reason}).`, '#ffb070');
     Q().beacon = 1; snd('quest.accept'); log('Quest accepted: A Light for the Quay. You receive a dry wick.', '#ffe08a'); say(P.talkTo || QW(), 'Lantern Road, north. Stick to the road.'); closePanel(); save(); },
@@ -4239,7 +4630,7 @@ const ACT = {
   qturn: () => { if (Q().beacon !== 2) return; if (!atBrann()) return; const q = Q(); q.beacon = 3; q.owed = Object.assign({}, BEACON_REWARD);   // done before paying: one reward only; what does not fit waits with Brann
     snd('quest.complete'); log('Quest complete: A Light for the Quay.', '#7ee08a'); payBeacon(true); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); save(); renderPanel(true); },
   qpay: () => { if (!atBrann()) return; payBeacon(); save(); renderPanel(true); },
-  atk: toggleArm, war: () => toggleWar(), interact, tact: () => targetAction(P.sel), bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
+  atk: () => { if (!armMash()) toggleArm(); }, war: () => toggleWar(), interact, tact: () => phoneTact(tgtActReach, () => targetAction(P.sel)), bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
   pool: d => { const n = SF.assignPool(P, d.k, 10); if (n) { log(`${SF.SKILL[d.k].n} +${f1(n)} from the skill reform (${f1(P.skillPool)} left).`, '#7fd4ff'); save(); } else log('That skill or your total is at its cap.', '#ffb070'); renderPanel(); }, cancel: () => { if (P.armed) P.calmOn = P.armT || P.sel; P.armed = false; P.armT = null; if (P.prep || P.held) cancelCast(); AIM = null; if (PICKT) { PICKT = null; log("Targeting cancelled."); } P.batch = null; if (P.task) { log(P.task.label + ' cancelled.'); P.task = null; } P.meditating = null; },
   cycle: () => { const L = ents.filter(e => e.kind === 'mon' && alive(e) && dist(e, P) < 16 && los(P, e)).sort((a, b) => dist(a, P) - dist(b, P)); if (!L.length) return log('No creatures in sight.'); const i = L.indexOf(P.sel); P.sel = L[(i + 1) % L.length]; },
   slot: d => useSlot(+d.i + (P.hbPage || 0) * 3), page: () => { P.hbPage = ((P.hbPage || 0) + 1) % HOTBAR_PAGES; },
@@ -4270,7 +4661,7 @@ const ACT = {
     const pk = P.pack, order = pk.items.slice(), coins = order.filter(i => i.id === 'gold').map(i => [i, i.qty]);
     if (!SF.removeQty(pk, 'gold', p)) { if (q.undo) q.undo(); return log('Not enough gold.', '#ffb070'); }
     const r = SF.addItem(pk, it, cap()); if (!r.ok) { for (const [i, n] of coins) i.qty = n; pk.items.length = 0; pk.items.push(...order); pk.ver++; if (q.undo) q.undo(); return log(r.reason, '#ffb070'); }
-    snd('loot.coin'); questEvent({ type: 'trade', op: 'buy' }); renderPanel(); },
+    snd('loot.coin'); logBought([[d.id, +d.n]], p); questEvent({ type: 'trade', op: 'buy' }); renderPanel(); },
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
   nrepair: d => { mypRepair(d); renderPanel(); },
   wotake: () => { woTake(); renderPanel(); }, wofill: d => { woFill(d); renderPanel(); },   // work orders (SBX-3, src/workorders-ui.js)
@@ -4428,7 +4819,7 @@ function finishStroke(n) {
     if (mat !== SF.commonOf(sk)) win = SF.SK.HARVEST.rare(SF.gateFor(sk, mat));   // a coloured ore or rare wood teaches from its gate − 40
     st.n--; if (st.n <= 0) st.t = GT + nodeRegion(n.x, n.y).refill;
     SF.bankTake(bk, GT, SF.bankRefill(sk, R, nodeRegion(n.x, n.y).refill));   // the square's shared bank (SF.BANK)
-    log(`You ${sk === 'mining' ? 'break loose' : 'fell'} ${q} ${SF.ITEMS[id].n.toLowerCase()}${mat !== SF.commonOf(sk) ? '!' : '.'}`, mat !== SF.commonOf(sk) ? '#ffe08a' : undefined);
+    log(`You ${sk === 'mining' ? 'break loose' : 'fell'} ${q} ${SF.ITEMS[id].n.toLowerCase()}${sk !== 'mining' && q > 1 ? 's' : ''}${mat !== SF.commonOf(sk) ? '!' : '.'}`, mat !== SF.commonOf(sk) ? '#ffe08a' : undefined);
     if (sk === 'mining' && R() < .12) { const r2 = SF.addItem(P.pack, SF.newItem('ironshard', 2), cap()); if (r2.ok) log('Two iron shards come away with it.'); else log('Two iron shards fell away: no room.', '#a8a8a8'); }
     questEvent({ type: 'harvest', skill: sk, mat, qty: q, quay: isQuayNode(n.x, n.y), mine: abMineAt(n.x, n.y) > 0 }); simEmit('ResourceGathered', { actor: aidOf(P), skill: sk, item: id, qty: q, node: n.y * W + n.x, x: n.x, y: n.y });
   } else log({ lumberjacking: 'You chop but get nothing usable.', mining: 'You break loose rock but no ore.' }[sk]);
@@ -4461,10 +4852,10 @@ const GUILDS = [
   { k: 'abmine', n: 'The King’s Mine', npc: 'miner', town: 'abeerdoom', who: 'Greta Delve, mine foreman', where: 'at the King’s Mine', buys: 'Teaches mining. Her miners work the mountain face by the mine mouth and smelt at the mine forge.', q: ['FI1'] },
   { k: 'abbarracks', n: 'The Royal Barracks', npc: 'trainer', town: 'abeerdoom', who: 'Sergeant-at-arms Roderic Hale', where: 'in the Royal Barracks, in the castle courtyard', buys: 'Teaches the weapon skills. Drills recruits for the watch in the yard by the barracks.', q: ['BW1', 'CG1', 'WM1', 'LW1', 'PT1', 'FT1'] },
   { k: 'abforgeyard', n: 'The Mine Forge', npc: 'smith', town: 'abeerdoom', who: 'Tobias Ironhand, mine-forge smith', where: 'at the mine forge, west of the King’s Mine mouth', buys: 'Teaches smithing. Forges blades for Hammer & Mail.', q: ['ED1', 'RP1'] },
-  { k: 'abbank', n: 'The West Bank', npc: 'banker', town: 'abeerdoom', who: 'Aldous Penwright, West Bank banker', where: 'at the West Bank, on the Exchange', buys: 'Keeps your gold and goods safe, at every bank in Anniabreen.', q: ['BK1', 'NT1', 'NB1', 'ES1', 'GD1'] },
+  { k: 'abbank', n: 'The West Bank', npc: 'banker', town: 'abeerdoom', who: 'Aldous Penwright, West Bank banker', where: 'at the West Bank, on the Exchange', buys: 'Keeps your gold and goods safe, at every bank in Anniabreen.', q: ['BK1', 'NT1', 'NB1', 'ES1', 'GD1', 'WL6K'] },
   { k: 'abprov', n: 'Brightwater Provisions', npc: 'provisioner', town: 'abeerdoom', who: 'Hal Brightwater, provisioner', where: 'at Brightwater Provisions, by the Exchange', buys: 'Sells tools and supplies, and buys what you carry in.', q: ['FP1', 'VD1'] },
   { k: 'abwhite', n: 'House of the White Hand', npc: 'healer', town: 'abeerdoom', who: 'Brother Cael, healer', where: 'at the House of the White Hand', buys: 'Teaches healing and tends the hurt.', q: ['BD1'] },
-  { k: 'abmercy', n: 'Mercy House', npc: 'healer', town: 'abeerdoom', who: 'Sister Ilse, healer', where: 'at Mercy House', buys: 'Teaches healing, and speaks for the dead.', q: ['LS1'] },
+  { k: 'abmercy', n: 'Mercy House', npc: 'healer', town: 'abeerdoom', who: 'Sister Ilse, healer', where: 'at Mercy House', buys: 'Teaches healing, and speaks for the dead.', q: ['LS1', 'DS1', 'WL1', 'WL6C'] },
   { k: 'abspire', n: 'The Azure Spire', npc: 'mage', town: 'abeerdoom', who: 'Magister Vell Arrant, mage', where: 'at the Azure Spire', buys: 'Teaches Magery, Evaluating Intelligence and Meditation.', q: ['MG1', 'VY1'] },
   { k: 'abmews', n: 'The King’s Mews', npc: 'stable', town: 'abeerdoom', who: 'Rolf Tanager, stablemaster', where: 'at the King’s Mews', buys: 'Teaches taming, lore, veterinary and herding.', q: ['TM1', 'ST1'] },
   { k: 'abjoinery', n: 'Hartwood’s Joinery', npc: 'carpenter', town: 'abeerdoom', who: 'Edwin Hartwood, joiner', where: 'at Hartwood’s Joinery', buys: 'Sells hatchets, boards and shields, and wants good timber.', q: ['TJ1', 'CR1', 'HS1'] },
@@ -4474,20 +4865,40 @@ const GUILDS = [
   { k: 'abdock', n: 'The Docks', npc: 'rogue', town: 'abeerdoom', who: 'Nell Cutter, dock fixer', where: 'on the Silver Net quay', buys: 'Teaches hiding, lockpicking and stealing, no questions asked.', q: ['HD1'] },
   /* Road quests, batch 6 (mid-level work in the other towns, using the newer systems): Mynoc, Vespar, Brackenwold, Moonglen, and the outer fields round Abeerdoom */
   { k: 'myforge', n: 'The Mynoc Forge', npc: 'smith', town: 'mynoc', who: 'Brega, forgemistress', where: 'at the Mynoc forge', buys: 'Sells and mends metalwork, and wants iron for the rail-gang.', q: ['MY1'], road: true },
-  { k: 'mystores', n: 'Mine Stores', npc: 'miner', town: 'mynoc', who: 'Tollin, mine stores', where: 'at the Mynoc mine stores', buys: 'Sells picks and lamps, and keeps the old workings in his ledger.', q: ['MY2'], road: true },
+  { k: 'mystores', n: 'Mine Stores', npc: 'miner', town: 'mynoc', who: 'Tollin, mine stores', where: 'at the Mynoc mine stores', buys: 'Sells picks and lamps, and keeps the old workings in his ledger.', q: ['MY2', 'WL3', 'WL6T'], road: true },
   { k: 'mytable', n: 'The Kettleby Table', npc: 'innkeeper', town: 'mynoc', who: 'Bess Kettleby, publican', where: 'at the Mynoc inn', buys: 'Feeds the shift: meals, ale and a bed.', q: ['MY3'], road: true },
   { k: 'mystable', n: 'Mynoc Stable Yard', npc: 'stable', town: 'mynoc', who: 'Wat, stablehand', where: 'at the Mynoc stable yard', buys: 'Teaches taming and boards animals.', q: ['TM2'], road: true },
   { k: 'vsstable', n: 'Vespar Stables', npc: 'stable', town: 'vespar', who: 'Bree Holloway, stablemistress', where: 'at the Vespar stables', buys: 'Teaches taming, sells riding horses and boards pets.', q: ['RD1'], road: true },
-  { k: 'vssupply', n: 'Adda’s Supplies', npc: 'provisioner', town: 'vespar', who: 'Adda, supplies', where: 'at Adda’s supplies in Vespar', buys: 'Sells tools and supplies, and buys what you carry in.', q: ['VS1'], road: true },
+  { k: 'vssupply', n: 'Adda’s Supplies', npc: 'provisioner', town: 'vespar', who: 'Adda, supplies', where: 'at Adda’s supplies in Vespar', buys: 'Sells tools and supplies, and buys what you carry in.', q: ['VS1', 'VS4'], road: true },
   { k: 'vstailor', n: 'Merrin’s Needle', npc: 'tailor', town: 'vespar', who: 'Merrin, tailor', where: 'at Merrin’s shop in Vespar', buys: 'Sells cloth goods and teaches Tailoring.', q: ['VS2'], road: true },
   { k: 'vshouse', n: 'Brother Lune’s House', npc: 'healer', town: 'vespar', who: 'Brother Lune, healer', where: 'at the Vespar healing house', buys: 'Teaches healing and tends the hurt.', q: ['VS3'], road: true },
   { k: 'brfletch', n: 'Ash the Fletcher', npc: 'fletcher', town: 'skara', who: 'Ash, fletcher', where: 'at Ash’s fletchery in Brackenwold', buys: 'Sells bows, arrows and feathers for fletching.', q: ['BR1'], road: true },
   { k: 'mgorrin', n: 'The Moonglen College', npc: 'mage', town: 'moonglen', who: 'Magister Orrin, mage', where: 'at the Moonglen college', buys: 'Teaches Magery and sells spell scrolls.', q: ['ML1'], road: true },
+  /* Road quests, batch 7 (players past their first hours): Brackenwold, Moonglen and a few neighbours, and one story for each dungeon */
+  { k: 'brinn', n: 'Maeve’s Inn', npc: 'innkeeper', town: 'skara', who: 'Maeve, innkeeper', where: 'at the Brackenwold inn', buys: 'Feeds the rangers and hears everything that crosses the strait.', q: ['BN1'], road: true },
+  { k: 'brrangers', n: 'The Ranger Post', npc: 'ranger', town: 'skaraland', who: 'Ranger-captain Hale', where: 'on the mainland side of the Brackenwold ferry', buys: 'Sells bows and trap kits, and keeps the forest road.', q: ['BN2'], road: true },
+  { k: 'brheal', n: 'Old Rowan’s Hut', npc: 'healer', town: 'skara', who: 'Old Rowan, healer', where: 'in Brackenwold', buys: 'Teaches healing and tends the rangers.', q: ['BN3', 'WL5'], road: true },
+  { k: 'brstable', n: 'The Landing Paddock', npc: 'stable', town: 'skaraland', who: 'Dorn, stablehand', where: 'at the paddock across the Brackenwold ferry', buys: 'Teaches taming and boards animals.', q: ['BN4'], road: true },
+  { k: 'mgsky', n: 'The Observatory', npc: 'scholar', town: 'moonglen', who: 'Astronomer Iska', where: 'at the Moonglen observatory (up by night, asleep through the morning)', buys: 'Teaches what the sky and the tides will let you learn.', q: ['MO1'], road: true },
+  { k: 'mgnettle', n: 'Nettle’s Reagents', npc: 'reagents', town: 'moonglen', who: 'Nettle, reagent seller', where: 'at the Moonglen reagent stall', buys: 'Sells reagents, fresh from the marsh.', q: ['MO2'], road: true },
+  { k: 'mginn', n: 'The College Inn', npc: 'innkeeper', town: 'moonglen', who: 'Pell, innkeeper', where: 'at the Moonglen inn', buys: 'Feeds students who forget to eat.', q: ['MO3'], road: true },
+  { k: 'mglibrary', n: 'The Tower Library', npc: 'scholar', town: 'moonglen', who: 'Archivist Venn', where: 'at the Moonglen tower library', buys: 'Keeps the college’s books, and some of its keys.', q: ['DL1', 'WL2'], road: true },
+  { k: 'mgheal', n: 'Sister Moira’s House', npc: 'healer', town: 'moonglen', who: 'Sister Moira, healer', where: 'at the Moonglen healing house', buys: 'Teaches healing and tends the hurt.', q: ['DW1'], road: true },
+  { k: 'abdocktavern', n: 'Salt Hanna’s', npc: 'innkeeper', town: 'abeerdoom', giver: 'Salt Hanna', who: 'Salt Hanna, tavern keeper', where: 'at the tavern by the royal docks', buys: 'Pours for sailors and dockers.', q: ['DB1'], road: true },
+  { k: 'myward', n: 'The Quiet Ward', npc: 'healer', town: 'mynoc', who: 'Sister Ewe, healer', where: 'at the Mynoc ward', buys: 'Teaches healing and tends the hurt.', q: ['DH1'], road: true },
+  { k: 'vsbank', n: 'The Vespar Bank', npc: 'banker', town: 'vespar', who: 'Quill, Vespar banker', where: 'at the Vespar bank', buys: 'Keeps your gold and goods safe, at every bank in Anniabreen.', q: ['DG1', 'WL4'], road: true },
   { k: 'mining', n: 'Mining', npc: 'assay', who: 'Dena, assaymaster', buys: 'Buys named ore and ingots, and pays for prospecting.', q: ['M1'] },
   { k: 'smithing', n: 'Blacksmithing', npc: 'qsmith', who: 'Mara, quay smith', buys: 'Buys fittings and arms, and orders repairs.', q: ['S1'] },
   { k: 'woodworking', n: 'Woodworking', who: 'Elin, timber scaler', buys: 'Buys boards, handles and seasoned stock.', later: true },
   { k: 'carpentry', n: 'Carpentry', who: 'Oren, joiner', buys: 'Buys furniture, shields and building kits.', later: true }];
 const GQD = {
+  /* the first minute (owner 2026-12-24, new players left before their first fight): taken by itself when a new character steps out in
+     Abeerdoom, and paid by itself (auto: no giver, no window). The rats come at you (TUT_PRACTICE.market bold), any kill of yours counts. */
+  RM1: { id: 'RM1', guild: 'abbarracks', npc: null, town: 'abeerdoom', auto: true, skill: null, min: 0, plain: true, n: 'Rats at the Market',
+    say: '“Rats! Rats at the stalls! Three of them!”',
+    steps: [
+      { t: 'Put down 3 market rats: press Attack and walk up to one', short: 'Put down the market rats', need: 3, ev: e => e.type === 'kill' && e.mon === 'rat' && e.practice === 'market' ? 1 : 0, at: () => marketRat() || TUT_SPOT.market() }],
+    reward: { gold: 15, items: [{ id: 'leather_cap', qty: 1, starter: true }] }, done: '“Well struck! Here, for your trouble.”' },
   M1: { id: 'M1', guild: 'mining', npc: 'assay', skill: 'mining', min: 0, n: 'A Vein by the Water',
     say: '“That dark line above the tide is iron. Bring up enough for one bar.”',
     steps: [
@@ -4586,7 +4997,7 @@ const GQD = {
     reward: { gold: 15 }, done: '“It follows you. Good. Larger beasts need more skill, and more patience. Ask me about lore, if you wish to know what a creature eats.”',
     next: 'More starter errands open in a later build.' },
   WM1: { id: 'WM1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', skill: 'swordsmanship', min: 0, plain: true, n: 'Stand and Stand Down',
-    say: '“A weapon is drawn only in war mode. Peace is the default; nobody swings in peace, so you cannot start a brawl by accident. Press Tab (the War button on a phone) to go to war, pick a target, and Q cycles between targets. A soldier who cannot stand down is a danger to his own side: go to war now, then back to peace.”',
+    say: '“A weapon is drawn only in war mode. Peace is the default; nobody swings in peace, so you cannot start a brawl by accident. Press Tab (the Peace button on a phone, which then reads War) to go to war, pick a target, and Q cycles between targets. A soldier who cannot stand down is a danger to his own side: go to war now, then back to peace.”',
     grant: [],
     steps: [
       { t: () => `Enter war mode (${tutWarKey()})`, short: 'Enter war mode', need: 1, ev: e => e.type === 'war' && e.on ? 1 : 0, at: () => gqNpc(GQD.WM1) },
@@ -4821,6 +5232,189 @@ const GQD = {
       { t: 'Defeat 3 footpads in the outer fields (230 to 285 m out from Abeerdoom’s gates)', short: 'Defeat 3 footpads', need: 3, ev: e => e.type === 'kill' && e.mon === 'footpad' ? 1 : 0, at: () => gqNpc(GQD.FT1) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Roads quieter already. The watch owes you one, and so do the farmers.”',
     next: 'More road work opens in a later build.' },
+  BN1: { id: 'BN1', guild: 'brinn', npc: 'innkeeper', town: 'skara', giver: 'Maeve', skill: 'tactics', min: 0, plain: true, n: 'The Rope Across the Strait',
+    say: '“Don’t tell Wenna I said so, but that ferry rope is more knot than rope. She will not hear it from me. Go over on the ferry and look at it, then ask Dorn at the far paddock what it needs. He splices it every spring and grumbles about it till summer. It will be sinew, I expect. Deer and wolves have it, if you carry a skinning knife.”',
+    grant: [{ id: 'knife', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Ride the ferry across the strait', short: 'Cross on the ferry', need: 1, ev: e => e.type === 'voyage' && e.kind === 'ferry' ? 1 : 0, at: () => gqNpc(GQD.BN1) },
+      { t: 'Ask Dorn, the stablehand across the water, what the rope needs', short: 'Speak to Dorn', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Dorn') ? 1 : 0, at: () => gqNpc({ npc: 'stable', town: 'skaraland', giver: 'Dorn' }) },
+      { t: 'Bring Maeve 4 sinew (carve deer, boar or wolves with a knife; a knife is lent if you have none)', short: 'Bring Maeve 4 sinew', deliver: { id: 'sinew', n: 4 }, at: () => gqNpc(GQD.BN1) }],
+    reward: { gold: 40 }, done: '“Good long strands. I shall say a traveller left them, and Wenna can be grateful to nobody in particular.”',
+    next: 'The strait will hold another season.' },
+  BN2: { id: 'BN2', guild: 'brrangers', npc: 'ranger', town: 'skaraland', giver: 'Ranger-captain Hale', skill: 'tactics', min: 20, n: 'Wolves Past the Fields',
+    say: '“A woodcutter’s girl came in last night without her basket and with all her fingers, which is luck. The pack has grown bold past the fields. You can thin it, with your own weapon, three wolves. Or, if you have the gift, win one over: a wolf that follows a person teaches the rest to keep off. Either will do me. I do not care how the road gets quiet.”',
+    grant: [],
+    steps: [
+      { t: 'Defeat 3 wolves with your own weapon, or tame 1 wolf instead', short: 'Defeat 3 wolves or tame 1', need: 3, ev: e => e.type === 'kill' && ['grey_wolf', 'timber_wolf', 'dire_wolf'].includes(e.mon) ? 1 : e.type === 'tame' && ['grey_wolf', 'timber_wolf', 'dire_wolf'].includes(e.mon) ? 3 : 0, at: () => gqNpc(GQD.BN2) }],
+    reward: { gold: 40, items: [{ id: 'arrow', qty: 20, n: '20 arrows' }] }, done: '“The girl has gone back for her basket. I told her to take her father. Here, something for the road.”',
+    next: 'The rangers will remember who helped.' },
+  BN3: { id: 'BN3', guild: 'brheal', npc: 'healer', town: 'skara', giver: 'Old Rowan', skill: 'alchemy', min: 0, plain: true, n: 'Rowan’s Winter Shelf',
+    say: '“The shelf is bare and the rangers will not stop falling out of trees. I had a better draught than mine once, from Sister Moira at Moonglen. Go and ask how she brews it, then brew two for me. A marshroot and a vial each, at a still; there are stills in Abeerdoom. Spoil one and you try again. I did, for years.”',
+    grant: [{ id: 'vial', qty: 2, ifNone: true }],
+    steps: [
+      { t: 'Ask Sister Moira at Moonglen how she brews it', short: 'Speak to Sister Moira', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Sister Moira') ? 1 : 0, at: () => gqNpc({ npc: 'healer', town: 'moonglen', giver: 'Sister Moira' }) },
+      { t: 'Brew 2 lesser healing draughts at a still (1 marshroot and 1 vial each)', short: 'Brew 2 lesser draughts', need: 2, ev: e => e.type === 'make' && e.out === 'draught_lesser' ? e.qty : 0, at: () => gqNpc(GQD.BN3) },
+      { t: 'Give Old Rowan 2 lesser healing draughts', short: 'Give Rowan 2 draughts', deliver: { id: 'draught_lesser', n: 2 }, at: () => gqNpc(GQD.BN3) }],
+    reward: { gold: 35, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Moira always did stir it widdershins. Take these linens; I have more cloth than sense.”',
+    next: 'The shelf will last till the thaw.' },
+  BN4: { id: 'BN4', guild: 'brstable', npc: 'stable', town: 'skaraland', giver: 'Dorn', skill: 'tracking', min: 0, plain: true, n: 'The Mule Called Turnip',
+    say: '“You have heard the criers: lost, one grey mule, answers to Turnip. He is mine. Every town says it saw him, which cannot all be true. Ask at Vespar first, Old Cray at the fish hall or Adda at the supplies, whichever you like. Then try Mynoc, Wat at the stables or Bess at the inn. Somebody is selling grey mules and calling them mine.”',
+    grant: [],
+    steps: [
+      { t: 'Ask about Turnip in Vespar: Old Cray or Adda', short: 'Ask in Vespar', need: 1, ev: e => e.type === 'talk' && (e.npc.startsWith('Old Cray') || e.npc.startsWith('Adda')) ? 1 : 0, at: () => gqNpc({ npc: 'fishmonger', town: 'vespar', giver: 'Old Cray' }) },
+      { t: 'Ask about Turnip in Mynoc: Wat or Bess Kettleby', short: 'Ask in Mynoc', need: 1, ev: e => e.type === 'talk' && (e.npc.startsWith('Wat,') || e.npc.startsWith('Bess Kettleby')) ? 1 : 0, at: () => gqNpc({ npc: 'stable', town: 'mynoc', giver: 'Wat' }) }],
+    reward: { gold: 30 }, done: '“Sold twice in Vespar, lent once in Mynoc, and this morning he walked into my own paddock and ate my hat. Your pay, for the boot leather.”',
+    next: 'He will wander again. He always does.' },
+  MO1: { id: 'MO1', guild: 'mgsky', npc: 'scholar', town: 'moonglen', giver: 'Astronomer Iska', skill: 'cartography', min: 0, plain: true, n: 'The Tide That Keeps Its Own Time',
+    say: '“An astronomer before me swore the causeway tide does not follow the moon. She walked out to measure it and did not come back, and her tables still do not match. I want a fresh reading. Draw a chart of where you stand, sit out a while by a fire of your own, and then take the chart to Archivist Venn, who has her tables.”',
+    grant: [{ id: 'mappen', qty: 1, ifNone: true }, { id: 'blankmap', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Draw a local map (Cartography; a mapping pen and a blank map are lent if you have none)', short: 'Draw a local map', need: 1, ev: e => e.type === 'make' && e.out === 'map_local' ? 1 : 0, at: () => gqNpc(GQD.MO1) },
+      { t: 'Light a campfire and make camp with a bedroll while you watch the water', short: 'Make camp', need: 1, ev: e => e.type === 'camp' && e.op === 'made' ? 1 : 0, at: () => gqNpc(GQD.MO1) },
+      { t: 'Compare your chart with her tables: speak to Archivist Venn', short: 'Speak to Venn', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Archivist Venn') ? 1 : 0, at: () => gqNpc({ npc: 'scholar', town: 'moonglen', giver: 'Archivist Venn' }) }],
+    reward: { gold: 35 }, done: '“It is out by the same hour hers was. Forty years apart. I shall sleep badly, and thank you for it.”',
+    next: 'The college will keep your reading beside hers.' },
+  MO2: { id: 'MO2', guild: 'mgnettle', npc: 'reagents', town: 'moonglen', giver: 'Nettle', skill: 'tactics', min: 0, plain: true, n: 'Wings Over the Marsh Path',
+    say: '“My marshroot comes off the low ground, and my gatherer will not go since the harpies started calling to him by name. Put three of them down yourself, or if you are no fighter, practise going unseen until you can slip past them: hide three times where you stand. Then bring me the roots he did not.”',
+    grant: [],
+    steps: [
+      { t: 'Defeat 3 harpies with your own weapon, or hide successfully 3 times instead', short: 'Defeat 3 harpies or hide 3 times', need: 3, ev: e => e.type === 'hide' || (e.type === 'kill' && (e.mon === 'harpy' || e.mon === 'stone_harpy')) ? 1 : 0, at: () => gqNpc(GQD.MO2) },
+      { t: 'Bring Nettle 4 marshroot (gathered in the fens, or bought from an apothecary)', short: 'Bring Nettle 4 marshroot', deliver: { id: 'marshroot', n: 4 }, at: () => gqNpc(GQD.MO2) }],
+    reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Muddy, whole, and nobody carried off. That is better than he ever managed.”',
+    next: 'The stall is stocked again.' },
+  MO3: { id: 'MO3', guild: 'mginn', npc: 'innkeeper', town: 'moonglen', giver: 'Pell', skill: 'fishing', min: 0, plain: true, n: 'Fish Night at the College',
+    say: '“Once a week the students eat something that is not bread and argument. The boat has not brought fish, so it falls to whoever will stand on the shore. Land four, cook them at a fire, and bring them hot. The observatory eats last and complains first.”',
+    grant: [{ id: 'rod', qty: 1, ifNone: true }],
+    steps: [
+      { t: 'Land 4 fish (select open water with a rod in your pack; a rod is lent if you have none)', short: 'Land 4 fish', need: 4, ev: e => e.type === 'harvest' && e.skill === 'fishing' ? e.qty : 0, at: () => gqNpc(GQD.MO3) },
+      { t: 'Give Pell 4 cooked fish (cook them at any fire)', short: 'Give Pell 4 cooked fish', deliver: { id: 'cookedfish', n: 4 }, at: () => gqNpc(GQD.MO3) }],
+    reward: { gold: 35 }, done: '“Listen to that: nobody is disputing anything. Sit, there is a plate for you.”',
+    next: 'Come by on fish night.' },
+  VS4: { id: 'VS4', guild: 'vssupply', npc: 'provisioner', town: 'vespar', giver: 'Adda', skill: 'tactics', min: 0, plain: true, n: 'Nobody Walks Alone',
+    say: '“Three carts left short of hands this week and I will not lose a fourth. Find company before you set out: join a party, or if there is nobody about, pin a notice on a bank’s board so the next one knows there is work. Then take on a traveller from the board and see them all the way to the town they ask for.”',
+    grant: [],
+    steps: [
+      { t: 'Join a party, or pin a notice on a bank’s notice board', short: 'Join a party or pin a notice', need: 1, ev: e => (e.type === 'party' && e.op === 'join') || (e.type === 'board' && e.op === 'pin') ? 1 : 0, at: () => gqNpc(GQD.VS4) },
+      { t: 'Take on a traveller at a bank’s notice board (Notice board, Escort)', short: 'Take on a traveller', need: 1, ev: e => e.type === 'escort' && e.op === 'take' ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'vespar', giver: 'Quill' }) },
+      { t: 'Bring the traveller safely to the bank of the town they asked for, then claim the fee there', short: 'Bring the traveller safely', need: 1, ev: e => e.type === 'escort' && e.op === 'done' ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'vespar', giver: 'Quill' }) }],
+    reward: { gold: 35 }, done: '“Arrived with both boots. You would be surprised how seldom I hear that. Here, on top of their fee.”',
+    next: 'Adda will ask for you by name.' },
+  DB1: { id: 'DB1', guild: 'abdocktavern', npc: 'innkeeper', town: 'abeerdoom', giver: 'Salt Hanna', skill: 'tactics', min: 40, n: 'The Bell Under the Boats',
+    say: '“My Coll heard the bell three nights running, and a man who hears it does not sail. He has not earned a coin since. The stair is on the shore south-west of the West Gate. Go down and quiet what guards it: two of the bell sentinels on the second floor, or one drowned captain below them if you are that sort. Then I can tell him it has stopped, and not be lying.”',
+    grant: [],
+    steps: [
+      { t: 'In the Sunken Bell, defeat 2 bell sentinels, or 1 drowned captain instead, with your own weapon', short: 'Quiet the bell’s guard', need: 2, ev: e => e.type === 'kill' ? (e.mon === 'captain' ? 2 : e.mon === 'sentinel' ? 1 : 0) : 0, at: () => ({ x: 244.5, y: 1165 }) }],
+    reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“He slept. Snored, even. I had forgotten how loud he is. Bless you, and take these for your own bruises.”',
+    next: 'The boats go out tomorrow.' },
+  DL1: { id: 'DL1', guild: 'mglibrary', npc: 'scholar', town: 'moonglen', giver: 'Archivist Venn', skill: 'tactics', min: 45, n: 'Mind the Mirrors',
+    say: '“The founders sealed a man in that tower who called himself King of Anniabreen, and we have kept the key ever since. Lately the pages about him turn themselves. Go to Liar’s Keep, at the north tip, and put down three of the wrapped dead on the mirror stair. Do not believe anything said to you there. Then tell Astronomer Iska what you saw; she doubts me.”',
+    grant: [],
+    steps: [
+      { t: 'Defeat 3 mummies with your own weapon (Liar’s Keep, second floor)', short: 'Defeat 3 mummies', need: 3, ev: e => e.type === 'kill' && e.mon === 'mummy' ? 1 : 0, at: () => ({ x: 2348.5, y: 597.5 }) },
+      { t: 'Tell Astronomer Iska what you saw', short: 'Speak to Iska', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0, at: () => gqNpc({ npc: 'scholar', town: 'moonglen', giver: 'Astronomer Iska' }) }],
+    reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“She believes it, coming from you. That is mildly insulting. The pages have stopped, for now.”',
+    next: 'The key stays with the college.' },
+  DH1: { id: 'DH1', guild: 'myward', npc: 'healer', town: 'mynoc', giver: 'Sister Ewe', skill: 'tactics', min: 55, n: 'The Lantern That Came Back',
+    say: '“Twelve went down Hollowdeep to learn why the ore moved, and the lantern came up the shaft alone. My grandmother held it. I would have someone answer for them. Break two of the earth elementals, the ones that walk like the hill got up, then tell Tollin at the mine stores. He keeps the ledger and there is a line in it still open.”',
+    grant: [],
+    steps: [
+      { t: 'Defeat 2 earth elementals with your own weapon (Hollowdeep, or the high ridges)', short: 'Defeat 2 earth elementals', need: 2, ev: e => e.type === 'kill' && e.mon === 'earth_elemental' ? 1 : 0, at: () => ({ x: 1699.5, y: 260.5 }) },
+      { t: 'Tell Tollin at the Mynoc mine stores, for his ledger', short: 'Speak to Tollin', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Tollin') ? 1 : 0, at: () => gqNpc({ npc: 'miner', town: 'mynoc', giver: 'Tollin' }) }],
+    reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“He drew the line through. Then he sat a long while. So did I.”',
+    next: 'Mynoc will not forget it.' },
+  DG1: { id: 'DG1', guild: 'vsbank', npc: 'banker', town: 'vespar', giver: 'Quill', skill: 'tactics', min: 65, n: 'Count What You Take',
+    say: '“My family’s strongroom went into the Maw with half of Vespar’s. I do not ask for it back; we swear by it now. I ask that the nest be thinned before it comes up the road. Alligators and great serpents, in the cliffs north-east of town. Serpents count double. Whatever you carry out, count it, and put some in the bank where I can see it.”',
+    grant: [],
+    steps: [
+      { t: 'Thin the Maw’s nest with your own weapon: alligators count 1, giant serpents count 2', short: 'Thin the nest', need: 4, ev: e => e.type === 'kill' ? (e.mon === 'giant_serpent' ? 2 : e.mon === 'alligator' ? 1 : 0) : 0, at: () => ({ x: 1923.5, y: 606.5 }) },
+      { t: 'Deposit gold at any bank', short: 'Deposit gold', need: 1, ev: e => e.type === 'trade' && e.op === 'deposit' && e.gold > 0 ? 1 : 0, at: () => gqNpc(GQD.DG1) }],
+    reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Counted, entered and witnessed. A man who takes one heap is lucky. You seem to have taken none you cannot account for.”',
+    next: 'The bank remembers its friends.' },
+  DS1: { id: 'DS1', guild: 'abmercy', npc: 'healer', town: 'abeerdoom', giver: 'Sister Ilse', skill: 'tactics', min: 70, n: 'Names in the Keeper’s Book',
+    say: '“A woman came to me with a dream and a name her family had not said in a hundred years. It is written in Sorrowstone, they say, with those who wronged the dead. Go to the crypt in Mirefen. Lay three of its mourners to rest: a pale wraith counts once, a grave knight twice. Rob no tomb. Then ask Brother Cael to light a candle for her.”',
+    grant: [],
+    steps: [
+      { t: 'In Sorrowstone, lay the mourners to rest with your own weapon: pale wraiths count 1, grave knights 2', short: 'Lay the mourners to rest', need: 3, ev: e => e.type === 'kill' ? (e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0, at: () => ({ x: 842.5, y: 1428.5 }) },
+      { t: 'Ask Brother Cael to light a candle', short: 'Speak to Brother Cael', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Brother Cael') ? 1 : 0, at: () => gqNpc({ npc: 'healer', town: 'abeerdoom', giver: 'Brother Cael' }) }],
+    reward: { gold: 45, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“She says she did not dream last night. I did not ask what that means to her. Bind yourself; you look as if you carried it back.”',
+    next: 'The candle is still burning.' },
+  DW1: { id: 'DW1', guild: 'mgheal', npc: 'healer', town: 'moonglen', giver: 'Sister Moira', skill: 'tactics', min: 80, n: 'Those Who Asked for Bread',
+    say: '“Two students went east to the old fortress in Greyspine because someone told them it feeds the hungry. It does, and it takes a tithe for it. I cannot swear to either banner, but I can ask you. Break three of the Tithe, acolytes or worse. Bring bandages: bind three wounds, yours or anyone’s you find.”',
+    grant: [],
+    steps: [
+      { t: 'In Wyrmhold, defeat 3 of the Crimson Tithe with your own weapon', short: 'Defeat 3 of the Tithe', need: 3, ev: e => e.type === 'kill' && e.mon.startsWith('tithe_') ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) },
+      { t: 'Bind 3 wounds with bandages, your own or another’s', short: 'Bind 3 wounds', need: 3, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => gqNpc(GQD.DW1) }],
+    reward: { gold: 45, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“One of them has written. He is coming home, thin and ashamed, which is the best way to come home. Thank you.”',
+    next: 'The road east is a little safer.' },
+  /* The Winter Ledger (docs/lore/THE_WINTER_LEDGER.md): one story in six chapters, through Abeerdoom, Moonglen, Mynoc, Vespar and
+     Brackenwold and all six dungeons, each chapter after the one before. The last chapter is a choice of three (not: the other
+     two): the crown, the charter towns or the dead. Whichever is taken first shuts the others for good, and each ends differently. */
+  WL1: { id: 'WL1', guild: 'abmercy', npc: 'healer', town: 'abeerdoom', giver: 'Sister Ilse', skill: 'tactics', min: 0, plain: true, n: 'The Winter Ledger: A Clerk’s Last Breath',
+    say: '“Eustace Hewett died in my care last night. A lifetime an under-clerk at the Exchange, and nobody came to sit with him. The dead name those who wronged them. He named himself. ‘The winter was paid for twice,’ he said, ‘and the second time is my doing. Ask Penwright for the Winter Ledger. Ask my brother for the ring.’ His brother Padrig was a fisher, and the bell took his boat years ago. Aldous Penwright keeps the ledger at the West Bank. Padrig you will find under the harbour, south-west of the West Gate, and the drowned will not speak while the bell’s guard walks.”',
+    grant: [],
+    steps: [
+      { t: 'Ask Aldous Penwright at the West Bank about the Winter Ledger', short: 'Speak to Aldous Penwright', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Aldous Penwright') ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright' }) },
+      { t: 'In the Sunken Bell, quiet the bell’s guard so the drowned can speak: a bell sentinel counts 1, a drowned captain 2, the Bellkeeper 3', short: 'Quiet the bell’s guard', need: 3, ev: e => e.type === 'kill' ? (e.mon === 'bellkeeper' ? 3 : e.mon === 'captain' ? 2 : e.mon === 'sentinel' ? 1 : 0) : 0, at: () => ({ x: 244.5, y: 1165 }) }],
+    reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Penwright told you a leaf is cut from the book, then. He has known for years and asked nobody. And Padrig kept the ring; I heard him say so. It is no clerk’s ring. The face is cut backwards, like a thing copied in a glass. I know one place that ever dealt in such work, and the college keeps its key.”',
+    next: 'Next chapter: Archivist Venn, at the Moonglen tower library.' },
+  WL2: { id: 'WL2', guild: 'mglibrary', npc: 'scholar', town: 'moonglen', giver: 'Archivist Venn', after: 'WL1', skill: 'tactics', min: 0, plain: true, n: 'The Winter Ledger: A Seal Seen in a Glass',
+    say: '“A backwards seal. Yes. The man in the tower had a seal-cutter, and it is written that no writ under his seal was ever doubted, whoever’s name it carried. A clerk from Abeerdoom came to read those pages the spring after the Long Winter. I let him. I let anyone. Go up the mirror stair in Liar’s Keep and see what he saw; the wrapped dead will object. Then take the date on the clerk’s writ to Astronomer Iska. She will know what the sky was doing that night, and she will not care what it means.”',
+    grant: [],
+    steps: [
+      { t: 'In Liar’s Keep, at Moonglen’s north tip, clear the mirror stair: a mummy counts 1, the False King 3', short: 'Clear the mirror stair', need: 3, ev: e => e.type === 'kill' ? (e.mon === 'false_king' ? 3 : e.mon === 'mummy' ? 1 : 0) : 0, at: () => ({ x: 2348.5, y: 597.5 }) },
+      { t: 'Ask Astronomer Iska about the night the writ was sealed (she keeps the stars’ hours)', short: 'Speak to Iska', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0, at: () => gqNpc({ npc: 'scholar', town: 'moonglen', giver: 'Astronomer Iska' }) }],
+    reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“So he copied the levy seal in a mirror and wrote himself a second weighing. And Iska says the causeway ice broke three nights before the date on his writ. I do not know what to do with that, so I shall file it. The writ was false. The carts it moved were real, and Mynoc’s ore went first. Tollin weighs every cart that leaves the hill.”',
+    next: 'Next chapter: Tollin, at the Mynoc mine stores.' },
+  WL3: { id: 'WL3', guild: 'mystores', npc: 'miner', town: 'mynoc', giver: 'Tollin', after: 'WL2', skill: 'tactics', min: 0, plain: true, n: 'The Winter Ledger: Twice Weighed',
+    say: '“The Winter Levy. Mynoc paid in ore, and I have the receipt from the Exchange, every cart. Then there is the second weighing, every season since, under the same seal. No receipt. My father marked those carts ‘for the hill’ and would not say which hill. Paper was dear, so the carters’ tallies are cut in the wall of the old camp in Hollowdeep, down the first stair. The hill does not like being read. And ask Bess Kettleby where those carters went when they had drunk their pay. She forgets nothing that owes her.”',
+    grant: [],
+    steps: [
+      { t: 'In Hollowdeep, under the Northern Ridge, break what guards the old camp: an earth elemental counts 1, the Hollow Mother 3', short: 'Reach the camp wall', need: 3, ev: e => e.type === 'kill' ? (e.mon === 'hollow_mother' ? 3 : e.mon === 'earth_elemental' ? 1 : 0) : 0, at: () => ({ x: 1699.5, y: 260.5 }) },
+      { t: 'Ask Bess Kettleby at the Mynoc inn about the carters', short: 'Speak to Bess Kettleby', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Bess Kettleby') ? 1 : 0, at: () => gqNpc({ npc: 'innkeeper', town: 'mynoc', giver: 'Bess Kettleby' }) }],
+    reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“East. The tallies say east and Bess says east, by Vespar, with a factor’s man riding the tailboard. Ore does not go east. There is nothing east but Greyspine and what sits in it. We dug that out of the hill and sent it there, and never asked, because the seal was good. Quill at the Vespar bank knows every factor’s house and what it swears by.”',
+    next: 'Next chapter: Quill, at the Vespar bank.' },
+  WL4: { id: 'WL4', guild: 'vsbank', npc: 'banker', town: 'vespar', giver: 'Quill', after: 'WL3', skill: 'tactics', min: 0, plain: true, n: 'The Winter Ledger: By the Maw',
+    say: '“A house that carries for a forged seal keeps two sets of books, and the old families kept their second books where they kept their gold: in the counting rooms, in the cliff. The house is gone into the Maw with the rest. The books may not be. Thin the serpents on the way down and read what you can; I want the account, not the gold. Then ask Old Cray at the fish hall what the bargemen say. A factor lies in ink. A bargeman only lies about fish.”',
+    grant: [],
+    steps: [
+      { t: 'In the Gilt Maw, in the cliffs north-east of Vespar, reach the counting rooms’ books: a giant serpent counts 1, the Gilded Wyrm 3', short: 'Reach the second books', need: 3, ev: e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 3 : e.mon === 'giant_serpent' ? 1 : 0) : 0, at: () => ({ x: 1923.5, y: 606.5 }) },
+      { t: 'Ask Old Cray at the Vespar fish hall what the bargemen say', short: 'Speak to Old Cray', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Old Cray') ? 1 : 0, at: () => gqNpc({ npc: 'fishmonger', town: 'vespar', giver: 'Old Cray' }) }],
+    reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Every season: ore sold here for coin, coin by barge to the east landing, a cart into Greyspine. And the entry, in a Vespar hand, is one word. Tithe. No house of ours writes that word unless it is the plain truth and they are afraid to write another. The surety on the account is a Brackenwold name. Hewett. Go and ask the island who the Hewetts were.”',
+    next: 'Next chapter: Old Rowan, the healer at Brackenwold.' },
+  WL5: { id: 'WL5', guild: 'brheal', npc: 'healer', town: 'skara', giver: 'Old Rowan', after: 'WL4', skill: 'tactics', min: 0, plain: true, n: 'The Winter Ledger: The Name She Wrote',
+    say: '“I buried the Hewetts. Mother and daughter, in the Long Winter, with the strait frozen and the king’s sledges not yet come. They came, mind. Four days after. Eustace was clerking in the city and walked in at the thaw with a sack of grain on his back and nobody left to eat it. We kept the old custom: the daughter was buried with the name of the one who wronged her, and such names go to the keeper in Mirefen. I never asked whose she wrote. Go down into Sorrowstone and find out. Rob nothing. And Maeve has a letter he left at the inn, for whoever came asking.”',
+    grant: [],
+    steps: [
+      { t: 'In Sorrowstone, in Mirefen, lay its mourners to rest until the keeper’s book lies open: a pale wraith counts 1, a grave knight 2, the Lich of Sorrowstone 4', short: 'Read the keeper’s book', need: 4, ev: e => e.type === 'kill' ? (e.mon === 'sorrow_lich' ? 4 : e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0, at: () => ({ x: 842.5, y: 1428.5 }) },
+      { t: 'Ask Maeve at the Brackenwold inn for the letter Eustace Hewett left', short: 'Speak to Maeve', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0, at: () => gqNpc({ npc: 'innkeeper', town: 'skara', giver: 'Maeve' }) }],
+    reward: { gold: 50, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“She wrote his. Eustace. For leaving. And here is his own hand: that winter, not knowing they were dead, he walked to Greyspine and asked the Red Altar to lift the snow. It said yes. It named a tithe. He would not pay in blood, so he forged the second weighing and paid in the towns’ coin, every season since, for a thaw the astronomer says had already begun. Now he is dead, the coin has stopped, and the Tithe is taking its due off the eastern road the way it always has. The cut leaf is folded in the letter. It is yours now, and so is what becomes of it.”',
+    next: 'Three people will take the leaf, and you can give it to only one. Aldous Penwright at the West Bank would put it before the crown. Tollin at Mynoc would read it to the charter towns. Sister Ilse at Mercy House would burn it.' },
+  WL6K: { id: 'WL6K', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', after: 'WL5', not: ['WL6T', 'WL6C'], skill: 'tactics', min: 0, plain: true, n: 'The Winter Ledger: The Crown’s Leaf',
+    say: '“So that is what was cut out of my book. A leaf of the Winter Ledger belongs in the ledger, and the ledger is the crown’s. Take it up to Chamberlain Aldric Vane in the Great Hall. The king will strike the second weighing, and he will do it quietly; the towns need never learn their coin went to Greyspine, and the song about the Long Winter can stay as it is. Then the crown will want the Tithe’s collectors answered. If you choose this, you choose it for good: the towns will not hear it from you, and the leaf will not burn.”',
+    grant: [],
+    steps: [
+      { t: 'Bring the leaf to Chamberlain Aldric Vane in the Great Hall (the court sits from nine bells until six)', short: 'Speak to the Chamberlain', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Chamberlain Aldric Vane') ? 1 : 0, at: () => gqNpc({ npc: 'chamberlain', town: 'abeerdoom', giver: 'Chamberlain Aldric Vane' }) },
+      { t: 'In Wyrmhold, in Greyspine, answer the Tithe’s collectors in the king’s name: an acolyte or flayer counts 1, a priest 2, the high priest 4, the Archdaemon 5', short: 'Answer the Tithe’s collectors', need: 5, ev: e => e.type === 'kill' ? (e.mon === 'archdaemon' ? 5 : e.mon === 'tithe_high_priest' ? 4 : e.mon === 'tithe_priest' ? 2 : e.mon.startsWith('tithe_') ? 1 : 0) : 0, at: () => ({ x: 1985.5, y: 1206.5 }) }],
+    reward: { gold: 60, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“The leaf is back in the book, under the royal seal this time, the right way round. The second weighing is struck from the rolls and no reason given. The towns will find the next levy lighter and thank the weather. The Chamberlain asked your name and wrote it down himself. He said only what the king says: a crown is a promise kept every day. This one was a long time late, and it was kept.”',
+    next: 'The crown remembers. Nobody else will ever know what for.' },
+  WL6T: { id: 'WL6T', guild: 'mystores', npc: 'miner', town: 'mynoc', giver: 'Tollin', after: 'WL5', not: ['WL6K', 'WL6C'], skill: 'tactics', min: 0, plain: true, n: 'The Winter Ledger: Read at the Charter Hall',
+    say: '“Give it here. No. Read it to me. … All these years of our ore, to that place, under the king’s seal, and the king not knowing. I will read this out at the Charter Hall with the shift standing. But the other towns must hear it the same day, or it is only Mynoc grumbling again. Carry word to Quill at Vespar and Maeve at Brackenwold. Then go east. There are people in those cages because our coin stopped coming, and that is on us too. If you choose this, you choose it for good: it cannot be made quiet again, and the song about the Long Winter will not sound the same.”',
+    grant: [],
+    steps: [
+      { t: 'Carry word to Quill at the Vespar bank', short: 'Speak to Quill', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Quill') ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'vespar', giver: 'Quill' }) },
+      { t: 'Carry word to Maeve at the Brackenwold inn', short: 'Speak to Maeve', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0, at: () => gqNpc({ npc: 'innkeeper', town: 'skara', giver: 'Maeve' }) },
+      { t: 'In Wyrmhold, in Greyspine, break 2 of the Crimson Tithe to reach the cages', short: 'Break 2 of the Tithe', need: 2, ev: e => e.type === 'kill' && (e.mon.startsWith('tithe_') || e.mon === 'archdaemon') ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) },
+      { t: 'Bind 3 wounds with bandages, the captives’ or your own', short: 'Bind 3 wounds', need: 3, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) }],
+    reward: { gold: 45, items: [{ id: 'arrow', qty: 20, n: '20 arrows' }] }, done: '“Read out in four towns on one day. Vespar wants its tolls back, Brackenwold its timber, and nobody sang about the Long Winter in Bess’s tonight. The crown has struck the second weighing; it could hardly do less. I am told the king read the leaf twice and asked who brought it, and was not angry. The shift passed a hat for you. It is not much. It is ours, and for once we know where it is going.”',
+    next: 'The charter towns know what they paid, and who told them.' },
+  WL6C: { id: 'WL6C', guild: 'abmercy', npc: 'healer', town: 'abeerdoom', giver: 'Sister Ilse', after: 'WL5', not: ['WL6K', 'WL6T'], skill: 'healing', min: 0, plain: true, n: 'The Winter Ledger: A Candle for a Clerk',
+    say: '“He named himself. That is a confession, and a confession is made to be forgiven, not filed. Put this before the crown and it is a line in a ledger again. Read it in the towns and they will hate a dead man, and doubt a winter’s kindness that was real: the sledges did come. I would burn the leaf at a mourning candle and let the keeper have his name with the rest. The forgery dies with the forger; nobody will collect a second weighing now. But the cages are still full. Go to Wyrmhold and spill nothing more on that floor: pass unseen, and bind whoever you find. If you choose this, you choose it for good, and nobody living will ever thank you.”',
+    grant: [],
+    steps: [
+      { t: 'In Wyrmhold, in Greyspine, pass unseen: hide successfully 3 times', short: 'Hide 3 times', need: 3, ev: e => e.type === 'hide' ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) },
+      { t: 'Bind 4 wounds with bandages, the captives’ or your own', short: 'Bind 4 wounds', need: 4, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) }],
+    reward: { gold: 20, items: [{ id: 'bandage', qty: 15, n: '15 bandages' }] }, done: '“The leaf is ash, and I lit the candle from it. Penwright’s book is a page short, as it has been since the thaw, and he will go on not asking. The towns will keep their song. Eustace Hewett has a candle in the Hall of Lanterns with his mother’s and his sister’s on either side, and that is all the judgment he gets. I have nothing to pay you with but linen. Take it. You will use it on someone.”',
+    next: 'Nobody living knows. The dead do.' },
   /* Hearthwake (the winter launch event, shared/hearthwake.js, docs/design/HEARTHWAKE.md): Maud Ashgrove's three errands, in order,
      offered only while the feast runs (season); once taken they can be finished after it. Deliveries leave the pack (a sink), the
      greetings count 'talk', the restless dead count 'kill' by your own weapon (server/src/world/quests.ts too). */
@@ -4850,28 +5444,38 @@ const GQD = {
 /* Stage 2 helpers: the melee weapon families Hale drills, the war-mode key, day and night, the dagger chance, and where the work is */
 const TUT_MELEE = ['swordsmanship', 'macefighting', 'fencing'];
 const tutMelee = w => !!w && TUT_MELEE.includes(w.skill) && !w.ammo && w.fam !== 'Unarmed';
-const tutWarKey = () => 'Tab on a keyboard, the War button on a phone';
+const tutWarKey = () => 'Tab on a keyboard, the Peace button on a phone';
 const tutDay = () => { const h = typeof hourOfDay === 'function' ? hourOfDay() : 12; return h >= 6 && h < 20; };
 const tutDaggerPct = () => Math.round(SF.craftPlan(P, P.pack, SF.RECIPE.dagger, 'iron').chance * 100);
 const TUT_SPOT = {
+  market: () => ({ x: 406.5, y: 1052 }),   // Exchange Square, a few steps west of where a new character arrives: open ground, with the shrine out of the way
   yard: () => { const a = (typeof AB_PLAN !== 'undefined' && AB_PLAN.anchors.barracks_door) || [351.5, 959.4]; return { x: a[0] - 7, y: a[1] + 3.6 }; },   // the grass yard south of the barracks, west of the path
   grave: () => { const g = (typeof AB_PLAN !== 'undefined' && AB_PLAN.grave) || [292, 808, 356, 872], c = (typeof AB_CEM !== 'undefined' && AB_CEM.gate) || [839, 840]; return { x: g[2] - 8.5, y: c[0] + 1 }; },   // just inside the gate in the east fence
   anvil: () => { const a = (typeof AB !== 'undefined' && AB.anchors && AB.anchors.mine_forge) || { x: 566.5, y: 855.6 }, f = STATIONS.find(t => t.k === 'anvil' && t.town === 'abeerdoom' && Math.hypot(t.x + .5 - a.x, t.y + .5 - a.y) < 6); return f ? { x: f.x, y: f.y + 1 } : { x: a.x, y: a.y }; } };
 /* the practice creatures: two yard rats while the rat step is open and you are near; one weakened skeleton at the cemetery gate while the
    follow-up is open. quest-flagged (never saved, always simulated near you, allowed on guarded ground like the wreck crab); gone when the step is done */
 const TUT_PRACTICE = {
+  market: { q: 'RM1', step: 0, type: 'rat', n: 3, name: 'market rat', hp: 14, soft: [2, 4], near: 30, every: 6, bold: true },   // bold: they come at you, and their bites never bring you under TUT_BOLD.floor
   yard: { q: 'BW1', step: 1, type: 'rat', n: 2, name: 'barracks rat', hp: 14, soft: [2, 4], near: 30, every: 6 },
   grave: { q: 'CG1', step: 0, type: 'skeleton', n: 1, name: 'restless skeleton', hp: 30, soft: [4, 8], near: 26, every: 20 } };
+const TUT_BOLD = { near: 6.5, wait: 10, floor: 12 };   // a bold practice creature goes for its character this near, or this many seconds after it rose; it stops wounding at floor hit points (the server: world.ts drillStep)
+const marketRat = () => { let b = null, bd = 25; for (const e of ents) if (e.kind === 'mon' && e.name === 'market rat' && !e.gone && !e.dead && e.hp > 0) { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b; };
+/* the first errand of a new character (offline; online src/online.js owOpening asks the server for the same) */
+function tutOpening() { if (!P.created || P.created.town !== 'abeerdoom' || !ghActive() || gq('RM1').s !== 'none') return; gqAll().RM1 = { s: 'active', p: [], at: GT }; P.cx.track = 'RM1'; }
+const OPENING_LINES = { rats: touch => `Rats at the market stalls! Press ${touch ? 'Attack' : 'Space'} and walk up to one: you strike by yourself.`, cap: 'Open your Bag and put on the leather cap you were given.' };
 function tutTick() {
+  if (gqReady('RM1')) { gqClaim('RM1'); if (gq('RM1').s === 'done') { log(OPENING_LINES.cap, '#ffe08a'); refreshHud(); } }
+  if (gq('RM1').s === 'active') for (const m of ents) if (m.kind === 'mon' && m.quest === 'market' && m.target !== P && !m.gone && !m.dead && !P.ghost && (dist(m, P) < TUT_BOLD.near || GT - m.rose > TUT_BOLD.wait)) { m.target = P; m.state = 'chase'; }   // you, never the townsman beside you
   const by = {}; for (const e of ents) if (e.quest && e.kind === 'mon' && !e.gone && !e.dead && TUT_PRACTICE[e.quest]) (by[e.quest] || (by[e.quest] = [])).push(e);   // one pass over the actors for every drill (performance pass)
   for (const k in TUT_PRACTICE) { const c = TUT_PRACTICE[k], q = gq(c.q), on = q.s === 'active' && gqStep(c.q) === c.step && MON[c.type], at = TUT_SPOT[k](), mine = by[k] || [];
     if (!on || Math.hypot(P.x - at.x, P.y - at.y) > c.near * 2.5) { for (const m of mine) if (!m.target) rmEnt(m); continue; }
-    if (Math.hypot(P.x - at.x, P.y - at.y) > c.near || mine.length >= c.n || GT < (TUT_PRACTICE[k].next || 0)) continue;
-    c.next = GT + c.every; for (let i = mine.length; i < c.n; i++) tutSpawn(k, c, at, i); }   // the whole drill at once; a lost one comes back after c.every seconds
+    const n = c.bold ? c.n - (q.p[c.step] || 0) : c.n;   // the market's do not come back once they are down
+    if (Math.hypot(P.x - at.x, P.y - at.y) > c.near || mine.length >= n || GT < (TUT_PRACTICE[k].next || 0)) continue;
+    c.next = GT + c.every; for (let i = mine.length; i < n; i++) tutSpawn(k, c, at, i); }   // the whole drill at once; a lost one comes back after c.every seconds
 }
 function tutSpawn(k, c, at, j) {
   for (let i = j || 0; i < 14; i++) { const a = (i * 2.4) % (Math.PI * 2), r = i ? 1 + (i % 3) : 0, x = at.x + Math.cos(a) * r, y = at.y + Math.sin(a) * r; if (!canStand({ kind: 'mon', quest: k }, x, y) || Math.hypot(P.x - x, P.y - y) < 1.2 || ents.some(e => (e.kind === 'mon' || e.kind === 'npc' || e.kind === 'pet') && !e.gone && !e.dead && Math.hypot(e.x - x, e.y - y) < .8)) continue;   // never on top of you or of another actor
-    return addEnt({ kind: 'mon', type: c.type, quest: k, name: c.name, x, y, hp: c.hp, max: c.hp, soft: c.soft, state: 'idle', home: { x, y }, sect: 0, ward: 0, purse: 0 }); }
+    return addEnt({ kind: 'mon', type: c.type, quest: k, name: c.name, x, y, hp: c.hp, max: c.hp, soft: c.soft, rose: GT, state: 'idle', home: { x, y }, sect: 0, ward: 0, purse: 0 }); }
   return null;
 }
 function gqAll() { const q = Q(); return q.guild || (q.guild = {}); }
@@ -4896,17 +5500,19 @@ function stepDone(d, q, i) {
   if (s.deliver) return dlvCount(s.deliver) >= s.deliver.n;
   return false;
 }
-const dlvOk = (v, it) => it.id === v.id && (!v.mat || SF.matOf(it) === v.mat) && !(v.fresh && it.starter) && !(v.own && (gq(v.own).own || []).length && !gq(v.own).own.includes(it.sid || it.uid));   // online the server keeps its own item ids (sid): comparing the page's uid never matched, and An Edge for Hammer & Mail could not be handed in   // own: only the piece this quest saw you make (an older save with none recorded keeps the fresh rule)   // fresh: never the starter kit's own copy
+const dlvOk = (v, it) => it.id === v.id && !it.blessed && (!v.mat || SF.matOf(it) === v.mat) && !(v.fresh && it.starter) && !(v.own && (gq(v.own).own || []).length && !gq(v.own).own.includes(it.sid || it.uid));   // online the server keeps its own item ids (sid): comparing the page's uid never matched, and An Edge for Hammer & Mail could not be handed in   // own: only the piece this quest saw you make (an older save with none recorded keeps the fresh rule)   // fresh: never the starter kit's own copy
 const dlvCount = v => P.pack.items.reduce((a, it) => a + (dlvOk(v, it) ? it.qty : 0), 0);
 function dlvTake(v) { if (dlvCount(v) < v.n) return false; let n = v.n; const c = P.pack; for (let i = c.items.length - 1; i >= 0 && n > 0; i--) { const it = c.items[i]; if (!dlvOk(v, it)) continue; const t = Math.min(n, it.qty); it.qty -= t; n -= t; if (it.qty <= 0) c.items.splice(i, 1); } c.ver++; return true; }
 function gqStep(id) { const d = GQD[id], q = gq(id); if (q.s !== 'active') return -1; for (let i = 0; i < d.steps.length; i++) if (!stepDone(d, q, i)) return i; return d.steps.length; }
+/* taken, and the work is elsewhere: the giver's window goes, so the arrow and the world are seen (on a phone it covers everything) */
+const gqAway = id => { const s = GQD[id] && GQD[id].steps[gqStep(id)], a = s && s.at(), n = P.talkTo; return !!a && a !== n && Math.hypot(a.x - P.x, a.y - P.y) > 5; };
 const gqReady = id => gq(id).s === 'active' && gqStep(id) >= GQD[id].steps.length;
 function questEvent(e) {
   P.cx.eid = (P.cx.eid || 0) + 1; e.eid = P.cx.eid;
   if (e.type === 'kill' && !e.practice && typeof bdTfKill === 'function') bdTfKill(e.mon);   // SBX-4: the townsfolk's hunts taken up at a board
   for (const id in GQD) { const q = gq(id); if (q.s !== 'active') continue; const d = GQD[id]; let moved = false;
     d.steps.forEach((s, i) => { if (!s.ev) return; const add = s.ev(e); if (!add) return; if (s.own && e.uid) (q.own = q.own || []).push(e.uid); const before = q.p[i] || 0; q.p[i] = Math.min(s.need, before + add); if (q.p[i] !== before) { moved = true; if (q.p[i] >= s.need && before < s.need) log(`${d.n}: ${stepShort(s)} — done.`, '#ffe08a'); } });
-    if (moved && gqReady(id)) log(`${d.n}: return to ${GUILDS.find(g => g.k === d.guild).who.split(',')[0]}.`, '#ffe08a'); }
+    if (moved && !d.auto && gqReady(id)) log(`${d.n}: return to ${GUILDS.find(g => g.k === d.guild).who.split(',')[0]}.`, '#ffe08a'); }
 }
 /* a guild quest's buttons act only beside its giver (the same rule as Brann's and the shop counters) */
 /* B03-012: one rule for every counter and quest button: the person must still be there, awake and on their feet, and within 4 m */
@@ -4915,11 +5521,12 @@ function gqAt(id) { const d = GQD[id], n = P.talkTo; if (d && npcAvail(n) && !P.
 function gqAccept(id) {
   const d = GQD[id]; if (gq(id).s !== 'none') return; if (gqSeasonOff(id)) return log(`${SF_HEARTHWAKE.NAME} is over. ${d.giver || 'The giver'} has that work again from ${SF_HEARTHWAKE.opensText()}.`, '#ffb070'); if (sv(d.skill) < d.min) return log(`Needs ${SF.SKILL[d.skill].n} ${d.min}.`, '#ffb070');
   if (d.after && gq(d.after).s !== 'done') return log(`Finish ${GQD[d.after].n} first.`, '#ffb070');
+  if (gqShut(id)) return log(gqShutText(id), '#ffb070');
   if (gqOnlineOnly(id)) return log(GQ_ONLINE_ONLY, '#ffb070');
   if (!gqGrant(gqGrantList(d))) return log('Your pack is too full to take the practice materials. Make room first.', '#ffb070');
   gqAll()[id] = { s: 'active', p: [], at: GT }; P.cx.track = id; snd('quest.accept');
   log(`Quest accepted: ${d.n}.`, '#ffe08a'); if (id === 'BW1') log(`Hale points out of the door: “The yard, south of the barracks. ${tutMelee(wDef()) ? 'Weapon in hand, war mode, and go.' : 'Take the sword from your pack in hand first.'}”`, '#b6a68a'); if (id === 'CG1') log(tutDay() ? 'The cemetery gate is north of the castle, past the north road. Daylight: a good time to go.' : 'It is night. More of the dead walk in the cemetery now; Hale would wait for day.', '#b6a68a'); if (id === 'ED1') log('Tobias’s anvil stands beside the mine forge. Open crafting there: Weapons, then Dagger, in iron.', '#b6a68a'); if (id === 'FI1') log('Take your own pickaxe to the mountain face by the King’s Mine mouth. Hal Brightwater sells one if you have none.', '#b6a68a'); if (id === 'M1' || id === 'S1') log('You may use the guild pick at the marked Quay faces' + (id === 'S1' ? ', and Mara\'s tongs at her anvil.' : '.'), '#b6a68a');
-  save(); renderPanel(true);
+  save(); if (PANEL && P.talkTo && gqAway(id)) closePanel(); else renderPanel(true);
 }
 function gqClaim(id) {
   const d = GQD[id], q = gq(id); if (q.s !== 'active' || !gqReady(id)) return;
@@ -4951,15 +5558,23 @@ function guildObjective() {
   const id = P.cx && P.cx.track; if (!id || !GQD[id]) return null; const d = GQD[id], q = gq(id);
   if (q.s === 'none') { const n = gqNpc(d); return { t: `Speak to ${n ? n.name.split(',')[0] : 'the mentor'}`, at: n, id }; }
   if (q.s !== 'active') return null;
-  const i = gqStep(id); if (i >= d.steps.length) { const n = gqNpc(d); return { t: `Return to ${n ? n.name.split(',')[0] : 'the mentor'}`, at: n, id }; }
+  const i = gqStep(id); if (d.auto && i >= d.steps.length) return null; if (i >= d.steps.length) { const n = gqNpc(d); return { t: `Return to ${n ? n.name.split(',')[0] : 'the mentor'}`, at: n, id }; }
   const s = d.steps[i]; return { t: stepShort(s) + (s.need ? ` · ${Math.min(q.p[i] || 0, s.need)}/${s.need}` : ''), at: s.at(), id };
 }
 const rwItem = i => i.n || 'a fresh ' + SF.ITEMS[i.id].n.toLowerCase();
 function gqRewardText(d) { return `${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + rwItem(i)).join('')}`; }
+/* the skill a quest belongs to, in words: "Mining 0" beside its name read like part of the name */
+const gqSkillText = d => d.plain ? '' : SF.SKILL[d.skill].n + (d.min > 0 ? ` ${d.min} or more` : ', no skill needed yet');
+/* one line for a purchase: what, how many and the price ("You buy 20 bandages for 60 gold."); got: [item id, how many] pairs */
+function logBought(got, price) {
+  const what = got.map(([id, n]) => (n > 1 ? n + ' × ' : '') + ((SF.ITEMS[id] || {}).n || id)).join(' and ');
+  log(`Bought ${what}${price > 0 ? ` for ${SF.goldText(price)} gold` : ''}.`, '#ffe08a');
+}
 function gqBlock(id) {
   if (gqSeasonOff(id)) return '';
-  const d = GQD[id], q = gq(id); let h = `<div class="sec">${esc(d.n)}${d.plain ? '' : ` <span class="note">· ${SF.SKILL[d.skill].n} ${d.min}</span>`}</div>`;
+  const d = GQD[id], q = gq(id); let h = `<div class="sec">${esc(d.n)}${d.plain ? '' : ` <span class="note">· ${gqSkillText(d)}</span>`}</div>`;
   if (q.s === 'none' && d.after && gq(d.after).s !== 'done') return h + `<p class="note">After ${esc(GQD[d.after].n)}.</p>`;
+  if (q.s === 'none' && gqShut(id)) return h + `<p class="note">${esc(gqShutText(id))}</p>`;
   if (q.s === 'none') { h += `<p>${d.say}</p>`; if (d.town) h += `<p class="note">Steps: ${d.steps.map(s => esc(stepShort(s))).join('; ')}. Reward: ${esc(gqRewardText(d))}.</p>`; h += gqOnlineOnly(id) ? `<p class="note">${esc(GQ_ONLINE_ONLY)}</p>` : sv(d.skill) >= d.min ? `<div class="row">${btn('gqacc', 'Accept: ' + d.n, { q: id }, 'ac')}</div>` : `<p class="note">${d.under ? esc(d.under) + ' ' : ''}Come back at ${SF.SKILL[d.skill].n} ${d.min} (you have ${sv(d.skill).toFixed(1)}).</p>`; }
   else if (q.s === 'active') { h += stepList(id); h += gqReady(id) ? `<div class="row">${btn('gqclaim', d.steps.some(s => s.deliver) ? 'Hand over and claim' : 'Show and claim', { q: id }, 'ac')}</div>` : `<p class="note">${esc(npcTip(id))}</p>`; if (gqMoreOk(id)) h += `<div class="row">${btn('gqmore', 'Ask for more practice iron', { q: id })}</div>`; }
   else { h += `<p>${d.done}</p>`; if (gqOwed(id)) h += `<div class="row">${btn('gqpay', 'Collect ' + (q.pending ? q.pending + ' gold' : 'your reward') + ((q.pendingItems || []).length ? ' and ' + q.pendingItems.map(i => i.n || SF.ITEMS[i.id].n.toLowerCase()).join(', ') : ''), { q: id }, 'ac')}</div>`; h += `<p class="note">${esc(d.next)}</p>`; }
@@ -4976,6 +5591,10 @@ const gqHere = n => Object.keys(GQD).filter(id => GQD[id].town && gqGiver(GQD[id
 /* Hearthwake (shared/hearthwake.js): a seasonal quest not yet taken is offered only while its feast runs (src/hearthwake.js hwOn) */
 /* batch 5: parties, guilds, houses and hired vendors live only in the online realm; offline their work is shown, never taken */
 const GQ_ONLINE_ONLY = 'This work is given in the online realm only.';
+/* a choice (GQD[id].not): work that is shut for good once any of the quests it names has been taken, so two givers can ask for
+   opposite things and the character's word, once given, holds (server quests.ts accept) */
+function gqShut(id) { const d = GQD[id]; return !!(d && d.not && gq(id).s === 'none' && d.not.some(o => gq(o).s !== 'none')); }
+function gqShutText(id) { const o = GQD[id].not.find(k => gq(k).s !== 'none'); return `You gave your word elsewhere (${GQD[o].n}). This road is closed to you.`; }
 function gqOnlineOnly(id) { const d = GQD[id]; return !!(d && d.online && !(typeof ONW !== 'undefined' && ONW)); }
 function gqSeasonOff(id) { const d = GQD[id]; return !!(d && d.season && gq(id).s === 'none' && !(typeof hwOn === 'function' && hwOn())); }
 /* Tobias tops up the practice iron once, when every bar or strap he gave is spent and no dagger came of it */
@@ -5009,29 +5628,7 @@ function stepList(id) {
 function ledgerHtml() {
   return `<div class="sec">Supply ledger</div><div class="kv"><span>Iron bar</span><span>Harl, smith · ${SF.PRICES.ironbar} g</span><span>Leather strap</span><span>Pell, bowyer · ${SF.PRICES.strap} g</span><span>Pickaxe</span><span>Gus, provisioner · ${SF.PRICES.pickaxe} g</span><span>Smith tongs</span><span>Gus, provisioner · ${SF.PRICES.tongs} g</span><span>Repair kit</span><span>Gus or Pell · ${SF.PRICES.repairkit} g</span><span>Coloured ore</span><span>Miners only. No shop sells it.</span></div>`;
 }
-/* creator recommendations (P.cx.recs, written once at creation from the chosen skills): they only suggest; nothing is accepted until the player speaks to the giver and presses Accept */
-function gqRecHtml() {
-  const rc = (P.cx.recs || []).filter(r => GQD[r.q] && gq(r.q).s === 'none'); if (!rc.length || P.cx.recHide) return '';
-  return '<div class="sec">Suggested for you</div>' + rc.map(r => { const d = GQD[r.q], n = gqNpc(d), who = n ? n.name.split(',')[0] : 'the mentor', G = GUILDS.find(g => g.k === d.guild);
-    return `<p>You chose ${esc(r.skills.join(' and '))}. ${esc(who)} offers <b>${esc(d.n)}</b>: ${esc(gqRewardText(d))}. Walk to ${esc(who)} ${esc(G.where || '')}, read the work and decide.</p><div class="row">${btn('gqtrack', P.cx.track === r.q ? 'Tracking ' + esc(who) : 'Track ' + esc(who), { q: r.q }, P.cx.track === r.q ? 'ac' : '')}</div>`; }).join('') + `<div class="row">${btn('gqrechide', 'Later')}</div>`;
-}
-function guildJournal() {
-  const home = P.created && P.created.town === 'abeerdoom', gl = GUILDS.filter(G => !G.town || G.town === 'abeerdoom' || G.road).sort((a, b) => (home ? !!b.town - !!a.town : 0));
-  let h = home ? '<p class="note">Work is on offer in Abeerdoom, and four guilds work by the Saltmarsh Quay bank. Anyone may take any path, in any order, at any time.</p>' : '<p class="note">Four guilds work within a short walk of the Quay bank. Paths run in order; start any of them at any time.</p>';
-  h += gqRecHtml();
-  for (const G of gl) {
-    if (G.season && G.q.every(gqSeasonOff)) continue;   // Hearthwake: out of season and never taken, the inn's errands are not listed
-    h += `<div class="sec">${G.n} <span class="note">· ${esc(G.who)}</span></div>`;
-    if (G.later) { h += '<p class="note">This guild opens in a later build.</p>'; continue; }
-    for (const id of G.q) { if (gqSeasonOff(id)) continue; const d = GQD[id], q = gq(id), tr = P.cx.track === id;
-      const tb = q.s !== 'done' ? btn('gqtrack', tr ? 'Tracking' : 'Track', { q: id }, tr ? 'ac' : '') : '';
-      if (q.s === 'none' && d.after && gq(d.after).s !== 'done') h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> <span class="note">after ${esc(GQD[d.after].n)}</span></span></div>`;
-      else if (q.s === 'none') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b> <span class="note">${d.plain ? '' : SF.SKILL[d.skill].n + ' ' + d.min + ' · '}${gqOnlineOnly(id) ? 'online realm only' : 'speak to ' + esc(G.who.split(',')[0])}</span></span>${gqOnlineOnly(id) ? '' : tb}</div>`;
-      else if (q.s === 'active') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b>${gqReady(id) ? ' <span class="note">ready to hand in</span>' : ''}</span>${tb}</div>` + stepList(id);
-      else h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> · complete</span></div><p class="note">${esc(d.next)}</p>`; } }
-  if (P.cx.ledger) h += ledgerHtml();
-  return h;
-}
+/* the creator's recommendations (P.cx.recs, written once at creation from the chosen skills) are shown by gqRecHtml in src/journal.js */
 
 /* ---------- crafting: category → recipe → detail with the full preview (§4.1, §10 compact mobile) ---------- */
 let CUI = null;
@@ -5293,6 +5890,7 @@ function hitEnts(wx, wy) { const out = []; for (const e of ents) { if (e === P |
 function tapOnSelf(w) { const [X, Y] = pxOf(P.x, P.y); return Math.hypot(w.x - P.x, w.y - P.y) < .7 || Math.hypot(w.wx - X, w.wy - (Y - 33)) < 36; }
 function tallAt(wx, wy) { const fx = (wx / HW + wy / HH) / 2, fy = (wy / HH - wx / HW) / 2; for (let k = 3; k >= 0; k--) { const x0 = Math.floor(fx) + k, y0 = Math.floor(fy) + k; for (const [ax, ay] of [[x0, y0], [x0 + 1, y0], [x0, y0 + 1]]) { const t = tAt(ax, ay); const hh = { [T.TR]: 80, [T.RK]: 46, [T.RB]: 30 }[t]; if (!hh) continue; const cx = SX(ax + .5, ay + .5), cy = SY(ax + .5, ay + .5); if (Math.abs(wx - cx) < HW * .8 && wy > cy - hh && wy < cy + HH * .7) return { x: ax, y: ay }; } } return null; }
 function tapWorld(sx, sy) {
+  if (SERVED && P) { const w = screenToWorld(sx, sy); if (hitEnts(w.wx, w.wy)[0] === SERVED) SERVED = null; }
   if (ONW) { if (P) owTap(sx, sy); return; }   // online: selection only (src/online.js)
   if (!P || CHAT.open) return; const w = screenToWorld(sx, sy);
   if (AIM) { const pt = { x: w.x, y: w.y }; if (Math.hypot(pt.x - P.x, pt.y - P.y) > AIM.range) return log('Out of range.', '#ffb070'); return AIM.fn(pt); }
@@ -5314,16 +5912,27 @@ function tapWorld(sx, sy) {
   const n = nodeAt(tx, ty); if (n) { P.sel = n; return; }
   if (tAt(tx, ty) === T.WA && SF.count(P.pack, 'rod')) { P.sel = { kind: 'node', x: tx, y: ty, t: T.WA, skill: 'fishing', name: 'fishing water' }; return; }
 }
-let PT = null;
+let PT = null, PT2 = null;   // PT2: a second finger on the world while the first one walks; it taps (a target, a held spell's mark), it never steers
 cv.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button === 2) { e.preventDefault(); if (!P || CHAT.open) return; RMB.on = true; RMB.x = e.clientX; RMB.y = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; }   // right button: UO mouse walking, never a tap
-  if (!P || PT) return; const leftZone = SETTINGS.mirror ? e.clientX > VW * .55 : e.clientX < VW * .45;
+  if (P && PT && PT.joy && !PT2 && e.pointerType !== 'mouse') { PT2 = { id: e.pointerId, x: e.clientX, y: e.clientY }; e.preventDefault(); return; }
+  if (!P || PT) return; const leftZone = (SETTINGS.mirror ? e.clientX > VW * .55 : e.clientX < VW * .45) || (e.pointerType !== 'mouse' && phoneUI() && !!(PANEL || SETTINGS.eqOpen));   // a phone with a window open: a drag on any free ground walks, whichever side
   PT = { id: e.pointerId, x: e.clientX, y: e.clientY, joy: leftZone, moved: false }; if (leftZone) { JOY.x0 = e.clientX; JOY.y0 = e.clientY; JOY.x = e.clientX; JOY.y = e.clientY; }
   try { cv.setPointerCapture(e.pointerId); } catch (_) { } e.preventDefault();
 });
 cv.addEventListener('pointermove', e => { if (!PT || e.pointerId !== PT.id) return; if (PT.joy) { JOY.x = e.clientX; JOY.y = e.clientY; if (!PT.moved && Math.hypot(e.clientX - PT.x, e.clientY - PT.y) > 10) { PT.moved = true; JOY.on = true; } } else if (AIM) { const w = screenToWorld(e.clientX, e.clientY); AIM.pt = { x: w.x, y: w.y }; } });
 const pend = e => { if (!PT || e.pointerId !== PT.id) return; if (!PT.moved) tapWorld(PT.x, PT.y); PT = null; JOY.on = false; JOY.sprint = false; refreshHud(); };
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { if (!PT2 || e.pointerId !== PT2.id) return; const t = PT2; PT2 = null; if (ev === 'pointerup' && P && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 24) { tapWorld(t.x, t.y); refreshHud(); } });
 cv.addEventListener('pointerup', pend); cv.addEventListener('pointercancel', () => { PT = null; JOY.on = false; });
+/* a phone: the paper doll lies where the walking thumb is, so a drag that starts on its figure or bare parts is the stick too (its
+   slots, buttons and title bar keep their own touches) */
+document.addEventListener('pointerdown', e => {
+  if (!P || PT || e.pointerType === 'mouse' || !phoneUI() || !e.target.closest('#eqwin') || e.target.closest('button,[data-a],.eqs,.eqh,input,summary,.eqdet')) return;
+  PT = { id: e.pointerId, x: e.clientX, y: e.clientY, joy: true, moved: false, doll: true }; JOY.x0 = JOY.x = e.clientX; JOY.y0 = JOY.y = e.clientY;
+  e.preventDefault();
+});
+document.addEventListener('pointermove', e => { if (!PT || !PT.doll || e.pointerId !== PT.id) return; JOY.x = e.clientX; JOY.y = e.clientY; if (!PT.moved && Math.hypot(e.clientX - PT.x, e.clientY - PT.y) > 10) { PT.moved = true; JOY.on = true; } });
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, e => { if (PT && PT.doll && e.pointerId === PT.id) { PT = null; JOY.on = false; JOY.sprint = false; } });
 /* the right button walks for as long as it is held, wherever the pointer goes; any release (or losing the window) stops; the browser menu never opens over the world */
 addEventListener('pointermove', e => { if (!RMB.on || e.pointerType !== 'mouse') return; RMB.x = e.clientX; RMB.y = e.clientY; if (!(e.buttons & 2)) RMB.on = false; }, true);
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && (e.button === 2 || !(e.buttons & 2))) RMB.on = false; }, true);
@@ -5334,9 +5943,9 @@ const KM = { ArrowUp: 'u', w: 'u', W: 'u', ArrowDown: 'd', s: 'd', S: 'd', Arrow
 const CHAT = { open: false, lim: SF_CHAT.limiter(), net: null };
 function chatOpen() {
   if (!P || P.dead || CHAT.open || SCREEN) return; CHAT.open = true; resetInput(); const f = $('#chatbox'), i = $('#chatin'); f.hidden = false; i.value = ''; i.focus({ preventScroll: true });
-  if (window.visualViewport) { const k = () => f.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'); CHAT.kb = k; visualViewport.addEventListener('resize', k); k(); }
+  if (window.visualViewport) { const k = () => f.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'); CHAT.kb = k; for (const ev of ['resize', 'scroll']) visualViewport.addEventListener(ev, k); k(); }   // Safari moves the view up after it has opened the keyboard, which is a scroll
 }
-function chatClose() { if (!CHAT.open) return; CHAT.open = false; const i = $('#chatin'); i.blur(); $('#chatbox').hidden = true; if (window.visualViewport && CHAT.kb) { visualViewport.removeEventListener('resize', CHAT.kb); CHAT.kb = null; } resetInput(); }
+function chatClose() { if (!CHAT.open) return; CHAT.open = false; const i = $('#chatin'); i.blur(); $('#chatbox').hidden = true; if (window.visualViewport && CHAT.kb) { for (const ev of ['resize', 'scroll']) visualViewport.removeEventListener(ev, CHAT.kb); CHAT.kb = null; } resetInput(); }
 function chatSay(raw) {
   const t = SF_CHAT.clean(raw); if (!t) return;
   if (P.ghost) { say(P, 'Ooo…', 3, true); return; }      // a ghost only moans, as in UO
@@ -5379,6 +5988,9 @@ addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; keyMove(
 /* QA-434 W3: the turn-sideways gate is for phones in portrait, and once the player has chosen to play on it stays away (it came back on every entry, and on tablets) */
 const rotNeeded = () => VH > VW && Math.min(VW, VH) < 600 && !ROTOK;
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } $('#rot').hidden = !(P && rotNeeded()); });
+/* Safari can report the old size while a phone is being turned, and can leave the page pushed up after its keyboard has gone */
+addEventListener('orientationchange', () => { for (const ms of [250, 800]) setTimeout(() => { if (innerWidth !== VW || innerHeight !== VH) dispatchEvent(new Event('resize')); }, ms); });
+addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement, v = window.visualViewport; if (a && a.matches && a.matches('input,textarea,select')) return; if (scrollY || (v && v.scale === 1 && v.offsetTop > 0)) scrollTo(0, 0); }, 120));
 
 /* ---------- persistence: one atomic write per save ---------- */
 /* What persists (v0.28.2): the character (pack, bank, equipment), your body, your dropped piles (with their time left), chests
@@ -5433,7 +6045,7 @@ function saveData() {
     c.magery = { mig: (P.mg && P.mg.mig) || 0 };
     c.petGhosts = (P.petGhosts || []).slice(0, SKD.BOND.ghosts);   // SBX-14: bonded pets' spirits
     const corpses = ents.filter(e => e.mine && !e.gone).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: e.expires - GT, diedAgo: GT - e.cont.diedAt, ...(e.cont.worn ? { worn: e.cont.worn } : {}), ...(e.gear ? { gear: e.gear, sect: e.sect || 0 } : {}) }));
-    const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}), ...(e.name === SF.RARES.SPAWN.name ? { rk: 1 } : {}) }));   // rk: a rare spot's find (src/furniture-ui.js rsTick)   // cargo: v0.61.3, the merchant's abandoned goods keep their link to him
+    const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}), ...(e.name === SF.RARES.SPAWN.name ? { rk: 1 } : {}), ...(e.wp ? { wp: e.wp } : {}) }));   // rk: a rare spot's find (src/furniture-ui.js rsTick)   // cargo: v0.61.3, the merchant's abandoned goods keep their link to him
     const chests = []; for (const [k, ch] of CHESTS) if (ch.open && ch.refill > GT) chests.push([k, Math.round((ch.refill - GT) * 10) / 10, ch.cont ? ch.cont.items : []]);
     let maxUid = 0; const scan = it => { if (it && it.uid > maxUid) maxUid = it.uid; if (it && Array.isArray(it.items)) it.items.forEach(scan); }; P.pack.items.forEach(scan); P.bank.items.forEach(scan); Object.values(P.equip).forEach(scan); corpses.forEach(c2 => c2.items.forEach(scan)); ents.forEach(e2 => { if (e2.kind === 'pet' && e2.cont) e2.cont.items.forEach(scan); }); piles.forEach(c2 => c2.items.forEach(scan)); chests.forEach(c2 => c2[2].forEach(scan));
     const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, ...rareHue(e), hp: e.hp, order: SF_PETORDERS.saved(e.order), slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT), ...(e.bonded ? { bd: 1 } : { bond: Math.min(SKD.BOND.secs, Math.max(0, Math.round(GT - (e.bondAt ?? GT)))) }), ...(e.cont ? { pack: e.cont.items } : {}), ...(e.gr ? { gr: e.gr } : {}) }));   // gr: what it has learned (SK.PET_GROW)   // SBX-14: bond, bd   // pack: UOR-5b, a pack animal's own pack   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
@@ -5441,7 +6053,7 @@ function saveData() {
     const ally = allySave(); if (ally) { Object.values(ally.equip || {}).forEach(scan); ally.pack.forEach(scan); if (ally.body) ally.body.items.forEach(scan); }
     npcdScanItems(scan); remainsScan(scan); if (typeof hoScan === 'function') hoScan(scan);   /* MP-08h-08: what is locked down in the house */ if (typeof shipsScan === 'function') shipsScan(scan); lifeScanItems(scan); ecoScanItems(scan); npcPacksScan(scan);   // townsfolk bodies (v0.39), creature remains and the merchant's cargo (v0.43), rolled creature (SF-QA-024) and townsfolk packs: real uids
     const adv = advSave(); advScanItems(adv, scan);   // NPC adventurers (v0.36): their items carry real uids
-    return { v: SAVE_VERSION, char: c, corpses, piles, chests, pets, nodes, ally, sim: WS ? WS.save() : null, eco: ecoSave(), life: lifeSave(), adv, npcPacks: npcPacksSave(), remains: remainsSave(), houses: typeof hoSave === 'function' ? hoSave() : [], rareSpots: typeof rsSave === 'function' ? rsSave() : null, uid: maxUid + 1, gt: GT, savedAt: Date.now(), tab: TAB_ID };
+    return { v: SAVE_VERSION, char: c, corpses, piles, chests, pets, nodes, ally, sim: WS ? WS.save() : null, eco: ecoSave(), life: lifeSave(), adv, npcPacks: npcPacksSave(), remains: remainsSave(), houses: typeof hoSave === 'function' ? hoSave() : [], rareSpots: typeof rsSave === 'function' ? rsSave() : null, wildPlaces: wpSave(), uid: maxUid + 1, gt: GT, savedAt: Date.now(), tab: TAB_ID };
   }
 }
 /* another tab of the same game wrote the save: stop saving here so the two never overwrite each other's progress */
@@ -5476,8 +6088,10 @@ function exportSave(raw, name) { try { const a = document.createElement('a'); a.
 /* the world-side containers of a save (piles and opened chests) and in-flight spell preparation and poison */
 function worldItemsLoad(saved) {
   for (const pl of saved.piles || []) { if (!pl || !Array.isArray(pl.items) || !pl.items.length || !(pl.left > 0) || !Number.isFinite(pl.x) || !Number.isFinite(pl.y)) continue;
+    { const w = typeof pl.wp === 'string' ? SF_WILDPLACES.byId(pl.wp) : null; if (w) { wpPut(w, pl.items, pl.left); continue; } }   // a wild place's cache
     const cont = SF.newContainer('pile'); cont.items = pl.items; const cargo = typeof pl.cargo === 'string' && pl.cargo ? pl.cargo : null; if (cargo) cont.owner = cargo;
     addEnt(Object.assign({ kind: 'corpse', pile: true, name: cargo ? String(pl.name || 'cargo').slice(0, 40) : pl.rk === 1 ? SF.RARES.SPAWN.name : 'dropped items', x: pl.x, y: pl.y, cont, expires: GT + pl.left }, cargo ? { cargo } : {})); }
+  wpLoad(saved.wildPlaces);   // the wild places' caches (src/wildplaces.js; a save without them starts every wait afresh)
   if (typeof rsLoad === 'function') rsLoad(saved.rareSpots);   // rare spots' waits (src/furniture-ui.js)
   for (const row of saved.chests || []) { if (!Array.isArray(row)) continue; const [k, left, items] = row; const ch = CHESTS.get(+k); if (!ch || !(left > 0)) continue;
     ch.open = true; ch.refill = GT + left; ch.cont = SF.newContainer('chest'); ch.cont.items = Array.isArray(items) ? items : []; }
@@ -5581,7 +6195,7 @@ function boot(saved, fresh) {
   WS = SIM.create({ clock: () => GT, saved: saved && saved.sim, onError: e => console.error(e) }); simAdopt(P);   // actor ids continue from the save
   if (!saved) simEmit('CharacterCreated', { actor: aidOf(P), charId: P.charId, template: P.created.template, town: P.created.town, body: P.look.body });
   if (saved && !(saved.sim && saved.sim.clock)) WS.clock.setHour(GT, (GT / 60 + 9) % 24);   // older saves keep the hour they were at; from now on a day lasts 120 minutes
-  NAV.walk = null; NAV.edge = null; NAV.graph = null; devInit();
+  NAV.walk = null; NAV.edge = null; NAV.graph = null; NAV.build = null; devInit();
   ents.unshift(P); hotbarFill(P); P.sect = P.sect || 0; P.drawn = false; P.war = false; P.sw = SF.newSwing(); P.procCd = SF.PROC.cdLoad(saved && saved.char && saved.char.procCd, GT); { const cc = SF.consumeCdLoad(saved && saved.char && saved.char.consumeCd, GT); P.cd = cc.cd; P.consumeGap = cc.gap; delete P.consumeCd; } P.wfx = null; P.ccr = null; P.movedAt = -99; while (P.hotbar.length < 9) P.hotbar.push(null); Q(); ecoLoad(saved && saved.eco); populate(); lifeLoad(saved && saved.life); advLoad(saved && saved.adv); npcPacksLoad(saved && saved.npcPacks); remainsLoad(saved && saved.remains); seedTraps();
   { const al = makeAlly(saved && saved.ally); const bd = saved && saved.ally && saved.ally.body; if (bd && bd.left > 0) { const cont = SF.newContainer('corpse', al.aid); cont.items = bd.items; cont.diedAt = GT - (bd.diedAgo ?? 999); cont.expires = GT + bd.left; addEnt({ kind: 'corpse', allyBody: al.aid, name: al.name + "'s body", x: bd.x, y: bd.y, cont, expires: GT + bd.left }); } }
   P.bandage = null; if (saved) bandageLoad(saved.char.bandage); P.prep = null; P.held = null; if (saved) statusLoad(saved.char);          // an application in flight resumes once, never twice
@@ -5591,6 +6205,7 @@ function boot(saved, fresh) {
   P.petGhosts = (saved && Array.isArray(saved.char.petGhosts) ? saved.char.petGhosts : []).filter(g => g && MON[g.type] && tameMin(g.type) !== null && typeof g.name === 'string').slice(0, SKD.BOND.ghosts);   // SBX-14
   if (typeof rideLoad === 'function') { if (!saved) P.mount = null; rideLoad(); rideHud(); }   // UOR-5c: the horse you ride (char.mount, src/mounts.js)
   mageryBoot(saved);
+  SF_ART.cover(artMine);
   $('#cc').hidden = true; document.body.classList.toggle('mirror', SETTINGS.mirror); try { SFXA.inWorld(); } catch (e) { }
   const startTown = !saved && P.created && P.created.town !== 'quay' ? SF.CREATION.TOWN[P.created.town].n : null;
   log(saved ? 'Welcome back, ' + P.name + '.' : 'Welcome to ' + (startTown || 'Saltmarsh Quay') + ', ' + P.name + '. Bank what you cannot afford to lose.', '#ffe08a'); if (!saved && ghActive()) log(SF_GREENHAND.LINES.welcome, '#7ee08a');   // a loaded game is never "welcomed" to the Quay (an Abeerdoom or Mynoc character was)
@@ -5603,8 +6218,10 @@ function boot(saved, fresh) {
   if (saved && P.camp) log('You wake at your camp, rested.', '#9fd0ff');
   if (!saved && !startTown) log('Wren, a quay sellsword, nurses a wound by the plaza. Tap her to bandage her or ask her to follow you.', '#b6a68a');
   if (!saved) log('Your attributes and skills grow as you use them. No trainer sells attributes.', '#b6a68a');
+  if (!saved) { tutOpening(); }
   if (!saved) log(trainerHint(), '#b6a68a');   // trainer onboarding: who teaches near the start, and where
   if (saved && saved.statRepair) log('Some saved attribute values were out of range and have been repaired: ' + saved.statRepair.join(', ') + '.', '#ffb070');
+  if (!saved && gq('RM1').s === 'active') logKeep(OPENING_LINES.rats(touchFirst), '#ffe08a', 40);
   $('#rot').hidden = !rotNeeded(); const stored = save(); refreshHud();
   if (!saved && !stored && !saveLocked) log(P.name + ' has not been saved: browser storage is full or blocked. Your previous save, if any, is unchanged. Use Export to keep this character, or Retry once there is space.', '#ff6a5a');   // v0.33.1: a new character is never shown as saved when it is not
   return true;
@@ -5620,10 +6237,14 @@ function frameErr(stage, e) {
   if (b.streak === 120 && !FRAME_ERR.shown && P) { FRAME_ERR.shown = true; try { log('The game keeps hitting an error (' + m + '). Your last save is safe; reloading the page usually clears it.', '#ff6a5a'); } catch (x) { } }
 }
 const frameOk = stage => { const b = FRAME_ERR.by[stage]; if (b) b.streak = 0; };
-function loop(t) { const dt = Math.min(.5, (t - last) / 1000); last = t;
+function loop(t) { if (detlSkip(t)) { requestAnimationFrame(loop); return; }   // a fast screen: not every refresh is drawn (src/detail.js)
+  const dt = Math.min(.5, (t - last) / 1000); last = t;
+  NAV.until = performance.now() + NAV_FRAME_MS;
   try { if (!SIMPAUSE) { const r = STEPPER.advance(dt, s => { simStep(s); DEV.steps++; }); ALPHA = r.alpha; } frameOk('sim'); } catch (e) { frameErr('sim', e); }
+  NAV.until = Infinity;
   try { if (DEV.on) devFrame(dt); renderInterp(); if (DEV.open && t - (DEV.panelT || 0) > 300) { DEV.panelT = t; devRender(); } frameOk('draw'); } catch (e) { frameErr('draw', e); }
   try { if (P && t - hudT > 120) { hudT = t; refreshHud(); drawMini(); if (PANEL === 'loot' || PANEL === 'shop') renderPanel(); renderLog(); } frameOk('hud'); } catch (e) { frameErr('hud', e); }
+  try { if (P && !NAV.graph && !(typeof ONW !== 'undefined' && ONW)) navWarm(2); frameOk('nav'); } catch (e) { frameErr('nav', e); }   // the travel graph a little per frame: built whole when the first traveller set out, it stopped the game for a second or more (src/living.js)
   requestAnimationFrame(loop); }
 addEventListener('visibilitychange', () => { if (document.hidden) { resetInput(); save(); } else { last = performance.now(); STEPPER.reset(); resetInput(); } });   // the world pauses while the game is hidden; held keys and the stick are released (their key-up never arrives)
 addEventListener('blur', () => resetInput());
@@ -5633,12 +6254,13 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)
 window.__SF.petGrowDev = { petGrow, petGrowFight, loreUse };   // tests: pets that grow (SK.PET_GROW, tests/pet-smoke)
 Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName, rlNearestTown });   // Living World part 2 (src/roadlife.js)
-Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate, VFX, WFX });   
+Object.assign(window.__SF, { SHOPS, MYP, ABL, mypSellRate, mypRepair, mypPopulate, VFX, WFX, FEEL });   
 Object.assign(window.__SF, { ACT, dropPile, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, tameStart, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, TIER_DOZE, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)

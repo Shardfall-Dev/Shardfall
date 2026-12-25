@@ -39,5 +39,5 @@ Dungeons, a party, a guild, the banner war, or a side trade like mining that fee
 so the choice of blade is also the choice of how you fight.
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet.
+**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. Online play is open now as a free beta.
 :::

@@ -4,7 +4,8 @@
 // Pages: site/content/pages/**/*.md (front matter + Markdown subset, conventions in site/content/README.md);
 //        site/content/news/*.md (Royal Dispatches); nav.json (the twelve contents entries; an entry without a page becomes a
 //        "chapter in preparation" page); release.json (the release gate); screenshots.json + featured.json.
-// The gate (release.json): while "closed" every Play button is rendered disabled and no page links to the game.
+// The gate (release.json): while "closed" every launch Play button is rendered disabled and no page links to the game files.
+// release.json "beta" (owner, 2026-12-23) is the one exception: a "Play now" button to the open beta realm.
 // Exit code 1 on: unknown FEATURE_STATUS row ids, a page without title, a broken image or asset. Links to pages that do not
 // exist yet are rendered as plain text (class "pending") and listed in the report; --strict turns them into failures.
 'use strict';
@@ -48,6 +49,7 @@ const LAYOUT = partial('layout'), RAIL = partial('rail'), FOOT = partial('footer
 if (!['closed', 'open'].includes(release.gate)) fail(`release.json: gate must be "closed" or "open", not "${release.gate}"`);
 if (release.gate === 'open' && !release.playUrl) fail('release.json: gate is open but playUrl is empty');
 if (release.gate === 'open' && release.playUrl && !/^https:\/\/[^/\s]+\//.test(release.playUrl)) fail('release.json: playUrl must be an https:// address');
+if (release.beta && !/^https:\/\/[^/\s]+\/$/.test(release.beta.url || '')) fail('release.json: beta.url must be an https:// address ending in /');
 if (release.offline && !/^play\/$/.test(release.offline.href || '')) fail('release.json: offline.href must be "play/" (the offline test build)');
 
 // ---- pages --------------------------------------------------------------------------------------------------------------
@@ -111,21 +113,36 @@ function playButton(pre) {
   // The online realm's Play button follows the gate. The offline test build (owner, 2026-12-17) gets its own labelled link while
   // release.json "offline" names it; it never says "Play now" and never stands for the online realm.
   const off = release.offline && release.offline.href ? `<a class="btn offline" href="${pre}${esc(release.offline.href)}">${esc(release.offline.label || 'Single-player test build')}</a><p class="small offline-note">${esc(release.offline.note || '')}</p>` : '';
+  if (release.gate === 'closed' && release.beta) return betaButton() + off;
   if (release.gate === 'closed') return `<span class="btn off" role="link" aria-disabled="true">Play online: ${esc(release.message)}</span>` + off;
   return `<a class="btn" href="${esc(release.playUrl)}">Play now</a>` + off;
 }
+// The open beta's button (owner, 2026-12-23; open to all, 2026-12-24): its own address, the clearest thing on the page, with the
+// Discord second. While release.json names it, the seal and footer say the beta is open ("message" stays the full launch's line).
+const DISCORD_URL = (/class="discord-btn" href="([^"]+)"/.exec(read(path.join(S, 'partials', 'rail.html'))) || [])[1];
+const BETA_URL = release.gate === 'closed' && release.beta ? release.beta.url : '';
+const SEAL = BETA_URL ? 'Open beta: play now' : release.message;
+function betaButton() {
+  if (!BETA_URL) return '';
+  return `<div class="beta-play"><a class="btn beta" href="${esc(BETA_URL)}">Play now</a><p class="small beta-note">Free open beta in your browser, 16+. 200 places, 50 online at once. Characters are wiped before launch.</p></div>`;
+}
+const topPlay = () => BETA_URL ? `<a class="top-play" href="${esc(BETA_URL)}">Play now</a>` : '';
 // the Discord invite near the top of the home page, seen on a phone without scrolling (owner, 2026-12-23); same link and emblem as the rail
 const MAST_DISCORD = (() => {
   const rail = read(path.join(S, 'partials', 'rail.html')), href = (/class="discord-btn" href="([^"]+)"/.exec(rail) || [])[1], svg = (/<svg[\s\S]*?<\/svg>/.exec(rail) || [''])[0];
   return href ? `<p class="mast-discord"><a class="discord-btn" href="${href}" target="_blank" rel="noopener noreferrer">${svg}<span><strong>Join the Discord</strong><small>News, screenshots and playtests, first</small></span></a></p>` : '';
 })();
+// The beta video (owner, 2026-12-24): click to play with sound, never autoplay, so a phone's first load is only the poster.
+function reelHtml(pre) {
+  return `<figure class="reel"><div class="video" data-src="${pre}assets/media/reel/beta-reel.mp4" data-label="Video: You got into the beta"><img src="${pre}assets/media/reel/beta-reel-poster.webp" alt="You got into the beta: a painted disc marked BETA on an old computer keyboard" width="720" height="1280" fetchpriority="high"><button type="button" class="play-tr" hidden><span>Play the video</span></button><noscript><a href="${pre}assets/media/reel/beta-reel.mp4">Watch the video (MP4)</a></noscript></div><figcaption>Painted opening, staged in-game scenes, synthetic voice.</figcaption></figure>`;
+}
 function masthead(rel, pre, page) {
   const home = !!page.home;
   if (!home) return `<div class="masthead slim" role="region" aria-label="Anniabreen Online"><a href="${pre}index.html" class="mast-logo"><img src="${pre}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></div>`;
-  return `<div class="masthead" role="region" aria-label="Anniabreen Online"><div class="mast-inner"><h1 class="mast-h1"><img class="mast-logo-big" src="${pre}assets/img/logo.svg" alt="Anniabreen Online" width="360" height="145"></h1>` +
+  return `<div class="masthead" role="region" aria-label="Anniabreen Online"><div class="mast-inner"><h1 class="mast-h1"><img class="mast-logo-big" src="${pre}assets/img/logo.svg" alt="Anniabreen Online" width="360" height="145"></h1>` + reelHtml(pre) + `<div class="mast-actions">` + betaButton() + MAST_DISCORD + `</div>` +
     `<p class="tagline">${esc(page.mast.tagline || 'A world worth living in. A world worth dying for.')}</p><p class="lede">${esc(page.mast.lede || '')}</p>` +
-    `<p class="seal"><img src="${pre}assets/img/seal-1.webp" alt="" width="64" height="64"><span>${esc(page.mast.seal || release.message)}</span></p>` +
-    MAST_DISCORD + `</div></div>`;
+    `<p class="seal"><img src="${pre}assets/img/seal-1.webp" alt="" width="64" height="64"><span>${esc(page.mast.seal || SEAL)}</span></p>` +
+    `</div></div>`;
 }
 function shot(id) { return SHOTS.find(s => s.id === id); }
 function featuredHtml(pre) {
@@ -171,12 +188,9 @@ function homeBody(page, pre) {
   const secs = homeSections(page.body), opts = { link: linker('index.html'), image: imgMap('index.html') };
   page.mast = {}; for (const l of (secs['Masthead'] || '').split('\n')) { const m = /^(tagline|lede|seal):\s*(.*)$/.exec(l); if (m) page.mast[m[1]] = m[2]; }
   let h = '';
-  const cap = /A walk through Abeerdoom[^\n]*/.exec(secs['Step into Abeerdoom'] || '');
-  // Real gameplay first: the trailer, then the pitch and pictures from the game, then the news.
-  h += `<section class="block trailer" aria-labelledby="t-h"><h2 id="t-h">Step into Abeerdoom</h2><div class="video" data-src="${pre}assets/media/launch/trailer.mp4" data-label="Trailer: a walk through Abeerdoom"><img src="${pre}assets/media/launch/poster.jpg" alt="Opening frame of the trailer, filmed in Abeerdoom" width="1100" height="619" fetchpriority="high"><button type="button" class="play-tr" hidden>Watch the trailer</button><noscript><a href="${pre}assets/media/launch/trailer.mp4">Watch the trailer (MP4)</a></noscript></div><p class="caption">${esc(cap ? cap[0].replace(/\*/g, '') : 'A walk through Abeerdoom.')} Filmed in the game.</p>` +
-    `<p class="ctas"><a class="btn" href="${pre}guide/index.html">Read the handbook</a> <a class="btn alt" href="${pre}screenshots/index.html">See the screenshots</a> <a class="btn alt" href="${pre}news/index.html">Follow the dispatches</a></p></section>`;
   if (secs['At a glance']) h += `<section class="block glance"><h2>At a glance</h2>${md.render(secs['At a glance'], opts).html}</section>`;
-  const strip = ['combat-war-mode', 'craft-smithing', 'royal-docks', 'dungeon-hollowdeep'].map(shot).filter(Boolean);
+  const strip = ['new-castle-gate', 'new-meteors', 'new-night-inn', 'new-sunken-bell'].map(shot).filter(Boolean);
+  h += `<p class="ctas"><a class="btn" href="${pre}guide/index.html">Read the handbook</a> <a class="btn alt" href="${pre}screenshots/index.html">See the screenshots</a> <a class="btn alt" href="${pre}news/index.html">Follow the dispatches</a></p>`;
   if (strip.length) h += `<section class="block"><h2>From the game</h2><div class="gallery home-strip">${strip.map(s => { const f = shotFiles(s); return `<figure class="shot"><a href="${pre}screenshots/index.html"><img src="${pre}assets/media/${esc(f.thumb)}"${f.srcset.length > 1 ? ` srcset="${f.srcset.map(x => pre + 'assets/media/' + esc(x)).join(', ')}" sizes="(max-width: 700px) 46vw, 220px"` : ''} alt="${esc(s.caption)}" width="${f.tw}" height="${Math.round(s.h * f.tw / s.w)}" loading="lazy" decoding="async"></a><figcaption>${esc(s.title)}${s.staged ? '<span class="staged">Staged scene</span>' : ''}</figcaption></figure>`; }).join('')}</div><p><a href="${pre}screenshots/index.html">All ${SHOTS.length} screenshots »</a></p></section>`;
   h += `<hr class="orn">`;
   if (secs['In Anniabreen']) h += `<section class="block"><h2>In Anniabreen</h2>${md.render(secs['In Anniabreen'], opts).html}</section><hr class="orn">`;
@@ -221,7 +235,7 @@ function notFoundBody(pre) {
   return `<h1>This road is not on any map</h1><figure class="chapter"><img src="${pre}assets/img/chapter-notfound.webp" alt="" width="720" height="540"></figure><p>The clerks have searched every ledger and found no page by that name. Choose a road from the contents, or start again from the <a href="${pre}index.html">gate</a>.</p>`;
 }
 // ---- the screenshot gallery (site/content/screenshots.json; every record is a capture of the real game) ---------------------
-const CHAPTERS = { world: 'Towns', civilization: 'Towns', wilderness: 'The wilds', combat: 'Combat', law: 'Law and death', professions: 'Trades and homes', devices: 'Devices', figures: 'Characters' };
+const CHAPTERS = { world: 'Towns', civilization: 'Towns', wilderness: 'The wilds', combat: 'Combat', law: 'Law and death', professions: 'Trades and homes', devices: 'Devices', figures: 'Characters', dungeons: 'Dungeons' };
 function shotFiles(s) {
   if (!(s.sizes && s.sizes.length)) return { thumb: s.file, full: s.file, tw: s.w, srcset: '' };
   const base = s.file.replace(/-\d+\.webp$/, ''), sz = s.sizes.slice().sort((x, y) => x - y), small = sz.filter(x => x <= 800);
@@ -248,14 +262,15 @@ function pageBody(page, pre) {
   let html = r.html;
   if (!/<h1[ >]/.test(html)) html = `<h1>${esc(page.fm.title)}</h1>` + html;
   const first = html.indexOf('</h1>') + 5;
-  const extra = (page.news ? `<p class="date">${esc(page.date)}</p>` : '') + badgeRow(page.fm) + (page.news ? '' : chapterFig(page.rel, pre)) + tocHtml(r.headings);
+  const since = page.news && BETA_URL && page.date < '2026-12-24' ? `<p class="since-beta"><strong>Since this was written the open beta has started.</strong> <a href="${esc(BETA_URL)}">Play now</a>, free in your browser.</p>` : '';
+  const extra = (page.news ? `<p class="date">${esc(page.date)}</p>` : '') + since + badgeRow(page.fm) + (page.news ? '' : chapterFig(page.rel, pre)) + tocHtml(r.headings);
   html = html.slice(0, first) + extra + html.slice(first);
   return html + (page.fm.gallery ? galleryHtml(pre) : '') + checkedLine(page.fm);
 }
 
 // Home title and description: what the game is, in plain generic words (a browser sandbox MMORPG with full loot).
-const HOME_TITLE = 'Anniabreen Online: a browser sandbox MMORPG with full loot';
-const HOME_DESC = 'Anniabreen Online is a classic isometric sandbox MMORPG for your browser: no classes, full loot, open PvP under an old-school law, and a world that keeps moving. Coming soon™.';
+const HOME_TITLE = 'Anniabreen Online: play the free browser sandbox MMORPG now';
+const HOME_DESC = 'Play now, free in your browser: the open beta of Anniabreen Online, an old-school sandbox MMORPG with full loot and open PvP. Phone or computer, 16+.';
 // ---- render -------------------------------------------------------------------------------------------------------------
 function plainText(h) { return h.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim(); }
 function render(page) {
@@ -292,13 +307,13 @@ function render(page) {
     { '@context': 'https://schema.org', '@type': 'VideoGame', name: 'Anniabreen Online', alternateName: 'Anniabreen', genre: ['MMORPG', 'Sandbox', 'Role-playing'], gamePlatform: 'Web browser', playMode: 'MultiPlayer', applicationCategory: 'Game', inLanguage: 'en', description: desc, url: SITE_URL, image: SITE_URL + 'assets/img/og-card.jpg', screenshot: ['abeerdoom-exchange-bridge', 'royal-docks', 'craft-smithing'].map(shot).filter(Boolean).map(s => SITE_URL + 'assets/media/' + s.file), publisher: { '@id': SITE_URL + '#org' } },
   ] : page.news ? crumbLd.concat([{ '@context': 'https://schema.org', '@type': 'NewsArticle', headline: page.fm.title, datePublished: page.date, description: desc, url: canonical, image: og, author: { '@type': 'Organization', name: 'Anniabreen Online' }, publisher: { '@type': 'Organization', name: 'Anniabreen Online', logo: { '@type': 'ImageObject', url: SITE_URL + 'assets/img/logo-mark-180.png' } } }]) : crumbLd;
   const jsonld = ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>\n`).join('');
-  const vars = { prefix: pre, version: VERSION, message: esc(release.message), analytics_note: ANALYTICS.footNote(SITE_CFG) };
+  const vars = { prefix: pre, version: VERSION, message: esc(SEAL), topplay: topPlay(), analytics_note: ANALYTICS.footNote(SITE_CFG) };
   const rail = fill(RAIL, Object.assign({}, vars, { play: playButton(pre), featured: featuredHtml(pre), dispatches: dispatchesRail(pre) }));
   const stubOrDead = page.stub || page.notFound || page.newsIndex && !newsList.length;
   return fill(LAYOUT, {
-    prefix: pre, title: esc(title), description: esc(desc), canonical, og_type: page.news ? 'article' : 'website', og_image_meta, og_title: esc(page.home ? 'Anniabreen Online' : page.fm.title),
+    prefix: pre, title: esc(title), description: esc(desc), canonical, og_type: page.news ? 'article' : 'website', og_image_meta, og_title: esc(page.home ? 'Anniabreen Online: play now, free in your browser' : page.fm.title),
     og_image: og, robots: stubOrDead ? '<meta name="robots" content="noindex">\n' : '<meta name="robots" content="index,follow,max-image-preview:large">\n', og_alt: esc(ogAlt), jsonld, head_extra: ANALYTICS.headExtra(SITE_CFG), bodyclass: page.home ? 'home' : 'inner',
-    strip: stripHtml(pre), masthead: masthead(rel, pre, page), nav: navHtml(rel, pre),
+    strip: stripHtml(pre), topplay: topPlay(), masthead: masthead(rel, pre, page), nav: navHtml(rel, pre),
     main: `<div class="page">${crumbs(rel, page.fm.title, pre)}${main}</div>`, rail, footer: fill(FOOT, vars),
   });
 }

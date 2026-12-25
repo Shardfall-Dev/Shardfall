@@ -37,5 +37,5 @@ A bowyer's craft, tamed hunting companions, a mount and a camp deep in the wilds
 economy with fresh gold.
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. No public online realm is open yet.
+**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. Online play is open now as a free beta.
 :::

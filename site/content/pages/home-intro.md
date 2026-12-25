@@ -7,7 +7,7 @@ rows: [A2, A4, B1, D1, D3, E2, F7, G1, G3, G4]
 sources: [docs/website/FEATURE_STATUS.md, docs/lore/LORE_BIBLE.md, docs/STANDING_DECISIONS.md]
 checked: v0.309
 wiki: [getting-started, skills, combat]
-og_image: shots/abeerdoom-exchange-bridge
+og_image: shots/new-castle-gate
 ---
 
 <!-- Home intro, the long text under the dispatches (STAGE1_PLAN §6.1). The masthead tagline and wax seal are part of the
@@ -17,7 +17,7 @@ og_image: shots/abeerdoom-exchange-bridge
 
 tagline: A world worth living in. A world worth dying for.
 lede: An old-school sandbox MMORPG where your name is earned, your possessions are never guaranteed, and your story belongs to you.
-seal: Coming soon™
+seal: Open beta: play now
 
 ## At a glance
 
@@ -68,16 +68,10 @@ criminal for a few minutes, a red name is a murderer, and the town guards know t
 
 Outside the green hours, Anniabreen is full loot: whoever falls leaves their belongings on their body.
 
-## Step into Abeerdoom
-
-*The trailer poster and a click-to-play. No autoplay. Caption text:* A walk through Abeerdoom.
-
-*(The caption is written for the S4-2 capture; if the final trailer shows another scene, the caption changes with it.)*
-
 ## The gates
 
-The gates open **soon™**. The page does not give a date, and it does not give a count of players, because there is
-no public realm yet to count. The single-player game is playable now as the way the world is built and tested, and the online
-world, with its shared law, markets and wars, is built and tested on the server and waits for the realm to open.
+The gates are open: the **open beta** is free and runs in your browser, for players 16 or older.
+[Play now](https://test.anniabreen.com/). There are 200 places and 50 players can be online at once, and characters are wiped
+before launch. The full launch is still to come, and the page does not give a date for it.
 
-*Right-rail text:* Coming soon™. Until then: the Handbook, the World, the Screenshots, and the Wiki.
+*Right-rail text:* Open beta now. New here? Read the Handbook, the World and the Wiki.

@@ -25,7 +25,7 @@
 import BN = require('../../../shared/banner');
 import { lootItem } from './items';
 
-export const HUMANOID: Record<string, 1> = { smuggler: 1, bandit: 1, footpad: 1, captain: 1, orc: 1, lizardman: 1 };   // game.js HUMANOID: creatures that carry a pack worth snooping
+export const HUMANOID: Record<string, 1> = { smuggler: 1, bandit: 1, footpad: 1, captain: 1, orc: 1, lizardman: 1, np_brask: 1, np_marra: 1 };   // game.js HUMANOID: creatures that carry a pack worth snooping
 export const THEFT = {
   wind: 1,         // seconds of standing still before a steal lands (game.js stealStart's task)
   still: .5,       // metres the thief may drift while stealing
@@ -42,6 +42,7 @@ export const THEFT_LINES = {
   greenhandVictim: 'You cannot steal from a Greenhand.',
   empty: 'Their pack is empty.',
   gone: 'That is no longer there.',
+  blessed: 'That is blessed. Your hand will not close on it.',
   heavy: 'That is too heavy to steal.',
   fail: 'You fail to steal the item.',
   caught: 'You are noticed stealing!',
@@ -66,8 +67,9 @@ export function rollPack(SF: any, d: { loot?: Record<string, number[]>; purse?: 
 /* the item a steal goes for and how much of it (game.js TASKS.steal): the named one, else one at random of those that can change
    hands; null with the line when there is nothing to take */
 export function stealPick(SF: any, items: any[], sid: string | undefined, skill: number, rng: () => number): { it: any; qty: number; stones: number } | { why: string } {
-  const now = Date.now(), can = items.filter(i => i && SF.ITEMS[i.id] && SF.ITEMS[i.id].trade && !BN.swornOf(i, now));   // BW-08: sworn gear cannot be stolen
+  const now = Date.now(), can = items.filter(i => i && SF.ITEMS[i.id] && SF.ITEMS[i.id].trade && !i.blessed && !BN.swornOf(i, now));   // BW-08: sworn gear cannot be stolen, nor blessed clothes (SF.BLESS)
   const it = sid ? can.find(i => i.sid === sid) : can[Math.floor(rng() * can.length)];
+  if (sid && !it && items.some(i => i && i.sid === sid && i.blessed)) return { why: THEFT_LINES.blessed };
   if (!it) return { why: sid ? THEFT_LINES.gone : THEFT_LINES.empty };
   const unitW = SF.unitWt(it); let qty = 1;   // GA2-01: the item's own weight (material, contents), not its base row's
   if (SF.ITEMS[it.id].stack && it.qty > 1) { const mx = Math.max(1, Math.min(it.qty, Math.floor((skill / 10) / Math.max(unitW, 1e-6)))); qty = 1 + Math.floor(rng() * mx); }

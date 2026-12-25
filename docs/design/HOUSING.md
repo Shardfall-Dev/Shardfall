@@ -363,7 +363,7 @@ One fresh thread and one PR per row; builders open the PR, trigger CI once and s
 | MP-08h-04 ★ | Contents: loose / lock down / secure with access levels, caps, theft limits, persistence with the item transaction, conservation bot | Opus medium | 03 | built (vNEXT) |
 | MP-08h-05 ★ | Upkeep and the fall: weekly fee from the upkeep purse then the bank, prepay, unpaid stages, the 90-day visit clock, downtime cap, hourly pass, ruin pile, login warnings | Opus medium | 04 | gold moves: security review · built (vNEXT): [docs/server/HOUSING.md](../server/HOUSING.md) "Upkeep and the fall" |
 | MP-08h-06 ★ | Demolish to a deed, transfer, architect buy-back, title deed sale through trade (UOR-3g) | Opus medium | 05, MP-06-02 | |
-| MP-08h-07 | Wiki Housing page, docs polish, e2e case | Sonnet medium | 02–06 | |
+| MP-08h-07 | Wiki Housing page, docs polish, e2e case (`tests/e2e/house_flow.py`, #734) | Sonnet medium | 02–06 | |
 | MP-08h-08 | Offline housing (save bump, migration, backup, test; play-time decay) | Opus medium | 05 | |
 | MP-08h-09 | Economy sim: housing purchases, weekly upkeep and the `housing` sink share; price and fee check | Opus medium | 05 | may retune prices and fees in `HOUSE.*` |
 | MP-08h-10 | Art batch 1 (sign, fittings, stair piece): Blender scripts and handoff for the owner's PC | art engineer (Sonnet) | 02 | renders on the owner's PC |
@@ -371,6 +371,8 @@ One fresh thread and one PR per row; builders open the PR, trigger CI once and s
 | MP-08h-12 | Castles | Opus medium + art | 11 | much later; owner's go-ahead on scope |
 
 Player vendors (UOR-4a) and guild charter stones (UOR-2b) build on MP-08h-04.
+
+The owner may choose how the house looks (roof, limewash, garden, windows, floor, fireplace): `docs/design/HOUSE_LOOKS.md`.
 
 ## 13. Still open (not blocking the first slice)
 

@@ -3,7 +3,7 @@
 These are steps for the person on call when something goes wrong with an online realm. Each runbook names the signal, what
 the server already does on its own, and what you do, in order. Backups and the restore drill: [BACKUPS.md](BACKUPS.md).
 On Fly.io (the recommended host, [LAUNCH.md](LAUNCH.md)) "stop the server" is `fly machine stop <id> -a <app>` (it gets
-SIGTERM and 30 s to save everyone), "restart" is `fly machine restart <id> -a <app>`, "set a secret" is `fly secrets set` or
+SIGTERM and saves everyone, within the 25 s the process allows itself (runbook 10)), "restart" is `fly machine restart <id> -a <app>`, "set a secret" is `fly secrets set` or
 `server/deploy/deploy.sh secrets`, and "roll back" is `fly releases -a <app>` then `fly deploy --image <previous image>`.
 Fly's health check takes a Machine that answers 503 out of routing but does **not** restart it. A stalled tick restarts by itself
 (the watchdog exits after `TICK_STALL_EXIT_SECONDS`, 60 s); Fly starts a failed process again at most ten times
@@ -190,6 +190,77 @@ two minutes. Both endpoints keep answering 200, so the host never takes the real
    `saving items failed` (it names the character), each with the database's reason.
 4. Remove what the database refuses if a Game Master can (a notice, an advert). The next save, within a minute, goes in.
 5. When `saving.behind` is false again, a restart is safe. Fix the cause in the code before anything else ships.
+
+## 6. Server crash or hang
+
+**Signals:** players dropped all at once; `/api/health` unreachable or 503; a restart in `fly logs -a <app>`; the realm watch
+alerts.
+
+**What the server does on its own:** on an uncaught error it logs `uncaught exception`, saves and exits 1, and Fly starts it
+again. A hung or stalled tick is **not** restarted by Fly: do it by hand.
+
+**What you do:**
+
+1. `fly status -a <app>` and `fly logs -a <app>`. Keep the log lines from before the failure.
+2. If health is 503 or nothing answers, `fly machine restart <id> -a <app>`. If `fenced: true`, use runbook 4 instead.
+3. `npm run db:status`: drift 0 and a recent world save. If not, runbook 7.
+4. If it crashes again on boot or within minutes, roll back the release (runbook 9). Running out of memory in the logs means a
+   larger Machine, which costs money: the owner's call.
+
+## 7. Economy corruption
+
+For gold or goods that are wrong without a known copy bug (for a copy bug, runbook 2). **Signals:** `GET /api/gm/economy` drift
+not 0 or holders off; prices or gold supply jump; many players report losses.
+
+1. Take a backup now: `npm run db:backup`. It is the evidence.
+2. Find the first bad row in `game.econ_journal` (by `at`, `actor`, `category`). If it is still happening, stop the server.
+3. Reproduce on a restored copy, fix in a PR with a test, deploy.
+4. Repair per player with `POST /api/gm/grant` and `/revoke`, naming the incident. Never edit rows.
+5. Only if it cannot be repaired per player: restore an earlier backup (**owner's decision**; everyone loses progress since).
+6. Finish with drift 0 and tell players what happened.
+
+## 8. DDoS or connection flood
+
+**Signals:** many refused upgrades or HTTP 429 in the logs and `/api/metrics`; the tick slows with no more real players; sign-up
+or reset e-mails in bulk.
+
+**What the server does on its own:** rate limits per address (tighter on sign-in), caps on sockets per account, per address and
+in total (`WS_MAX_PER_ACCOUNT`, `WS_MAX_PER_IP`, `WS_MAX_CONNECTIONS`), and it closes sockets that never say hello.
+
+**What you do:**
+
+1. See where it comes from (`fly logs`, Cloudflare analytics).
+2. With Cloudflare proxying the realm: switch on **Under Attack** mode, or add a WAF or rate-limiting rule for the path or
+   source. This works only once the proxy and the origin lock (`CF_ORIGIN_SECRET`) are set up; without them the `fly.dev`
+   address can be reached directly.
+3. Sign-up abuse: set the Turnstile keys (DEPLOYMENT.md 3b), or close new sign-ups in Supabase (Authentication → Sign In /
+   Providers).
+4. Lower `WS_MAX_CONNECTIONS` or `WS_MAX_PER_IP` with `fly secrets set` (this restarts the server).
+5. If the realm cannot cope, stop it until the flood ends, and say so on Discord. Do not buy capacity without the owner.
+
+## 9. Failed deploy
+
+**Signals:** the *Deploy server* run is red; health or ready fails after a release.
+
+1. Read the run's log. If the **migration** (release command) failed, the old Machine was not replaced: fix and run again.
+2. If the new release is up but broken: `fly releases -a <app> --image`, then `fly deploy --image <previous image> -a <app>`
+   with the target's `server/deploy/fly.<target>.toml` and `--ha=false`.
+3. An older image runs against newer migrations as long as they only added things. If a migration changed or removed data the
+   old code needs, restore the pre-deploy backup instead (owner's decision; see *Restore from backup*). With
+   `BACKUPS_ENABLED` off there is no pre-deploy backup.
+4. Check exactly one Machine, `/api/health`, `/api/ready`, `npm run db:status`, and sign in once in a browser.
+
+The rollback in step 2 has not yet been rehearsed on a hosted realm (launch item PL-01-12).
+
+## 10. Emergency maintenance
+
+1. Warn players: GM tools → notice to everyone (`POST /api/gm/broadcast`), with the time in UTC, and post it on Discord. A
+   deploy tells players by itself (DEPLOYMENT.md, *Warning players before a deploy*); for a stop by hand repeat the notice yourself. Give at least 5 minutes if it can wait, so players can reach safety.
+2. Take a backup if you will touch data: `npm run db:backup`.
+3. `fly machine stop <id> -a <app>`. The server saves everyone as it stops. It allows itself **25 seconds** (`SHUTDOWN_GRACE_SECONDS`) before it exits
+   regardless (`server/src/index.ts`), so with a full realm check `npm run db:status` afterwards.
+4. Do the work, then `fly machine start <id> -a <app>`. Run the checks in runbook 9 step 4.
+5. Say on Discord that the realm is back, and what changed or was lost.
 
 ## Restore from backup (any runbook)
 

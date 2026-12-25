@@ -1,0 +1,20 @@
+{
+ "channel": "announcements",
+ "images": [
+  "marketing/discord/new-light/11-meteors.jpg",
+  "marketing/discord/new-light/12-lightning.jpg",
+  "marketing/discord/new-light/13-casting.jpg",
+  "marketing/discord/new-light/14-hexes.jpg",
+  "marketing/discord/new-light/15-blood-keep.jpg",
+  "marketing/discord/new-light/16-blood-wild.jpg",
+  "marketing/discord/new-light/17-dawn-docks.jpg",
+  "marketing/discord/new-light/18-night-street.jpg"
+ ],
+ "embeds": [
+  {
+   "title": "✨  Spells and steel",
+   "url": "{site}news/2026-12-24-new-light-in-anniabreen.html",
+   "description": "✨  **Spells you can tell apart**: a seal draws itself under you while you speak the words, fire pillars as tall as a house, meteors that fall as fireballs\n⚔️  **Fights with weight**: you step into the blow, the struck are knocked back, and the fallen lie as themselves in their own blood (Reduced gore turns it to dark water)\n\nWhich one should we show more of? Tell us below 👇\nThe full picture story is on [the website]({site}news/2026-12-24-new-light-in-anniabreen.html).\n\n**Coming soon™** · Screenshots staged in a test build"
+  }
+ ]
+}

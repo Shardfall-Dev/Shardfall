@@ -12,6 +12,7 @@ gateway and PostgreSQL).
 
 | Id | Giver | Needs | Steps | Reward |
 | --- | --- | --- | --- | --- |
+| RM1 Rats at the Market | nobody (`auto`): the page of a new character asks for it on arrival and for its pay when it is done | a Greenhand with no work yet, in Abeerdoom | put down 3 market rats, by any blow or spell of yours | 15 gold and a leather cap |
 | FI1 First Iron | Greta Delve, mine foreman | Mining 0 | 3 iron ore from the King's Mine face; smelt 1 iron bar; show a bar (you keep it) | 20 gold and a pickaxe |
 | BW1 A Blade for the Watch | Sergeant-at-arms Roderic Hale | Swordsmanship 0 | a melee weapon in hand (Hale lends a practice sword to a recruit with none); 2 barracks rats in the yard by your own blade | 15 gold and 5 bandages |
 | CG1 The Cemetery Gate | Hale, after BW1 | Swordsmanship 0 | the restless skeleton at the cemetery gate, by your own blade | 10 gold |
@@ -56,6 +57,11 @@ gateway and PostgreSQL).
 | BR1 Arrows for the Wardens | Ash, fletcher (Brackenwold) | Bowcraft 10 | make 20 arrows; give Ash 15 (a knife if none) | 40 gold |
 | ML1 The Lamps of Moonglen | Magister Orrin (Moonglen) | Magery 20 | cast 3 spells; speak to Astronomer Iska | 45 gold |
 | FT1 Footpads in the Outer Fields | Roderic Hale (Abeerdoom) | after CG1; Tactics 10 | put down 3 footpads with your own weapon | 45 gold and 5 bandages |
+
+RM1 is the first minute (2026-12-24). `counter { op: 'quest', at, quest: 'RM1', act }` needs no keeper (`at` is your own id); only a Greenhand
+with no quests may accept, and the pay is journaled like any other. Its drill (`practice` `market`, `bold`) goes for its own character once
+near or after 10 seconds (`BOLD`, world.ts; offline `TUT_BOLD`), stops wounding at 12 hit points, does not come back once put down, and is
+ignored by guards and townsfolk.
 
 The four starter lessons (Stage 4 of the tutorial queue) count what the server did at a counter or at a bandage: `QEvent`
 `{ type: 'trade', op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' }` from `World.counter` (a deposit of gold, an item or a worn piece
@@ -118,7 +124,7 @@ families; not a bow, a pet, a spell or a bleed).
 
 Hale's two yard rats (14 health, blows of 2-4) rise beside a character on BW1's rat step within 30 m of the yard south of the
 barracks; the restless skeleton (30 health, blows of 4-8) at the cemetery gate for a character on CG1, within 26 m. They stand
-on town ground, belong to that character (anyone may fight them, only the owner's blade earns the step), leave empty bodies,
+on town ground, belong to that character (anyone may fight them; the blade of anyone who is on that drill's step earns the step, whoever the creature was raised for, since the closed beta of 12-23: in a full yard the rats all look alike, and when every place is taken a drill rises beside other recruits rather than not at all), leave empty bodies,
 are never saved, and come back after 6 s (rats) or 20 s (skeleton) when lost. When the character leaves the step, goes more
 than two and a half times that far, or leaves the world, they go, unless still fighting that character. Each drill has a
 spawner that never fills by itself (`tut:yard`, `tut:grave`, max 0) for its species.

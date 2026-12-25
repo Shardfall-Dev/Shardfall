@@ -93,6 +93,7 @@ GitHub Pages keeps publishing the static game: it has no server, so its Play Onl
 | --- | --- |
 | Register | `POST /api/auth/register` → Supabase Auth `signup` with a PKCE challenge; the verifier stays on the server, the browser gets a one-hour flow cookie. Same answer whether or not the address already has an account. |
 | Verify email | The email link goes to Supabase Auth, which confirms the address and redirects to `/api/auth/callback?code=…`; in the same browser the server exchanges the code and signs the player in. In another browser the address is still confirmed and the player is asked to sign in. |
+| Address signed up more than once | The password that works is the one chosen by whoever opened the e-mail (`server/src/auth/signup.ts`): the callback opens **Choose a new password** instead of signing in. The same password sent again changes nothing. A reset link for an address nobody confirmed yet works the same way. Needs `SUPABASE_SERVICE_ROLE_KEY` on the server (GitHub environment secret, `staging` and `production`); without it this is off and sign-up works as before. |
 | Sign in | `POST /api/auth/login` → Supabase password grant. Unconfirmed addresses are refused with "confirm your email first"; wrong passwords and unknown addresses get the same generic error. |
 | Sign out | `POST /api/auth/logout` (this browser) and `/api/auth/logout-all` (every device; also revokes the Supabase refresh tokens). Open WebSockets of the ended sessions close at once. |
 | Password reset | `POST /api/auth/recover` → email → callback creates a 30-minute **recovery** session that can only set a new password (`POST /api/auth/password`); then every other session ends and the browser gets a fresh full session. |
@@ -170,7 +171,7 @@ Close codes: 4001 unauthorized · 4003 forbidden (not your character) · 4004 ta
 - CSRF: every mutation needs an allowed `Origin`, the `X-Shardfall: 1` header (forces a CORS preflight the server never grants)
   and, when signed in, the session's `X-CSRF-Token`.
 - Ownership on every character query (`account_id` in the `WHERE`); a guessed UUID of someone else's character is a 404.
-- Rate limits: 300/min per IP overall, 10/min per IP on sign-in / sign-up / reset / callback, 30/min per session on creation,
+- Rate limits: 300/min per IP overall, 10/min per IP on sign-in / sign-up / reset / callback, 30/min per session on creation, 8 new characters a day per account and realm (deleted ones count; `CHARACTERS_NEW_PER_DAY`),
   per-connection limits on the WebSocket.
 - Generic errors where specifics would reveal accounts; redirects only to fixed paths on `PUBLIC_URL`.
 - Logs redact cookies, authorization, CSRF tokens, passwords and provider tokens; responses carry `nosniff`, `DENY` framing,

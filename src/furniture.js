@@ -248,9 +248,9 @@ const RARE = { VERSION: '1.0.0',
     ['rare_hw_fir', 'Hearthwake fir', 25, 'winter', [['hw_tree_1'], ['hw_tree_2']], 'A fir dressed for the Hearthwake feast. Its needles never drop.'],
     ['rare_hw_lantern', 'Wreathed feast lantern', 6, 'winter', [['hw_lantern_1'], ['hw_lantern_2']], 'Hung at the Hearthwake feast, then kept, as the best ones are.']] };
 /* stage 3 (docs/design/RARE_DROPS_PLAN.md §8): more decorations for DROPS, cut from paintings the kits already have. They are furniture like the
-   rares above, but only DROPS hands them out: they stand in no RARE.POOL, so the live rolls never give one while DROPS is off.
+   rares above, but only DROPS hands them out: they stand in no RARE.POOL, so the old rolls (RARE.CH) never give one while DROPS is off.
    [id, name, kg, tier, where, facings, flavour]. where, the one place each comes from: 'den:' a dungeon, 'fam:' a creature family, 'reg:' a
-   region (D.SHRINES). */
+   region (D.SHRINES), 'nam:' one named foe. */
 RARE.MORE = [
   ['rare_leviathan_rib', 'Leviathan rib cage', 55, 1, 'den:bell', B('sb_ribs'), 'Whatever it belonged to swam under the chapel for a long time.'],
   ['rare_drowned_chain', 'Coil of drowned chain', 25, 1, 'den:bell', B('sb_chain'), 'It held the bell up. Then it held the bell down.'],
@@ -305,7 +305,24 @@ RARE.MORE = [
   ['rare_old_stocks', 'The old stocks', 35, 1, 'reg:camp', B('td_stocks'), 'Ashfen has not used them since the rising.'],
   ['rare_watch_obelisk', 'Watch obelisk', 55, 1, 'reg:southwatch', B('td_obelisk'), 'A name for every man who held the wall. There is no room left.'],
   ['rare_watch_mail', "Watchman's mail on a stand", 30, 1, 'reg:southwatch', B('td_armor_chain'), 'Too rusted to wear, too well kept to throw away.'],
-  ['rare_captain_plate', "Captain's plate on a stand", 38, 2, 'reg:southwatch', B('td_armor_plate'), 'Hollow, and dressed for the watch every night.']];
+  ['rare_captain_plate', "Captain's plate on a stand", 38, 2, 'reg:southwatch', B('td_armor_plate'), 'Hollow, and dressed for the watch every night.'],
+  /* the named foes' own (shared/wildplaces.js FOES; docs/design/WILD_PLACES.md): one each, from nobody else */
+  ['rare_np_brask', 'Brask\'s toll board', 10, 2, 'nam:np_brask', B('rm_tally'), 'Nine marks are crossed out. The tenth space was for you.'],
+  ['rare_np_gullet', 'Old Gullet\'s cooking pot', 30, 2, 'nam:np_gullet', B('cp_cookpot'), 'Scrubbed eleven times. It still smells of sheep, on a good day.'],
+  ['rare_np_halvard', 'The unrelieved beacon', 50, 2, 'nam:np_halvard', B('rm_beacon'), 'He kept it burning until somebody came. Somebody came.'],
+  ['rare_np_ysk', 'Climbing rope from the high nests', 6, 2, 'nam:np_ysk', B('rm_rope'), 'Good rope. It was never the rope.'],
+  ['rare_np_vargha', 'Vargha\'s tallow totem', 35, 2, 'nam:np_vargha', B('cp_totem'), 'Made by hand, and proud of it.'],
+  ['rare_np_greymuzzle', 'The twelfth snare', 5, 2, 'nam:np_greymuzzle', B('rm_snare'), 'The only one that ever caught anything. It caught the trapper.'],
+  ['rare_np_marra', 'Marra Quickwater\'s customs map', 4, 2, 'nam:np_marra', B('rm_map'), 'Every customs post in the realm, and the hour each one goes to supper.'],
+  ['rare_np_coil', 'Bones of the Reed Coil', 40, 2, 'nam:np_coil', B('gm_serpent_bones'), 'Laid out straight for the first time.'],
+  ['rare_np_brothers', 'The Brothers\' fair scales', 12, 2, 'nam:np_brothers', B('rm_scales'), 'Used at every meal. Neither side ever agreed with them.'],
+  ['rare_np_threnody', 'Lantern from the webs', 5, 2, 'nam:np_threnody', B('rm_lantern'), 'It was still lit when you found it. It is still lit now.'],
+  ['rare_np_snagtooth', 'Gnawed boundary stone', 55, 2, 'nam:np_snagtooth', B('rm_boundary'), 'The teeth marks start above your head.'],
+  ['rare_np_slate', 'Monument to nobody', 60, 2, 'nam:np_slate', B('rm_monument'), 'There is room on it for a name.'],
+  ['rare_np_shift', 'Gears of the Ninth Shift', 28, 2, 'nam:np_shift', B('rm_gears'), 'They turn a little at night, about when the shift would end.'],
+  ['rare_np_thornhide', 'Thornhide\'s scratching log', 30, 2, 'nam:np_thornhide', B('cp_logseat'), 'Worn smooth on one side by a very large back.'],
+  ['rare_np_lodger', 'The Last Lodger\'s mugs', 2, 2, 'nam:np_lodger', B('rm_mugs'), 'Paid for, eventually.'],
+  ['rare_np_quillon', 'Scholar Quillon\'s lectern', 14, 2, 'nam:np_quillon', B('hk_lectern'), 'The book on it is a hundred and forty years overdue.']];
 RARE.BY = {}; RARE.POOL = {};
 for (const [id, n, kg, src, facings, flavor] of RARE.LIST.concat(RARE.MORE.map(r => [r[0], r[1], r[2], null, r[5], r[6]]))) {
   RARE.BY[id] = { id, n, src };
@@ -315,7 +332,7 @@ for (const [id, n, kg, src, facings, flavor] of RARE.LIST.concat(RARE.MORE.map(r
   SF.PRICES[id] = 0;   // no keeper sells it and none buys it (nosell): its worth is whatever a player pays
 }
 RARE.DUNGEON = RARE.LIST.filter(r => r[3] !== 'winter').map(r => r[0]);
-RARE.is = it => !!(it && (RARE.BY[typeof it === 'string' ? it : it.id] || it.rhue));   // rhue: a piece of clothing in a rare colour (DROPS.HUES)
+RARE.is = it => !!(it && (RARE.BY[typeof it === 'string' ? it : it.id] || RARE.DEED_BY[typeof it === 'string' ? it : it.id] || it.rhue));   // rhue: a piece of clothing in a rare colour (DROPS.HUES)
 const pickOf = (l, rng) => l[Math.min(l.length - 1, Math.floor(rng() * l.length))];
 const make = id => SF.newItem(id, 1);
 /* a creature's kill (d: its MON entry, type: its id; winter: Hearthwake runs): a rare item, or null. A boss rolls once for one of its
@@ -359,6 +376,10 @@ for (const [id, n, kg, flavor] of RARE.FINDS) {
   SF.ITEMS[id] = { id, n, kg, cat: 'furniture', trade: true, nosell: true, rare: true, find: true, flavor: flavor + ' (A rare: found, never made, never sold by a keeper.)' };
   SF.PRICES[id] = 0;
 }
+/* deeds that are finds (owner, 2026-12-23): a thing to use once, not to show, so neither furniture nor a decoration */
+RARE.DEED_BY = { bless_deed: { id: 'bless_deed', n: 'Clothing bless deed' } };
+SF.ITEMS.bless_deed = { id: 'bless_deed', n: 'Clothing bless deed', kg: .1, cat: 'deed', trade: true, nosell: true, rare: true, flavor: 'Use it on one piece of clothing, and that piece stays with you when you die. The deed is used up; until then it can be lost like anything else. (A rare: found, never made, never sold by a keeper.)' };
+SF.PRICES.bless_deed = 0;
 RARE.isFind = it => !!(it && RARE.FIND_BY[typeof it === 'string' ? it : it.id]);
 /* the spots: [id, x, y, pool]. pool: a find's id, or 'dg:' + a dungeon's rare source (RARE.POOL). Every spot stands on open floor inside
    its building or on its dungeon's deepest level (tests/server/unit/rarespots.test.ts walks the world's collision for each). */
@@ -381,8 +402,8 @@ RARE.SPAWN = { first: [300, 86400], again: [86400, 259200], life: 86400, every: 
 RARE.spotWait = (first, rng) => { const w = first ? RARE.SPAWN.first : RARE.SPAWN.again; return Math.round(w[0] + rng() * (w[1] - w[0])); };
 /* the item a spot puts down now */
 RARE.spotItem = (spot, rng) => { const p = spot[3]; return make(p.startsWith('dg:') ? pickOf(RARE.POOL[p.slice(3)] || RARE.DUNGEON, rng) : p); };
-/* rare drops, stage 1 (owner 2026-12-19; docs/design/RARE_DROPS_PLAN.md §2-§4): the shared roll and its three tiers. SWITCHED OFF: with
-   ON false every kill, chest and hoard rolls RARE.CH above, dice for dice as before. The owner switches it on.
+/* rare drops, stage 1 (owner 2026-12-19; docs/design/RARE_DROPS_PLAN.md §2-§4): the shared roll and its three tiers. On since
+   2026-12-23 (the owner's yes). With ON false every kill, chest and hoard rolls RARE.CH above, dice for dice as before.
      · A SOURCE (a kill, a chest, a dug hoard, a camp) is a list of steps, each a chance per tier [rare, very rare, ultra] and a pool of
        items. The first step that hits gives one find and the roll stops: never two finds from one source.
      · One draw decides the tier (ultra first), one more the item. A tier with nothing in its pool yet gives the next tier down.
@@ -392,10 +413,10 @@ RARE.spotItem = (spot, rng) => { const p = spot[3]; return make(p.startsWith('dg
        roll once, save the offer, make the item from it once (take). Never roll again for the same place.
    Finds are cosmetic: no gold, no gear, nothing with a stat. tools/economy/rares_supply.js checks that and counts the realm's supply;
    run it after any change here. */
-const D = { ON: false, VERSION: '1.0.0',
+const D = { ON: true, VERSION: '1.0.0',
   GRADES: ['', 'Rare', 'Very rare', 'Ultra rare'],
   /* an item's tier, where it is not 1 (every rare made so far is a plain rare) */
-  GRADE: {},
+  GRADE: { bless_deed: 2 },
   /* a creature's kill by its difficulty: [below this diff, [rare, very rare, ultra]]; a boss by its own row */
   BANDS: [[40, [1 / 400, 1 / 6000, 0]], [70, [1 / 250, 1 / 3000, 1 / 60000]], [90, [1 / 150, 1 / 1800, 1 / 30000]], [Infinity, [1 / 100, 1 / 1000, 1 / 15000]]],
   BOSS: [.1, .025, .001],
@@ -410,6 +431,8 @@ const D = { ON: false, VERSION: '1.0.0',
      ultras (chests, hoards, strong creatures), FAMILY by creature family (population's `f`), REGIONS by region. A family with no pool gives
      one of ANY from diff CH.strongDiff up, as RARE.CH.strong does, and nothing below it. */
   DENS: {}, ANY: [], FAMILY: {}, REGIONS: {}, CAMPS: [],
+  /* a named foe's own decoration (shared/wildplaces.js FOES), by its id, and the chance of it a kill: 30 a month on the whole realm at the very most, one every 25 kills or so for whoever keeps at it */
+  NAMED: {}, NAMED_CH: [0, .04, 0],
   /* where a kill was: each dungeon level's corner (a square of LEVEL), its dungeon and depth; else the region of the nearest shrine.
      The world's own (server/data resources.json `pockets`, world.json `shrines`): tests/server/unit/raredrops.test.ts compares them. */
   LEVEL: 90,
@@ -421,7 +444,7 @@ const D = { ON: false, VERSION: '1.0.0',
   DRY: { high: 7200, half: 1800 } };   // seconds a spawner gives no very rare or ultra, and half as many rares, after giving one of those
 for (const [id, , , src] of RARE.LIST) if (src !== 'winter') { (D.DENS[src] = D.DENS[src] || []).push(id); D.ANY.push(id); }
 for (const [id, , , g, where] of RARE.MORE) {
-  const [kind, k] = where.split(':'), o = { den: D.DENS, fam: D.FAMILY, reg: D.REGIONS }[kind];
+  const [kind, k] = where.split(':'), o = { den: D.DENS, fam: D.FAMILY, reg: D.REGIONS, nam: D.NAMED }[kind];
   D.GRADE[id] = g; (o[k] = o[k] || []).push(id); if (kind === 'den' && g < 3) D.ANY.push(id);
 }
 /* stage 2: cloth in colours no dye tub holds (docs/design/RARE_DROPS_PLAN.md §5.1). A find of cloth is written piece~hue ('cloak~bone'): the
@@ -513,6 +536,8 @@ const makeFind = id => {
 { const put = (where, id) => { if (where === 'any') return void D.ANY.push(id); const [kind, k] = where.split(':'), o = { den: D.DENS, fam: D.FAMILY, reg: D.REGIONS }[kind]; (o[k] = o[k] || []).push(id); if (kind === 'den' && D.cloth(id).hue.g < 3) D.ANY.push(id); };
   for (const [id, , , , , , places] of D.CLOAKS) for (const w of places) put(w, 'cape~' + id);
   for (const [hue, pieces, places] of D.CLOTHS) for (const p of pieces) for (const w of places) put(w, p + '~' + hue); }
+/* the clothing bless deed: strong creatures without a family, chests and hoards; outlaws; the cult. About 45 a month on a full realm */
+for (const l of [D.ANY, D.FAMILY.criminals, D.FAMILY.tithe]) l.push('bless_deed');
 /* its name wherever an item is named: "Bone white cloak"; a named cloak has its own */
 { const plain = SF.itemName; SF.itemName = it => { const h = D.hueOf(it); if (!h) return plain(it); if (h.on) return h.n; const s = h.n + ' ' + SF.ITEMS[it.id].base; return s[0].toUpperCase() + s.slice(1); }; }
 /* { dungeon, depth } or { region } for a spot in the world */
@@ -523,7 +548,7 @@ D.place = (x, y) => {
   return { region: best };
 };
 const own = (o, k) => (typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
-D.grade = it => { const c = typeof it === 'string' ? D.cloth(it) : null, h = c ? c.hue : typeof it === 'string' ? null : D.hueOf(it); if (h) return h.g; const id = it && (typeof it === 'string' ? it : it.id); return id && (own(RARE.BY, id) || own(RARE.FIND_BY, id)) ? own(D.GRADE, id) || 1 : 0; };
+D.grade = it => { const c = typeof it === 'string' ? D.cloth(it) : null, h = c ? c.hue : typeof it === 'string' ? null : D.hueOf(it); if (h) return h.g; const id = it && (typeof it === 'string' ? it : it.id); return id && (own(RARE.BY, id) || own(RARE.FIND_BY, id) || own(RARE.DEED_BY, id)) ? own(D.GRADE, id) || 1 : 0; };
 D.gradeName = it => D.GRADES[D.grade(it)];
 /* the tier a pool gives for a drawn tier g: g, or the nearest below it that the pool has; 0 when it has none */
 const gradeIn = (pool, g) => { for (; g > 0; g--) if (pool.some(id => D.grade(id) === g)) return g; return 0; };
@@ -541,6 +566,7 @@ D.steps = (src, ctx) => {
     const at = D.place(ctx.x, ctx.y), den = own(D.DENS, at.dungeon);
     if (d.boss) add(D.BOSS, own(D.DENS, own(RARE.BOSS, ctx.type)) || D.ANY);
     else {
+      add(D.NAMED_CH, own(D.NAMED, ctx.type));
       add(D.BANDS.find(b => diff < b[0])[1], own(D.FAMILY, ctx.family || d.f) || (diff >= RARE.CH.strongDiff ? D.ANY : null));
       if (den) add(own(D.DEPTH, at.depth), den);
       else if (diff >= D.REGION_DIFF) add(D.REGION, own(D.REGIONS, at.region));
@@ -605,6 +631,26 @@ D.foundLine = it => {
   return `Found by ${f.by} in ${f.at}, ${+d} ${MONTHS[m - 1]} ${y}.` + (f.no ? f.no === 1 ? ' The first ever found.' : ` The ${nth(f.no)} ever found.` : '');
 };
 RARE.DROPS = D;
+/* ---- the clothing bless deed (owner, 2026-12-23: "Add tradable clothing bless deed to very rare drops"; docs/design/BLESS_DEED.md) ----
+   One deed blesses one piece of clothing (`blessed: true` on the item, for good, whoever owns it later): it stays with its owner at death
+   (SF.deathTransaction), no thief takes it (theft.ts, game.js TASKS.steal), no keeper buys it, and no quest or work order uses it up. It may be
+   traded, dropped, banked, dyed and mended as before. Clothing is cloth in a clothing slot (rare colours and named cloaks too), shoes,
+   boots and belts; never armour, weapons, jewellery, or clothes that hold a spell, so nothing that wins a fight escapes full loot. */
+const BL = { DEED: 'bless_deed', LEATHER: ['shoes', 'boots', 'belt'] };
+BL.isClothing = it => { const d = it && own(SF.ITEMS, it.id); return !!(d && d.trade && d.id !== 'garment' && ((d.fam === 'cloth' && d.fixedMat === 'cloth' && SF.DYE.CLOTH_SLOTS.includes(d.slot)) || BL.LEATHER.includes(d.id))); };
+BL.refusal = it => !it ? 'That piece is gone.' : !BL.isClothing(it) ? 'The deed blesses clothing only: no armour, weapon or jewellery.' : it.blessed ? 'That piece is blessed already.'
+  : it.magic || it.charm ? 'The blessing will not take on clothes that hold a spell.' : null;
+/* use a deed from the pack on a piece the caller found in the pack or worn: both change in this one step, or neither does */
+BL.apply = (pack, deed, it) => {
+  if (!deed || deed.id !== BL.DEED || !pack.items.includes(deed)) return { ok: false, reason: 'Your bless deed is not in your pack.' };
+  const no = BL.refusal(it); if (no) return { ok: false, reason: no };
+  it.blessed = true; pack.items.splice(pack.items.indexOf(deed), 1); pack.ver++; return { ok: true };
+};
+/* why a stored blessing cannot be, or null (shared/game-rules-adapter.js checkStoredItem) */
+BL.fault = it => (it.blessed === undefined || (it.blessed === true && BL.isClothing(it) && !it.magic && !it.charm) ? null : 'bad blessing');
+BL.LINE = 'Blessed: it stays with you when you die, and no thief can take it.';
+{ const plain = SF.itemName; SF.itemName = it => plain(it) + (it && it.blessed === true ? ' (blessed)' : ''); }
+SF.BLESS = BL;
 SF.RARES = RARE;
 SF.FURN = F;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

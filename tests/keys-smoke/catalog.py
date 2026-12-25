@@ -113,7 +113,7 @@ with sync_playwright() as p:
     reset(); ev("h => { __SF.P.x = h[0]; __SF.P.y = h[1]; }", home)
     # ---------- online (simulated session) ----------
     ev("""() => { const S = __SF; window.__sent = [];
-      const ws = { readyState: 1, send: m => window.__sent.push(JSON.parse(m)) };
+      const ws = { readyState: 1, send: m => { const o = JSON.parse(m); /* the line check (a ping after a command) is not the action */ if (o.type !== 'ping') window.__sent.push(o); } };
       S.owStdOnw({ L: { ws, status: 'connected' }, combat: true, items: true, magic: true, pets: true, gather: true, craft: true, chests: true, stealth: true, lore: true, track: true, bard: true, theft: true, remotes: new Map(), ctx: {}, ps: {}, pending: [], batch: [], uidOf: new Map(), pstat: new Map() });
       let n = 9000; for (const it of S.P.pack.items) it.sid = ++n;
       if (window.__pet) { window.__pet.online = true; window.__pet.nid = 55; }

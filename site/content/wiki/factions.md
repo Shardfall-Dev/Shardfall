@@ -5,7 +5,7 @@ description: How parties, guilds, guild wars and the banner war between the Crow
 rows: [D6, D7, D8, D9]
 order: 46
 ---
-These are **online only** features: each needs other players. The offline game shows the two strongholds and the town standards but has nobody to war with. No public online realm is open yet (see [Coming soon](coming-soon.html)).
+These are **online only** features: each needs other players. The offline game shows the two strongholds and the town standards but has nobody to war with. Online play is open now as a free [beta](https://test.anniabreen.com/).
 
 ## Parties
 

@@ -82,7 +82,7 @@ const WFX = (() => {
     else if (t.kind === 'skin' || t.kind === 'owcarve') step([.5], () => { const c = t.corpse || P.lootOpen || P.sel; if (c && c.kind === 'corpse') beat('carve', c.x, c.y, rn() < .5, c); });
     else if (t.kind === 'owkindling' || t.kind === 'kindling') step([.3, .7], () => beat('chop', P.x + h[0] * .7, P.y + h[1] * .7));
     else if (/^(lock|owlock|owpick|disarm)$/.test(t.kind)) step([.35, .75], () => play('w_sparks', P.x + h[0] * .6, P.y + h[1] * .6, { z: 14, sc: .7 }));
-    else if ((t.kind === 'craft' || t.kind === 'repair') && GT >= taskT.next && t.t1 - GT > .2) { taskT.next = GT + .55 * (1 + (taskT.n = (taskT.n || 0) + 1) % 2 * .1); const k = t.kind === 'repair' ? (benchOf(P, 'smith').hands ? 'saw' : 'smith') : kindOf(SF.RECIPE[t.r]); if ((k !== 'cook' && k !== 'brew' && k !== 'smelt') || taskT.n % 2) craftBeat(P, k); }
+    else if ((t.kind === 'craft' || t.kind === 'repair') && GT >= taskT.next && t.t1 - GT > .2) { taskT.next = GT + .55 * (1 + (taskT.n = (taskT.n || 0) + 1) % 2 * .1); const k = t.kind === 'repair' ? (benchOf(P, 'smith').hands ? 'saw' : 'smith') : kindOf(SF.RECIPE[t.r]); if ((k !== 'cook' && k !== 'brew' && k !== 'smelt') || taskT.n % 2) craftBeat(P, k); if (k === 'smith') { t.beat = GT; t.beatNext = taskT.next; const b = benchOf(P, k); if (!b.hands) { faceToward(P, b.x, b.y); if (t.online) owTurn(); } } }
   }
   const strokeAt = (n, f) => { const x = n.x + .5, y = n.y + .5, wood = n.skill === 'lumberjacking', q = n.skill === 'forage' ? 0 : .3, l = Math.hypot(P.x - x, P.y - y) || 1; beat(wood ? 'chop' : n.skill === 'forage' ? 'pick' : 'mine', x + (P.x - x) / l * q, y + (P.y - y) / l * q, f); };
 
@@ -155,17 +155,20 @@ const WFX = (() => {
     return w === 'repair' || w === 'smelt' || Object.hasOwn(SKILL, w) ? { w } : null;
   }
   function others() {
-    if (GT < toilT) return; toilT = GT + .1; if (quiet()) return; let n = 0;
+    if (GT < toilT) return; toilT = GT + .03; if (quiet()) return; let n = 0;
     for (const e of ents) {
-      const t = e.toil; if (!t || e.kind !== 'remote' || e.gone || e.ghost) continue;
-      if (e.x !== e._tlX || e.y !== e._tlY) { e._tlX = e.x; e._tlY = e.y; e._tl = null; continue; }   // walking: the end of the work comes a moment later
-      if ((e._tlT > GT && e._tl === t) || !near(e.x, e.y, 14) || !seen(e.x, e.y)) continue;
-      if (e._tl !== t) { e._tl = t; e._tlN = 0; e._tlT = GT + .3 + hs(e.nid | 0, 3) * .5; continue; } if (++n > 6) break; const i = e._tlN++;   // a crowd of smiths takes turns
-      if (GATHERS[t.w]) {
-        const x = t.x + .5, y = t.y + .5, l = Math.hypot(e.x - x, e.y - y) || 1, q = t.w === 'forage' ? 0 : .3, f = e.x - e.y > x - y; e._tlT = GT + (SF.GATHER_TIME[t.w] + .15) / (t.w === 'forage' ? 1 : 2);
-        if (t.w === 'fishing') { if (i % 4) beat('float', x, y); else play('w_splash', x, y, { sc: .6 }); }
-        else beat(t.w === 'mining' ? 'mine' : t.w === 'forage' ? 'pick' : 'chop', x + (e.x - x) / l * q, y + (e.y - y) / l * q, f);
-      } else { const k = t.w === 'repair' ? (benchOf(e, 'smith').hands ? 'saw' : 'smith') : t.w === 'smelt' ? 'smelt' : SKILL[t.w]; e._tlT = GT + (k === 'cook' || k === 'brew' || k === 'smelt' ? 1.1 : .58); craftBeat(e, k); }
+      const t = e.toil; if (!t || e.kind !== 'remote' || e.gone || !near(e.x, e.y, 14)) continue;
+      const k = toilAt(e); if (!k) { t.b = undefined; continue; }   // src/npc3d.js: the clock the swing is drawn by
+      const q = GT - k.t0, d = k.t1 - k.t0; let b;   // which beat of the work this is: one drawn at each new beat
+      if (t.x === undefined) b = q < .3 ? -1 : Math.floor((q - .3) / 1.155) * 2 + ((q - .3) % 1.155 >= .605 ? 1 : 0);
+      else if (t.w === 'fishing') b = k.i * 3 + Math.min(2, Math.floor((q + .55) / .9));
+      else b = k.i * 2 + (PART[t.w] || []).filter(p => q >= p * d).length - 1;
+      if (b === t.b) continue; const first = t.b === undefined; t.b = b; if (first || b < 0 || !seen(e.x, e.y) || ++n > 6) continue;   // a crowd of smiths takes turns
+      if (t.x !== undefined) {
+        const x = t.x + .5, y = t.y + .5, l = Math.hypot(e.x - x, e.y - y) || 1, r = t.w === 'forage' ? 0 : .3, f = e.x - e.y > x - y;
+        if (t.w === 'fishing') { if (b % 3 === 1) play('w_splash', x, y, { sc: .6 }); else beat('float', x, y); }
+        else beat(t.w === 'mining' ? 'mine' : t.w === 'forage' ? 'pick' : 'chop', x + (e.x - x) / l * r, y + (e.y - y) / l * r, f);
+      } else { const c = t.w === 'repair' ? (benchOf(e, 'smith').hands ? 'saw' : 'smith') : t.w === 'smelt' ? 'smelt' : SKILL[t.w]; if ((c !== 'cook' && c !== 'brew' && c !== 'smelt') || b % 2) craftBeat(e, c); }
     }
   }
 

@@ -44,7 +44,7 @@ def layout_checks(pg, tag, pad=False):
         other = ev("() => [...document.querySelectorAll('#abar .abs')].map((e, i) => getComputedStyle(e).display !== 'none' ? i : -1).filter(i => i >= 0)")
         check(other == list(range(6, 12)), f'{tag}: its 7-12 button shows slots 7 to 12', other)
         ev("() => document.querySelector('#abar .flip').click()"); pg.wait_for_timeout(150)
-        check(R['bar'][1] - 22 > h / 2 + 90, f'{tag}: the folded bar, its tabs and the target strip keep clear of the ground just south of the player', [R['bar'], h])
+        check(R['bar'][1] - 22 > min(h / 2 + 90, ev('() => __SF.playerKeepOut().bottom') + 34), f'{tag}: the folded bar, its tabs and the target strip keep clear of the ground just south of the player', [R['bar'], h])   # a 320 px high screen (one row there since 2026-12-24) has less ground: 34 px under the player's own tile
         sl = [s for s in sl if s[6] != 'none']
     else: check(len(sl) == 12 and all(s[6] != 'none' for s in sl), f'{tag}: twelve slots are shown', len(sl))
     small = w < 600   # a 568 px wide phone cannot hold two rows of 44 px slots between the Say button and the Attack cluster: slots shrink to about 38 px there (documented limitation)
@@ -93,8 +93,10 @@ with sync_playwright() as p:
     check(trace() == [], 'a drag never also fires the slot', trace())
     x0, y0 = ctr(3); drag_xy(x0, y0, ctr(0)[0], ctr(0)[1]); check(hb() == before, 'dragging back restores the order')
     # drag a slot out of the bar clears it
-    ev("() => { __SF.P.hotbar[6] = { k: 'act', id: 'track' }; __SF.abRefresh(); }"); pg.wait_for_timeout(200); x0, y0 = ctr(6); drag_xy(x0, y0, 330, 120)
-    check(hb()[6] is None, 'dragging a slot out of the bar clears it', hb())
+    ev("() => { __SF.P.hotbar[6] = { k: 'act', id: 'track' }; __SF.abRefresh(); }"); pg.wait_for_timeout(600)   # half a second after a drag the bar takes no tap (ABX.kill)
+    flip = "() => { const f = document.querySelector('#abar.fold .flip'); if (f) f.click(); }"; ev(flip); pg.wait_for_timeout(200)   # one row of six: slot 7 is on the other page
+    x0, y0 = ctr(6); drag_xy(x0, y0, 330, 120)
+    check(hb()[6] is None, 'dragging a slot out of the bar clears it', hb()); pg.wait_for_timeout(600); ev(flip); pg.wait_for_timeout(200)
     # a locked bar does not rearrange or clear
     ev("() => { const p = __SF.abPref(); p.lock = true; __SF.ABX.sig.fill(null); __SF.abRefresh(); }"); pg.wait_for_timeout(200)
     before = hb(); clear(); drag_xy(*ctr(0), *ctr(3)); check(hb() == before, 'a locked bar ignores touch drags', hb())

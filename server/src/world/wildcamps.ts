@@ -20,6 +20,7 @@
 import COL = require('../../../shared/collision');
 import RL = require('../../../shared/roadlife');
 import AL = require('../../../shared/altars');
+import WP = require('../../../shared/wildplaces');   // a camp never stands on a wild place
 import { housingReasonAt, type HousingMask } from './housing';
 import { newFolk, type Folk } from './townsfolk';
 import { ACTIVE_RADIUS, type Creature, type Population } from './creatures';
@@ -37,7 +38,7 @@ export const CFG = {
   stand: [2700, 5400], late: 1800,                // how long a camp stands, and how long it waits past that for watchers to go
   trace: 1200, rest: 7200,                        // how long the trace lies, and how long no camp comes near that ground
   apart: 220, clear: 90,                          // between two camps (or resting ground); from any character when founded
-  town: 230, named: 90, post: 24,                 // from a town's shrine; from a named camp or an altar; from any other creature's post
+  town: 230, named: 90, post: 24, place: 30,      // from a town's shrine; from a named camp or an altar; from any other creature's post; from a wild place
   half: 5, core: 2, rough: .15, step: 5,          // the footprint (11 × 11 tiles), its clear middle, how much of the rest may be taken, the grid the sites are looked for on
   lend: 520,                                      // how far off its creatures may come from
   show: 56, hide: 72,                             // who is told of a camp's props, and when they are told to forget them
@@ -102,7 +103,7 @@ export function campSites(w: COL.World, mask: HousingMask, road: RoadlifeData, d
       if (Math.max(Math.abs(tx - x), Math.abs(ty - y)) <= CFG.core || (r !== 'ground' && r !== 'water' && r !== 'ok' && r !== 'spawn') || ++rough > most) { ok = false; break; }
     }
     for (let j = -1; j <= 1 && ok; j++) for (let i = -1; i <= 1; i++) { const o = RL.decode(RL.codeAt(road.grid, cx + i, cy + j)); if (o && o.starter) { ok = false; break; } }
-    if (!ok || road.wild.some(t => Math.hypot(t[1] - x - .5, t[2] - y - .5) < CFG.town) || keep.some(k => Math.hypot(k.x - x - .5, k.y - y - .5) < CFG.named) || posts.some(p => Math.hypot(p.x - x - .5, p.y - y - .5) < CFG.post)) continue;
+    if (!ok || road.wild.some(t => Math.hypot(t[1] - x - .5, t[2] - y - .5) < CFG.town) || keep.some(k => Math.hypot(k.x - x - .5, k.y - y - .5) < CFG.named) || posts.some(p => Math.hypot(p.x - x - .5, p.y - y - .5) < CFG.post) || WP.near(x + .5, y + .5, CFG.place)) continue;
     out.push({ x: x + .5, y: y + .5, band: c.band, land: c.kind });
   }
   return out;

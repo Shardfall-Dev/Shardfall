@@ -203,7 +203,7 @@ function inputOffline(id) {
   if (kind === 'ui') return inputUi(id, what);
   if (id === 'act:war') return toggleWar();
   if (SCREEN) return;
-  if (id === 'act:arm') return inputSpace() || toggleArm();
+  if (id === 'act:arm') return inputSpace() || (armMash() ? undefined : toggleArm());
   if (kind === 'vis') return useSlot(inputVis(+what));
   if (kind === 'slot') return useSlot(+what - 1);
   if (id === 'act:cycle') return tgtRun('nexthostile');
@@ -222,7 +222,7 @@ function inputOnline(id) {
   if (kind === 'ui') return inputUi(id, what);
   if (id === 'act:war') return ONW.combat ? owToggleWar() : inputNo('War mode');
   if (SCREEN) return;
-  if (id === 'act:arm') return inputSpace() || (ONW.combat ? owToggleArm() : inputNo('Attack'));
+  if (id === 'act:arm') return inputSpace() || (ONW.combat ? (armMash() ? undefined : owToggleArm()) : inputNo('Attack'));
   if (kind === 'vis' || kind === 'slot') { if (!ONW.items) return inputNo('The hotbar'); return owUseSlot(kind === 'vis' ? inputVis(+what) : +what - 1); }
   if (id === 'act:cycle') return tgtRun('nexthostile');   // the selection is this page's own; acting on it asks the server
   if (kind === 'tgt') return tgtRun(what);   // src/targeting.js: releases go through owRelease, attacks through owToggleArm

@@ -55,6 +55,6 @@ land, nobody else aboard, and she folds back into her deed, with her keys remove
 does not stop it.
 
 :::aside
-**Status.** Ships are **Playable** in single-player and **Online · verified**. No public online realm is open yet. See the
+**Status.** Ships are **Playable** in single-player and **Online · verified**. Online play is open now as a free beta. See the
 [Game Guide](index.html) for what that means.
 :::

@@ -51,11 +51,14 @@ function rlRoadSearch(A, B) {
   const [sx, sy] = navSnap(Math.floor(A[0]), Math.floor(A[1])), [gx, gy] = navSnap(Math.floor(B[0]), Math.floor(B[1]));
   const S = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: 1500000, goalR: .5,
     bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
-  return { done: false, road: null, step(n) {
-    if (this.done) return; const st = S.step(n); if (st === 'running') return; this.done = true; if (st !== 'found') return;
-    const pts = [A].concat(S.path.slice(1, -1).map(([x, y]) => [x + .5, y + .5]), [B]), road = [pts[0]]; let i0 = 0;
-    while (i0 < pts.length - 1) { let j = pts.length - 1; while (j > i0 + 1 && !free(pts[i0], pts[j])) j--; road.push(pts[j]); i0 = j; }
-    this.road = road.map(([x, y]) => [rl2(x), rl2(y)]);
+  let pull = null;
+  return { done: false, road: null, step(n, whole) {
+    if (this.done) return;
+    if (!pull) { const st = S.step(n); if (st === 'running') return; if (st !== 'found') { this.done = true; return; }
+      const pts = [A].concat(S.path.slice(1, -1).map(([x, y]) => [x + .5, y + .5]), [B]); pull = { pts, road: [pts[0]], i: 0, j: pts.length - 1 }; if (!whole) return; }
+    const p = pull, last = p.pts.length - 1;   // the string is pulled a few tries at a time: over a long road it is as much work as the search
+    for (let k = whole ? Infinity : Math.max(1, n / 50); k > 0 && p.i < last; k--) { if (p.j > p.i + 1 && !free(p.pts[p.i], p.pts[p.j])) p.j--; else { p.road.push(p.pts[p.j]); p.i = p.j; p.j = last; } }
+    if (p.i < last) return; this.done = true; this.road = p.road.map(([x, y]) => [rl2(x), rl2(y)]);
   } };
 }
 /* every bard's venues and roads; sync: search to the end now (the export), else a little each step (rlJobsTick) */
@@ -65,12 +68,15 @@ function rlPlan(sync) {
   for (const b of RL.BARDS) {
     if (b.stops.some(s => !out.venues[s[0]])) continue;   // a town this world does not have
     b.stops.forEach((s, i) => { const A = out.venues[s[0]], B = out.venues[b.stops[(i + 1) % b.stops.length][0]], k = RL.roadKey(b, i), j = rlRoadSearch(A, B); j.key = k;
-      if (j.done) out.roads[k] = j.road; else if (sync) { while (!j.done) j.step(1e6); if (j.road) out.roads[k] = j.road; } else jobs.push(j); });
+      if (j.done) out.roads[k] = j.road; else if (sync) { while (!j.done) j.step(1e6, true); if (j.road) out.roads[k] = j.road; } else jobs.push(j); });
   }
   return { plan: out, jobs };
 }
+const RL_SLICE = 3;   // ms a step: 20,000 tiles at once stopped a phone for seconds at a time in a new game's first half minute
 function rlJobsTick() {
-  if (!RLG.jobs.length) return; const j = RLG.jobs[0]; j.step(20000);
+  if (!RLG.jobs.length) return; const j = RLG.jobs[0];
+  if (NAV.until === Infinity) j.step(20000, true);   // stepped from outside the frame loop (tests, catching up): by count, so the same dice give the same day on any machine
+  else { const end = performance.now() + RL_SLICE; do j.step(200); while (!j.done && performance.now() < end); }
   if (j.done) { RLG.jobs.shift(); if (j.road) RLG.roads[j.key] = j.road; }
 }
 

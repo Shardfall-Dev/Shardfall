@@ -1,11 +1,11 @@
 # Player ships (UOR-6)
 
-Status: **step 1 built (offline)**. Step 2 (online, server authority) is specified in section 6 and not built yet.
+Status: **both steps built**: step 1 offline, step 2 online with server authority (section 6, `server/src/world/ships.ts`).
 Rows: UOR-6a contract (this file), UOR-6b ships offline and online, UOR-6c art (later), UOR-6d deep-sea fishing (later).
 Owner decisions (2026-12-11, `docs/design/UOR_AUDIT_AND_PLAN.md` §6): small and medium ships first; the key steers; anyone
 may board an open ship; the key is an item that can be looted or stolen, so a ship can be taken by force.
 
-The rules live in one pure module, `shared/ships.js` (`SF_SHIPS`), for the game now and the server in step 2. Every number is a
+The rules live in one pure module, `shared/ships.js` (`SF_SHIPS`), for the game and the server. Every number is a
 constant there (`SHIP.*`). The offline game's side is `src/ships.js`.
 
 ## 1. Buying and placing
@@ -30,10 +30,11 @@ constant there (`SHIP.*`). The offline game's side is `src/ships.js`.
   clear of mast, hatch and tillerman); someone aboard cannot step off the rails. The plank is the only way on and off.
 - **Planks**: Board (Interact by a plank, a tap on the deck, or the helm bar) opens the nearest plank if it is unlocked, or if you
   hold the key (which unlocks the ship), and puts you and your following pets on deck. Go ashore needs an open (or openable)
-  plank within 3 paces and standable ground within 3.5 of it. The key holder can lock (closing both planks) and unlock.
+  plank within 3 paces and standable ground within 3.5 of it. From the deck a plank always lets you off, without the key too: it stays
+  locked and closes behind you. The key holder can lock (closing both planks) and unlock.
 - **Boarding by others** (owner decision): anyone may board through an unlocked plank. A locked ship is boarded by taking a key:
-  looting it from the captain's body, stealing it, or the bank copy. Magic never puts anyone on a deck in step 1 (Blink Step and
-  the travel spells refuse water as before).
+  looting it from the captain's body, stealing it, or the bank copy. The one spell that reaches a deck is Rune Recall cast on her key
+  (Blink Step and the other travel spells refuse water as before).
 - **The hold**: opened from the deck within 2.2 paces of the hatch. Anyone aboard may take from it (full loot); stowing respects
   the hold's stacks and weight.
 

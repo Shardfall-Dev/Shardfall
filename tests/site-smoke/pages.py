@@ -8,8 +8,8 @@
 #    home and gallery render without sideways scroll;
 #  - the contents drawer on a phone: opens, the close button closes it, Escape closes it, a tap outside closes it, focus returns;
 #  - the gallery: the subject filter hides other groups, a picture opens large, Escape closes it and focus returns;
-#  - the trailer: the box keeps 16:9 while loading, the video plays after a click, and a broken video brings back the poster
-#    with a message and a direct link.
+#  - the home video: the box keeps 9:16 while loading, the video plays after a click, and a broken video brings back the poster
+#    with a message and a direct link that can be tapped.
 import sys, os, re, subprocess, tempfile, threading, functools, http.server, urllib.parse
 from playwright.sync_api import sync_playwright
 
@@ -51,7 +51,7 @@ def watch(page, errs):
     page.route(re.compile(r'https://[^/]*cloudflareinsights\.com/'), lambda r: r.fulfill(status=204, headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*'}))   # the visitor counter is never called from tests (offline CI)
     page.on('pageerror', lambda e: errs.append('pageerror: ' + str(e)[:160]))
     page.on('console', lambda m: errs.append('console: ' + m.text[:160]) if m.type == 'error' else None)
-    page.on('requestfailed', lambda r: errs.append('failed: ' + r.url.replace(base, '/')) if '/trailer' not in r.url else None)
+    page.on('requestfailed', lambda r: errs.append('failed: ' + r.url.replace(base, '/')) if '/beta-reel.mp4' not in r.url else None)
     page.on('response', lambda r: errs.append(f'{r.status}: ' + r.url.replace(base, '/')) if r.status >= 400 and r.url.startswith(base) else None)
 
 LINKS = """() => [...document.querySelectorAll('a[href], img[src], link[href], script[src], source[src]')].map(e => e.href || e.src).filter(Boolean)"""
@@ -118,19 +118,20 @@ with sync_playwright() as p:
     check(groups > 1 and shown == 1 and allshown == groups and opened and closed, f'gallery: {groups} groups, filter shows one ({shown}), All shows all ({allshown}), picture opens large {opened}, Escape closes and returns focus {closed}')
     ctx.close()
 
-    # 5. the trailer: plays after a click; a broken file brings the poster back with a message
+    # 5. the home video: plays after a click; a broken file brings the poster back with a message
     for broken_video in (False, True):
         ctx = b.new_context(viewport={'width': 1366, 'height': 900}); pg = ctx.new_page()
-        if broken_video: pg.route('**/trailer.mp4', lambda r: r.fulfill(status=404, body='gone'))
+        if broken_video: pg.route('**/beta-reel.mp4', lambda r: r.fulfill(status=404, body='gone'))
         pg.goto(base + 'index.html'); box = pg.locator('.video').first
         h0 = box.bounding_box()['height']; pg.locator('.play-tr').click(); pg.wait_for_timeout(1500)
         h1 = box.bounding_box()['height']
         if not broken_video:
             st = pg.evaluate("(() => { const v = document.querySelector('.video video'); return v ? { t: v.currentTime, err: !!v.error } : null; })()")
-            check(st and not st['err'] and abs(h1 - h0) < 12, f'trailer: plays after a click (video element {bool(st)}, error {st and st["err"]}) and keeps its height ({h0:.0f} -> {h1:.0f} px)')
+            check(st and not st['err'] and abs(h1 - h0) < 12, f'video: plays after a click (video element {bool(st)}, error {st and st["err"]}) and keeps its height ({h0:.0f} -> {h1:.0f} px)')
         else:
             msg = pg.locator('.vid-msg').count() == 1 and pg.locator('.video img').count() == 1 and pg.locator('.vid-msg a').count() == 1
-            check(msg and abs(h1 - h0) < 60, f'trailer error: the poster comes back with a message and a direct link {msg} (height {h0:.0f} -> {h1:.0f} px)')
+            if msg: pg.locator('.vid-msg a').click(trial=True, timeout=3000)   # nothing may lie over the direct link
+            check(msg and abs(h1 - h0) < 60, f'video error: the poster comes back with a message and a direct link {msg} (height {h0:.0f} -> {h1:.0f} px)')
         ctx.close()
     # 6. the offline build at /play/: loads with every asset found; old addresses forward to the new places
     ctx = b.new_context(viewport={'width': 1366, 'height': 768}); pg = ctx.new_page(); errs = []; watch(pg, errs)

@@ -30,6 +30,14 @@ with sync_playwright() as p:
     pg.evaluate(JS, [body, clip, dye]); pg.wait_for_timeout(1800); r = pg.evaluate(JS, [body, clip, dye])
     check(all(s['ok'] for s in r['sect']) and all(s['caped'] > s['plain'] + 40 for s in r['sect']), '%s %s: the dyed cape draws in all 8 directions' % (body, clip), r)
     check(all(s['tot'] > s['caped'] + 150 for s in r['sect']), '%s %s: the rest of the figure stays visible beside the cape' % (body, clip), r)
+  # the collar no longer lies on the face in specks: seen from the front, no cape cloth in the middle of the head
+  FACE = """([body, clip]) => { const S = __SF, look = Object.assign({}, S.P.look, { body }), cape = SF.EQ.make('cape', { origin: 'npc' }); cape.dye = '#2040c0'; const out = [];
+    for (let f = 0; f < 8; f++) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const ok = S.drawFigure3D(g, { look, equip: { cloak: cape } }, clip, f, 0, 64, 106), a = g.getImageData(0, 0, 128, 128).data;
+      let top = 0; while (top < 100 && !(a[(top * 128 + 64) * 4 + 3] > 40)) top++; let n = 0; for (let y = top; y < top + 7; y++) for (let x = 58; x < 71; x++) { const i = (y * 128 + x) * 4; if (a[i + 3] > 200 && a[i + 2] > a[i] + 40 && a[i + 2] > a[i + 1] + 30) n++; } out.push(ok ? n : -1); }
+    return out; }"""
+  for body in ('male', 'female'):
+    for clip in ('Idle', 'Walk'):
+      pg.evaluate(FACE, [body, clip]); pg.wait_for_timeout(1500); r = pg.evaluate(FACE, [body, clip]); check(min(r) >= 0 and sum(r) <= 10, f'{body} {clip}: no specks of cape cloth on the face', r)   # the edge of a woman's collar may show; before the fix 10 to 60
   r = pg.evaluate("""() => { const T = {}; for (const k of ['cape_cape', 'outfit_cloak']) T[k] = 1; const P2 = SF.__PD2, mk = id => SF.EQ.make(id, { origin: 'npc' });
     const pc = P2.plan({ cloak: mk('cape') }, T), ph = P2.plan({ cloak: mk('cloak') }, T);
     return { cape: pc.layers.map(l => [l.k, !!l.under]), cloak: ph.layers.map(l => [l.k, !!l.under]), capeJob: __CAPE.job('cape'), cloakJob: __CAPE.job('cloak'), hex: __CAPE.hex(null, { cloak: 'none' }), dyed: __CAPE.hex({ dye: '#112233' }, {}) }; }""")

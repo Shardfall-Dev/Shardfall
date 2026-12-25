@@ -72,7 +72,8 @@ async function api(method, p, body, files) {
   console.log('  ' + String(embeds[0].description || '').split('\n')[0]);
   if (!APPLY) return console.log('dry run finished.');
   const ch = ch0; if (!ch) throw new Error('no channel #' + POST.channel);
-  const files = POST.image ? [{ path: path.join(ROOT, POST.image), name: path.basename(POST.image), type: 'image/jpeg' }] : [];
+  const files = [...(POST.image ? [POST.image] : []), ...(POST.images || [])].map(f => ({ path: path.join(ROOT, f), name: path.basename(f), type: 'image/jpeg' }));
+  if (files.length > 10) throw new Error('Discord takes at most 10 pictures on one post');
   if (EDIT) {
     if (!old) throw new Error('--edit: no post titled "' + title + '" in #' + POST.channel);
     await api('PATCH', `/channels/${ch.id}/messages/${old.id}`, { embeds, attachments: files.map((f, i) => ({ id: i, filename: f.name })), allowed_mentions: { parse: [] } }, files);

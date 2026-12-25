@@ -16,13 +16,20 @@ fails = 0
 def check(ok, msg, got=None):
   global fails
   print(('ok   ' if ok else 'FAIL ') + msg + ('' if ok or got is None else '  got: ' + json.dumps(got)[:900])); fails += 0 if ok else 1
+# The altars stand in live wilds: wolf and orc packs roam near the Thornheart Altar and join the fight. The player must outlive them, or every
+# later check fails for a dead player rather than for the altars. So the game's own loop is held (no unhealed time passes between two steps of
+# the test) and every step goes through __step, which heals the player each .05 s. Healing once every 3 s was not enough: a pack killed the
+# player in some CI runs, and healing a ghost leaves "ghost, hp 72". A death is still a failure, see "the player is still alive" below.
+HOLD = "window.__rafHold = true; { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => window.__rafHold ? (window.__rafCb = cb, 0) : raf(cb); }"
+STEP = "window.__step = n => { const S = __SF, P = S.P; for (let t = 0; t < n; t++) { P.hp = S.SF.maxHp(P); S.update(.05); if (!P.ghost) P.hp = S.SF.maxHp(P); } };"
 def boot(b, q='', vp=None):
   pg = b.new_page(viewport=vp or {'width': 844, 'height': 390}); errs = []
+  pg.add_init_script(HOLD + STEP)
   pg.on('pageerror', lambda e: errs.append(str(e)))
   pg.goto('file://' + f + q); pg.wait_for_timeout(400); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
   pg.evaluate("o => __CC.quick(o)", {'name': 'Tess'}); pg.wait_for_timeout(500)
   return pg, errs
-KILL_ROUND = """([id, n]) => { const S = __SF, P = S.P; for (let r = 0; r < n && S.altDev().st[id].ph === 'rite'; r++) { for (const e of S.ents.slice()) if (e.altar === id && !e.altarBoss && !e.dead && !e.gone) S.killMon(e, P); P.hp = S.SF.maxHp(P); for (let t = 0; t < 20 * 3; t++) S.update(.05); } return S.altDev().st[id]; }"""
+KILL_ROUND = """([id, n]) => { const S = __SF, P = S.P; for (let r = 0; r < n && S.altDev().st[id].ph === 'rite'; r++) { for (const e of S.ents.slice()) if (e.altar === id && !e.altarBoss && !e.dead && !e.gone) S.killMon(e, P); __step(20 * 3); } return S.altDev().st[id]; }"""
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
   pg, errs = boot(b)
@@ -46,39 +53,38 @@ with sync_playwright() as p:
   check(ex is not None and ex['n'] == len(set(pg.evaluate('() => __SF.ALR.types()'))) and ex['max0'] and ex['bosses'] and ex['all'], 'the export carries an alt:<type> spawner for every creature and boss (max 0), the bosses with their flag', ex)
   # 3. a whole rite at the Thornheart Altar
   r = pg.evaluate("""() => { const S = __SF, A = S.ALR, s = A.SITES[0], P = S.P; S.WS.clock.setHour(S.GT, 13);
-    P.x = s.x + 6; P.y = s.y + 6; for (let t = 0; t < 40; t++) S.update(.05); const idle = S.altDev().st.thorn.ph;
+    P.x = s.x + 6; P.y = s.y + 6; __step(40); const idle = S.altDev().st.thorn.ph;
     P.x = s.x; P.y = s.y; const born = new Map();   // where each creature first stands, one tick after the altar calls it: they move after that
-    for (let t = 0; t < 20 * 12; t++) { S.update(.05); P.hp = S.SF.maxHp(P); for (const e of S.ents) if (e.altar === 'thorn' && !born.has(e)) born.set(e, Math.hypot(e.x - s.x, e.y - s.y)); }
+    for (let t = 0; t < 20 * 12; t++) { __step(1); for (const e of S.ents) if (e.altar === 'thorn' && !born.has(e)) born.set(e, Math.hypot(e.x - s.x, e.y - s.y)); }
     const st = S.altDev().st.thorn, near = S.ents.filter(e => e.altar === 'thorn' && !e.dead && !e.gone);
     return { idle, ph: st.ph, alive: near.length, types: [...new Set(near.map(e => e.type))], ring: Math.max(...born.values()), home: near.every(e => e.home.x === s.x && !e.sp), cap: s.stages[0][2] } }""")
   check(r['idle'] == 'idle' and r['ph'] == 'rite', 'an altar sleeps until someone steps onto its stones, then the rite wakes', r)
   check(0 < r['alive'] <= r['cap'] and r['types'] == ['timber_wolf'] and r['ring'] < 14 and r['home'], 'its first creatures (%d %s) come out of the ring, no more than the stage allows, bound to the altar, no spawner' % (r['alive'], ','.join(r['types'])), r)
   st = pg.evaluate(KILL_ROUND, ['thorn', 60])
   check(st['ph'] == 'boss', 'four stages of kills later the altar gathers itself for its champion', st)
-  r = pg.evaluate("""() => { const S = __SF, P = S.P; for (let t = 0; t < 20 * 8; t++) { S.update(.05); P.hp = S.SF.maxHp(P); } const b = S.ents.find(e => e.altar === 'thorn' && e.altarBoss && !e.dead);
+  r = pg.evaluate("""() => { const S = __SF, P = S.P; __step(20 * 8); const b = S.ents.find(e => e.altar === 'thorn' && e.altarBoss && !e.dead);
     const log = [...document.querySelectorAll('#log div, .log div')].map(d => d.textContent).slice(-12);
-    if (!b) return { b: null, log }; const at = { x: b.x, y: b.y, type: b.type }; S.killMon(b, P); for (let t = 0; t < 30; t++) { S.update(.05); P.hp = S.SF.maxHp(P); }
+    if (!b) return { b: null, log }; const at = { x: b.x, y: b.y, type: b.type }; S.killMon(b, P); __step(30);
     const body = S.ents.find(e => e.kind === 'corpse' && e.mon === at.type); return { b: at, st: S.altDev().st.thorn, body: body ? body.cont.items.map(i => i.id) : null, log } }""")
   check(r['b'] and r['b']['type'] == 'altar_thornback', 'Thornback rises on the altar after the fourth stage', r)
   check(r.get('body') and 'gold' in r['body'], 'it falls and leaves its remains with its loot: ' + ', '.join((r.get('body') or [])[:6]), r)
   check(r.get('st') and r['st']['ph'] == 'cool' and r['st']['until'] > 3000, 'its death cools the altar for an hour', r.get('st'))
-  r = pg.evaluate("""() => { const S = __SF, s = S.ALR.SITES[0], P = S.P; P.x = s.x; P.y = s.y; for (let t = 0; t < 20 * 5; t++) { S.update(.05); P.hp = S.SF.maxHp(P); } const ph = S.altDev().st.thorn.ph; const n = S.ents.filter(e => e.altar === 'thorn' && !e.dead && !e.gone).length; const v = S.altView('thorn'); return { ph, n, fires: v.ph } }""")
+  r = pg.evaluate("""() => { const S = __SF, s = S.ALR.SITES[0], P = S.P; P.x = s.x; P.y = s.y; __step(20 * 5); const ph = S.altDev().st.thorn.ph; const n = S.ents.filter(e => e.altar === 'thorn' && !e.dead && !e.gone).length; const v = S.altView('thorn'); return { ph, n, fires: v.ph } }""")
   check(r['ph'] == 'cool' and r['n'] == 0, 'a cold altar does not wake again', r)
-  # the altars stand in live wilds (an orc pack roams 40 m from the Thornheart Altar): the player is healed every step above, and must still
-  # be alive here, or every check below fails for a dead player rather than for the altars
+  # healed every step above (__step), so a ghost here is a real fault, and every check below would fail for a dead player
   r = pg.evaluate("() => { const P = __SF.P; return { ghost: !!P.ghost, hp: P.hp } }")
   check(not r['ghost'] and r['hp'] > 0, 'the player is still alive after the boss fight (wild creatures roam near the altars)', r)
   # 4. a rite nobody holds fails; its creatures go
-  r = pg.evaluate("""() => { const S = __SF, s = S.ALR.SITES[1], P = S.P; P.x = s.x; P.y = s.y; for (let t = 0; t < 20 * 10; t++) { S.update(.05); P.hp = S.SF.maxHp(P); }
+  r = pg.evaluate("""() => { const S = __SF, s = S.ALR.SITES[1], P = S.P; P.x = s.x; P.y = s.y; __step(20 * 10);
     const woke = S.altDev().st.cairn.ph, n = S.ents.filter(e => e.altar === 'cairn' && !e.dead && !e.gone).length;
-    P.x = s.x + 80; P.y = s.y + 10; for (let t = 0; t < 20 * (S.ALR.CFG.leave + 3); t++) { S.update(.05); P.hp = S.SF.maxHp(P); }
+    P.x = s.x + 80; P.y = s.y + 10; __step(20 * (S.ALR.CFG.leave + 3));
     return { woke, n, ph: S.altDev().st.cairn.ph, left: S.ents.filter(e => e.altar === 'cairn' && !e.dead && !e.gone).length, failed: S.altDev().stats.failed } }""")
   check(r['woke'] == 'rite' and r['n'] > 0 and r['ph'] == 'idle' and r['left'] == 0 and r['failed'] >= 1, 'walking away from a rite fails it after %d s; its creatures melt away' % 90, r)
   # 5. nothing of a rite is saved: a reload finds every altar idle, and no altar creature comes back
-  r = pg.evaluate("""() => { const S = __SF, s = S.ALR.SITES[2], P = S.P; P.x = s.x; P.y = s.y; for (let t = 0; t < 20 * 10; t++) { S.update(.05); P.hp = S.SF.maxHp(P); } const before = S.altDev().st.drowned.ph; S.save(); return before }""")
+  r = pg.evaluate("""() => { const S = __SF, s = S.ALR.SITES[2], P = S.P; P.x = s.x; P.y = s.y; __step(20 * 10); const before = S.altDev().st.drowned.ph; S.save(); return before }""")
   pg.reload(); pg.wait_for_timeout(1200)
   pg.click('[data-c=cont]'); pg.wait_for_timeout(800)
-  r2 = pg.evaluate("() => { const S = __SF; if (!S.P) return null; for (let t = 0; t < 20 * 2; t++) S.update(.05); return { st: Object.values(S.altDev().st).map(o => o.ph), altarEnts: S.ents.filter(e => e.altar).length } }")
+  r2 = pg.evaluate("() => { const S = __SF; if (!S.P) return null; __step(20 * 2); return { st: Object.values(S.altDev().st).map(o => o.ph), altarEnts: S.ents.filter(e => e.altar).length } }")
   check(r == 'rite' and r2 is not None and (all(x in ('idle', 'rite') for x in r2['st']) and r2['altarEnts'] <= 3), 'a saved game holds no rite: after a reload the altars are idle (or newly woken by you standing there) with no old creature', {'before': r, 'after': r2})
   # 6. online the altar follows the server's word (combat { k: 'altar' })
   r = pg.evaluate("""() => { const S = __SF; S.altOnNews({ k: 'altar', id: 'barrow', ph: 'rite', stage: 2, kills: 3, need: 6, left: 0, msg: 'A third fire kindles on the altar.' });
@@ -89,11 +95,11 @@ with sync_playwright() as p:
   check(r['ok'], 'the interact key beside a slab tells what the altar is', r)
   if shots:
     os.makedirs(shots, exist_ok=True)
-    pg.evaluate("() => { const S = __SF, s = S.ALR.SITES[3], P = S.P; P.x = s.x + 3; P.y = s.y + 5; S.update(.05); }"); pg.wait_for_timeout(500); pg.screenshot(path=os.path.join(shots, 'altar.png'))
+    pg.evaluate("() => { const S = __SF, s = S.ALR.SITES[3], P = S.P; P.x = s.x + 3; P.y = s.y + 5; S.update(.05); window.__rafHold = false; requestAnimationFrame(window.__rafCb); }"); pg.wait_for_timeout(500); pg.screenshot(path=os.path.join(shots, 'altar.png'))
   check(not errs, 'no page errors', errs[:5])
   # 8. ?altars=off: the stones stay, no rite
   off, eo = boot(b, '?altars=off')
-  r = off.evaluate("() => { const S = __SF, s = S.ALR.SITES[0], P = S.P; P.x = s.x; P.y = s.y; for (let t = 0; t < 20 * 8; t++) S.update(.05); return { n: S.ents.filter(e => e.altar).length, on: S.ALT.on } }")
+  r = off.evaluate("() => { const S = __SF, s = S.ALR.SITES[0], P = S.P; P.x = s.x; P.y = s.y; __step(20 * 8); return { n: S.ents.filter(e => e.altar).length, on: S.ALT.on } }")
   check(r['n'] == 0 and r['on'] is False and not eo, '?altars=off: the stones stay, no rite wakes', r)
   b.close()
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)

@@ -15,7 +15,7 @@ standfirst: Tier 2. A ruined tower of illusions at the north tip of Moonglen's i
 
 *A scholar of the college at Moonglen. The college would like it noted that it has not lost the key.*
 
-:::figure The mouth of Liar's Keep, in the single-player game, v0.309.
+:::figure The mouth of Liar's Keep, in the single-player game, v0.330.
 ![The mouth of Liar's Keep, a ruined tower in the wilds](media/shots/wild-ruin-liarskeep-800.webp)
 :::
 

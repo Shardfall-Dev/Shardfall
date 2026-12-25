@@ -30,6 +30,7 @@ How the .blend must be organised (see tools/sprites3d/README.md):
 The camera, lights and render settings are created by this script; nothing in your scene is overwritten except the
 armature's rotation and action while rendering (restored at the end)."""
 import bpy, json, math, os, sys
+from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 
 DIRS = ['S', 'SW', 'W', 'NW', 'N', 'NE', 'E', 'SE']
@@ -323,16 +324,17 @@ _UPRIGHT = {}
 def carry_upright(objs, active):
     """Layer option "upright": [clips]. In those clips a rigid weapon (staff, crook, spear, polearm) is swung about the grip so its
     long axis stays world-vertical, head up, as UO carries them at rest; the grip point still follows the hand bone. Other clips
-    keep the hand's own rotation. Called after every frame_set; the posed matrix is rebuilt from the original basis each time.
-    The mesh is modelled in rest-pose world coordinates (origin at 0), so the grip is the wrist bone's rest head."""
+    keep the hand's own rotation. The grip is where the fist closes on the shaft ("sf_grip", set by make_armor_set), in the
+    mesh's coordinates; never a bone's head_local, which is in the armature's own scaled space and put the pivot 0.9 m away. Called after every frame_set; the posed matrix is rebuilt from the original basis each time.
+    The mesh is modelled in rest-pose world coordinates (origin at 0)."""
     for o in objs:
         if o.type != 'MESH' or not o.get('sf_bone'): continue
         if o.name not in _UPRIGHT:
             cs = [Vector(v.co) for v in o.data.vertices]; lo = [min(c[i] for c in cs) for i in range(3)]; hi = [max(c[i] for c in cs) for i in range(3)]
-            i = max(range(3), key=lambda k: hi[k] - lo[k]); grip = Vector(o.parent.data.bones[o.parent_bone].head_local)
+            i = max(range(3), key=lambda k: hi[k] - lo[k]); grip = Vector(o['sf_grip']) if 'sf_grip' in o else o.parent.matrix_world @ o.parent.data.bones[o.parent_bone].head_local
             span = lambda sel: (lambda q: (max(c[k] for c in q for k in range(3) if k != i) - min(c[k] for c in q for k in range(3) if k != i)) if q else 0)([c for c in cs if sel(c)])
             L = hi[i] - lo[i]; top = span(lambda c: c[i] > hi[i] - .15 * L); bot = span(lambda c: c[i] < lo[i] + .15 * L)
-            sign = 1.0 if top >= bot else -1.0
+            sign = (1.0 if o['sf_blade'][i] >= 0 else -1.0) if 'sf_blade' in o else 1.0 if top >= bot else -1.0
             ax = Vector((0, 0, 0)); ax[i] = sign; _UPRIGHT[o.name] = (ax, grip, o.matrix_basis.copy())
         ax, grip, basis = _UPRIGHT[o.name]; o.matrix_basis = basis; bpy.context.view_layer.update()
         if not active: continue
@@ -340,6 +342,20 @@ def carry_upright(objs, active):
         q = cur.rotation_difference(Vector((0, 0, 1))).to_matrix().to_4x4()
         o.matrix_world = Matrix.Translation(g) @ q @ Matrix.Translation(-g) @ mw
         bpy.context.view_layer.update()
+        fit_in_cell(o)
+
+
+def fit_in_cell(o):
+    """slide an upright weapon along its own (vertical) shaft, through the fist, so that its head stays inside the sprite
+    cell and, where there is room above, its butt too; the head comes first. At most 0.6 m, so the fist stays on the shaft."""
+    sc = bpy.context.scene; mw = o.matrix_world.copy()
+    view = lambda p: world_to_camera_view(sc, sc.camera, p).y
+    ys = [view(mw @ v.co) for v in o.data.vertices]
+    per_m = view(mw.translation + Vector((0, 0, 1))) - view(mw.translation)
+    up = min(max(0.0, 0.01 - min(ys)), 0.99 - max(ys))   # lift a butt that is cut off, only as far as the head has room; negative: the head is cut off
+    if per_m <= 0 or abs(up) < 1e-4: return
+    o.matrix_world = Matrix.Translation(Vector((0, 0, max(-0.6, min(0.6, up / per_m))))) @ mw
+    bpy.context.view_layer.update()
 
 
 def ground_centre(objs):

@@ -276,8 +276,7 @@
     "dx": 3,
     "dy": -3
    }
-  ],
-  "keeplog": true
+  ]
  },
  {
   "id": "combat-mage-cast",

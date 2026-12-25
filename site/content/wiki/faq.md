@@ -7,11 +7,11 @@ order: 90
 ---
 ## Can I play online yet?
 
-Not yet. The server, accounts and rules are built and tested, but no public online realm is open. The game is not open to the public yet. See [Coming soon](coming-soon.html).
+Yes, in the open beta. It is free, needs no key and is for players 16 or older. There are 200 places and 50 players can be online at once. Press [Play now](https://test.anniabreen.com/), and join our [Discord](https://discord.gg/g5gNRxPzNM). All characters and everything they own are wiped before launch. The first start loads a few MB and usually takes a few seconds. More art and sound load as you explore, so Wi-Fi is nicer the first time. At most five new accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play Online** again; you come back to the same spot. The full launch is still to come.
 
 ## How do I sign in?
 
-Online play uses an account: sign up with an email address and confirm it, or sign in with Google or Apple, and reset a forgotten password by email. The single-player game needs no account. No public realm is open yet.
+Online play uses an account: sign up with an email address and confirm it, or sign in with Google or Apple, and reset a forgotten password by email. The single-player game needs no account.
 
 ## Where is my character saved?
 
@@ -20,6 +20,10 @@ Offline, in your browser on that device. Clearing the browser's site data delete
 ## Does it work on a phone?
 
 Yes. The game is also the phone version: drag for a joystick, tap to select and act. On a phone use Share, then Add to Home Screen for an app icon. See [Controls](controls.html).
+
+## The game stutters on my PC. What can I do?
+
+A laptop often has two graphics chips, and on Windows the browser usually draws on the slower one built into the processor. A web page cannot change that, but you can: open Windows Settings, System, Display, Graphics, choose your browser, set it to High performance, then close the browser and open it again. The game also draws less by itself when a computer cannot keep up; Options, Detail lets you decide.
 
 ## Does it work with a controller or a Steam Deck?
 

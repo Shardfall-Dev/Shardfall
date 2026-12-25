@@ -104,6 +104,7 @@ function itemTip(it, o) {
   for (const [k, v, c] of tipLines(it)) h += `<span>${esc(k)}</span><span class="${c || ''}">${esc(v)}</span>`;
   h += '</div>'; if (d && d.flavor) h += `<div class="note" style="margin-top:4px;font-style:italic">${esc(d.flavor)}</div>`;   // a keepsake's line (Hearthwake)
   if (it.rhue) h += '<div class="note" style="margin-top:4px;font-style:italic">A colour no dyer can make. It never wears out. (A rare: never made, never sold by a keeper.)</div>';
+  if (it.blessed === true) h += `<div class="note blessed" style="margin-top:4px">${esc(SF.BLESS.LINE)}</div>`;
   { const f = SF.RARES.DROPS.foundLine(it); if (f) h += `<div class="note foundby" style="margin-top:4px">${esc(f)}</div>`; }
   if (o.compare !== false) h += compareLines(it);
   return h;
@@ -155,11 +156,12 @@ const encCls = en => en.stage >= 2 ? 'bad' : en.stage === 1 ? 'warn' : '';
 /* the damage the Character window shows: the wielded item's own range (quality, metal, identified magic, wear), then your skills, as SF.rawDamage applies them */
 function yourDmg(w) { const it = P.equip.weapon, sc = SF.damageScale({ tactics: sv('tactics'), anatomy: sv('anatomy'), str: P.str });
   if (it && SF.weaponOf(it) === w) { const dm = SF.itemDamage(it, { hideMagic: !!it.unid }); return [Math.floor(dm.worn[0] * sc), Math.floor(dm.worn[1] * sc)]; } return dmgRange(w, sc); }
-/* the three numbers on the main view: armor rating, the equipped weapon's damage, carried weight */
+/* the main view: the three attributes (owner, 2026-12-24: seen without opening Details), then armor rating, the equipped weapon's damage, carried weight */
 function eqKeyStats() {
   const e = EQ.effective(P, { hideUnid: true }), en = encumb(), w = wDef(), [lo, hi] = yourDmg(w), mag = magicArmor(P);
   const t = (k, lab, v, sub, c) => `<div class="cstat cstat-${k} ${c || ''}"><small>${lab}</small><b>${v}</b><span>${sub}</span></div>`;
-  return `<div class="cstats">${t('ar', 'Armor', f1w(e.ar) + (mag ? `<i>+${mag}</i>` : ''), mag ? 'with magic armor' : 'rating')}${t('dmg', 'Damage', lo + '–' + hi, esc(weaponLabel(P)))}${t('wt', 'Carried', f1w(en.wt), '/ ' + f1w(en.cap) + (en.stage ? ' · ' + esc(en.n.toLowerCase()) : ''), encCls(en))}</div>`;
+  const a = (lab, v, c) => `<span class="${c || ''}"><small>${lab}</small><b>${v}</b></span>`;
+  return `<div class="cattr" title="Strength, Dexterity, Intelligence">${a('STR', P.str)}${a('DEX', e.dexMod ? e.dex : P.dex, e.dexMod ? 'warn' : '')}${a('INT', P.int)}</div><div class="cstats">${t('ar', 'Armor', f1w(e.ar) + (mag ? `<i>+${mag}</i>` : ''), mag ? 'with magic armor' : 'rating')}${t('dmg', 'Damage', lo + '–' + hi, esc(weaponLabel(P)))}${t('wt', 'Carried', f1w(en.wt), '/ ' + f1w(en.cap) + (en.stage ? ' · ' + esc(en.n.toLowerCase()) : ''), encCls(en))}</div>`;
 }
 /* Details: every other value the game keeps for the character, and the attribute locks */
 function eqStatsHtml() {
@@ -194,7 +196,7 @@ function renderEqWin(force) {
   const open = !!(P && SETTINGS.eqOpen && !SCREEN); document.body.classList.toggle('eqopen', open);
   if (!open) { EQW.auto = null; if (!el.hidden) { el.hidden = true; EQW.html = ''; if (typeof winClosed === 'function') winClosed('eqwin'); } return; }
   const fine = typeof FINE !== 'undefined' && FINE.matches, det = !!SETTINGS.charDetails;
-  let h = `<div class="eqh sfh" data-eqmove><div class="eqname"><b>${esc(P.name)}</b><span class="note">${esc(SF.CREATION.title(P))}</span></div><button class="gtog war${P.war ? ' on' : ''}" data-a="war" aria-pressed="${!!P.war}" title="War / peace mode (Tab)">${P.war ? 'War' : 'Peace'}</button><button class="gtog${gearOn() ? ' on' : ''}" data-a="gearart" aria-pressed="${gearOn()}" title="Medieval equipment art (preview): layered paper doll and world sprites">New art</button><button class="x" data-a="eqclose" aria-label="Close character">×</button></div><div class="eqb">`;
+  let h = `<div class="eqh sfh" data-eqmove><div class="eqname"><b>${esc(P.name)}</b><span class="note">${esc(SF.CREATION.title(P))}</span></div><button class="gtog war${P.war ? ' on' : ''}" data-a="war" aria-pressed="${!!P.war}" title="War / peace mode (Tab)">${P.war ? 'War' : 'Peace'}</button><button class="x" data-a="eqclose" aria-label="Close character">×</button></div><div class="eqb">`;
   h += `<div class="eqdoll"><div class="eqcol eqcol-l" role="group" aria-label="Armour">${EQ_LEFT.map(eqSlotHtml).join('')}</div><div class="eqfig" data-drop="eq:auto">${(gearOn() && gearDollSrc(P)) ? `<img class="gdoll" src="${gearDollSrc(P)}" alt="${esc(P.name)} in the equipment worn" draggable="false">` : paintedOk() ? `<canvas class="pdpaint" id="eqpaint" width="300" height="420" role="img" aria-label="${esc(P.name)} wearing the equipment shown" data-sig="${esc(dollSig())}"></canvas>${paperdollOk() ? `<canvas class="pdoll pdmini" id="eqpd" width="64" height="96" role="img" aria-label="${esc(P.name)} as seen in the world"></canvas>` : ''}` : paperdollOk() ? `<canvas class="pdoll" id="eqpd" width="64" height="96" role="img" aria-label="${esc(P.name)} wearing the equipment shown" data-sig="${esc(dollSig())}"></canvas>` : `<i class="doll"></i>`}${P.ghost ? '<span class="note">ghost</span>' : ''}</div><div class="eqcol eqcol-r" role="group" aria-label="Clothing and neck">${EQ_RIGHT.map(eqSlotHtml).join('')}</div>`;
   h += `<div class="eqside"><div class="eqrow" role="group" aria-label="Hands and jewellery">${EQ_BOTTOM.map(eqSlotHtml).join('')}</div>${eqKeyStats()}</div></div>`;
   h += `<button class="eqdetb" data-a="chardetails" aria-expanded="${det}">${det ? '▾' : '▸'} Details</button>`;
@@ -337,6 +339,7 @@ function openCtx(src, x, y) {
   if (k === 'pack') { if (d.slot) b += btn('equip', 'Equip', { u: it.uid }); if (d.use === 'consume' || d.use === 'eat') b += btn('useitem', d.use === 'eat' ? 'Eat' : 'Use', d.use === 'eat' ? { id: it.id, u: it.uid } : { id: it.id });
     if ((d.deed || d.survey) && typeof hsBagBtn === 'function') b += hsBagBtn(it);   // MP-08h-02
     if (d.vendor && typeof vnBagBtn === 'function') b += vnBagBtn(it);   // UOR-4a
+    if (it.id === SF.BLESS.DEED) b += dyebooksItemActions(it);
     if (d.stack && it.qty > 1) b += btn('split', 'Split half', { u: it.uid, q: Math.floor(it.qty / 2) }) + btn('split', 'Split off 1', { u: it.uid, q: 1 });
     if (d.stack && P.pack.items.some(o => o !== it && SF.canStack(o, it))) b += btn('mergekind', 'Merge stacks', { u: it.uid }); }
   else b += btn('uneq', 'Remove', { s: v });
@@ -493,11 +496,11 @@ document.addEventListener('scroll', e => { if (PANEL === 'bag' && e.target && e.
 addEventListener('resize', () => { if (PANEL === 'bag' && bagMeasure()) renderPanel(); });
 const baseRender = renderPanel;
 renderPanel = function (top) {
-  const ae = document.activeElement, id = ae && ae.id, pos = ae && ae.selectionStart;
+  const ae = document.activeElement, id = ae && ae.id, pos = ae && ae.selectionStart, mid = !!ae && ae.type === 'number' && ae.value !== '' && ae.value !== (ae.dataset.g || ae.defaultValue);
   baseRender(top);
   if (PANEL === 'bag' && bagMeasure()) baseRender();                       // first open: measure, then draw the right window
   if (PANEL === 'bag') bagMeasureArea();
-  if (id) { const el = document.getElementById(id); if (el && el !== document.activeElement) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) { } } }
+  if (id) { const el = document.getElementById(id); if (el && el !== document.activeElement) { el.focus(); if (el.type === 'number' && mid && el.value === ae.value) { el.type = 'text'; el.setSelectionRange(el.value.length, el.value.length); el.type = 'number'; }   /* half a number typed and kept: go on behind it */ else if (el.type === 'number') el.select();   /* a number box tells no caret: left alone it stood before the 0, and 300 typed there became 3000 gold (#734) */ else try { el.setSelectionRange(pos, pos); } catch (_) { } } }
 };
 document.addEventListener('input', e => { if (e.target && e.target.id === 'bagq') { BAG.q = e.target.value; BAG.rows = [0, BAG.rows[1] - BAG.rows[0]]; renderPanel(); } });
 
@@ -579,7 +582,7 @@ craftDetail = craftDetail2; PANELS.craft = craftPanel2;
 
 /* ---------- actions ---------- */
 Object.assign(ACT, {
-  eqwin: () => openCharacter(), eqclose: () => toggleEqWin(false), gearart: () => setGearArt(!gearOn()),
+  eqwin: () => openCharacter(), eqclose: () => toggleEqWin(false),
   eqsel: d => { if (EQW.sel === d.s && IPOP.key === 'slot:' + d.s) { closeItemPop(); return; } EQW.sel = d.s; renderEqWin(true); openItemPop('slot:' + d.s); },
   chardetails: () => { SETTINGS.charDetails = !SETTINGS.charDetails; saveSettings(); renderEqWin(true); snd('ui.page'); },
   bagfilter: d => { BAG.filter = d.f; BAG.rows = [0, 18]; renderPanel(); },

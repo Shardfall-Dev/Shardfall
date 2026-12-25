@@ -55,7 +55,7 @@ export class Escorts {
       const t = j.trail.length ? j.trail[0] : [ox, oy], dx = t[0] - f.s.x, dy = t[1] - f.s.y, l = Math.hypot(dx, dy);
       if (l < .3) { if (j.trail.length) { j.trail.shift(); continue; } break; }
       if (!j.trail.length && l <= ESC.behind) break;   // as close as it keeps
-      const s = Math.min(step, l), m = COL.moveBy(w, f.s, dx / l * s, dy / l * s);
+      const s = Math.min(step, l), m = MV.walk((x, y) => COL.canStand(w, x, y), f.s, dx / l * s, dy / l * s);   // a doorway as its character takes it (issue #732)
       f.s.sect = MV.facing(f.s.sect, dx, dy) ?? f.s.sect; moved += m; step -= s;
       if (m < s * .3) { j.stuck++; break; }
     }
@@ -71,7 +71,7 @@ export class Escorts {
     const [tx, ty] = roundStep(N, f.s.x, f.s.y, ox, oy, R.now, R.B, R.route, free);
     if (!N.route || away <= ESC.behind) { j.nav = undefined; j.trail.length = 0; j.last = [ox, oy]; }   // round: on the trail from here
     const dx = tx - f.s.x, dy = ty - f.s.y, l = Math.hypot(dx, dy); let moved = 0;
-    if (l > .05 && away > ESC.behind) { const s = Math.min(l, pace * dt * (away > ESC.catchUp ? ESC.boost : 1)); moved = COL.moveBy(w, f.s, dx / l * s, dy / l * s); if (moved < s * .3) moved += COL.moveBy(w, f.s, -dy / l * s * .5, dx / l * s * .5); f.s.sect = MV.facing(f.s.sect, dx, dy) ?? f.s.sect; }
+    if (l > .05 && away > ESC.behind) { const s = Math.min(l, pace * dt * (away > ESC.catchUp ? ESC.boost : 1)); moved = MV.walk((x, y) => COL.canStand(w, x, y), f.s, dx / l * s, dy / l * s); if (moved < s * .3) moved += COL.moveBy(w, f.s, -dy / l * s * .5, dx / l * s * .5); f.s.sect = MV.facing(f.s.sect, dx, dy) ?? f.s.sect; }
     f.speed = moved > 0 ? moved / dt : 0; f.changed = f.s.x !== x0 || f.s.y !== y0 || (f.speed === 0) !== (sp0 === 0); return f.changed;
   }
 }

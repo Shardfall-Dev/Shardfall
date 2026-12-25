@@ -2,6 +2,12 @@
 
 One code, the same for everyone. A new player opens the game, chooses **Create an account**, types the code once, ticks "I am 16 or older, and I understand … characters … are wiped before launch", confirms the e-mail and plays. Code: `server/src/auth/beta.ts`; tests: `tests/server/beta-code.test.ts`.
 
+## No code (owner, 2026-12-24)
+
+Set the `BETA_CODE` secret to the word `open`. Nobody is asked for a code. The 16+ and wipe tick, the e-mail confirmation, `BETA_MAX_ACCOUNTS` (every account made in the beta counts, with a code or without) and the per-address limits stay, and an old code that somebody still types is accepted.
+
+Deploy a version that knows `open` **before** setting it: an older one refuses to start with it. To ask for a code again, put a real code in the secret.
+
 ## Settings (GitHub → Settings → Environments → staging)
 
 | Name | Where | Meaning |
@@ -23,7 +29,8 @@ The first use needs a normal deploy of a version that has this feature. The depl
 
 - Only accounts made with the code in force count. A new code starts again from nought, so the total can grow by the limit each time.
 - A deleted account keeps its place. A new `SESSION_ENCRYPTION_KEY` also restarts the count.
-- One address (an IPv6 /64) can make 5 accounts and send 10 sign-ups a day, and gets 10 wrong codes in 15 minutes. All three start afresh when the server restarts.
+- One address (an IPv6 /64) can make 5 accounts and send 10 sign-ups a day, asks for 10 password resets a day, and gets 10 wrong codes in 15 minutes. All of them start afresh when the server restarts.
+- Everyone together can send 250 sign-ups in a day (`MAIL_REALM`), so the 300 e-mails of the free Brevo plan leave room for password resets. Raise it with the mail plan. After that, new players are told to come back tomorrow, and the log says so.
 - How many so far: `select beta_code, count(*) from game.accounts where beta_code is not null group by 1;` (`beta_code` is a keyed fingerprint, never the code).
 
 ## Supabase

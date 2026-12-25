@@ -4,7 +4,7 @@
 # register, confirm their email from the Mailpit inbox, create a character with the existing creator, enter the alpha lobby and
 # see each other; one signs out and the other sees the leave. The offline save made before is byte-identical afterwards.
 # usage: python3 tests/e2e/online_flow.py   (env: E2E_SHOTS=dir for screenshots, E2E_BASE to use an already running server)
-import asyncio, base64, json, os, re, secrets, subprocess, sys, time, urllib.request
+import asyncio, base64, glob, json, os, re, secrets, subprocess, sys, time, urllib.request
 from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -63,6 +63,23 @@ async def shot(page, name):
         print(f'@@SHOT {name} {len(b64)}', flush=True)
         for i in range(0, len(b64), 4000): print('@@B64 ' + b64[i:i + 4000], flush=True)
         print(f'@@END {name}', flush=True)
+
+async def mend_address(page):
+    """A mistyped address: the screen shows it, and everything typed is there to be mended (nothing is retyped)."""
+    await page.goto(BASE + '/'); await page.click('[data-c=online]'); await page.click('[data-c=on-view][data-v=register]')
+    pw = 'correct-horse-battery-7'; wrong = f'mend{time.time_ns()}@gmial.com'; right = wrong.replace('gmial', 'example')
+    await page.fill('#on-name', 'Mender'); await page.fill('#on-email', wrong); await page.fill('#on-pw', pw); await page.fill('#on-pw2', pw)
+    await page.click('form[data-f=register] button[type=submit]'); await page.wait_for_selector('text=Did you mean')
+    await page.click('form[data-f=register] button[type=submit]'); await page.wait_for_selector('text=Check your email')
+    check(await page.inner_text('.onsentto') == wrong, 'the screen shows the address the link went to')
+    check(await page.locator('[data-c=on-resend]').is_disabled(), 'send again waits a minute')
+    await page.click('[data-c=on-fixmail]'); await page.wait_for_selector('form[data-f=register]')
+    kept = [await page.input_value(i) for i in ('#on-name', '#on-email', '#on-pw', '#on-pw2')]
+    check(kept == ['Mender', wrong, pw, pw], 'going back keeps what was typed')
+    await page.fill('#on-email', right); await page.click('form[data-f=register] button[type=submit]'); await page.wait_for_selector('text=Check your email')
+    check(await page.inner_text('.onsentto') == right, 'the mended address is the one shown')
+    email_link(right)
+
 
 async def register_and_create(page, email, char_name, tag):
     await page.goto(BASE + '/'); await page.wait_for_selector('[data-c=online]')
@@ -161,6 +178,9 @@ async def main():
     for fd in (1, 2):
         try: os.set_blocking(fd, True)
         except Exception: pass
+    if os.environ.get('E2E_WEBKIT'):   # what only Safari's engine gets wrong, on the offline page, while WebKit is installed here anyway
+        game = sorted(glob.glob(os.path.join(ROOT, 'Shardfall_v*[0-9].html')), key=os.path.getmtime)[-1]
+        check(subprocess.run([sys.executable, os.path.join(ROOT, 'tests/webkit-smoke/run.py'), game]).returncode == 0, 'the game in WebKit (tests/webkit-smoke/run.py)')
     srv = None if os.environ.get('E2E_BASE') else start_server()
     try:
         async with async_playwright() as p:
@@ -184,6 +204,7 @@ async def main():
             await shot(pa, 'A_00_title_with_offline_save')
             na, nb = 'Alder' + secrets.token_hex(2).translate(str.maketrans('0123456789', 'abcdefghij')), 'Briar' + secrets.token_hex(2).translate(str.maketrans('0123456789', 'abcdefghij'))
             ea, eb = f'a.{secrets.token_hex(4)}@shardfall.test', f'b.{secrets.token_hex(4)}@shardfall.test'
+            M = await b.new_context(viewport={'width': 1280, 'height': 800}); pm = await M.new_page(); await mend_address(pm); await M.close()
             await register_and_create(pa, ea, na, 'A')
             await register_and_create(pb, eb, nb, 'B')
             names = "[...__ONLINE.world.remotes.values()].map(e => e.name)"

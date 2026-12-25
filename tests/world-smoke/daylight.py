@@ -17,7 +17,8 @@ SEE = """async places => { const S = __SF, P = S.P, g = S.LB.getContext('2d'), W
     for (let c = 0; c < 256; c++) { const v = c / 255; T[c] = v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }
     const grab = () => { const d = g.getImageData(0, 0, W, H).data, o = new Float32Array(W * H); for (let i = 0, j = 0; j < o.length; i += 4, j++) { const y = .2126 * T[d[i]] + .7152 * T[d[i + 1]] + .0722 * T[d[i + 2]]; o[j] = y > .008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y; } return o; };
     const seen = {}, mons = S.ents.filter(e => e.kind === 'mon' && !e.gone && !e.hidden && !seen[e.type] && (seen[e.type] = 1)).slice(0, 6), at = [[2, 1], [-4, 2], [6, -3], [-6, -4], [8, 5], [1, 9]], out = [];
-    for (const [n, x, y, hours] of places) { P.x = x; P.y = y; mons.forEach((m, i) => { m.x = x + at[i][0]; m.y = y + at[i][1]; }); for (let k = 0; k < 6; k++) { S.render(); await new Promise(r => setTimeout(r, 60)); }
+    for (const [n, x, y, hours] of places) { P.x = x; P.y = y; mons.forEach((m, i) => { m.x = x + at[i][0]; m.y = y + at[i][1]; }); let was = null, same = 0; for (let k = 0; k < 60 && same < 3; k++) { S.render(); const now = grab(); same = was && now.every((v, i) => Math.abs(v - was[i]) < .4) ? same + 1 : 0; was = now; await new Promise(r => setTimeout(r, 60)); }   // until the art has come and nothing moves
+      if (same < 3) out.push({ n, moving: 1, simple: { creature: 1, detail: 1 }, full: { creature: 0, detail: 0 } });
       for (const h of hours) for (const nights of ['classic', 'dark', 'darkest']) { __WX.NIGHTS.mode = nights; S.WS.clock.setHour(S.GT, h); let mask = null; const row = { n, h, nights };
         for (const md of ['simple', 'full']) { D.force(md); S.render(); S.render(); const a = grab(); mons.forEach(m => m.hidden = true); S.render(); const b = grab(); mons.forEach(m => m.hidden = false);
           if (!mask) mask = a.map((v, i) => Math.abs(v - b[i]) > .4 ? 1 : 0); let s = 0, c = 0, e = 0; for (let i = 0; i < a.length; i++) { if (mask[i]) { s += Math.abs(a[i] - b[i]); c++; } if (i % W < W - 2) e += Math.abs(b[i] - b[i + 2]); }
@@ -31,6 +32,10 @@ with sync_playwright() as p:
   pg.goto('file://' + f); pg.wait_for_timeout(400); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
   pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'town': 'abeerdoom'}); pg.wait_for_timeout(1500); J = pg.evaluate
   J("() => { window.requestAnimationFrame = () => 0; for (const m of __SF.ents) if (m.kind === 'mon') m.pacified = 1e12; }")   # only this test draws
+
+  # Hearthwake's falling snow (18 December to 6 January) runs on the real clock, so a slow machine had more flakes in the picture, and those
+  # caught under Simple were counted as creatures: the feast is off here
+  J("() => __HW.setMode('off')")
 
   # 1. the setting
   check(J("() => __DAYL.mode()") == 'full', 'Light is Full unless changed')

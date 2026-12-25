@@ -204,6 +204,53 @@ def part_where(rig, W, zr):
     return lambda c, v: all(t(c, v) for t in tests)
 
 
+def shoe_last(rig, bm, dl, vinfo, mw, names, L):
+    """Footwear cut from the bare foot keeps every toe, so it reads as a bare foot. Below the ankle the cut is replaced by a
+    smooth closed last per side: the convex hull of the foot, rounded, its sole flattened; each new vertex takes the skin
+    weights of the nearest foot vertex, so it moves as the foot did."""
+    from mathutils import kdtree
+    cut = rig.lv('ankle') + L.get('above', 0.015)
+    bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if (mw @ v.co).z >= cut - 0.03], dist=0.0006)   # the body's split seams open into cracks once pushed out
+    for side in (-1, 1):
+        foot = [v for v in bm.verts if v.is_valid and v in vinfo and (mw @ v.co).z < cut and ((mw @ v.co).x - rig.cx) * side > 0]
+        if len(foot) < 40: continue
+        old = [((mw @ v.co).copy(), dict(v[dl].items()), vinfo[v][1]) for v in foot]
+        tree = kdtree.KDTree(len(old))
+        for i, o in enumerate(old): tree.insert(o[0], i)
+        tree.balance()
+        pts = [o[0] for o in old]
+        floor = min(p.z for p in pts)
+        hb = bmesh.new(); hv = [hb.verts.new(p) for p in pts]
+        res = bmesh.ops.convex_hull(hb, input=hv)
+        inner = [g for g in res.get('geom_interior', []) + res.get('geom_unused', []) if isinstance(g, bmesh.types.BMVert) and g.is_valid]
+        bmesh.ops.delete(hb, geom=list(set(inner)), context='VERTS')
+        bmesh.ops.recalc_face_normals(hb, faces=hb.faces); hb.normal_update()
+        for v in hb.verts: v.co += v.normal * L.get('room', 0.008)   # room for the toes: rounding the hull shrinks it again
+        # the hull is a soup of slivers, which smooths into creases: remesh it into even quads, then round it
+        tm = bpy.data.meshes.new('sf_last'); hb.to_mesh(tm); hb.free()
+        tmp = bpy.data.objects.new('sf_last', tm); bpy.context.scene.collection.objects.link(tmp)
+        rm = tmp.modifiers.new('r', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = 0.008
+        sm = tmp.modifiers.new('s', 'SMOOTH'); sm.factor = 0.5; sm.iterations = L.get('smooth', 4)
+        hb = bmesh.new(); hb.from_object(tmp, bpy.context.evaluated_depsgraph_get())
+        bpy.data.objects.remove(tmp); bpy.data.meshes.remove(tm)
+        for v in hb.verts:
+            if v.co.z < floor + 0.012: v.co.z = floor
+        bmesh.ops.recalc_face_normals(hb, faces=hb.faces)
+        gone = [v for v in foot if (mw @ v.co).z < cut - 0.02]
+        bmesh.ops.delete(bm, geom=gone, context='VERTS')
+        inv = mw.inverted(); made = {}
+        # a shoe is stiff: the whole last follows this side's ankle bone (the sculpt's own toe weights tear it in a pose)
+        segs = [o[2][0] for o in old if o[2][2] == 'Ankle']
+        ankle = next(i for i, n in names.items() if n == max(set(segs), key=segs.count))
+        for v in hb.verts:
+            i = tree.find(v.co)[1]; n = bm.verts.new(inv @ v.co)
+            n[dl][ankle] = 1.0
+            made[v] = n; vinfo[n] = (v.co.copy(), old[i][2])
+        for f in hb.faces: bm.faces.new([made[v] for v in f.verts]).smooth = True
+        hb.free()
+    bm.normal_update()
+
+
 def skinned_piece(rig, S, name, P, prune):
     body = rig.body; me = body.data.copy(); ob = bpy.data.objects.new('ARM_' + name, me)
     bpy.context.scene.collection.objects.link(ob); ob.parent = body.parent; ob.matrix_world = body.matrix_world.copy()
@@ -234,6 +281,7 @@ def skinned_piece(rig, S, name, P, prune):
     small = [v for isl in islands if len(isl) < 30 for v in isl]
     if small: bmesh.ops.delete(bm, geom=small, context='VERTS')
     if not bm.verts: raise SystemExit('make_armor_set: piece %s selected no vertices' % name)
+    if P.get('last'): shoe_last(rig, bm, dl, vinfo, mw, names, P['last'])
     zs = [vinfo[v][0].z for v in bm.verts if vinfo[v][1][2] not in ('Shoulder', 'Elbow', 'Wrist')] or [vinfo[v][0].z for v in bm.verts]
     zr = (min(zs), max(zs), max(vinfo[v][1][4] for v in bm.verts))
     # stiffen: blend weights towards one torso bone (skirts, cloaks, aprons swing less with the legs)
@@ -269,6 +317,17 @@ def skinned_piece(rig, S, name, P, prune):
     me.materials.clear()
     for m in mats: me.materials.append(m)
     counts = [0] * len(parts)
+    if P.get('last'):   # cut the mesh along each band, so a sole or a top edge is a clean line
+        for pp in parts:
+            for key, at in (('band_bottom', lambda h: zr[0] + h), ('band_top', lambda h: zr[1] - h)):
+                if key in (pp.get('where') or {}):
+                    z = at(pp['where'][key]); inv = mw.inverted()
+                    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=inv @ Vector((0, 0, z)), plane_no=(inv.to_3x3() @ Vector((0, 0, 1))).normalized())
+        bm.verts.ensure_lookup_table(); bm.faces.ensure_lookup_table()
+        for v in bm.verts:
+            if v not in vinfo:
+                near = next((e.other_vert(v) for e in v.link_edges if e.other_vert(v) in vinfo), None)
+                if near: vinfo[v] = (mw @ v.co, vinfo[near][1])
     for f in bm.faces:
         c = mw @ f.calc_center_median(); v = vinfo[f.verts[0]][1]; mi = 0
         for i in range(1, len(parts)):
@@ -444,6 +503,7 @@ def ludo_piece(rig, S, key, layer_override=None):
         me.transform(frame_matrix(wd, th, blade, hand)); fitinfo = {'hand': [round(x, 3) for x in hand], 'blade_dir': [round(x, 3) for x in blade]}
     elif fit == 'shield':
         a, b = bb(); me.transform(Matrix.Translation(-(a + b) / 2)); me.transform(Matrix.Scale(D['height_m'] / (b.z - a.z), 4))
+        if D.get('yaw_deg'): me.transform(Matrix.Rotation(math.radians(D['yaw_deg']), 4, 'Z'))   # a sculpt whose face is modelled on the far side
         e, w = H['L_Elbow'], H['L_Wrist']; up = (e - w).normalized(); out = Vector((1, 0, 0)); out = (out - up * out.dot(up)).normalized()
         mid = (e + w) / 2 + out * D.get('out_m', 0.07)
         y = -out; x = y.cross(up).normalized()
@@ -452,6 +512,7 @@ def ludo_piece(rig, S, key, layer_override=None):
     for p in me.polygons: p.use_smooth = True
     for m in mats: soften_metal(m, S['ludo_items'].get('metal_scale', 0.35))
     ob['sf_bone'] = D['bone']; link(ob, layer_override or D['slot'])
+    if fit == 'sword': ob['sf_grip'], ob['sf_blade'] = [float(x) for x in hand], [float(x) for x in blade]   # where the fist closes and which way the head is, for sf_render's upright carry
     return ob, dict(fitinfo, sf_bone=D['bone'], faces_per_class=counts, source=D['glb'])
 
 

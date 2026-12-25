@@ -36,6 +36,9 @@ const STREET_PITCH = {
 const stkHash = (x, y, k) => Math.abs((hash(Math.round(x * 4), Math.round(y * 4)) * 31 + k * 7919) >> 4);
 const stkRect = (id, x, y) => { const s = STREET_SIZE[id]; return [x - s[0] / 2, y - s[1] / 2, x + s[0] / 2, y + s[1] / 2]; };
 const stkHit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+/* is this spot inside a piece of the markets? lifeSpot (townlife.js) asks, so no one chooses to stand in one: a stroller's spot goes with the
+   actor number and the hour, too many places to keep the goods off */
+const stkUnder = (x, y) => STREET.put.some(p => { const s = STREET_SIZE[p[0]]; return Math.abs(x - p[1]) < s[0] / 2 + .1 && Math.abs(y - p[2]) < s[1] / 2 + .1; });
 /* free for a picture: open ground with no collider under it, outside every building, off door approaches, named walks, shrines, gates and
    stations, clear of everything already standing; on a street only where the paving is wide (a square), never in a lane */
 function stkFree(id, x, y, o) {
@@ -62,7 +65,7 @@ function stkNear(town, id, x, y) {
   for (const [dx, dy] of [[0, 0], [.75, 0], [-.75, 0], [0, .75], [0, -.75], [1.25, 1.25], [-1.25, -1.25], [1.25, -1.25], [-1.25, 1.25], [2, 0], [-2, 0], [0, 2], [0, -2], [3, 1], [-3, -1], [1, 3], [-1, -3]]) if (stkPut(town, id, x + dx, y + dy)) return true;
   return false;
 }
-function streetLife() {
+function* streetLife() {   // in steps (genWorldSteps, src/game.js)
   STREET.put.length = STREET.lamps.length = STREET.spots.length = STREET.taken.length = 0; STREET.towns = {};
   if (!STREET.on || TD_OFF || !ENV_SPR.sk_fruit) return;
   // only inside the towns' own ground, where no house plot can lie (shared/housing.js keeps houses TOWN_GAP off it)
@@ -79,12 +82,13 @@ function streetLife() {
     const big = /stall|fountain|wagon|statue|obelisk|well|gazebo|tent|boat|ferry/.test(id + (p.lm || '')), h = big ? 1.15 : /tree|cart|cask|bench|trough|table/.test(id + (p.lm || '')) ? .65 : /^(wall_|corner_|door|post_|gate_|fence_)/.test(id) ? 0 : .35;
     if (h) STREET.taken.push([p.x - h, p.y - h, p.x + h, p.y + h]); }
   // the markets
-  for (const [town, P] of Object.entries(STREET_PITCH)) { const t = towns.find(q => q.id === town), ox = P.at === null ? 0 : t && t.x, oy = P.at === null ? 0 : t && t.y; if (ox === undefined) continue; for (const [id, x, y] of P.list) stkNear(town, id, ox + x, oy + y); }
+  for (const [town, P] of Object.entries(STREET_PITCH)) { yield; const t = towns.find(q => q.id === town), ox = P.at === null ? 0 : t && t.x, oy = P.at === null ? 0 : t && t.y; if (ox === undefined) continue; for (const [id, x, y] of P.list) stkNear(town, id, ox + x, oy + y); }
+  yield;
   // goods beside today's stalls
   for (const p of stalls) { const town = townAt(p.x, p.y); if (!town) continue; let n = 0; const G = STREET_STALL[p.id], h = stkHash(p.x, p.y, 3);
     for (const [dx, dy] of [[-2.1, .1], [2.1, .1], [-1.9, -1.3], [1.9, -1.3], [0, -1.9], [-2.1, 1.4], [2.1, 1.4]]) { if (n >= 2) break; if (stkPut(town, G[(n + h) % G.length], p.x + dx, p.y + dy)) n++; } }
   // flower boxes under the windows (south and east walls), and something in the back yard of every second house
-  for (const B of KBUILD) { const town = townAt(B.cx, B.cy), S = town && STREET_TOWN[town]; if (!S) continue; const h = stkHash(B.x, B.y, 5);
+  let n = 0; for (const B of KBUILD) { if (++n % 24 === 1) yield; const town = townAt(B.cx, B.cy), S = town && STREET_TOWN[town]; if (!S) continue; const h = stkHash(B.x, B.y, 5);
     if (S.box.length) { const col = S.box[h % S.box.length]; let n = 0, m = 0;
       for (let x = B.x + 1.1; x < B.x + B.w - .7 && n < 2; x += 2.6) if (stkPut(town, 'sk_box_' + col + '_x', x, B.y + B.h + .36, { wall: 1 })) n++;
       for (let y = B.y + 1.1; y < B.y + B.h - .7 && m < 1; y += 2.6) if (stkPut(town, 'sk_box_' + col + '_y', B.x + B.w + .36, y, { wall: 1 })) m++; }

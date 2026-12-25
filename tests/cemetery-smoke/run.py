@@ -17,6 +17,8 @@ with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
   pg = b.new_page(viewport={'width': 1280, 'height': 720}); errs = []
   pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'net::' not in m.text else None)
+  # the game's loop is held until the starting spawns are read (check 4), so nothing has walked off yet: "at the start" means at the start
+  pg.add_init_script("window.__rafHold = true; { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => window.__rafHold ? (window.__rafCb = cb, 0) : raf(cb); window.__free = () => { window.__rafHold = false; raf(window.__rafCb); }; }")
   pg.goto('file://' + f); pg.wait_for_timeout(400); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
   pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'warrior'}); pg.wait_for_timeout(1500)
   ev = lambda body: pg.evaluate('() => { const S = __SF, out = {}; ' + body + '; return out; }')
@@ -60,6 +62,7 @@ with sync_playwright() as p:
   check(all(sum(s[2] for s in t.values()) <= 4 and t['skeletal_knight'][2] == 0 and t['lich'][2] == 0 for t in types.values()), 'by day at most four easy undead per cemetery; no knight or lich')
   check(all(t['lich'][3] == 1 and t['lich'][4] >= 900 and t['skeletal_knight'][3] == 1 for t in types.values()), 'at night one knight; one lich at most, with a long wait between risings')
   check(r['day'] and all(d[1] in ('skeleton', 'zombie', 'ghoul') and d[2] == d[0] for d in r['day']), f"{len(r['day'])} undead stand in their cemeteries at the start, all easy ones", r['day'][:12])
+  pg.evaluate("() => window.__free()"); pg.wait_for_timeout(300)
   r = ev("""const c = S.CEMETERIES.find(c => c.id === 'vespar'); S.P.x = c.x + 60; S.P.y = c.y + 60; S.ECOS.period = 'night';
     for (const s of S.SPAWNS) if (s.cem === 'vespar') s.next = 0; for (let i = 0; i < 6; i++) { for (const s of S.SPAWNS) if (s.cem === 'vespar') s.next = 0; S.spawnTick(false); }
     out.night = S.ents.filter(e => e.kind === 'mon' && e.sp && e.sp.cem === 'vespar' && !e.gone).map(e => e.type);""")

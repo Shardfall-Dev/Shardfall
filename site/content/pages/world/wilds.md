@@ -15,7 +15,7 @@ standfirst: The roads, the camps and the regions between the towns, and what the
 
 *A ranger of Brackenwold, on the north patrol. The ranger says as little as the ranger can, and then a bit more.*
 
-:::figure The forest road, far from any town. Captured in the single-player game, v0.309.
+:::figure The forest road, far from any town. Captured in the single-player game, v0.330.
 ![The forest road, with tall trees and a track](media/shots/wild-forest-800.webp)
 :::
 

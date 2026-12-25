@@ -17,8 +17,8 @@ register, it is not yet cleared for the public site. If code and this register d
 | — | The feature has no such mode (for example, party play has no single-player form). | |
 
 **Important for every online badge:** "Online · verified" means the server code and its tests are in `main`. It does **not**
-mean a public realm is running. No public online realm exists yet (row G4); hosting is the owner's decision. Copy must not say
-"play online now", and must not show player counts, server status or population.
+mean the game has launched. Since 2026-12-24 an open beta runs (row G4), so copy says it can be played now, as a beta, and
+that the full launch is still to come. Copy must not show player counts, server status or population.
 
 ## How this register was checked
 
@@ -131,8 +131,8 @@ mean a public realm is running. No public online realm exists yet (row G4); host
 | --- | --- | --- | --- | --- | --- |
 | G1 | Offline play in the browser and on phones, saved in the browser; old saves keep loading | Playable | — | Code: `src/game.js`<br>Tests: `tests/persist.test.js`, `tests/perf/phone.py`, `tests/controls-smoke/` | Offline saves are never authoritative online. |
 | G2 | Controller support and a Handheld interface size | In testing | — | Code: `src/gamepad.js`<br>Tests: `tests/gamepad-smoke/` | Passes its smoke test; not yet tried on real Steam Deck hardware. Window controls (PR #531) are open. |
-| G3 | Server-authoritative multiplayer: movement, combat, inventory and saves on the server | — | Online · verified | Code: `server/src/realtime/gateway.ts`, `shared/protocol.js`<br>Tests: `server/realtime.test.ts`, `server/net-order.test.ts`, `tests/e2e/online_flow.py`, `tests/e2e/network_flow.py`, `server/conservation.test.ts` | Server tests pass in CI. No public realm is running yet (see G4). |
-| G4 | A public online realm players can join | — | Coming soon | Code: `docs/server/LAUNCH.md` | Hosting is the owner's decision; the repository only holds the deploy kit and the launch checklist. |
+| G3 | Server-authoritative multiplayer: movement, combat, inventory and saves on the server | — | Online · verified | Code: `server/src/realtime/gateway.ts`, `shared/protocol.js`<br>Tests: `server/realtime.test.ts`, `server/net-order.test.ts`, `tests/e2e/online_flow.py`, `tests/e2e/network_flow.py`, `server/conservation.test.ts` | Server tests pass in CI. The open beta runs it (see G4). |
+| G4 | A public online realm players can join | — | Coming soon | Code: `docs/server/LAUNCH.md` | Open beta since 2026-12-24 at test.anniabreen.com (16+, 200 places, 50 online at once, characters wiped before launch). The full launch is still to come. |
 | G5 | Backups, restore drill, runbooks, health and metrics | — | Online · verified | Code: `server/src/ops/backup.ts`, `server/src/metrics.ts`<br>Tests: `unit/backup.test.ts`, `unit/metrics.test.ts` |  |
 | G6 | Load and long-run checks (bot crowds, 4-hour soak) | — | Online · verified | Code: `tests/server/load/bots.ts`, `tests/server/load/soak.ts`<br>Tests: `unit/tick-budget.test.ts`, `server/admission.test.ts` | Results are in the QA reports on the issue tracker; the register does not repeat numbers. |
 | G7 | Keeps, towers and castles; player settlements | Coming soon | Coming soon | Code: `shared/housing.js` | Plans exist with later: true in shared/housing.js and are refused; settlements are design-only. |

@@ -72,6 +72,9 @@ with sync_playwright() as p:
   check(r['on'] and r['open'] and r['unlocked'], 'Board with the key unlocks and opens the plank and puts you on deck', r)
   check(not r['off'] and not r['mast'] and r['deck'], 'aboard you cannot walk off the rails or into the mast, but the deck is yours', r)
   check('Raise anchor' in r['bar'] and 'Go ashore' in r['bar'], 'aboard with the key the helm bar has the orders, the anchor and Go ashore', r['bar'])
+  r = J("""() => { const X = __SHIPS, el = document.getElementById('shipbar'), show = () => getComputedStyle(el).display, up = show(), list = X.V.list;
+    X.V.list = []; X.V.bar = ''; X.tick(.05); const gone = show(); X.V.list = list; X.V.bar = ''; X.tick(.05); return { up, gone, back: show() }; }""")
+  check(r['up'] != 'none' and r['gone'] == 'none' and r['back'] != 'none', 'the helm bar really leaves the screen when the ship is out of sight, and comes back with her', r)
 
   # 4. going ashore and back
   r = J("""() => { const S = __SF, X = __SHIPS, P = S.P, s = X.V.list[0]; X.cmd('leave'); const ashore = !P.ship && S.canStand(P, P.x, P.y) && S.tAt(Math.floor(P.x), Math.floor(P.y)) !== S.T.WA;

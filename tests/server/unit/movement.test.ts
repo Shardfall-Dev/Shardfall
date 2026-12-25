@@ -72,6 +72,37 @@ test('doorways let a body in: a slide does not catch on the jamb, and a push bes
   } finally { COL.setDoor(W, I, wasOpen); }
 });
 
+/* issue #732 (QAF-068): a walk at a doorway a little askew met the far jamb and slid off along the wall. Every door of the world, from both
+   sides, walking and running, up to 35° off straight, wherever the line of the walk crosses the opening. Nothing here is drawn by chance. */
+test('every doorway lets in whoever walks at it a little askew, and none of them while it is shut', () => {
+  const w = COL.view(W); w.stairK = new Map(); let n = 0, doors = 0; const caught: string[] = [], through: string[] = [], inWall: string[] = [];
+  w.doors.forEach((d, i) => {
+    const m = COL.doorMid(d), at = (side: number, fore: number) => d[2] ? { x: m[0] + fore, y: m[1] + side } : { x: m[0] + side, y: m[1] + fore };
+    for (let f = -1.6; f <= 1.2; f += .1) { const p = at(0, f); if (!COL.canStand(w, p.x, p.y)) return; }   // something stands before it
+    doors++;
+    for (const dir of [1, -1]) for (const sprint of [false, true]) for (const deg of [-35, -25, -15, -5, 0, 5, 15, 25, 35]) for (const hit of [-.48, -.25, 0, .25, .48]) for (const open of [true, false]) {
+      const a = deg * Math.PI / 180, p = at(hit - Math.tan(a) * 1.2, -dir * 1.2), v = at(Math.sin(a), dir * Math.cos(a)); if (!COL.canStand(w, p.x, p.y)) continue;
+      COL.setDoor(w, i, open); const s = { ...p, stam: 1e9, sect: 0, t: 0 }, name = `door ${i} ${deg}° at ${hit}${sprint ? ' running' : ''}`; let past = false, by = 0;   // by: how far to the side it crossed (a few walls end, or open again, right beside the door)
+      const steps = Math.ceil(1.7 / Math.cos(a) / (sprint ? 5.3 : 4.1) / MV.STEP) + 12;
+      for (let k = 0; k < steps && !past; k++) { MV.step(w, s, { x: v.x - m[0], y: v.y - m[1], want: 1, sprint }, ctx, COL); if (!COL.canStand(w, s.x, s.y)) inWall.push(name); const f = (d[2] ? s.x - m[0] : s.y - m[1]) * dir; if (f < 0) by = Math.abs(d[2] ? s.y - m[1] : s.x - m[0]); past = f > .5; }
+      n++; if (open && !past) caught.push(name); if (!open && past && by < .5) through.push(name);
+    }
+    COL.setDoor(w, i, true);
+  });
+  assert.ok(doors > 120 && n > 25000, `${doors} doors, ${n} walks`);
+  assert.deepEqual(inWall.slice(0, 5), []); assert.deepEqual(through.slice(0, 5), [], 'nobody gets through a shut door');
+  assert.deepEqual(caught.slice(0, 5), [], `${caught.length} of ${n / 2} walks caught on a jamb`);
+});
+
+test('only a doorway draws you back: at the open end of a wall, or a gap too narrow, you slide the way you lean', () => {
+  const run = (boxes: number[][], x: number, dx: number, dy: number) => { const can = (px: number, py: number) => !boxes.some(b => px > b[0] && px < b[2] && py > b[1] && py < b[3]);
+    const q = { x, y: .5 }; for (let i = 0; i < 40; i++) MV.walk(can, q, dx * .205, dy * .205); return q; };
+  const a = 15 * Math.PI / 180, sx = Math.sin(a), fy = -Math.cos(a);
+  const end = run([[0, -.35, 9, .35]], .2, sx, fy); assert.ok(end.x > .2 && end.y > .35, 'the end of a wall at x 0 is no doorway');
+  const slit = run([[-9, -.35, .001, .35], [0, -.35, 9, .35]], .2, sx, fy); assert.ok(slit.y > .35, 'no way through a wall');
+  const door = run([[-9, -.35, -.24, .35], [0, -.35, 9, .35]], .2, sx, fy); assert.ok(door.y < -.35, 'the same place with a post on the other side is a doorway');
+});
+
 test('intents are only intents: bad numbers stop, long vectors are cut to unit length', () => {
   assert.deepEqual(MV.cleanInput({ x: NaN, y: 1, want: 1 }), { x: 0, y: 0, want: 0, sprint: false });
   assert.deepEqual(MV.cleanInput({ x: 1000, y: 0, want: 50 }), { x: 1, y: 0, want: 1, sprint: false });
@@ -143,11 +174,23 @@ test('at most one intent per tick on average; a short stall may catch up three; 
   assert.equal(a.acked, 0, 'one intent in the first tick');
   for (let i = 0; i < 5; i++) w.step();   // the queue drains at one per tick (credit catches up to 3 at most)
   const x6 = a.s.x; assert.ok(a.acked >= 5 && a.acked <= 8);
-  const before = w.stats.inputsDropped; w.input('a', Array.from({ length: 30 }, (_, i) => ({ s: 100 + i, x: 1, y: 0, w: 1 }))); assert.ok(w.stats.inputsDropped > before, 'queue bounded');
+  const before = w.stats.inputsDropped; w.input('a', Array.from({ length: 60 }, (_, i) => ({ s: 100 + i, x: 1, y: 0, w: 1 }))); assert.ok(w.stats.inputsDropped > before, 'queue bounded');
   w.input('a', [{ s: 3, x: -1, y: 0, w: 1 }]); assert.ok(w.stats.inputsLate > 0, 'old sequence numbers are ignored');
   for (let i = 0; i < 40; i++) w.step();
   const walked = a.s.x - p.x; const max = 4.1 * MV.MOVE_SCALE * .05 * (w.stats.ticks);
   assert.ok(walked <= max + 1e-9, `never faster than real time: ${walked} ≤ ${max}`); assert.ok(a.s.x > x6);
+});
+
+test('a bad line (2026-12-23): two seconds of steps let go at once are all walked, at the pace of the tick, and end where the page drew them', () => {
+  const { w } = world(); const p = openStrip(12); const a = add(w, 'a', p.x, p.y);
+  const steps = Array.from({ length: 40 }, (_, i) => ({ s: i, x: i < 20 ? 1 : -1, y: 0, w: 1 }));
+  const page = { ...a.s }; for (const i of steps) MV.step(T.world, page, { x: i.x, y: i.y, want: i.w, sprint: false }, a.ctx, COL);
+  for (let i = 0; i < 60; i++) w.step();   // the stall: standing still saves up no more than MAX_CREDIT
+  const late = w.stats.inputsDropped; for (let i = 0; i < 40; i += 2) w.input('a', steps.slice(i, i + 2));
+  assert.equal(w.stats.inputsDropped, late, 'an honest page never has more than this on the way');
+  for (let i = 0; i < 10; i++) w.step(); assert.ok(a.acked <= 12, `ten ticks walk ten steps and the credit of two more, not ${a.acked + 1}`);
+  for (let i = 0; i < 30; i++) w.step(); assert.equal(a.acked, 39);
+  assert.ok(Math.hypot(a.s.x - page.x, a.s.y - page.y) < 1e-9, 'no correction');
 });
 
 test('interest: near characters are announced, far ones are not, and leaving the radius drops them', () => {

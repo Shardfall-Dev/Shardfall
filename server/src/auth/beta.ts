@@ -1,6 +1,8 @@
 /* Closed beta (owner 2026-12-23, docs/server/BETA_CODE.md): one shared code, the same for everyone, that a new player types once.
+   Owner 2026-12-24: the code is dropped. BETA_CODE = "open" asks for no code; the limit, the 16+/wipe tick and the per-address
+   limits stay.
    Three settings on the host, none of them in the repository:
-     BETA_CODE          the code (8+ letters and digits; capitals, spaces and dashes do not matter)
+     BETA_CODE          the code (8+ letters and digits; capitals, spaces and dashes do not matter), or the word "open": no code
      BETA_MAX_ACCOUNTS  how many accounts that code may make (default 50; 0 = nobody new)
    Neither set: off, sign-up is as it always was. BETA_MAX_ACCOUNTS without BETA_CODE: closed to new accounts (losing the code
    must not open the realm to everyone).
@@ -22,7 +24,7 @@ import { encrypt, decrypt, safeEqual } from './crypto';
 import { fail } from './guard';
 import { addrPrefix } from '../ops/addr';
 
-export interface BetaConfig { code: string | null; max: number }
+export interface BetaConfig { code: string | null; max: number; noCode?: true }   // noCode: BETA_CODE is "open"
 export interface BetaPass { code: string; acceptedAt: Date }   // code: the fingerprint, never the code
 export interface Newcomer { pass: BetaPass | null; ip: string }
 
@@ -32,6 +34,8 @@ const PASS_TTL_MS = 3600_000, PASS_AAD = 'shardfall/beta-pass/v1';
 const WRONG_MAX = 10, WRONG_WINDOW_MS = 15 * 60_000;   // wrong codes per address
 const NEW_MAX = 5, NEW_WINDOW_MS = 24 * 3600_000;   // new accounts per address in a day: one person with the code cannot take every place
 const MAIL_MAX = 10;   // sign-ups (each may send an e-mail) per address in a day
+const RESET_MAX = 10;   // the same for "Forgot your password?", counted apart: a full house can still reset one
+const MAIL_REALM = 250;   // sign-ups in a day, everyone together: the free mail plan sends 300, and the rest is kept for password resets
 const WRONG_REALM = 200;   // wrong codes in an hour, realm-wide: a line in the log, never a lock (that would shut honest players out)
 
 /* the settings from the environment. Error texts name the setting, never its value */
@@ -39,20 +43,25 @@ export function betaConfig(e: Record<string, string | undefined>): BetaConfig | 
   const raw = (e.BETA_CODE || '').trim(), maxRaw = (e.BETA_MAX_ACCOUNTS || '').trim();
   if (!raw && !maxRaw) return null;
   if (maxRaw && (!/^\d{1,6}$/.test(maxRaw))) throw new Error('BETA_MAX_ACCOUNTS must be a whole number from 0 to 999999');
+  const max = maxRaw ? Number(maxRaw) : DEFAULT_MAX;
+  if (normalizeCode(raw) === 'OPEN') return { code: null, max, noCode: true };   // said outright: an empty setting never opens a limited beta
   const code = raw ? normalizeCode(raw) : null;
   if (code !== null && (code.length < 8 || code.length > 64 || !/[A-Z]/.test(code) || !/\d/.test(code))) throw new Error('BETA_CODE needs at least 8 letters and digits, with at least one of each (A-Z, 0-9; spaces and dashes are ignored)');
-  return { code, max: maxRaw ? Number(maxRaw) : DEFAULT_MAX };
+  return { code, max };
 }
 
 export class Beta {
-  private fp: string | null;   // the code in force, as a keyed fingerprint
+  private fp: string | null;   // the code in force, as a keyed fingerprint; "open" when no code is asked for
   private wrong = new Map<string, { n: number; until: number }>();
   private fresh = new Map<string, { n: number; until: number }>();   // accounts made lately, by address
   private mails = new Map<string, { n: number; until: number }>();   // sign-ups sent to Supabase lately, by address
+  private resets = new Map<string, { n: number; until: number }>();   // password resets asked for lately, by address
+  private today = { n: 0, until: 0 };   // sign-ups in this day, everyone together
   private tries = { n: 0, until: 0 };   // wrong codes this hour, everyone together
   private seen: { at: number; open: boolean } | null = null;   // /api/config is public: its answer is counted at most every 5 s
-  constructor(private cfg: Config, private db: Db) { this.fp = cfg.beta?.code ? this.fingerprint(cfg.beta.code) : null; }
+  constructor(private cfg: Config, private db: Db) { this.fp = cfg.beta?.noCode ? 'open' : cfg.beta?.code ? this.fingerprint(cfg.beta.code) : null; }
   get on() { return !!this.cfg.beta; }
+  private get noCode() { return !!this.cfg.beta?.noCode; }
   private fingerprint(code: string) { return crypto.createHmac('sha256', this.cfg.sessionKey).update('shardfall/beta-code/v1:' + normalizeCode(code)).digest('hex'); }
   private get cookie() { return this.cfg.cookiePrefix + 'sf_beta'; }
 
@@ -62,19 +71,21 @@ export class Beta {
     if (!this.seen || Date.now() - this.seen.at > 5000) {
       try { this.seen = { at: Date.now(), open: await this.hasRoom() }; } catch { return { open: true }; }   // the database is away: the page still opens, and the door itself checks
     }
-    return { open: this.seen.open };
+    return this.noCode ? { open: this.seen.open, code: false } : { open: this.seen.open };   // code: false → the page asks for no code
   }
 
-  private async made(c: { query: Db['query'] } = this.db) { return Number((await c.query('select count(*)::int as n from game.accounts where beta_code = $1', [this.fp])).rows[0].n); }
+  private async made(c: { query: Db['query'] } = this.db) {   // with no code, every beta account counts: dropping the code gives no places back
+    return Number((await c.query('select count(*)::int as n from game.accounts where beta_code is not null and ($1 or beta_code = $2)', [this.noCode, this.fp])).rows[0].n);
+  }
   /* deleted accounts count too: their place is not given back, so making and deleting accounts wins nothing */
   async hasRoom() { return !!this.fp && this.cfg.beta!.max > 0 && await this.made() < this.cfg.beta!.max; }
 
   /* POST /api/auth/beta: checks the code, counts wrong ones per address (IPv6 by its /64), hands out the pass */
-  async redeem(req: FastifyRequest, reply: FastifyReply, code: string) {
+  async redeem(req: FastifyRequest, reply: FastifyReply, code = '') {   // with no code asked for, whatever is typed is let through
     const now = Date.now(), key = addrPrefix(req.ip); let w = this.wrong.get(key);
     if (w && w.until <= now) { this.wrong.delete(key); w = undefined; }
-    if (w && w.n >= WRONG_MAX) throw fail(429, 'beta_try_later', 'Too many wrong codes. Wait 15 minutes and try again.');
-    if (!this.fp || !safeEqual(this.fingerprint(code), this.fp)) {
+    if (!this.noCode && w && w.n >= WRONG_MAX) throw fail(429, 'beta_try_later', 'Too many wrong codes. Wait 15 minutes and try again.');
+    if (!this.noCode && (!this.fp || !safeEqual(this.fingerprint(code), this.fp))) {
       if (!w) { if (this.wrong.size >= 20_000) this.sweep(now); this.wrong.set(key, w = { n: 0, until: now + WRONG_WINDOW_MS }); }
       if (++w.n === WRONG_MAX) req.log.warn('beta code: ten wrong codes from one address; it waits 15 minutes');
       if (this.tries.until <= now) this.tries = { n: 0, until: now + 3600_000 };
@@ -98,19 +109,30 @@ export class Beta {
   /* the pass this browser holds, or null (none, forged, too old, or given for another code) */
   passOf(req: FastifyRequest): BetaPass | null {
     const raw = req.cookies[this.cookie]; if (!this.fp || !raw || raw.length > 1024) return null;
-    try { const p = JSON.parse(decrypt(this.cfg.sessionKey, Buffer.from(raw, 'base64url'), PASS_AAD)); return p.c === this.fp && p.x > Date.now() ? { code: p.c, acceptedAt: new Date(p.a) } : null; } catch { return null; }
+    try { const p = JSON.parse(decrypt(this.cfg.sessionKey, Buffer.from(raw, 'base64url'), PASS_AAD)); return (this.noCode || p.c === this.fp) && p.x > Date.now() ? { code: this.fp, acceptedAt: new Date(p.a) } : null; } catch { return null; }
   }
   clear(reply: FastifyReply) { reply.clearCookie(this.cookie, { path: '/', httpOnly: true, secure: this.cfg.cookieSecure, sameSite: 'lax' }); }
 
   /* before a sign-up is sent to Supabase Auth: no pass or no room, no e-mail */
   async needPass(req: FastifyRequest): Promise<BetaPass | null> {
     if (!this.on) return null;
-    const p = this.passOf(req); if (!p) throw this.fp ? needed() : full();
+    const p = this.passOf(req); if (!p) throw this.fp ? this.needed() : full();
     if (!await this.hasRoom()) throw full();
     const from = addrPrefix(req.ip);   // checked and counted in one go, so many at once are counted one by one
     if (this.spent(this.mails, from, MAIL_MAX)) throw fail(429, 'beta_try_later', 'Too many sign-ups from your connection today. Check your e-mail (and the spam folder), or ask us on Discord.');
+    const now = Date.now(); if (this.today.until <= now) this.today = { n: 0, until: now + NEW_WINDOW_MS };
+    if (this.today.n >= MAIL_REALM) throw fail(429, 'beta_try_later', 'So many people signed up today that we cannot send more e-mails. Please try again tomorrow, or ask us on Discord.');
+    if (++this.today.n === MAIL_REALM) req.log.warn('beta: the sign-up e-mails of this day are used up; new sign-ups wait');
     this.count(this.mails, from);
     return p;
+  }
+  /* the sign-up was refused before any e-mail (a weak password): it takes nothing from the day's e-mails */
+  notSent() { if (this.today.n) this.today.n--; }
+  /* before a reset link is asked for */
+  countReset(req: FastifyRequest) {
+    if (!this.on) return; const from = addrPrefix(req.ip);
+    if (this.spent(this.resets, from, RESET_MAX)) throw fail(429, 'beta_try_later', 'Too many password resets from your connection today. Check your e-mail (and the spam folder), or ask us on Discord.');
+    this.count(this.resets, from);
   }
   /* the sign-up went through: remember the pass for that Supabase user until its first sign-in */
   async remember(authSubject: string, p: BetaPass) {
@@ -124,10 +146,10 @@ export class Beta {
     /* the pass first, outside the lock: someone without one costs a read, not a turn in the queue */
     let pass = who?.pass || null;
     if (!pass && this.fp) {
-      const r = await this.db.query(`select accepted_at from game.beta_passes where auth_subject = $1 and beta_code = $2 and created_at > now() - interval '7 days'`, [authSubject, this.fp]);
+      const r = await this.db.query(`select accepted_at from game.beta_passes where auth_subject = $1 and ($3 or beta_code = $2) and created_at > now() - interval '7 days'`, [authSubject, this.fp, this.noCode]);
       if (r.rowCount) pass = { code: this.fp, acceptedAt: r.rows[0].accepted_at };
     }
-    if (!pass || pass.code !== this.fp) throw this.fp ? needed() : full();
+    if (!pass || pass.code !== this.fp) throw this.fp ? this.needed() : full();
     const from = addrPrefix(who?.ip || ''), given = pass;
     const made = await tx(this.db, async c => {
       await c.query(`select pg_advisory_xact_lock(hashtext('shardfall/beta-code'))`);
@@ -143,6 +165,7 @@ export class Beta {
     if (made.created) this.seen = null;
     return made;
   }
+  /* the same error code either way: the page words it, and a page from before 2026-12-24 knows only this one */
+  private needed() { return fail(403, 'beta_code_required', this.noCode ? 'Tick the box to make an account: you must be 16 or older, and characters are wiped before launch.' : 'This is a closed beta. Enter your beta code to make an account.'); }
 }
-const needed = () => fail(403, 'beta_code_required', 'This is a closed beta. Enter your beta code to make an account.');
 const full = () => fail(403, 'beta_full', 'The beta is full right now. No new accounts can be made.');

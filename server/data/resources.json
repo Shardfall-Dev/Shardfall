@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.329",
+ "build": "0.336",
  "world": "e856847b",
  "W": 2620,
  "H": 1520,
@@ -1720,6 +1720,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "bandage",
@@ -1751,6 +1752,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "gold",
@@ -1759,6 +1761,137 @@
     ],
     "reward": {
      "gold": 10,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "BN1",
+    "n": "The Rope Across the Strait",
+    "npc": "innkeeper",
+    "town": "skara",
+    "giver": "Maeve",
+    "skill": "tactics",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [
+     {
+      "id": "knife",
+      "qty": 1,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 40,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     },
+     {
+      "deliver": {
+       "id": "sinew",
+       "n": 4
+      }
+     }
+    ]
+   },
+   {
+    "id": "BN2",
+    "n": "Wolves Past the Fields",
+    "npc": "ranger",
+    "town": "skaraland",
+    "giver": "Ranger-captain Hale",
+    "skill": "tactics",
+    "min": 20,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 40,
+     "items": [
+      {
+       "id": "arrow",
+       "qty": 20
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     }
+    ]
+   },
+   {
+    "id": "BN3",
+    "n": "Rowan\u2019s Winter Shelf",
+    "npc": "healer",
+    "town": "skara",
+    "giver": "Old Rowan",
+    "skill": "alchemy",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [
+     {
+      "id": "vial",
+      "qty": 2,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 35,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 2
+     },
+     {
+      "deliver": {
+       "id": "draught_lesser",
+       "n": 2
+      }
+     }
+    ]
+   },
+   {
+    "id": "BN4",
+    "n": "The Mule Called Turnip",
+    "npc": "stable",
+    "town": "skaraland",
+    "giver": "Dorn",
+    "skill": "tracking",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 30,
      "items": []
     },
     "steps": [
@@ -1780,6 +1913,7 @@
     "min": 10,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "knife",
@@ -1818,6 +1952,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 15,
@@ -1847,6 +1982,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "kindling",
@@ -1881,6 +2017,7 @@
     "min": 0,
     "after": "BW1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -1902,6 +2039,7 @@
     "min": 0,
     "after": "FS1",
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "fish",
@@ -1932,6 +2070,7 @@
     "min": 0,
     "after": "TJ1",
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "pine",
@@ -1954,6 +2093,183 @@
     ]
    },
    {
+    "id": "DB1",
+    "n": "The Bell Under the Boats",
+    "npc": "innkeeper",
+    "town": "abeerdoom",
+    "giver": "Salt Hanna",
+    "skill": "tactics",
+    "min": 40,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 40,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 2
+     }
+    ]
+   },
+   {
+    "id": "DG1",
+    "n": "Count What You Take",
+    "npc": "banker",
+    "town": "vespar",
+    "giver": "Quill",
+    "skill": "tactics",
+    "min": 65,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 45,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 4
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "DH1",
+    "n": "The Lantern That Came Back",
+    "npc": "healer",
+    "town": "mynoc",
+    "giver": "Sister Ewe",
+    "skill": "tactics",
+    "min": 55,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 45,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 2
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "DL1",
+    "n": "Mind the Mirrors",
+    "npc": "scholar",
+    "town": "moonglen",
+    "giver": "Archivist Venn",
+    "skill": "tactics",
+    "min": 45,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 40,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "DS1",
+    "n": "Names in the Keeper\u2019s Book",
+    "npc": "healer",
+    "town": "abeerdoom",
+    "giver": "Sister Ilse",
+    "skill": "tactics",
+    "min": 70,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 45,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 10
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "DW1",
+    "n": "Those Who Asked for Bread",
+    "npc": "healer",
+    "town": "moonglen",
+    "giver": "Sister Moira",
+    "skill": "tactics",
+    "min": 80,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 45,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 10
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "need": 3
+     }
+    ]
+   },
+   {
     "id": "ED1",
     "n": "An Edge for Hammer & Mail",
     "npc": "smith",
@@ -1963,6 +2279,7 @@
     "min": 10,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "ironbar",
@@ -2014,6 +2331,7 @@
     "min": 0,
     "after": "NB1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 20,
@@ -2038,6 +2356,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 20,
@@ -2071,6 +2390,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "gold",
@@ -2100,6 +2420,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "rod",
@@ -2127,6 +2448,7 @@
     "min": 10,
     "after": "CG1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 45,
@@ -2153,6 +2475,7 @@
     "min": 0,
     "after": "BK1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -2174,6 +2497,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -2195,6 +2519,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -2216,6 +2541,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "survey_rod",
@@ -2246,6 +2572,7 @@
     "min": 0,
     "after": null,
     "season": "hearthwake",
+    "not": [],
     "grant": [
      {
       "id": "hatchet",
@@ -2276,6 +2603,7 @@
     "min": 0,
     "after": "HW1",
     "season": "hearthwake",
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -2308,6 +2636,7 @@
     "min": 0,
     "after": "HW2",
     "season": "hearthwake",
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 25,
@@ -2334,6 +2663,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "gold",
@@ -2360,6 +2690,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -2381,6 +2712,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 12,
@@ -2408,6 +2740,7 @@
     "min": 1.1,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "garlic",
@@ -2455,6 +2788,7 @@
     "min": 20,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 45,
@@ -2470,6 +2804,112 @@
     ]
    },
    {
+    "id": "MO1",
+    "n": "The Tide That Keeps Its Own Time",
+    "npc": "scholar",
+    "town": "moonglen",
+    "giver": "Astronomer Iska",
+    "skill": "cartography",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [
+     {
+      "id": "mappen",
+      "qty": 1,
+      "ifNone": true
+     },
+     {
+      "id": "blankmap",
+      "qty": 1,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 35,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "MO2",
+    "n": "Wings Over the Marsh Path",
+    "npc": "reagents",
+    "town": "moonglen",
+    "giver": "Nettle",
+    "skill": "tactics",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 40,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "deliver": {
+       "id": "marshroot",
+       "n": 4
+      }
+     }
+    ]
+   },
+   {
+    "id": "MO3",
+    "n": "Fish Night at the College",
+    "npc": "innkeeper",
+    "town": "moonglen",
+    "giver": "Pell",
+    "skill": "fishing",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [
+     {
+      "id": "rod",
+      "qty": 1,
+      "ifNone": true
+     }
+    ],
+    "reward": {
+     "gold": 35,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 4
+     },
+     {
+      "deliver": {
+       "id": "cookedfish",
+       "n": 4
+      }
+     }
+    ]
+   },
+   {
     "id": "MY1",
     "n": "Ore for the Forge",
     "npc": "smith",
@@ -2479,6 +2919,7 @@
     "min": 10,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "pickaxe",
@@ -2515,6 +2956,7 @@
     "min": 10,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 35,
@@ -2541,6 +2983,7 @@
     "min": 10,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 30,
@@ -2568,6 +3011,7 @@
     "min": 0,
     "after": "BK1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -2589,6 +3033,7 @@
     "min": 0,
     "after": "BK1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -2613,6 +3058,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 15,
@@ -2634,6 +3080,7 @@
     "min": 25,
     "after": "TM2",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 45,
@@ -2649,6 +3096,35 @@
     ]
    },
    {
+    "id": "RM1",
+    "n": "Rats at the Market",
+    "auto": true,
+    "npc": null,
+    "town": "abeerdoom",
+    "giver": null,
+    "skill": null,
+    "min": 0,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 15,
+     "items": [
+      {
+       "id": "leather_cap",
+       "qty": 1,
+       "starter": true
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     }
+    ]
+   },
+   {
     "id": "RP1",
     "n": "Mend What Wears",
     "npc": "smith",
@@ -2658,6 +3134,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "dagger",
@@ -2690,6 +3167,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 15,
@@ -2721,6 +3199,7 @@
     "min": 0,
     "after": "TM1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 30,
@@ -2745,6 +3224,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "hatchet",
@@ -2772,6 +3252,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 15,
@@ -2793,6 +3274,7 @@
     "min": 25,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 40,
@@ -2814,6 +3296,7 @@
     "min": 0,
     "after": "FP1",
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -2835,6 +3318,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 30,
@@ -2859,6 +3343,7 @@
     "min": 10,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [
      {
       "id": "sewkit",
@@ -2892,6 +3377,7 @@
     "min": 15,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 40,
@@ -2909,6 +3395,34 @@
     ]
    },
    {
+    "id": "VS4",
+    "n": "Nobody Walks Alone",
+    "npc": "provisioner",
+    "town": "vespar",
+    "giver": "Adda",
+    "skill": "tactics",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 35,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
     "id": "VY1",
     "n": "Roads of Light and Water",
     "npc": "mage",
@@ -2918,6 +3432,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 15,
@@ -2926,6 +3441,261 @@
     "steps": [
      {
       "need": 2
+     }
+    ]
+   },
+   {
+    "id": "WL1",
+    "n": "The Winter Ledger: A Clerk\u2019s Last Breath",
+    "npc": "healer",
+    "town": "abeerdoom",
+    "giver": "Sister Ilse",
+    "skill": "tactics",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 40,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 3
+     }
+    ]
+   },
+   {
+    "id": "WL2",
+    "n": "The Winter Ledger: A Seal Seen in a Glass",
+    "npc": "scholar",
+    "town": "moonglen",
+    "giver": "Archivist Venn",
+    "skill": "tactics",
+    "min": 0,
+    "after": "WL1",
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 40,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "WL3",
+    "n": "The Winter Ledger: Twice Weighed",
+    "npc": "miner",
+    "town": "mynoc",
+    "giver": "Tollin",
+    "skill": "tactics",
+    "min": 0,
+    "after": "WL2",
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 45,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "WL4",
+    "n": "The Winter Ledger: By the Maw",
+    "npc": "banker",
+    "town": "vespar",
+    "giver": "Quill",
+    "skill": "tactics",
+    "min": 0,
+    "after": "WL3",
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 45,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "WL5",
+    "n": "The Winter Ledger: The Name She Wrote",
+    "npc": "healer",
+    "town": "skara",
+    "giver": "Old Rowan",
+    "skill": "tactics",
+    "min": 0,
+    "after": "WL4",
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 50,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 10
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 4
+     },
+     {
+      "need": 1
+     }
+    ]
+   },
+   {
+    "id": "WL6C",
+    "n": "The Winter Ledger: A Candle for a Clerk",
+    "npc": "healer",
+    "town": "abeerdoom",
+    "giver": "Sister Ilse",
+    "skill": "healing",
+    "min": 0,
+    "after": "WL5",
+    "season": null,
+    "not": [
+     "WL6K",
+     "WL6T"
+    ],
+    "grant": [],
+    "reward": {
+     "gold": 20,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 15
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "need": 4
+     }
+    ]
+   },
+   {
+    "id": "WL6K",
+    "n": "The Winter Ledger: The Crown\u2019s Leaf",
+    "npc": "banker",
+    "town": "abeerdoom",
+    "giver": "Aldous Penwright",
+    "skill": "tactics",
+    "min": 0,
+    "after": "WL5",
+    "season": null,
+    "not": [
+     "WL6T",
+     "WL6C"
+    ],
+    "grant": [],
+    "reward": {
+     "gold": 60,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 10
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 5
+     }
+    ]
+   },
+   {
+    "id": "WL6T",
+    "n": "The Winter Ledger: Read at the Charter Hall",
+    "npc": "miner",
+    "town": "mynoc",
+    "giver": "Tollin",
+    "skill": "tactics",
+    "min": 0,
+    "after": "WL5",
+    "season": null,
+    "not": [
+     "WL6K",
+     "WL6C"
+    ],
+    "grant": [],
+    "reward": {
+     "gold": 45,
+     "items": [
+      {
+       "id": "arrow",
+       "qty": 20
+      }
+     ]
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "need": 1
+     },
+     {
+      "need": 2
+     },
+     {
+      "need": 3
      }
     ]
    },
@@ -2939,6 +3709,7 @@
     "min": 0,
     "after": null,
     "season": null,
+    "not": [],
     "grant": [],
     "reward": {
      "gold": 10,
@@ -3023,6 +3794,24 @@
     "every": 20,
     "x": 347.5,
     "y": 840
+   },
+   {
+    "key": "market",
+    "q": "RM1",
+    "step": 0,
+    "type": "rat",
+    "n": 3,
+    "name": "market rat",
+    "hp": 14,
+    "soft": [
+     2,
+     4
+    ],
+    "near": 30,
+    "every": 6,
+    "x": 406.5,
+    "y": 1052,
+    "bold": true
    },
    {
     "key": "yard",
@@ -4630,15 +5419,15 @@
  "housing": {
   "W": 2620,
   "H": 1520,
-  "sha256": "4b37f711c4010db387bf0bc2a19db24bed5463003fd227d15205da698e26bb4d",
+  "sha256": "3894f2499059032bcad124012d59bebe18010715eb847ab258bff046ee8df6c4",
   "count": {
    "water": 1719989,
    "pocket": 216609,
    "island": 161995,
-   "node": 165185,
+   "node": 163951,
    "ground": 190820,
    "ok": 690556,
-   "spawn": 359781,
+   "spawn": 361015,
    "road": 119315,
    "town": 232951,
    "site": 9037,

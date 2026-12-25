@@ -1,6 +1,6 @@
 # Deploy the game server to Fly.io: Actions → "Deploy server" → Run workflow → staging or production (docs/server/LAUNCH.md).
 # Manual only: nothing deploys on a merge. Production first takes an encrypted database backup (when backups are set up),
-# then server/deploy/deploy.sh: preflight → build → migrations (fly.toml release_command) → the one Machine is replaced →
+# then server/deploy/deploy.sh: preflight → build → players online are told 5 minutes and 1 minute before → migrations (fly.toml release_command) → the one Machine is replaced →
 # a second Machine is refused → /api/health and /api/ready must answer.
 # Secrets live in the GitHub environment named like the target (Settings → Environments); give "production" a required
 # reviewer so a run waits for the owner's click.
@@ -23,6 +23,10 @@ on:
         description: Only apply changed secrets and variables (for example the beta code). Restarts the realm's current version, no build
         type: boolean
         default: false
+      skip_warning:
+        description: Restart at once, without telling the players online 5 minutes and 1 minute before (urgent fixes only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,7 +38,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50   # with players online the deploy waits 5 minutes for them
     environment: ${{ inputs.target }}
     steps:
       - uses: actions/checkout@v4
@@ -111,4 +115,5 @@ jobs:
           CF_ORIGIN_SECRET: ${{ secrets.CF_ORIGIN_SECRET }}   # lets the smoke test open the game page past the origin lock
           BETA_CODE: ${{ secrets.BETA_CODE }}   # the smoke test checks that the realm asks for it
           BETA_MAX_ACCOUNTS: ${{ vars.BETA_MAX_ACCOUNTS }}
+          SKIP_WARNING: ${{ inputs.skip_warning }}
         run: server/deploy/deploy.sh "${{ inputs.settings_only && 'settings' || 'deploy' }}" "${{ inputs.target }}"

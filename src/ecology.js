@@ -27,6 +27,8 @@ function ecoSpecies() {
   srSpecies();   // Sorrowstone's Lich, pale wraiths, grave knights and elder liches (src/sorrowstone.js): derived from the Lich Lord, wraith and skeletal knight
   drgSpecies();   // the dragons (src/dragons.js; numbers in shared/dragons.js), always there; their lairs only with ?dragons=on
   altSpecies();   // SBX-10: the blood altars' four bosses (src/altars.js): derived from the troll, ettin, lizardman and ogre
+  wbSpecies();   // the warband's three chiefs (src/warband.js): derived from the orcish lord, ettin and lizardman
+  wpSpecies();   // the wild places' sixteen named foes (src/wildplaces.js): each derived from an ordinary creature
   whSpecies();   // Wyrmhold's Crimson Tithe (humans), the bound daemon and the Archdaemon (src/wyrmhold.js): derived from the smuggler and the daemon
   creatureVoices();   // the voice, pitch and loudness of every kind above (src/worldsound.js)
 }
@@ -146,7 +148,7 @@ function ecoThink(m) {
 }
 function ecoApply(m, pick) {
   const c = pick.c;
-  if (pick.kind === 'flee') { if (m.state === 'tele' || m.state === 'strike' || (m.cornerUntil > GT && !pick.force)) return;   /* 2026-12-18: just out of a corner it ran into (aiMon 'flee', fleeStuck), it walks out before it bolts again */ if (m.state !== 'flee') ECOS.flees++; m.state = 'flee'; m.threat = c; m.fleeUntil = GT + 5 + R() * 3; m.target = null; if (pick.force) m.fleeDone = true; ecoCall(m, c, true); return; }
+  if (pick.kind === 'flee') { if (m.state === 'tele' || m.state === 'strike' || (m.cornerUntil > GT && !pick.force)) return;   /* 2026-12-18: just out of a corner it ran into (aiMon 'flee', fleeStuck), it walks out before it bolts again */ if (m.state !== 'flee') ECOS.flees++; m.state = 'flee'; m.threat = c; m.fleeUntil = GT + 5 + R() * 3; m.target = null; if (pick.force) { m.fleeDone = true; ecoFetch(m, c); } ecoCall(m, c, true); return; }
   if (m.target === c && m.state !== 'idle' && m.state !== 'return') return;
   if (m.state === 'return') {   // v0.43.1: a creature walking home after a long chase does not turn back the moment it sees you (that flipped it between chase and home every half second); attacked within 10 s, it fights from where it stands
     const a = m.anchor || m.home; if (GT - (m.aggroT ?? -99) < 10) m.anchor = { x: m.x, y: m.y }; else if (Math.hypot(m.x - a.x, m.y - a.y) > (ecoP(m.type).pur || MON[m.type].leash) * .9) return; }
@@ -166,6 +168,37 @@ function ecoCall(m, c, flee, kind) {
     if (flee) { if (ecoP(o.type).temper === 'timid' && !(o.cornerUntil > GT)) { o.state = 'flee'; o.threat = c; o.fleeUntil = GT + 5 + R() * 3; } return; }
     if (!ecoTargetable(o, c)) return; o.target = c; o.state = 'chase'; o.alertUntil = GT + 10; o.nav = null; o.mind = o.mind || {}; kind = kind || 'attack'; o.mind.act = kind + ':' + aidOf(c); o.mind.at = GT; o.mind.kind = kind; o.chaseKind = kind; o.mind.why = 'answered ' + (m.name || 'a call');
   });
+}
+/* a coward fetches help (2026-12-24, shared/movement.js FETCH; the server's creatures.ts runForHelp, runStep, rally): badly hurt by you or
+   yours it runs to one of its kind that stands idle, who comes with another to where it was struck. ecoFetch: is there help to run to? */
+const ecoIdler = o => o.kind === 'mon' && !o.gone && !o.dead && !o.quest && !o.hidden && !o.sortie && !o.raid && !o.lured && !o.rally && o.state === 'idle' && !(o.pacified > GT) && !!o.home && SF_MOVEMENT.fetchRange(o.type, o.home.x, o.home.y) > 0;
+function ecoFetch(m, c) {
+  m.fetch = null; const FT = SF_MOVEMENT.FETCH, r = m.home ? SF_MOVEMENT.fetchRange(m.type, m.home.x, m.home.y) : 0;
+  if (!r || m.quest || m.sortie || m.raid || m.rally || GT - (m.ranAt ?? -1e9) < FT.rest || !(c === P || c.kind === 'pet' || isAlly(c)) || P.ghost || ghActive()) return;
+  let to = null, bd = Infinity;
+  ECOS.grid.query(m.x, m.y, r, o => { if (o === m || o.type !== m.type || !ecoIdler(o)) return; const dd = dist(m, o); if (dd < bd && dd <= r && SF_MOVEMENT.fetchOpen(m.x, m.y, o.x, o.y, c.x, c.y)) { to = o; bd = dd; } });
+  if (!to) return; m.ranAt = GT; m.fetch = { to, x: m.x, y: m.y, until: GT + FT.run }; m.nav = null; m.chaseNav = null; ECOS.fetching = (ECOS.fetching || 0) + 1; say(m, FT.cry[m.type]);
+}
+/* a step of that run (aiMon 'flee'); false: no help to be had any more, it just runs */
+function ecoFetchStep(m, step, dt) {
+  const F = m.fetch, o = F.to, FT = SF_MOVEMENT.FETCH, drop = () => { m.fetch = null; m.nav = null; m.chaseNav = null; };
+  if (GT > F.until || P.ghost || !ecoIdler(o)) { drop(); return false; }
+  if (dist(m, o) <= FT.near && los(m, o)) {
+    drop(); let n = 0; const send = h => { h.rally = { x: F.x, y: F.y, until: GT + FT.come, there: false }; h.alertUntil = GT + 10; h.feed = null; h.nav = null; h.anchor = null; n++; };
+    send(o); ECOS.grid.query(o.x, o.y, FT.call, h => { if (n < FT.max && h !== m && h.type === m.type && ecoIdler(h) && dist(h, o) <= FT.call) send(h); });
+    ECOS.fetched = (ECOS.fetched || 0) + 1; m.state = 'return'; m.threat = null; m.fleeT0 = 0; if (m.mind) m.mind.act = null; return true;
+  }
+  if (monChaseStep(m, { x: o.x, y: o.y }, MON[m.type].speed * .7, step, dt)) { drop(); return false; }   // no way there
+  return true;
+}
+/* one that was fetched, with nobody in sight yet: to the place, a look round, and home */
+function ecoRally(m, dt) {
+  const Y = m.rally, d = MON[m.type], home = () => { m.rally = null; m.anchor = null; m.nav = null; m.state = 'return'; };
+  if (GT > Y.until) { home(); return; }
+  if (!Y.there) {
+    if (Math.hypot(Y.x - m.x, Y.y - m.y) > 1.5) { if (!m.nav || m.nav.goal.name !== 'rally' || m.nav.state === 'failed') { if (m.nav && m.nav.goal.name === 'rally') { home(); return; } ecoNav(m, Y.x, Y.y, { doors: false, avoidProt: true, speed: d.speed * .9, name: 'rally' }); } else if (m.nav.state === 'done') m.nav = null; if (m.nav && m.nav.state === 'moving') navStep(m, dt); m.act = 'coming to help'; return; }
+    Y.there = true; Y.until = Math.min(Y.until, GT + SF_MOVEMENT.FETCH.look); m.nav = null; }
+  m.act = 'looking round';
 }
 /* a creature leaves the world without dying (sunk into its grave, cleared away): its spawner and camp count it gone, no clearance */
 function ecoLeft(m) { const s = m.sp; if (!s) return; s.n = Math.max(0, s.n - 1); if (s.camp) s.camp.removed(); m.sp = null; if (m.sortie) ecoSortieEnd(m); }
@@ -190,6 +223,7 @@ function ecoCampCleared(c) {
 /* ---------- idle behaviour: roam, rest, sleep, feed, follow, sorties ---------- */
 function ecoIdle(m, dt, step) {
   const d = MON[m.type], pr = ecoP(m.type), act = ecoActivity(m); m.act = act;
+  if (m.rally && !m.raid && !m.sortie) return ecoRally(m, dt);   // fetched by a wounded one of its kind
   if (m.feed) { if (GT > m.feed.until) m.feed = null; else { if (Math.hypot(m.feed.x - m.x, m.feed.y - m.y) > .9) step(m.feed.x, m.feed.y, d.speed * .4); m.act = 'feeding'; return; } }
   if (m.raid) return ambRaidStep(m, dt, step);   // a raiding party on the move (v0.46, src/ambush.js)
   if (m.sortie) return ecoSortieStep(m, dt);
@@ -251,11 +285,11 @@ const ECO_BIOME = {   // g.wild: a cell with no town ground in it; g.edge: a cel
   mountain: { cap: 4, mix: g => g.wild ? [['bear', 1, 1], g.h % 2 ? ['dire_wolf', 2, 2] : ['hare', 2, 1]] : g.edge ? [['hare', 2, 1], ['hound', 2, 2]] : [['hare', 2, 1]] } };
 const ECO_EDGE_GAP = 28;   // hostile spawn points in a town-edge cell stand at least this far from protected ground
 const ecoFarFromProt = (x, y, d) => { for (const r of [d, d * .5]) for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; if (protAt(x + Math.cos(a) * r, y + Math.sin(a) * r)) return false; } return !protAt(x, y); };
-function ecoGenerate() {
+function* ecoGenerate() {   // in steps (genWorldSteps, src/game.js)
   ecoSpecies(); ECOS.regions.clear(); ECOS.camps.clear();
   const rng = SIM.stream(1999, 'population'), C = ECO_CELL, nx = Math.ceil(W / C), ny = Math.ceil(H / C);
   for (let cy = 0; cy < ny; cy++) for (let cx = 0; cx < nx; cx++) {
-    const x0 = cx * C, y0 = cy * C; let land = 0, tree = 0, grass = 0, swamp = 0, rock = 0, prot = 0, site = 0, tot = 0; const spots = { forest: [], plains: [], swamp: [], mountain: [] };
+    if (cx % 4 === 3) yield; const x0 = cx * C, y0 = cy * C; let land = 0, tree = 0, grass = 0, swamp = 0, rock = 0, prot = 0, site = 0, tot = 0; const spots = { forest: [], plains: [], swamp: [], mountain: [] };
     for (let y = y0 + 1; y < Math.min(H, y0 + C); y += 3) for (let x = x0 + 1; x < Math.min(W, x0 + C); x += 3) {
       tot++; if (levelAt(x, y) || VOID[y * W + x]) continue; const t = tAt(x, y); if (t === T.WA || (AB.mask && AB.mask[y * W + x])) continue; land++;
       if (protAt(x, y)) { prot++; continue; } const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'causeway')) { site++; continue; }
@@ -293,10 +327,10 @@ function ecoGenerate() {
     const cx = Math.floor(p.x / C), cy = Math.floor(p.y / C); p.region = 'wild:' + cx + ',' + cy;
     if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'wilderness', name: 'wilds ' + cx + ',' + cy, x: cx * C + C / 2, y: cy * C + C / 2 });
   }
-  b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
-  abEcoGenerate();   // v0.72: the Crownlands' wildlife, after everything else, on its own stream (no older spawn moves)
+  yield; b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
+  yield; abEcoGenerate();   // v0.72: the Crownlands' wildlife, after everything else, on its own stream (no older spawn moves)
   cemPopulate();   // v0.92: the town cemeteries' undead (src/cemeteries.js), appended last so older spawner keys keep their places
-  wildsGenerate();   // v0.94: the living wilds, more life and danger in every wild cell, after everything else, on its own stream (src/wilds.js)
+  yield; yield* wildsGenerate();   // v0.94: the living wilds, more life and danger in every wild cell, after everything else, on its own stream (src/wilds.js)
 }
 const ecoRegionCounts = () => { const o = {}; for (const r of ECOS.regions.values()) o[r.id] = { kind: r.kind, n: 0, cap: 0 }; for (const s of SPAWNS) { const r = o[s.region]; if (r) { r.n += s.n; r.cap += Math.max(s.max, s.nightMax || 0); } } return o; };
 const ecoNight = () => ECOS.period === 'night' || ECOS.period === 'deepnight' || ECOS.period === 'sunset';

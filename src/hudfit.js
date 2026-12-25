@@ -5,7 +5,8 @@
    - A short window stands the controls panel in two columns, which gives the log about 90 px more.
    - Where the column has no room at all (a phone held sideways), the log goes beside the player frame, above the player’s head and name.
    A phone held upright anchors the log to the bottom (src/head.html) and is left to that. */
-const HF = { at: 0 };
+const HF = { at: 0, sig: '', n: 0 };
+const HF_ABOVE = ['#me', '#obj', '#chips', '#topr', '#tgt', '#ghost'], HF_BELOW = ['#gph', '#b-say', '#abar', '#abar .abtg', '#abar .qbtab', '#abar .pftab', '#act'];
 function hfRect(sel) { const e = document.querySelector(sel); if (!e || e.hidden) return null; const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden') return null; const r = e.getBoundingClientRect(); return r.width && r.height ? r : null; }
 function hfZoom(e) { return e.currentCSSZoom || parseFloat(getComputedStyle(e).zoom) || 1; }
 /* the free height for a box spanning x0..x1 that starts at or below `from`: it moves down past what already covers that line,
@@ -24,6 +25,13 @@ function hfLift(gph) {
   const hit = ['#abar', '#abar .qbtab', '#abar .pftab'].map(hfRect).filter(r => r && r.left < g.right && r.right > g.left && r.top < g.bottom && r.bottom > g.top);
   if (hit.length) gph.style.bottom = Math.round((innerHeight - Math.min(...hit.map(r => r.top)) + 6) / hfZoom(gph)) + 'px';
 }
+/* fitting measures the log unfitted, so the page is laid out twice; done six times a second for the same answer, that was a good part of
+   what Safari's engine spent on the HUD. The loop fits again only when something it reads has changed, and every two seconds anyway. */
+function hfSig() {
+  const log = document.getElementById('log'); return [innerWidth, innerHeight, document.body.className, log ? [log._h, log.childElementCount, log.scrollHeight, log.className, log.style.cssText].join() : '', playerKeepOut().top | 0,
+    ...[...HF_ABOVE, ...HF_BELOW, '#owbar'].map(s => { const r = hfRect(s); return r ? [r.left | 0, r.top | 0, r.right | 0, r.bottom | 0].join() : '-'; })].join(';');
+}
+function hfTick() { if (++HF.n % 13 && hfSig() === HF.sig) return; hudFit(); HF.sig = hfSig(); }
 function hudFit() {
   const log = document.getElementById('log'), gph = document.getElementById('gph');
   if (gph) { gph.classList.toggle('two', innerHeight < 900 && !document.body.classList.contains('padon')); hfLift(gph); }
@@ -32,8 +40,7 @@ function hudFit() {
   const z = hfZoom(log);
   log.style.top = log.style.left = log.style.right = log.style.width = ''; log.classList.remove('side');
   const own = log.getBoundingClientRect(), css = getComputedStyle(log), home = own.top, x0 = own.left, x1 = own.left + own.width;
-  const above = ['#me', '#obj', '#chips', '#topr', '#tgt', '#ghost'], below = ['#gph', '#b-say', '#abar', '#abar .abtg', '#abar .qbtab', '#abar .pftab', '#act'];
-  const rects = [...above, ...below].map(hfRect);
+  const rects = [...HF_ABOVE, ...HF_BELOW].map(hfRect);
   let q = hfRoom(x0, x1, home, innerHeight - 8, rects), side = null;
   if (q.h < 60) {   // no room in the column: beside the player frame, clear of the minimap and the player
     const me = hfRect('#me'), map = hfRect('#topr'), obj = hfRect('#obj'), mirror = document.body.classList.contains('mirror');
@@ -53,9 +60,21 @@ function hudFit() {
   css.textContent = `#log.fit{display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;-webkit-mask-image:none;mask-image:none}#log.fit>div{flex:none}
 #log.fit.over{-webkit-mask-image:linear-gradient(transparent,#000 16px);mask-image:linear-gradient(transparent,#000 16px)}
 body.scr-open #log.fit{display:none}
+#wnote{position:fixed;z-index:44;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;font-size:14px;line-height:1.25}
+body.portrait.online #wnote{bottom:calc(env(safe-area-inset-bottom) + 62px)}
+#wnote>div{max-width:min(520px,100%);padding:4px 10px;border-radius:4px;background:rgba(10,7,4,.9);box-shadow:0 0 0 1px #6b5128;text-align:center;overflow-wrap:anywhere}
 @media (max-height:360px){#obj{margin-top:2px;padding-top:2px;padding-bottom:2px}}
 #gph.two{width:auto;display:grid;grid-template-columns:auto auto;column-gap:12px}#gph.two[hidden]{display:none}#gph.two .gph-t{grid-column:1/-1}`;
   document.head.appendChild(css); }
-{ const hfLoop = t => { if (t - HF.at > 150) { HF.at = t; try { hudFit(); } catch (e) { console.error(e); } } requestAnimationFrame(hfLoop); }; requestAnimationFrame(hfLoop); }
+{ const hfLoop = t => { if (t - HF.at > 150) { HF.at = t; try { hfTick(); } catch (e) { console.error(e); } } requestAnimationFrame(hfLoop); }; requestAnimationFrame(hfLoop); }
+/* a phone's windows cover the message log: what the forge made, why the shop refused, what a quest paid all went unread. While a window
+   is open the newest two lines also show for a moment along the bottom, over the window; they never take a tap */
+const WN = { ms: 3600, max: 2 };
+function winNote(t, c) {
+  const eq = document.getElementById('eqwin'); if (typeof phoneUI !== 'function' || !phoneUI() || !(PANEL || (eq && !eq.hidden))) return;   // the setting eqOpen stays on while the paper doll is not shown
+  let el = document.getElementById('wnote'); if (!el) { el = document.createElement('div'); el.id = 'wnote'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  const d = document.createElement('div'); d.textContent = t; d.style.color = c || '#e8e2d2'; el.appendChild(d); while (el.children.length > WN.max) el.firstChild.remove();
+  setTimeout(() => d.remove(), WN.ms + Math.min(3000, String(t).length * 25));
+}
 addEventListener('resize', () => { HF.at = 0; });
 if (window.__SF) Object.assign(window.__SF, { hudFit, playerKeepOut });

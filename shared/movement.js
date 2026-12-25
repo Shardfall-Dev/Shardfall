@@ -42,8 +42,13 @@
      - a lip: door frames and corner posts stand 2 to 3 cm proud of their wall, which stopped a body sliding along it dead;
      - an opening passed in mid-step: the gap in a doorway is narrower than a running step, so a slide could jump clean over it;
      - an opening just beside a nearly straight push (EASE.reach), on the side it leans to: you step sideways into the doorway instead
-       of standing at its jamb. */
-  M.EASE = { lip: .06, reach: .5, ahead: .3, straight: .35 };
+       of standing at its jamb;
+     - a doorway you have just missed, on the side the push leans away from (issue #732): aim at a door a little askew and you met the far
+       jamb, and the slide then took you along the wall, away from the door. You are drawn back into it, when it is an opening with
+       something on its far side too (EASE.gap: a doorway or a gate; the open end of a wall is no doorway, there the slide stays) and
+       the push is straight enough for how far back it lies (EASE.back less that distance: about 24° at .4 m, 37° at .2 m). The
+       allowance grows as you near the opening, and the nearer of two openings wins, so one step never undoes the last. */
+  M.EASE = { lip: .06, reach: .5, ahead: .3, straight: .35, back: .8, gap: 3 };
   M.walk = function (can, pos, dx, dy) {
     const x0 = pos.x, y0 = pos.y, len = Math.hypot(dx, dy); if (!len) return 0;
     const xOk = !dx || can(x0 + dx, y0), x1 = xOk ? x0 + dx : x0, yOk = !dy || can(x1, y0 + dy);
@@ -61,12 +66,14 @@
     /* against the way the push leans only for a lip, and only when that way is a wall (a slide along it): the next steps would undo it,
        and whoever walks to a point rocked beside a post for good (Rivet Row at Mynoc's forge). A push that leans to neither side
        (the keys) may take either */
+    const doorway = (g, s) => { for (let w = .15; w <= M.EASE.gap; w += .15) if (!at(g * (s + w), f)) return true; return false; };
     const away = d ? -Math.sign(d) : 1, lean = Math.abs(d) > len * .02;
     for (const g of !lean || !at(d, 0) ? [away, -away] : [-away]) for (let s = .02; s <= M.EASE.lip + 1e-9; s += .02) { if (!at(g * s, 0)) break; if (at(g * s, f) && at(g * s, far)) return go(g * s, f); }
-    if (Math.abs(d) >= len * M.EASE.straight) return false;
-    for (const g of lean ? [-away] : [away, -away]) for (let s = M.EASE.lip + .06; s <= M.EASE.reach + 1e-9; s += .06) {
-      if (!at(g * s, 0)) break;
-      if (at(g * s, f) && at(g * s, far)) return go(g * Math.min(s, len), 0);
+    const tilt = Math.abs(d) / len, shut = [false, false];
+    for (let s = M.EASE.lip + .06; s <= M.EASE.reach + 1e-9; s += .06) for (let k = 0; k < 2; k++) {   // outward, both sides at once: the nearest opening
+      if (shut[k]) continue; const back = lean && k === 0, g = k ? -away : away;
+      if (tilt >= (back ? M.EASE.back - s : M.EASE.straight) || !at(g * s, 0)) { shut[k] = true; continue; }
+      if (at(g * s, f) && at(g * s, far) && (!back || doorway(g, s))) return go(g * Math.min(s, len), 0);
     }
     return false;
   }
@@ -144,6 +151,54 @@
     if (t - g.t < M.FLEE.window) return false;
     const moved = Math.hypot(x - g.x, y - g.y); o.fleeProg = { t: t, x: x, y: y };
     return moved < M.FLEE.gain;
+  };
+
+  /* a pack that surrounds (2026-12-23, "make enemies fight smarter"). The members of a pack used to run at their quarry in one file and
+     stand in a knot on the side they came from. Now the leader comes straight on and each follower takes its own place round the
+     quarry, measured from the side the leader is on (PACK.slots, degrees: the flanks first, then behind), so wolves fan out as they
+     close and bite from several sides. A follower within PACK.near m of the quarry that is not yet on its place (more than
+     PACK.on degrees off it) runs round at arm's length (its reach + PACK.ring, drawing in as it goes: PACK.close of its distance),
+     PACK.step degrees at a time, the shorter way; on its place, or far off, or in reach, it comes straight in as before.
+     It is readable and beatable: the pack takes a moment to form up (the ones running round bite later, never sooner); with a wall,
+     water or a cliff at your back nothing can stand behind you, so they come from the front (the callers step round only onto open
+     ground, and straight on where the way round is shut); and a pack whose leader falls has no shape left: the rest come straight
+     on, as a pack always did. packFlank(tx, ty, lx, ly, x, y, slot, reach) gives the point to run to, or null for "straight in".
+     slot 0 is the leader's own. Nothing here draws dice or keeps a record, so it costs a dozen multiplications for a follower on
+     the hunt and nothing for anyone else. Pure: game (src/game.js aiMon 'chase') and server (creatures.ts 'stalk') alike. */
+  M.PACK = { near: 9, ring: 1, close: .8, on: 28, step: 40, slots: [0, 80, -80, 150, -150] };
+  M.packSlot = function (n) { return 1 + (Math.abs(n | 0) % (M.PACK.slots.length - 1)); };   // a follower's place, from its own number (packmates are born with numbers in a row)
+  const PK = { c: M.PACK.slots.map(a => Math.cos(a * Math.PI / 180)), s: M.PACK.slots.map(a => Math.sin(a * Math.PI / 180)), on: Math.cos(M.PACK.on * Math.PI / 180), sc: Math.cos(M.PACK.step * Math.PI / 180), ss: Math.sin(M.PACK.step * Math.PI / 180) };
+  M.packFlank = function (tx, ty, lx, ly, x, y, slot, reach) {
+    if (!(slot > 0)) return null;
+    const ux = x - tx, uy = y - ty, dd = Math.hypot(ux, uy); if (dd > M.PACK.near || dd <= reach * 1.1 || dd < .05) return null;
+    const bx = lx - tx, by = ly - ty, bl = Math.hypot(bx, by); if (bl < .05) return null;
+    const px = (bx * PK.c[slot] - by * PK.s[slot]) / bl, py = (bx * PK.s[slot] + by * PK.c[slot]) / bl;   // its place: the leader's side, turned
+    const dot = (ux * px + uy * py) / dd; if (dot >= PK.on) return null;   // on its place: in it goes
+    const side = ux * py - uy * px >= 0 ? 1 : -1, r = Math.max(reach + M.PACK.ring, dd * M.PACK.close) / dd;
+    return [tx + (ux * PK.sc - uy * PK.ss * side) * r, ty + (ux * PK.ss * side + uy * PK.sc) * r];
+  };
+
+  /* a coward that fetches help (2026-12-24, "make enemies fight smarter"). A badly hurt bandit, hound or dire wolf already broke off and
+     ran once (its species' `flee`). Now, if another of its kind stands idle within FETCH.kinds m and not behind you, it cries out and
+     runs there instead; when it comes within FETCH.near m, up to FETCH.max of them go to the place where it was struck, look round for
+     FETCH.look s and fight whoever they notice there, by their ordinary senses.
+     It is readable and beatable: it cries out as it turns, it limps (it runs no faster than it ever fled), and killed on the way it
+     fetches nobody; walk off or hide and they find no one and go home. Those who were fetched never fetch others, a runner does it once in
+     FETCH.rest s, nobody new comes into the world (so there is no extra loot), and it is never done against a Greenhand, nor by or to
+     anyone who lives within FETCH.soft m of Abeerdoom's gates, where packs come singly on purpose (src/wilds.js WILDS_STARTER; footpads
+     are left out altogether). FETCH.gates are AB_PLAN's gates (the offline test compares them). Pure, game and server alike. */
+  M.FETCH = { kinds: { bandit: 34, hound: 34, dire_wolf: 36 }, cry: { bandit: 'Help! To me!', hound: '*yelps for its pack*', dire_wolf: '*howls for its pack*' },
+    near: 4, call: 8, max: 2, run: 14, come: 20, look: 4, rest: 120, behind: .35, soft: 350, gates: [[631.5, 990.5], [302.5, 1112.5], [362.5, 869.5]] };
+  /* how far one of this kind, whose home is (hx, hy), runs for help; 0: it does not, and is not fetched either */
+  M.fetchRange = function (type, hx, hy) {
+    const r = Object.prototype.hasOwnProperty.call(M.FETCH.kinds, type) ? M.FETCH.kinds[type] : 0; if (!r) return 0;
+    for (const g of M.FETCH.gates) if (Math.hypot(hx - g[0], hy - g[1]) < M.FETCH.soft) return 0;
+    return r;
+  };
+  /* is the way from (x, y) to help at (hx, hy) clear of the foe at (fx, fy)? not when the foe stands on that side */
+  M.fetchOpen = function (x, y, hx, hy, fx, fy) {
+    const ax = hx - x, ay = hy - y, bx = fx - x, by = fy - y, al = Math.hypot(ax, ay), bl = Math.hypot(bx, by);
+    return al < .05 || bl < .05 || (ax * bx + ay * by) / (al * bl) < M.FETCH.behind;
   };
 
   /* crowd steering (2026-12-14, owner: "can we work on better AI for NPC"): a walker that would walk into someone ahead of it eases

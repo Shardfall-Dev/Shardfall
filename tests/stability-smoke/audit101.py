@@ -20,9 +20,9 @@ def check(cond, msg, info=None):
   else: fails += 1; print('FAIL', msg, json.dumps(info)[:900] if info is not None else '')
 
 # records every label the world map writes (text, x, y), then redraws it
-SPYMAP = r"""() => { const S = __SF, c = document.querySelector('#mapc'), g = c.getContext('2d'), seen = [], inner = g.fillText;
-  g.fillText = function (t, x, y, ...a) { seen.push([String(t), x, y]); return inner.call(this, t, x, y, ...a); };
-  try { S.drawMap(); } finally { g.fillText = inner; }
+SPYMAP = r"""() => { const S = __SF, c = document.querySelector('#mapc'), proto = CanvasRenderingContext2D.prototype, seen = [], inner = proto.fillText;
+  proto.fillText = function (t, x, y, ...a) { seen.push([String(t), x, y]); return inner.call(this, t, x, y, ...a); };   // the chart is lettered on its own sheet (src/worldmap.js), so every 2D context is watched
+  try { S.drawMap(true); } finally { proto.fillText = inner; }
   const bank = S.KBUILD.find(B => /bank/.test(B.role || '') && Math.hypot(B.cx - S.P.x, B.cy - S.P.y) < 120), hd = S.FRONT.sites.find(d => d.id === 'hollowdeep');
   const near = (x, y, r) => seen.filter(([t, a, b]) => Math.hypot(a - x, b - y) < r * S.DPR);
   const [bx, by] = S.mapPt(bank.cx, bank.cy), [hx, hy] = S.mapPt(hd.x + .5, hd.y), bn = bank.n || 'Bank';

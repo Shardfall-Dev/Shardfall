@@ -126,11 +126,12 @@ function placePanel(fresh) {
   if (hbr && hbr.height && hbr.top > VH / 2 && px < hbr.right && px + w > hbr.left && VH - hbr.top + 2 > bot) {
     bot = VH - hbr.top + 2; el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - top - bot - 12) / k)) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k;
   }
-  /* QA-434 W4: on a landscape phone a window never covers the player frame (HP, stamina, mana): it starts right of it and narrows to stay left of the action buttons */
+  /* QA-434 W4: on a landscape phone a window never covers the player frame (HP, stamina, mana): it starts right of it and narrows to stay left of the action buttons.
+     A phone with a notch loses about 47 px at each side as well: 250 px were left, which broke the Skills list into bits of words, so there a window keeps 330 px and lies over Sprint and Peace while it is open */
   const me = VH < 520 && kind !== 'bag' && kind !== 'journal' && $('#me') && $('#me').getBoundingClientRect();
   if (me && me.width && p.x < me.right + 6 && top + 4 < me.bottom) { let lim = VW - SAFE.r - 4; const act = $('#act');
     if (act) for (const bt of act.querySelectorAll('button')) { const r = bt.getBoundingClientRect(); if (r.width && r.height && r.bottom > top && r.left > me.right && r.left - 6 < lim) lim = r.left - 6; }
-    p.x = me.right + 6; el.style.maxWidth = Math.max(220, (lim - p.x) / k) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; }
+    p.x = me.right + 6; el.style.maxWidth = Math.max(SAFE.l + SAFE.r > 40 ? 330 : 220, (lim - p.x) / k) + 'px'; w = el.offsetWidth * k; h = el.offsetHeight * k; }
   /* a first place (auto) keeps its top, which clears the minimap: a window too tall for the room down to the hotbar gets shorter (its
      content scrolls) rather than sliding up under the minimap (1280x800, the 190 px computer minimap) */
   if (p.auto && p.y > top + 4 && p.y + h > VH - bot - 4) { const room = VH - bot - 4 - p.y;
@@ -235,7 +236,13 @@ addEventListener('keydown', e => {
 { const base = renderPanel; renderPanel = function (top) {
     const el = $('#panel'), ae = document.activeElement, keep = ae && el && el.contains(ae) && ae !== el && !ae.id && ae.dataset && ae.dataset.a ? ae.dataset : null;
     const sel = keep ? `[data-a="${keep.a}"]` + ['s', 'k', 'u', 'p', 'v', 'f', 'id'].filter(k => keep[k] !== undefined).map(k => `[data-${k}="${CSS.escape(keep[k])}"]`).join('') : null;
-    base(top); if (sel && !el.contains(document.activeElement)) { const q = el.querySelector(sel); if (q) try { q.focus({ preventScroll: true }); } catch (_) { } } }; }
+    /* what is being typed stays: the box in hand and the ones in its row (a guild's name and its letters, a price and its note). Only while
+       the panel itself offers the same value as before (a new one means the server or the page changed it), and only in the same window */
+    const typing = ae && el && el.contains(ae) && ae.id && ae.matches('input,textarea') ? [ae, ...(ae.closest('.row') || ae).querySelectorAll('input,textarea')].filter(i => i.id && i.type !== 'range' && i.type !== 'checkbox' && i.value !== i.defaultValue).map(i => [i.id, i.defaultValue, i.value]) : [], kind = el && el.dataset.kind;
+    let at = null; if (typing.length) try { at = [ae.selectionStart, ae.selectionEnd]; } catch (_) { }
+    base(top);
+    if (typing.length && el.dataset.kind === kind) for (const [id, d, v] of typing) { const i = document.getElementById(id); if (i && el.contains(i) && i !== ae && i.defaultValue === d && i.value !== v) { i.value = v; if (id === ae.id && at && at[0] !== null) try { i.setSelectionRange(at[0], at[1]); } catch (_) { } } }
+    if (sel && !el.contains(document.activeElement)) { const q = el.querySelector(sel); if (q) try { q.focus({ preventScroll: true }); } catch (_) { } } }; }
 /* the Character window follows item changes made anywhere (its slot popup included) */
 { const base = renderEqWin; renderEqWin = function (force) { base(force); if (IPOP.key && (IPOP.key.startsWith('slot:') || IPOP.key.startsWith('eq:'))) refreshItemPop(); }; }
 
@@ -252,4 +259,4 @@ addEventListener('resize', () => placeAll(false));
 addEventListener('orientationchange', () => setTimeout(() => { EQW.auto = null; placeAll(true); }, 250));
 
 /* test hook additions (see tests/ui-shell-smoke) */
-if (window.__SF) Object.assign(window.__SF, { renderPanel: t => renderPanel(t), WIN, MENU, openMenu, closeMenu, toggleMenu, openCharacter, toggleCharacter, placePanel, uiScale, resetLayout, get SETTINGS() { return SETTINGS; } });
+if (window.__SF) Object.assign(window.__SF, { PANELS, renderPanel: t => renderPanel(t), WIN, MENU, openMenu, closeMenu, toggleMenu, openCharacter, toggleCharacter, placePanel, uiScale, resetLayout, get SETTINGS() { return SETTINGS; } });

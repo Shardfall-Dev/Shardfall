@@ -6,7 +6,6 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import { rateKey } from './ops/addr';
-import fastifyStatic from '@fastify/static';
 import { fastifyTrustProxy } from './config/trust-proxy';
 import websocket from '@fastify/websocket';
 import type { Config } from './config';
@@ -38,9 +37,12 @@ import { registerGmRoutes } from './gm/routes';
 import { createWatch, purgeSuspicions } from './gm/suspicions';   // PL-03-06
 import { journalGains } from './gm/watch';
 import { installOriginLock } from './ops/origin';
+import { registerRestartNotice } from './ops/restart-notice';
+import { installPlayerAddress, requestLog } from './ops/player-address';
 import { HelpPages } from './gm/pages';   // MP-08d
 import { GuideBook } from './gm/guides';   // UOR-9c
 import { loadRelease, checkSchema } from './release';
+import { registerGame } from './webgame';   // the page, packed or single file
 import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
 
@@ -56,7 +58,7 @@ export function latestBuild(root: string): string | null {
 
 export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App> {
   const app = Fastify({
-    logger: { level: cfg.logLevel, redact: { paths: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]', 'req.headers["x-origin-secret"]', 'res.headers["set-cookie"]', '*.password', '*.access_token', '*.refresh_token'], censor: '[redacted]' } },
+    logger: { level: cfg.logLevel, serializers: { req: requestLog(cfg.originSecret) }, redact: { paths: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]', 'req.headers["x-origin-secret"]', 'res.headers["set-cookie"]', '*.password', '*.access_token', '*.refresh_token'], censor: '[redacted]' } },
     trustProxy: fastifyTrustProxy(cfg.trustProxy), bodyLimit: 32 * 1024, disableRequestLogging: false,
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false, useDefaults: false, allErrors: false } },
   });
@@ -74,13 +76,15 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const auth = new SupabaseAuth(cfg.authUrl, cfg.authAnonKey, cfg.authServiceKey, 10_000, cfg.authSecretKey);
   const sessions = new Sessions(db, cfg, auth);
   const guards = makeGuards(cfg, sessions);
-  const chars = new Characters(db, rules, cfg.characterPurgeDays, cfg.startTown);
+  const chars = new Characters(db, rules, cfg.characterPurgeDays, cfg.startTown, cfg.newCharactersPerDay);
   const terrain = loadTerrain(cfg.repoRoot); const sim = adapter.loadSim();
   const world = new World(terrain, { viewRadius: cfg.viewRadius, creatures: cfg.creatures ? { data: loadPopulation(cfg.repoRoot, terrain, cfg.dragons), sim, clock: worldClock(sim), busyRespawn: cfg.busyRespawn } : null,
     combat: cfg.creatures ? { SF: rules.SF } : null, economy: cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null, resources: cfg.creatures ? loadResources(cfg.repoRoot, terrain.hash) : null,
     townsfolk: cfg.creatures ? loadTownsfolk(cfg.repoRoot, terrain.hash) : null });   // MP-04-02
   world.rescueOn = cfg.roadRescue;   // ROAD_RESCUE (docs/server/ROAD_RESCUE.md)
+  world.witnessOn = cfg.roadWitness;   // ROAD_WITNESS (docs/server/ROAD_WITNESS.md)
   world.setHearthwake(cfg.hearthwake);   // the Hearthwake winter event's mode at start (shared/hearthwake.js)
+  world.warbandOn = cfg.warband;   // WARBAND (docs/design/WARBAND.md)
   world.aftermathOn = cfg.roadAftermath;   // ROAD_AFTERMATH (docs/server/ROAD_AFTERMATH.md)
   world.metrics.watchDb(db);   // MP-03-02: every query, from the boot reads on, is timed
   const gateway = new Gateway(cfg, sessions, chars, world, app.log, release);
@@ -140,12 +144,14 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     }
   }
 
+  installPlayerAddress(app, cfg.originSecret);   // first of all hooks: everything after it reads the player's address in req.ip
+  /* before every hook that can refuse a request: the plugin closes the socket of a refused upgrade only if its own hook ran first */
+  await app.register(websocket, { options: { maxPayload: P.MAX_MESSAGE_BYTES } });
   installOriginLock(app, cfg.originSecret);   // before the rate limit: requests that skipped Cloudflare cost nothing
   await app.register(cookie);
   // the API and the WebSocket upgrade are rate limited, per client address (an IPv6 one by its /64: anticheat audit O-04); the game page and its ~250 audio files are not (one page load would
   // otherwise use up a player's budget)
   await app.register(rateLimit, { global: true, max: cfg.rateLimit.globalPerMin, timeWindow: '1 minute', keyGenerator: rateKey, allowList: (req: any) => !(req.url.startsWith('/api/') || req.url.startsWith('/ws')) });
-  await app.register(websocket, { options: { maxPayload: P.MAX_MESSAGE_BYTES } });
 
   // security headers for everything this server returns (the game page itself needs inline scripts and data: images)
   app.addHook('onSend', async (req, reply, payload) => {
@@ -174,20 +180,21 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const endSessions = (ids: string[]) => gateway.closeSessions(ids);
   const captcha = new Captcha(cfg.captcha);   // anticheat audit 2026-12-18: optional Cloudflare Turnstile (off without its keys)
   registerAuthRoutes(app, cfg, db, sessions, guards, endSessions, watch, captcha);
-  registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id));
+  registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id), release);
   chars.sworn = id => world.bannerHolds(id);   // BW-03: a sworn character is not deleted
-  registerCharacterRoutes(app, chars, rules, guards, id => gateway.closeCharacter(id), id => gateway.deleteRefusal(id));
+  registerCharacterRoutes(app, chars, rules, guards, id => { gateway.closeCharacter(id); world.characterDeleted(id); }, id => gateway.deleteRefusal(id));
   const pages = new HelpPages(db); gateway.attachHelp(pages);   // MP-08d: the help queue
   const guides = new GuideBook(db); gateway.attachGuides(guides);   // UOR-9c: Greenhand guides
   registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : [], pages, guides);
   gateway.register(app);
   registerLineRoutes(app, cfg, guards, gateway);   // the waiting line of a full realm
+  registerRestartNotice(app, cfg, gateway);   // the deploy says that a restart is coming; from this Machine only
 
   /* liveness (v0.81): also false when the world tick has stalled for 5 s, so a host's health check restarts a frozen world.
      Before the world starts (tests that never start it) lastTickAt is 0 and only the process is reported. */
   app.get('/api/health', { config: { rateLimit: false } }, async (_req, reply) => {
     const last = world.stats.lastTickAt, stalled = last > 0 && Date.now() - last > 5000, fenced = !!(living && living.stats.fenced);   // fenced: a newer process owns the realm
-    return reply.code(stalled || fenced ? 503 : 200).send({ ok: !stalled && !fenced, tick: world.tick, sinceTickMs: last ? Date.now() - last : null, errors: world.stats.errors, fenced: fenced || undefined });
+    return reply.code(stalled || fenced ? 503 : 200).send({ ok: !stalled && !fenced, tick: world.tick, sinceTickMs: last ? Date.now() - last : null, errors: world.stats.errors, fenced: fenced || undefined, build: release.build, commit: release.commit });   // FMR-010: which build and git commit this realm runs (the repository is public)
   });
   /* health metrics (MP-03-02, server/src/metrics.ts): tick, event loop, GC, memory, commands, bandwidth, queues, database. Aggregates only,
      nothing about a player. With METRICS_TOKEN set it needs `Authorization: Bearer <token>`. */
@@ -222,26 +229,18 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
 
   // the browser game, same origin as the API (cookies stay first-party). Only the build and its public assets are served.
   if (cfg.serveGame) {
-    const build = latestBuild(cfg.repoRoot);
-    if (build) {
-      const html = path.join(cfg.repoRoot, build);
-      const send = async (_: unknown, reply: any) => {
-        if (cfg.onlineOnly) reply.header('server-timing', 'sf-online-only');   // ONLINE_ONLY: the title offers Play Online only (src/online.js onProbeMode)
-        return reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(fs.createReadStream(html));
-      };
-      app.get('/', send); app.get('/' + build, send);
-    }
-    for (const sub of ['audio/web', 'music', 'art/blender/hero3d']) {   // hero3d: the 3D player and NPC sheets the page loads beside it (as on GitHub Pages)
-      const dir = path.join(cfg.repoRoot, 'assets', sub);
-      if (fs.existsSync(dir)) await app.register(fastifyStatic, { root: dir, prefix: '/assets/' + sub + '/', decorateReply: false, dotfiles: 'deny', index: false });
-    }
+    const pack = await registerGame(app, cfg.repoRoot, latestBuild(cfg.repoRoot), cfg.onlineOnly);
+    app.log.info({ packed: !!pack }, 'serving the browser game');
   }
 
   world.onError = (where, e) => app.log.error({ where, err: e && e.message, stack: e && e.stack }, 'world system failed; the tick goes on');
   world.metrics.start();
   const metricsLog = cfg.metricsLogSeconds > 0 ? setInterval(() => { try { app.log.info({ metrics: world.metrics.summary() }, 'server metrics'); world.metrics.resetWindow(); } catch { /* never stops the server */ } }, cfg.metricsLogSeconds * 1000) : null; metricsLog?.unref();
   world.start(); if (living) living.start();
-  const purge = setInterval(() => { chars.purge().catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); purgeSuspicions(db).catch(() => {}); watch.prune(); }, 3600_000); purge.unref();
+  /* a guild roll still naming a deleted character (deleted before a crash could save the guild, or purged since) is put right */
+  const guildSweep = async () => { for (const g of await chars.deletedOf(world.guildRoll())) world.characterDeleted(g.id, g.purged); };
+  if (living) void guildSweep().catch(e => app.log.error({ err: e && e.message }, 'guild sweep failed'));
+  const purge = setInterval(() => { chars.purge().then(guildSweep).catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); purgeSuspicions(db).catch(() => {}); watch.prune(); }, 3600_000); purge.unref();
   return {
     app, cfg, db, sessions, chars, gateway, world, living, captcha,
     async close() { clearInterval(purge); if (metricsLog) clearInterval(metricsLog); world.stop(); world.metrics.stop(); await gateway.shutdown(); if (living) { living.stop(); await living.flush(); } await app.close(); if (!opts.db) await db.end(); },

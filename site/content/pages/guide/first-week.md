@@ -13,12 +13,12 @@ description: A step by step plan for a new character's first hour, first day and
 
 *Written for people who have never played a game like this.*
 
-You will not be hurried. The first five hours of play are protected (see [Greenhand](greenhand.html)), and the first
+Only got one evening? Read [Your first evening](first-evening.html). You will not be hurried. The first five hours of play are protected (see [Greenhand](greenhand.html)), and the first
 two hundred paces outside the capital's gates hold only gentle wildlife. Use the time.
 
 ## Before you begin: make a character
 
-The creator has three steps: your name and look, a starting profession, and your stats and skills. The
+The creator has four steps: your name and look, a starting profession, your stats and skills, and a review. The
 **profession is only a bundle**. It is a convenient set of starting skills and stats, and you can change every number or build
 your own with the *Advanced* choice.
 
@@ -71,6 +71,5 @@ death leaves your ghost to find a healer, and your body keeps your goods for the
 
 :::aside
 **Status.** Character creation, Abeerdoom, the starter quests, trainers, Greenhand and starter grounds are **Playable** in
-single-player and **Online · verified**. Greenhand guides, who help new players, need other people and are online only. No public
-online realm is open yet; the public release is **Coming soon™**.
+single-player and **Online · verified**. Greenhand guides, who help new players, need other people and are online only. Online play is open now as a free beta. The full launch is **Coming soon™**.
 :::

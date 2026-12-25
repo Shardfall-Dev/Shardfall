@@ -21,12 +21,13 @@ This is the player handbook. It explains how to begin and what to expect, in the
 
 ## Read in this order
 
-1. [Your first week in Anniabreen](first-week.html): the first hour, the first day and the first week, step by step.
-2. [No classes: skills, stats and caps](classless.html): how a character grows, and what stops it.
-3. [Greenhand: your first five hours](greenhand.html): the protection every new character has, and when it ends.
-4. [Ten lives](lives/index.html): ten ways to spend your days, with where each begins and what each risks.
-5. [Your own ship](ships.html): buying, sailing, loading and losing a ship.
-6. [Hired vendors](vendors.html): a shop in your house that sells while you are away.
+1. [Your first evening](first-evening.html): short and plain, with pictures. Start here.
+2. [Your first week in Anniabreen](first-week.html): the first hour, the first day and the first week, step by step.
+3. [No classes: skills, stats and caps](classless.html): how a character grows, and what stops it.
+4. [Greenhand: your first five hours](greenhand.html): the protection every new character has, and when it ends.
+5. [Ten lives](lives/index.html): ten ways to spend your days, with where each begins and what each risks.
+6. [Your own ship](ships.html): buying, sailing, loading and losing a ship.
+7. [Hired vendors](vendors.html): a shop in your house that sells while you are away.
 
 ## What kind of game this is
 
@@ -41,5 +42,5 @@ you, when, and what happens to them if they do.
 :::aside
 **Status.** Everything in the guide is **Playable** in the single-player game, which runs in your browser and on phones. Parties,
 guilds, the banner war, secure trade and other features that need other people are **Online · verified**: the server code and
-its tests are in the game. No public online realm is open yet. The public release is **Coming soon™**.
+its tests are in the game. Online play is open now as a free beta. The full launch is **Coming soon™**.
 :::

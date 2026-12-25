@@ -255,7 +255,7 @@ def embed(C, o):
             cl = sorted(f[:-4] for f in os.listdir(os.path.join(bd, job)) if f.endswith('.png'))
             if cl: have.setdefault(body, {})[job] = cl
     T = {'version': C['version'], 'base': C['out'].rstrip('/') + '/', 'cell': C['render']['cell'], 'anchor': C['render']['anchor'],
-         'clips': {k: dict({'n': v['n'], 'fps': v.get('fps', 10), 'loop': v.get('loop', True)}, **{f: v[f] for f in ('stride', 'box') if v.get(f)}) for k, v in C['clips'].items()},
+         'clips': {k: dict({'n': v['n'], 'fps': v.get('fps', 10), 'loop': v.get('loop', True)}, **{f: v[f] for f in ('stride', 'box') if v.get(f)}) for k, v in dict(C['clips'], **(C.get('work_clips') or {})).items()},
          'families': {k: v for k, v in C['families'].items() if k != 'about'}, 'weapons': {k: v for k, v in C['weapons'].items() if k != 'about'},
          'helmets': {k: v for k, v in (C.get('helmets') or {}).items() if k != 'about'},
          'necks': {k: v for k, v in (C.get('necks') or {}).items() if k != 'about'}, 'belts': {k: v for k, v in (C.get('belts') or {}).items() if k != 'about'}, 'capes': {k: v for k, v in (C.get('capes') or {}).items() if k != 'about'}, 'shields': {k: v for k, v in (C.get('shields') or {}).items() if k not in ('about', 'clips')},
@@ -266,6 +266,7 @@ def embed(C, o):
     os.makedirs(os.path.join(ROOT, C['out']), exist_ok=True)
     open(os.path.join(ROOT, o['embed_to']), 'w').write(js); json.dump(T, open(os.path.join(ROOT, C['out'], 'manifest.json'), 'w'), indent=1)
     print('build_hero3d: wrote %s (%d bodies, %d sheets)' % (o['embed_to'], len(have), sum(len(c) for b in have.values() for c in b.values())))
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hero3d_boxes.py')], check=True)   # where the paint lies on each sheet (src/hero3d-boxes.js)
 
 
 if __name__ == '__main__':
