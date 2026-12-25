@@ -62,6 +62,15 @@ with sync_playwright() as p:
   check(not st['packs'], 'out to %d m the hostile packs come one at a time' % st['soft'], st['packs'])
   check(min(st['posts']) >= 4 and {'hare', 'rat', 'deer'} <= set(st['types']), 'critter posts by every gate: %s (%s)' % (st['posts'], ','.join(st['types'])), st)
   check(st['moved'] >= 10 and st['off'] >= st['moved'] and st['hostileOut'] == st['moved'], '%d hostile posts moved past the ring (some on to the outer fields); the old ones keep their keys at cap 0' % st['moved'], st)
+  # the first footpads (2026-12-25): two posts by every gate, near, off the roads, one at a time; and a footpad stands and fights a newcomer
+  ff = pg.evaluate("""() => { const S = __SF, P = S.P, F = S.WILDS.first, G = ['gate_east', 'gate_west', 'gate_north'].map(k => S.AB_PLAN.anchors[k]), sp = S.SPAWNS.filter(s => s.first), nd = s => G.map(g => Math.hypot(s.x - g[0], s.y - g[1]));
+    const road = s => { for (let b = -10; b <= 10; b++) for (let a = -10; a <= 10; a++) if (Math.hypot(a, b) <= 10 && S.tAt(Math.floor(s.x) + a, Math.floor(s.y) + b) === S.T.RD) return true; return false; };
+    const o = { by: G.map((g, i) => sp.filter(s => { const d = nd(s); return d[i] === Math.min(...d) && d[i] >= F.min - 1 && d[i] <= F.max + 1; }).length), type: sp.every(s => s.type === 'footpad' && s.pack === 1 && s.max === 2), road: sp.filter(road).length };
+    const s = sp[0], d = S.MON.footpad; P.x = s.x; P.y = s.y; for (const e of S.ents) if (e.kind === 'mon' && Math.hypot(e.x - s.x, e.y - s.y) < 40) S.rmEnt(e);
+    const hp = P.hp, m = S.addEnt({ kind: 'mon', type: 'footpad', name: d.n, x: s.x + 1, y: s.y, hp: 8, max: d.hp, state: 'idle', home: { x: s.x + 1, y: s.y }, sect: 0 }); o.ran = 0; o.fought = 0;
+    for (let i = 0; i < 100; i++) { P.hp = hp; S.update(.05); if (m.state === 'flee') o.ran++; if (m.target === P) o.fought++; } S.rmEnt(m); P.hp = hp; return o; }""")
+  check(ff['by'] == [2, 2, 2] and ff['type'] and not ff['road'], 'two footpad posts by every gate of Abeerdoom, one man at a time, off the roads', ff)
+  check(ff['ran'] == 0 and ff['fought'] > 50, 'a footpad stands and fights a newcomer, even badly hurt', ff)
   # spread and ramp (2026-12-12): nothing stronger than diff 65 at a town wall (cemeteries and named camps keep their places), no
   # empty stretch of wild land, a strong post in every deep wild cell; the moved posts keep their keys at cap 0
   sp = pg.evaluate("""() => { const S = __SF, X = S.WILDS.spread, td = X.td, on = s => s.max > 0 || (s.nightMax || 0) > 0, k = s => s.type + '@' + Math.round(s.x) + ',' + Math.round(s.y);

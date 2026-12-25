@@ -89,7 +89,7 @@ test('those fetched fetch nobody, stay on the leash of the place they came to, a
 test('never: against a Greenhand, near the gates, through the foe, for another kind, or for a creature\'s or guard\'s blow', () => {
   const none = (S: ReturnType<typeof scene>, why: string) => { S.hurt(); assert.equal(S.c.state, 'flee', why + ': it still runs'); assert.equal(S.p.stats.fetching, 0, why); };
   none(scene({ gh: GH.fresh() }), 'a Greenhand'); none(scene({ x: NX, y: NY }), 'the starter grounds'); none(scene({ behind: true }), 'the foe stands between');
-  none(scene({ type: 'footpad' }), 'a footpad');
+  { const F = scene({ type: 'footpad' }); F.hurt(); assert.equal(F.c.state, 'stalk', 'a footpad fights on (2026-12-25)'); assert.equal(F.p.stats.fetching, 0, 'a footpad'); }
   const S = scene(); S.c.state = 'stalk'; S.p.hurt(S.c, Math.ceil(S.c.max * .75), S.h[0] as any); assert.equal(S.p.stats.fetching, 0, 'another creature');
   const G = scene(); G.c.state = 'stalk'; G.p.hurt(G.c, Math.ceil(G.c.max * .75), G.a as any, false); assert.equal(G.p.stats.fetching, 0, 'a guard');
 });

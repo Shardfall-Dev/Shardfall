@@ -40,8 +40,9 @@ function* genFrontier(carve, disc) {   // in steps (genWorldSteps, src/game.js)
   /* a footpad (2026-12-13, src/wilds.js wildsBand): the bandit's weaker cousin in Abeerdoom's outer fields, the fight between the
      rats by the gates and the hounds and bandits further out. A lone cutpurse in worn leathers, half a bandit's bite; it carries a
      piece of starter leather one time in three (SF.STARTER_KIT). It never lies hidden: a new character should see the fight coming.
-     Damage is written already doubled (_x2, game.js). */
-  if (!MON.footpad) { MON.footpad = Object.assign({}, MON.bandit, { n: 'footpad', scout: '#6a5236', hp: 40, atk: 42, def: 40, dmg: [8, 12], tele: .45, rec: 1.05, speed: 4.0, aggro: 6, leash: 18, armor: 12, diff: 38, hideChance: 0,
+     Since 2026-12-25 it is a quick fight (about 11 s for a fresh swordsman, who wins) and stands its ground (src/ecology.js: no flee);
+     some stand near the gates (wildsFirst). Damage is written already doubled (_x2, game.js). */
+  if (!MON.footpad) { MON.footpad = Object.assign({}, MON.bandit, { n: 'footpad', scout: '#6a5236', hp: 30, atk: 42, def: 30, dmg: [7, 11], tele: .45, rec: 1.05, speed: 4.0, aggro: 6, leash: 18, armor: 12, diff: 38, hideChance: 0,
     purse: [4, 12], loot: { gold: [3, 10], bandage: [0, 2], lockpick: [0, 1] }, kit: .35, _x2: 1 }); SPECIES_CLASS.footpad = 'criminal'; }
   const r = mulberry(2027), nA = annNoise(r, 40, W, H), nF = annNoise(r, 14, W, H), nF2 = annNoise(r, 5, W, H), nR = annNoise(r, 9, W, H);
   const X0 = 680, X1 = 2320, Y0 = 1100, Y1 = H - 6, ell = (o, x, y) => Math.hypot((x - o.cx) / o.rx, (y - o.cy) / o.ry);
