@@ -300,7 +300,7 @@ ${table(['Item', 'Effect', 'Repeat delay'], Object.values(SF.CONSUMABLES).map(c 
 /* ---------------- skills ---------------- */
 const trainersBy = {};
 for (const [role, list] of Object.entries(SK.TRAINERS)) for (const s of list) (trainersBy[s] = trainersBy[s] || []).push(role);
-const roleName = r => ({ trainer: 'combat trainers', guard: 'guards', smith: 'smiths', miner: 'miners', tailor: 'tailors', tinker: 'tinkers', fishmonger: 'fishmongers', workshop: 'bowyers and carpenters', fletcher: 'fletchers', apothecary: 'apothecaries', reagents: 'reagent sellers', healer: 'healers' }[r] || r);
+const roleName = r => ({ trainer: 'combat trainers', guard: 'guards', smith: 'smiths', miner: 'miners', tailor: 'tailors', tinker: 'tinkers', fishmonger: 'fishmongers', workshop: 'bowyers and carpenters', fletcher: 'fletchers', apothecary: 'apothecaries', reagents: 'reagent sellers', healer: 'healers', rogue: 'the dock fixer in Abeerdoom', beggar: 'the beggar in Abeerdoom', tracker: 'the watch tracker in Abeerdoom' }[r] || r);
 const skName = id => (SF.SKILL[id] && SF.SKILL[id].n) || (SF.SKILL_DEFS.find(d => d[0] === id) || [])[1] || id;
 let skBody = `<p>There are <b>${SF.SKILL_DEFS.length}</b> skills. Each goes from 0 to ${tenth(SF.SKILL_MAX)}; your total is capped at ${tenth(SF.SKILL_CAP)}, so you will have to choose. Skills rise by use: try things at the edge of your ability. Trainers will teach any skill they know up to ${tenth(SK.TRAIN_CAP)}. Stats (Strength, Dexterity, Intelligence) grow from the skills you use, and each can be locked to rise, hold or fall.</p>`;
 for (const [gid, gname] of SF.SKILL_GROUPS) {

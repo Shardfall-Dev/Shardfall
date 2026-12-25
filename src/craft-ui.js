@@ -46,7 +46,7 @@ function cwRow(r) {
 }
 function cwList() {
   const list = craftList(); let h = '', rows, key;
-  const cats = [...new Set(list.map(recipeCat))]; if (!CUI.cat || !cats.includes(CUI.cat)) CUI.cat = CUI.st === 'forge' ? 'Smelt' : CUI.st === 'anvil' ? 'Fittings' : cats[0];
+  const cats = [...new Set(list.map(recipeCat))]; if (!CUI.cat || !cats.includes(CUI.cat)) CUI.cat = cwFirstCat(cats);
   const seg = (f, label, title) => `<button class="btn sm ${CW.filter === f ? 'ac' : ''}" data-a="cwf" data-f="${f}" aria-pressed="${CW.filter === f}" title="${title}">${label}</button>`;
   h += `<div class="cwbar"><span class="seg" role="group" aria-label="Show">${seg('all', 'All', 'Every recipe')}${seg('ready', 'Ready', 'What you can make here now')}${seg('fav', '★', 'Favourites')}</span><input id="craftq" type="search" placeholder="Search all recipes" value="${esc(CW.q)}" autocomplete="off" spellcheck="false" aria-label="Search every crafting recipe"></div>`;
   const last = cwLast(CUI.st), lr = last && SF.RECIPE[last];

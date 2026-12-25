@@ -78,7 +78,7 @@ Look under your name: it says where you stand.
 ## Growing your skills
 
 Skills rise by being used. Your first hour of play each day is a **keen hour**, when they rise much faster, so spend it on what you
-care about. If a skill above 10 stops rising, walk on a little and carry on; weapon and crafting skills do not need this. Trainers teach for gold up to
+care about. If a skill above 10 stops rising, walk on a little and carry on; weapon and crafting skills do not need this. The Skills window names the nearest teacher of each skill and shows the way. Trainers teach for gold up to
 33.0, and show the price before you pay.
 
 ## Making money
