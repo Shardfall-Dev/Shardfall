@@ -16,7 +16,7 @@ import { addrPrefix } from './addr';
 import { testAccount, type PlayerAlerts } from './player-alerts';
 
 export const PAGE_STEPS = ['open', 'loaded', 'play', 'back', 'form'] as const;
-export const STEPS = [...PAGE_STEPS, 'signup', 'account', 'character', 'world', 'min1', 'min5', 'min10', 'min30'] as const;
+export const STEPS = [...PAGE_STEPS, 'guest', 'signup', 'account', 'character', 'world', 'min1', 'min5', 'min10', 'min30'] as const;
 export type Step = (typeof STEPS)[number];
 export const MARKS: [number, Step][] = [[60, 'min1'], [300, 'min5'], [600, 'min10'], [1800, 'min30']];   // seconds of play as a Greenhand, which every new account is
 const FLUSH_MS = 60_000, KEEP_DAYS = 30, TELL_HOUR = 9;
@@ -157,7 +157,7 @@ export function summary(r: DayReport): string {
   const n = (s: Step) => r.steps[s] || 0, date = new Date(r.day + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   return [`**Newcomers on ${date}**`,
     `Opened the page: **${n('open')}**`, `Game loaded: **${n('loaded')}**`, `Pressed Play: **${n('play')}**${n('back') ? ` (${n('back')} already signed in)` : ''}`, `Saw the sign-up form: **${n('form')}**`,
-    `Sent it: **${n('signup')}**`, `Confirmed the email: **${n('account')}**`, `Made a character: **${n('character')}**`, `Entered the world: **${n('world')}**`,
+    ...(n('guest') ? [`Started as a guest: **${n('guest')}**`] : []), `Sent it: **${n('signup')}**`, `Confirmed the email: **${n('account')}**`, `Made a character: **${n('character')}**`, `Entered the world: **${n('world')}**`,
     `New players who reached 1 / 5 / 10 / 30 minutes: **${n('min1')} / ${n('min5')} / ${n('min10')} / ${n('min30')}**`,
     r.errors.n ? `Errors in browsers: **${r.errors.n}** of ${r.errors.kinds} kind${r.errors.kinds === 1 ? '' : 's'}, most often \`${(r.errors.top || '').replace(/[`\n]/g, ' ').slice(0, 150)}\`` : 'Errors in browsers: none'].join('\n');
 }

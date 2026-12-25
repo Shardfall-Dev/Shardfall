@@ -69,7 +69,7 @@ export class Characters {
     if (realm.status !== 'open') throw fail(409, 'realm_closed', 'This realm is not open for new characters.');
     try {
       return await tx(this.db, async c => {
-        const acct = (await c.query('select character_slots, status from game.accounts where id = $1 for update', [accountId])).rows[0];
+        const acct = (await c.query('select character_slots, status, guest_until from game.accounts where id = $1 for update', [accountId])).rows[0];
         if (!acct || acct.status !== 'active') throw fail(403, 'account_inactive', 'This account cannot create characters.');
         if (creationKey) {
           const prev = await c.query(`select ${CHAR_COLUMNS} from game.characters where account_id = $1 and creation_key = $2`, [accountId, creationKey]);
@@ -80,9 +80,10 @@ export class Characters {
         if (used >= max) throw fail(409, 'no_free_slot', `All ${max} character slots on this realm are in use.`);
         /* new characters an account may make on a realm in 24 hours, deleted ones counted too (their rows stay for the recovery
            window; a purge shorter than a day would forget them). The account row is locked above, so parallel requests are counted. */
-        if (this.newPerDay > 0) {
+        const perDay = acct.guest_until ? Math.min(2, this.newPerDay || 2) : this.newPerDay;   // a guest: one, and one more after a slip
+        if (perDay > 0) {
           const made = (await c.query(`select count(*)::int as n from game.characters where account_id = $1 and realm_id = $2 and created_at > now() - interval '24 hours'`, [accountId, realmId])).rows[0].n;
-          if (made >= this.newPerDay) throw fail(429, 'too_many_new_characters', `An account can make ${this.newPerDay} new characters a day. Please try again tomorrow.`);
+          if (made >= perDay) throw fail(429, 'too_many_new_characters', `${acct.guest_until ? 'A guest' : 'An account'} can make ${perDay} new characters a day. Please try again tomorrow.`);
         }
         const ins = await c.query(`insert into game.characters (account_id, realm_id, name, name_key, body, appearance, str, dex, int, stat_locks, skills, template, starting_town, bound_shrine,
             hp, stam, mana, position, hotbar, rules_version, creation_key)

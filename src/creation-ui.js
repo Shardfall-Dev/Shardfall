@@ -251,7 +251,7 @@ function ccHomeHtml() {
   /* the realm's page (src/online.js onHosted, or a realm that is online only): one button into the one world. Playing alone and the
      Game Master sign-in wait behind a line at the foot, which stands open for somebody who has an offline character here */
   if (only || ONLINE.hosted()) return `<div class="cchome">${ccBrandHtml()}${only ? '' : ccRecoverHtml()}
-    <div class="ccmodes one"><section class="ccmode" aria-label="Play"><div class="ccmenu">${ccBtn('online', 'Play', {}, 'pri big')}</div>
+    <div class="ccmodes one"><section class="ccmode" aria-label="Play">${guestHomeHtml()}<div class="ccmenu">${GUEST.open ? ccBtn('online', 'Sign in or create an account', {}, '') : ccBtn('online', 'Play', {}, 'pri big')}</div>
     <p class="ccnote">One shared world, free to play in your browser.</p></section></div>
     <div class="ccmenu cclinks">${sfDiscordHtml()}</div>
     ${only ? '' : `<details class="ccmore"${sv0 || typeof GM !== 'undefined' && GM.on ? ' open' : ''}><summary>Other ways to play</summary><section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play offline</h3>
@@ -326,6 +326,8 @@ $('#cc').addEventListener('click', ev => {
   const b = ev.target.closest('[data-c]'); if (!b || b.disabled || b.tagName === 'SELECT' || b.tagName === 'INPUT') return; const c = b.dataset.c; const d = b.dataset;
   if (c === 'cont') return ccContinue();
   if (c === 'online') { snd('ui.page'); sfStep('play'); ONLINE.open(); return; }
+  if (c === 'gu-name') return guestAnother();
+  if (c === 'gu-own') return void guestStart(true);
   if (c === 'gm') { snd('ui.page'); gmOpenLogin(); return; }
   if (c === 'gm-off') { gmSignOut(); ccRender(); return; }
   if (c.startsWith('on-')) { if (c !== 'on-prov' || document.getElementById('on-beta')) ev.preventDefault(); ONLINE.click(c, d); return; }
@@ -367,7 +369,7 @@ $('#cc').addEventListener('change', ev => {
   if (c === 'on-realm') { ONLINE.realm(t.value); return; }
   if (c === 'replace') { CCD.replace = t.checked; CCD.err = ''; ccRefreshNav(); const e = $('#ccerr'); if (e) e.textContent = ''; return; }
 });
-$('#cc').addEventListener('submit', ev => { const f = ev.target.closest('form[data-f]'); if (!f) return; ev.preventDefault(); ONLINE.submit(f); });
+$('#cc').addEventListener('submit', ev => { const f = ev.target.closest('form[data-f]'); if (!f) return; ev.preventDefault(); if (f.dataset.f === 'guest') return void guestStart(); ONLINE.submit(f); });
 $('#cc').addEventListener('keydown', ev => {
   if (ev.key === 'Enter' && ev.target.id === 'ccn') { ev.preventDefault(); const n = $('#ccin [data-c=next]'); if (n) n.click(); }
   if (ev.key === 'Enter' && ev.target.classList && ev.target.classList.contains('ccnum')) ev.target.blur();
@@ -399,4 +401,4 @@ function ccScene() {
     document.addEventListener('visibilitychange', run); document.addEventListener('pointerdown', () => { if (v.paused) run(); }, { passive: true });
   } catch (e) { console.warn('title scene', e); }
 }
-ONLINE.probeMode(); ccScene(); if (!ONLINE.bootFromUrl()) ccRender(); sfStep('loaded'); resize(); requestAnimationFrame(loop);
+ONLINE.probeMode(); ccScene(); if (!ONLINE.bootFromUrl()) { ccRender(); guestAsk(); } sfStep('loaded'); resize(); requestAnimationFrame(loop);

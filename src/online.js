@@ -22,7 +22,7 @@ async function onApi(method, path, body, extra) {
   return j;
 }
 
-const ON_AUTH_MSG = { beta_code_required: 'This is a closed beta. Enter your beta code below, then sign in again.', beta_full: 'The beta is full right now. No new accounts can be made.', beta_address: 'Several beta accounts were already made from your connection today. Try again tomorrow, or ask us on Discord.', cancelled: 'Sign-in was cancelled.', link_expired: 'That link has expired or was already used. Ask for a new one.', failed: 'Sign-in did not complete. Try again.',
+const ON_AUTH_MSG = { guest_has_account: 'That sign-in already has an account here, so nothing was changed: you are still a guest with your character. Keep it with an email address instead.', beta_code_required: 'This is a closed beta. Enter your beta code below, then sign in again.', beta_full: 'The beta is full right now. No new accounts can be made.', beta_address: 'Several beta accounts were already made from your connection today. Try again tomorrow, or ask us on Discord.', cancelled: 'Sign-in was cancelled.', link_expired: 'That link has expired or was already used. Ask for a new one.', failed: 'Sign-in did not complete. Try again.',
   unavailable: 'The sign-in service is unreachable. Try again shortly.', account_unavailable: 'This account cannot sign in.', account_banned: 'This account is banned. Sign in with your email and password to see why.', account_suspended: 'This account is suspended for now. Sign in with your email and password to see until when and why.', different_account: 'That sign-in belongs to a different account; nothing was linked.',
   open_in_same_browser: 'If you were confirming your email, it is confirmed: sign in below. If your password is not accepted, use “Forgot your password?”. Password reset links must be opened in the browser where you asked for them.', link_invalid: 'That link is not valid any more.',
   choose_password: 'Your email address is confirmed. This address was signed up before, so choose the password for your account now.' };
@@ -48,6 +48,7 @@ async function onOpen(view, note) {
   try { ON.cfg = await onApi('GET', '/api/config'); }
   catch (e) { ON.view = 'unavailable'; ON.err = e.status === 404 || e.status === 0 || e.status === 405 ? '' : e.message; return ccRender(); }
   await onRefreshSession();
+  if (typeof GUEST === 'object') GUEST.open = false;
   if (view && (view !== 'roster' && view !== 'account' || ON.session)) ON.view = view;
   else ON.view = ON.session ? (ON.session.kind === 'recovery' ? 'reset' : 'roster') : onHosted() ? 'register' : 'signin';
   if (!view && ON.session) sfStep('back'); if (ON.view === 'register') sfStep('form');
@@ -64,11 +65,12 @@ function onBootFromUrl() {
   const st = q.get('online'); if (!st) return false; ON.left = st === 'left';
   const err = q.get('auth_error'), notice = q.get('auth_notice'), linked = q.get('linked');
   try { const u = new URL(location.href); ['online', 'auth_error', 'auth_notice', 'linked', 'reauth'].forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { }
-  const note = err ? '' : notice ? ON_AUTH_MSG[notice] || '' : st === 'verified' ? 'Your email address is confirmed. Welcome to Anniabreen Online.' : linked ? 'Sign-in method linked.' : '';
-  onOpen({ verified: 'roster', roster: 'roster', left: 'roster', reset: 'reset', account: 'account', signin: 'signin' }[st] || 'signin', note).then(() => { if (err) { ON.err = onAuthMsg(err); ON.betaAsk = err === 'beta_code_required'; ccRender(); } });
+  const note = err ? '' : notice ? ON_AUTH_MSG[notice] || '' : st === 'kept' ? ON_KEPT : st === 'verified' ? 'Your email address is confirmed. Welcome to Anniabreen Online.' : linked ? 'Sign-in method linked.' : '';
+  onOpen({ kept: 'roster', verified: 'roster', roster: 'roster', left: 'roster', reset: 'reset', account: 'account', signin: 'signin' }[st] || 'signin', note).then(() => { if (err) { ON.err = onAuthMsg(err); ON.betaAsk = err === 'beta_code_required'; ccRender(); } });
   return true;
 }
 
+const ON_KEPT = 'Your character is yours to keep, with everything on it. Sign in the same way next time.';
 async function onLoadRoster() {
   ON.view = 'roster'; ON.busy = true; ccRender();
   try { const r = await onApi('GET', '/api/realms'); ON.realms = r.realms; if (!ON.realms.some(x => x.id === ON.realm) && ON.realms[0]) ON.realm = ON.realms[0].id;
@@ -125,6 +127,7 @@ function onPlay(id) {
 /* release compatibility (MP-01-02): the page says which rules it was built from (SF_RELEASE, written into the build by
    build.sh); the server refuses a different one at hello, and the page checks the welcome too, so neither sends a gameplay command */
 const ON_ADDRESS = 'Too many players are connected from your address right now (a shared mobile, school or office network can do this). Try again in a few minutes.';
+const ON_GUESTS_FULL = 'Every guest place in the world is taken right now. Your character is safe: try again in a few minutes, or add your email and come in as a player.';
 const ON_UPDATE = 'This page is out of date. Reload the page to get the current version of the game.';
 function onRelease() { return typeof SF_RELEASE === 'object' && SF_RELEASE ? { release: { build: SF_RELEASE.build, rules: SF_RELEASE.rules } } : {}; }
 function onReleaseOk(r) { return !(r && typeof SF_RELEASE === 'object' && SF_RELEASE) || (r.rules === SF_RELEASE.rules && r.protocol === SF_RELEASE.protocol); }
@@ -145,10 +148,11 @@ function onTake(L, ws) {
     // a gap in the server's numbering: ask once for the live state again; until the snapshot comes, later gaps ask nothing more (SF-QA-015/022)
     if (typeof m.seq === 'number') { if (L.seq && m.seq !== L.seq + 1 && L.character && !L.resyncing) { L.resyncing = true; L.resyncs = (L.resyncs || 0) + 1; ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'resync', p: {} })); } L.seq = m.seq; }
     if (m.type === 'snapshot') { L.resyncing = false; if (m.p.live) { m.p.character = Object.assign({}, L.character, m.p.character); if (ONW && m.p.you) owResync(m.p); } }
-    if (m.type === 'welcome' || m.type === 'snapshot') { L.character = m.p.character; L.tick = m.p.tick; L.presence = new Map((m.p.presence || []).map(x => [x.characterId, x])); L.status = 'connected'; L.tries = 0; L.note = m.p.notice || L.note; if (m.type === 'welcome' && !onReleaseOk(m.p.release)) { L.stop = true; L.status = 'ended'; L.note = ON_UPDATE; try { ws.close(1000, 'release mismatch'); } catch (e) { } } else if (m.type === 'welcome') { L.joinedAt = Date.now(); L.welcomes = (L.welcomes || 0) + 1; L.resumed = !!m.p.resumed; if (ONW) owResume(m.p); else if (m.p.world && !owEnter(L, m.p)) { L.stop = true; L.status = 'ended'; try { ws.close(1000, 'world mismatch'); } catch (e) { } } } }
+    if (m.type === 'welcome' || m.type === 'snapshot') { L.character = m.p.character; L.tick = m.p.tick; L.presence = new Map((m.p.presence || []).map(x => [x.characterId, x])); L.status = 'connected'; L.tries = 0; L.note = m.p.notice || L.note; if (m.type === 'welcome' && !onReleaseOk(m.p.release)) { L.stop = true; L.status = 'ended'; L.note = ON_UPDATE; try { ws.close(1000, 'release mismatch'); } catch (e) { } } else if (m.type === 'welcome') { L.joinedAt = Date.now(); L.welcomes = (L.welcomes || 0) + 1; L.resumed = !!m.p.resumed; if (ONW) owResume(m.p); else if (m.p.world && !owEnter(L, m.p)) { L.stop = true; L.status = 'ended'; try { ws.close(1000, 'world mismatch'); } catch (e) { } } if (ONW) guestWelcome(); } }
     else if (m.type === 'state' || m.type === 'actor.enter' || m.type === 'actor.leave' || m.type === 'combat' || m.type === 'gain' || m.type === 'inv' || m.type === 'remains' || m.type === 'counter' || m.type === 'door' || m.type === 'gather' || m.type === 'craft' || m.type === 'chest' || m.type === 'tiles' || m.type === 'fixture' || m.type === 'folk' || m.type === 'trade') { if (ONW) owMessage(m); return; }   // playtest 2026-12-11: fixture, folk and trade were dropped here (owMessage handles them)
     else if (m.type === 'presence.join') L.presence.set(m.p.character.characterId, Object.assign({ connected: true }, m.p.character));
     else if (m.type === 'presence.leave') L.presence.delete(m.p.characterId);
+    else if (m.type === 'notice' && m.p.from === 'account') { if (ONW) guestKept(m.p.text); else onRefreshSession(); }
     else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); if (ONW) log((m.p.from === 'realm' ? '' : 'Game Master: ') + m.p.text, '#ffd27a', m.p.from === 'realm' ? '' : 'gm'); }
     else if (m.type === 'say') { if (typeof chatHear === 'function') chatHear(m.p); }
     else if (m.type === 'pong') { if (typeof m.p.t === 'number') { L.rtt = Math.round(performance.now() - m.p.t); L.rtts = (L.rtts || []).concat([L.rtt]).slice(-6); if (ONW) owAnswered(ONW, m.p.t); } L.tick = m.p.tick; }
@@ -163,7 +167,7 @@ function onTake(L, ws) {
     if (ON.lobby !== L || L.ws !== ws) return; L.ws = null;
     if (ev.code === ONP.CLOSE.UNAUTHORIZED || ev.code === 1006 && !L.character && L.tries > 2) { L.stop = true; L.status = 'ended'; L.note = L.note || 'Could not connect. Your session may have ended.'; }
     if ([ONP.CLOSE.FORBIDDEN, ONP.CLOSE.TAKEN_OVER, ONP.CLOSE.SESSION_ENDED, ONP.CLOSE.PROTOCOL, ONP.CLOSE.TOO_MANY].includes(ev.code)) L.stop = true;
-    if (ev.code === ONP.CLOSE.TOO_MANY) L.note = /account/.test(ev.reason) ? 'This account is already connected in too many windows. Close one and try again.' : ON_ADDRESS;
+    if (ev.code === ONP.CLOSE.TOO_MANY) L.note = /guests/.test(ev.reason) ? ON_GUESTS_FULL : /account/.test(ev.reason) ? 'This account is already connected in too many windows. Close one and try again.' : ON_ADDRESS;
     if (L.stop) { L.status = 'ended'; onSpareOff(L); if (ONW) owEnded(L.note || 'Disconnected.'); else onLobbyPaint(); return; }
     if (ONW) { owCut(ONW); owBar(); }
     if (ev.code === ONP.CLOSE.TRY_LATER && ev.reason === 'server full') return onLine(L);
@@ -244,7 +248,7 @@ async function onLine(L) {
     if (r.state === 'go') { L.tries = 0; return onConnect(); }
     L.tries++; L.timer = setTimeout(onConnect, 2000 + Math.random() * 1000); return;
   }
-  if (r && r.state === 'address') { L.stop = true; L.status = 'ended'; L.note = ON_ADDRESS; onLineDone(L); if (ONW) owEnded(L.note); else onLobbyPaint(); return; }
+  if (r && (r.state === 'address' || r.state === 'guests')) { L.stop = true; L.status = 'ended'; L.note = r.state === 'guests' ? ON_GUESTS_FULL : ON_ADDRESS; onLineDone(L); if (ONW) owEnded(L.note); else onLobbyPaint(); return; }
   if (r) {
     Q.go = false; Q.why = r.state;
     if (r.state === 'wait') { Q.at = r; if (r.place > Q.first) Q.first = r.place; after = r.every * (.9 + Math.random() * .1); }
@@ -345,17 +349,17 @@ async function onBetaSend(may) {   // nothing to do when the code is not asked f
 const onBetaPass = code => onApi('POST', '/api/auth/beta', code ? { code, accept: true } : { accept: true });
 const ON_PROV_NAME = { google: 'Google', apple: 'Apple', discord: 'Discord' };
 function onProvidersHtml() {
-  const p = ON.cfg && ON.cfg.providers || {}; const b = [];
-  if (p.google) b.push(`<a class="ccb onprov" href="/api/auth/oauth/google" data-c="on-prov" data-p="google">Continue with Google</a>`);
-  if (p.apple) b.push(`<a class="ccb onprov onapple" href="/api/auth/oauth/apple" data-c="on-prov" data-p="apple">Sign in with Apple</a>`);
-  if (p.discord) b.push(`<a class="ccb onprov ondiscord" href="/api/auth/oauth/discord" data-c="on-prov" data-p="discord">Continue with Discord</a>`);
+  const p = ON.cfg && ON.cfg.providers || {}; const b = [], q = guestNow() && ON.view === 'register' ? '?keep=1' : '';   // a guest who keeps the character that way
+  if (p.google) b.push(`<a class="ccb onprov" href="/api/auth/oauth/google${q}" data-c="on-prov" data-p="google">Continue with Google</a>`);
+  if (p.apple) b.push(`<a class="ccb onprov onapple" href="/api/auth/oauth/apple${q}" data-c="on-prov" data-p="apple">Sign in with Apple</a>`);
+  if (p.discord) b.push(`<a class="ccb onprov ondiscord" href="/api/auth/oauth/discord${q}" data-c="on-prov" data-p="discord">Continue with Discord</a>`);
   return b.length ? `<div class="onor"><span>or</span></div><div class="ccmenu">${b.join('')}</div>` : '';
 }
 const onBanner = () => `${ON.msg ? `<p class="onmsg" role="status">${onEsc(ON.msg)}</p>` : ''}${ON.err ? `<p class="onerr" role="alert">${onEsc(ON.err)}</p>` : ''}`;
 function onFrame(title, body, wide) {
   const auth = !wide, cls = auth ? ' auth' : ON.view === 'roster' ? ' wide roster' : ' wide';
   return `<div class="onwrap${cls}"><header class="ontop"><button type="button" class="ccb sm" data-c="on-home">← Title</button><b class="ccmark">Anniabreen Online</b><span class="onmode">Online</span>
-    ${ON.session && ON.view !== 'reset' ? `<span class="onsp"></span>${ON.view !== 'account' ? ccBtn('on-account', 'Account', {}, 'sm') : ccBtn('on-roster', 'Characters', {}, 'sm')}${ON.view !== 'gm' && (ON.session.gm || ON.view === 'account') ? ccBtn('on-gm', ON.session.gm ? 'GM tools' : 'Game Master', {}, 'sm') : ''}${ccBtn('on-logout', 'Sign out', {}, 'sm')}` : ''}</header>${auth ? `<div class="onbrand">${ccBrandHtml()}</div>` : ''}
+    ${ON.session && ON.view !== 'reset' ? `<span class="onsp"></span>${ON.view !== 'account' ? ccBtn('on-account', 'Account', {}, 'sm') : ccBtn('on-roster', 'Characters', {}, 'sm')}${ON.view !== 'gm' && !guestNow() && (ON.session.gm || ON.view === 'account') ? ccBtn('on-gm', ON.session.gm ? 'GM tools' : 'Game Master', {}, 'sm') : ''}${guestNow() ? '' : ccBtn('on-logout', 'Sign out', {}, 'sm')}` : ''}</header>${auth ? `<div class="onbrand">${ccBrandHtml()}</div>` : ''}
     <main class="onpage" id="onpage"><h2>${title}</h2>${onBanner()}${body}</main></div>`;
 }
 function onHtml() {
@@ -363,10 +367,11 @@ function onHtml() {
   if (v === 'loading') return onFrame('Connecting…', '<p class="ccnote">Reaching the Anniabreen Online server.</p>');
   if (v === 'unavailable') return onFrame('Online play is not available here', `<p>${ON.err ? onEsc(ON.err) : 'This copy of the game is not connected to an Anniabreen Online server (for example the GitHub Pages build). Online play needs the server.'}</p>
     <p class="ccnote">Offline play works exactly as before and your saved character is untouched.</p><div class="ccmenu">${ccBtn('on-home', 'Back to the title', {}, 'pri big')}</div>`);
-  if (v === 'signin') return onFrame('Sign in', `<form class="onform" data-f="signin" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="username" inputmode="email" required maxlength="254"')}
+  if (v === 'signin') return onFrame('Sign in', `${guestSigninNote()}<form class="onform" data-f="signin" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="username" inputmode="email" required maxlength="254"')}
     ${onField('on-pw', 'Password', 'password', 'autocomplete="current-password" required maxlength="72"')}${ON.betaAsk ? onBetaHtml() : ''}${onCaptchaHtml('login')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Sign in</button></div></form>
     ${onProvidersHtml()}<div class="onlinks">${ccBtn('on-view', 'Create an account', { v: 'register' }, 'sm')}${ccBtn('on-view', 'Forgot your password?', { v: 'forgot' }, 'sm')}</div>
     ${ON_ONLY ? '' : '<p class="ccnote">Your offline character stays in this browser and is never uploaded. Online characters are made new, on the server.</p>'}`);
+  if (v === 'register' && guestNow() && !onBetaFull()) return guestKeepHtml();
   if (v === 'register' && onBetaFull()) return onFrame('The beta is full', `<p>No new accounts can be made right now. If you already have one, sign in as usual.</p><div class="onlinks">${ccBtn('on-view', 'Sign in', { v: 'signin' }, 'sm')}</div>`);
   if (v === 'register') return onFrame('Create an account', `<form class="onform" data-f="register" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="email" inputmode="email" required maxlength="254"')}${onNewPwField('on-pw', 'Password')}
     ${onBetaHtml()}${onCaptchaHtml('register')}<div class="ccmenu"><button class="ccb pri big" type="submit"${busy}>Create account</button></div>
@@ -400,7 +405,7 @@ function onSentHtml() {
   return `<p>We sent a link to</p><p class="onsentto">${R ? onEsc(R.body.email) : 'your address'}</p><p>Open it <b>in this browser</b> to finish; it signs you in.</p>
     <p class="ccnote">No email? Check your spam folder. It comes from <b>support@anniabreen.com</b>.</p>
     ${R ? `${onCaptchaHtml('register')}<div class="ccmenu">${ccBtn('on-resend', onResendLabel(), {}, 'pri big', onResendLeft() || ON.busy ? ' disabled' : '')}${ccBtn('on-fixmail', 'Wrong address? Change it', {})}</div>` : ''}
-    <p class="ccnote"><b>Signed up before?</b> Then sign in instead. The email we send to an address that already has an account is a link to choose a new password.</p><div class="onlinks">${ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`;
+    <p class="ccnote"><b>Signed up before?</b> Then sign in instead. The email we send to an address that already has an account is a link to choose a new password.</p><div class="onlinks">${guestNow() ? ccBtn('on-roster', 'Back to my character', {}, 'sm') : ccBtn('on-view', 'Back to sign in', { v: 'signin' }, 'sm')}</div>`;
 }
 /* back to the form with everything but nothing to retype */
 function onFixMail() {
@@ -437,7 +442,7 @@ function onRosterHtml() {
   const free = R.slots.max - R.slots.used;
   const empty = free > 0 ? `<button type="button" class="oncard onnew" data-c="on-new"${R.realm.status !== 'open' ? ' disabled' : ''}><b>+ New character</b><span class="ccnote">${free} of ${R.slots.max} slots free</span></button>` : `<p class="ccnote">All ${R.slots.max} slots are in use.</p>`;
   const gone = R.deleted.length ? `<details class="ccguide"><summary>Recently deleted (${R.deleted.length})</summary>${R.deleted.map(c => `<div class="ccgi"><b>${onEsc(c.name)}</b> <span class="ccnote">restorable until ${onEsc(new Date(c.purgeAfter).toLocaleDateString())}</span> ${ccBtn('on-restore', 'Restore', { id: c.id }, 'sm')}</div>`).join('')}</details>` : '';
-  return `${ON.left ? `<div class="onleft"><p>Safe travels. Tell us how it went, or find people to play with.</p>${sfDiscordHtml()}</div>` : ''}${realmSel}<div class="oncards">${cards}${empty}</div>${gone}`;
+  return `${ON.left ? `<div class="onleft"><p>Safe travels. Tell us how it went, or find people to play with.</p>${sfDiscordHtml()}</div>` : ''}${guestBannerHtml()}${realmSel}<div class="oncards">${cards}${empty}</div>${gone}`;
 }
 const ON_PURGE = 7;
 /* ---- Game Master (v0.44): the server checks the GM password against its own secret hash; see server/src/gm/ ---- */
@@ -501,7 +506,7 @@ function onGmSanctionsHtml(G) {
    trades, movement and actions sent too fast, failed sign-ins and many accounts from one address; it never acts by itself. A
    moderator reads the flag, marks it reviewed with a note, and may fill the character into the mute/suspend form below. */
 /* how far newcomers got, day by day, and what broke in their browsers (server/src/ops/steps.ts, docs/server/NEWCOMER_STEPS.md) */
-const ON_STEPS = [['open', 'Opened'], ['loaded', 'Loaded'], ['play', 'Play'], ['form', 'Form'], ['signup', 'Sent'], ['account', 'Confirmed'], ['character', 'Character'], ['world', 'World'], ['min1', '1 min'], ['min5', '5 min'], ['min10', '10 min'], ['min30', '30 min']];
+const ON_STEPS = [['open', 'Opened'], ['loaded', 'Loaded'], ['play', 'Play'], ['guest', 'Guest'], ['form', 'Form'], ['signup', 'Sent'], ['account', 'Confirmed'], ['character', 'Character'], ['world', 'World'], ['min1', '1 min'], ['min5', '5 min'], ['min10', '10 min'], ['min30', '30 min']];
 function onGmStepsHtml(G) {
   const R = G.steps; if (!R) return '';
   return `<div class="ccsec"><div class="cchd"><span>Newcomers, step by step</span></div><div style="overflow-x:auto"><table class="onsteps"><thead><tr><th scope="col">Day</th>${ON_STEPS.map(s => `<th scope="col">${s[1]}</th>`).join('')}<th scope="col">Errors</th></tr></thead>
@@ -567,6 +572,7 @@ function onGmGuidesHtml(G) {
 }
 function onAccountHtml() {
   const A = ON.account; if (!A) return ON.busy ? '<p class="ccnote">Loading…</p>' : '';
+  if (A.guest) return guestAccountHtml(A);
   const prov = A.providers || {}; const linked = new Set(A.identities.map(i => i.provider));
   const reauth = A.recentAuth ? '<p class="ccnote">You signed in recently: sensitive changes are unlocked for a few minutes.</p>'
     : `<form class="onform onreauth" data-f="reauth">${linked.has('email') ? onField('on-repw', 'Confirm it is you: current password', 'password', 'autocomplete="current-password" maxlength="72"') + '<button class="ccb sm" type="submit">Confirm</button>' : ''}${[...linked].filter(p => p !== 'email' && prov[p]).map(p => ccBtn('on-reauthp', 'Confirm with ' + ON_PROV_NAME[p], { p }, 'sm')).join('')}</form>`;
@@ -604,7 +610,7 @@ function onCaptchaLoad() {
   return ONCAP.loading = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; sc.async = true; sc.onload = () => res(); sc.onerror = () => { ONCAP.loading = null; rej(new Error('captcha')); }; document.head.appendChild(sc); });
 }
 function onCaptchaMount() {
-  const els = [...document.querySelectorAll('#ccin .oncap:not([data-on])')]; if (!els.length || !onCaptchaOn()) return;
+  const els = [...document.querySelectorAll('#ccin .oncap:not([data-on]), #gkeepw .oncap:not([data-on])')]; if (!els.length || !onCaptchaOn()) return;
   ONCAP.token = '';
   onCaptchaLoad().then(() => { for (const el of els) { if (!el.isConnected || el.dataset.on) continue; el.dataset.on = '1';
     try { window.turnstile.render(el, { sitekey: ON.cfg.captcha.siteKey, action: el.dataset.act, theme: 'dark', callback: t => { ONCAP.token = t; }, 'expired-callback': () => { ONCAP.token = ''; }, 'error-callback': () => { ONCAP.token = ''; } }); } catch (e) { console.warn('captcha', e); } } })
@@ -628,6 +634,7 @@ async function onClick(c, d) {
   if (c === 'on-view') { ON.view = d.v; if (d.v === 'register') sfStep('form'); ON.betaAsk = false; ON.err = ''; ON.msg = ''; ccRender(onFocusFor()); return; }
   if (c === 'on-roster') { ON.err = ''; ON.msg = ''; return onLoadRoster(); }
   if (c === 'on-account') { ON.err = ''; ON.msg = ''; return onLoadAccount(); }
+  if (c === 'on-keep') { ON.view = 'register'; ON.err = ''; ON.msg = ''; sfStep('form'); ccRender(onFocusFor()); onCaptchaMount(); return; }
   if (c === 'on-gm') { ON.err = ''; ON.msg = ''; return onLoadGm(); }
   if (c === 'on-new') return onNewCharacter();
   if (c === 'on-play') return onPlay(d.id);
@@ -672,7 +679,7 @@ async function onSubmit(form) {
   let at = null;
   await onAct(async () => { try {
     ON.msg = '';
-    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; await onBetaSend(true); let r; try { r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); } catch (e) { if (e.code === 'beta_code_required') { ON.betaAsk = true; e.at = onBetaCode() ? 'on-beta' : 'on-betaok'; e.message = onAuthMsg(e.code); } throw e; } ON.betaAsk = false; ON.betaVal = null; ON.reg = null; await onRefreshSession(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
+    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; await onBetaSend(true); let r; try { r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); } catch (e) { if (e.code === 'beta_code_required') { ON.betaAsk = true; e.at = onBetaCode() ? 'on-beta' : 'on-betaok'; e.message = onAuthMsg(e.code); } throw e; } ON.betaAsk = false; ON.betaVal = null; ON.reg = null; if (r.kept) ON.msg = ON_KEPT; await onRefreshSession(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
     if (f === 'register') {
       if (!onMailOk(v('on-email'))) throw ON_MAIL_ERR; if (v('on-pw').length < 10) throw { message: 'The password needs at least 10 characters.', at: 'on-pw' };
       const body = { email: v('on-email').trim(), password: v('on-pw') };
@@ -4045,7 +4052,7 @@ function owBar() {
   if (!el) { el = document.createElement('div'); el.id = 'owbar'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   const L = ONW.L, st = L.status === 'connected' ? 'Online' : L.status === 'ended' ? 'Disconnected' : L.status === 'waiting' ? 'Waiting in line' : 'Reconnecting…';
   owLine(L); owNet(L);
-  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${ONW.items && !(P && P.ghost) ? '<button type="button" class="ccb sm" data-a="skills">Skills</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Be restored</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave<span class="owlw"> world</span></button>`;
+  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${ONW.items && !(P && P.ghost) ? '<button type="button" class="ccb sm" data-a="skills">Skills</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Be restored</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}${guestNow() ? '<button type="button" class="ccb sm pri" data-ow="keep" title="You are a guest: add your email to keep this character">Keep</button>' : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave<span class="owlw"> world</span></button>`;
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }   // rebuild only on change: a rebuild under a finger (many messages a second) swallowed the tap on Leave
 }
 /* away so long that the character left the world, and the realm is full now: the waiting line over the game */
@@ -4078,7 +4085,7 @@ addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,te
   if (!OW_KEYS.has(e.key) && !kbMoveDir(e) && !kbSprintHit(e)) e.stopImmediatePropagation(); }, true);   // online, only walking and the bound keys are live: other keys are held back here, before the offline handlers see them
 document.addEventListener('click', e => {
   if (!ONW) return; if (owBarShut(e.target.closest('#owbar button'))) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-  const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'opts') { try { uiOpen('menu'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'spells') { try { openPanel('spells'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); else if (ow.dataset.ow === 'report') lawReport(); return; }   // the PvP law: report a murderer
+  const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'keep') guestKeepOpen(); else if (ow.dataset.ow === 'opts') { try { uiOpen('menu'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'spells') { try { openPanel('spells'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); else if (ow.dataset.ow === 'report') lawReport(); return; }   // the PvP law: report a murderer
   const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); if (!armMash()) owToggleArm(); return; }
   if (fb && fb.dataset.a === 'war' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleWar(); return; }
   if (fb && ONW.items && OW_ITEM_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owItemAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }

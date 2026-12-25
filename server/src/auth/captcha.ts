@@ -31,7 +31,7 @@ export class Captcha {
   /* what the browser needs to draw the widget, or null when the check is off */
   public() { return this.cfg ? { provider: 'turnstile', siteKey: this.cfg.siteKey } : null; }
   /* resolves when the token is good (or the check is off); throws the HTTP refusal otherwise */
-  async check(token: string | undefined, ip: string, action: 'login' | 'register' | 'recover') {
+  async check(token: string | undefined, ip: string, action: 'login' | 'register' | 'recover' | 'guest') {
     if (!this.cfg) return;
     if (!token) { this.stats.failed++; throw fail(400, 'captcha_failed', 'Please complete the "I am human" check and try again.'); }
     const body = new URLSearchParams({ secret: this.cfg.secretKey, response: token }); if (ip) body.set('remoteip', ip);

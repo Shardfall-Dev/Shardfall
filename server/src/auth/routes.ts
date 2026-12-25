@@ -9,8 +9,9 @@ import type { Db } from '../db/pool';
 import { pkcePair } from './crypto';
 import { AuthError, type SupabaseAuth } from './supabase';
 import { evenly, until } from './even';
-import { signUp, beforeReset, proven } from './signup';   // whose password a new account gets
-import { Sessions, audit } from './sessions';
+import type { Guests } from './guests';   // playing before signing up
+import { signUp, beforeReset, proven, tagOf } from './signup';   // whose password a new account gets
+import { Sessions, audit, type SessionRow } from './sessions';
 import { fail, setSessionCookie, clearSessionCookie, setFlowCookie, clearFlowCookie, cookieNames, checkMutationOrigin, makeGuards } from './guard';
 import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
 import { ourAddress, type Steps } from '../ops/steps';   // where newcomers stop
@@ -28,14 +29,16 @@ export async function providerStatus(cfg: Config, sessions: Sessions) {
   return { emailPassword: ext.email !== false, google: cfg.oauth.google && !!ext.google, apple: cfg.oauth.apple && !!ext.apple, discord: cfg.oauth.discord && !!ext.discord, authReachable: reachable };
 }
 
-export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, onSessionsEnded: (ids: string[]) => void, watch: SuspicionWatch | null = null, captcha: Captcha = new Captcha(null), steps: Steps | null = null) {
+export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, onSessionsEnded: (ids: string[]) => void, watch: SuspicionWatch | null = null, captcha: Captcha = new Captcha(null), steps: Steps | null = null,
+  guests: Guests | null = null, onGuestKept: (accountId: string, old: string | null, now: { id: string; token: string }) => void = () => {}) {
   const callbackUrl = new URL('/api/auth/callback', cfg.publicUrl).toString();
   const home = (state: string, extra: Record<string, string> = {}) => { const u = new URL('/', cfg.publicUrl); u.searchParams.set('online', state); for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v); return u.pathname + u.search; };
   const authLimit = { rateLimit: { max: cfg.rateLimit.authPerMin, timeWindow: '1 minute' } };
   /* before anything is done for an address: is the sign-in service there at all? */
   const serviceUp = async (auth: SupabaseAuth) => { try { await auth.health(); } catch (e) { if (!(e instanceof AuthError) || e.unavailable) throw fail(503, 'auth_unavailable', 'The sign-in service is unreachable. Try again shortly.'); } };
-  const sessionReply = (reply: FastifyReply, created: { token: string; csrf: string }, kind: 'full' | 'recovery' = 'full') => {
+  const sessionReply = (reply: FastifyReply, created: { token: string; csrf: string; accountId: string }, kind: 'full' | 'recovery' = 'full') => {
     setSessionCookie(cfg, reply, created.token, kind === 'recovery' ? cfg.recoveryTtlMs : cfg.sessionTtlMs);
+    guests?.remember(reply, created.accountId);
   };
 
   /* closed beta (auth/beta.ts): the shared code (none when BETA_CODE is "open"), with the two things a tester accepts; answers with the pass cookie */
@@ -47,6 +50,32 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       await sessions.beta.redeem(req, reply, req.body.code);
       return { ok: true };
     });
+  /* play first (auth/guests.ts): a guest's account and session in one press. The page then makes the character as for anybody */
+  app.post<{ Body: { accept: boolean; captchaToken?: string } }>('/api/auth/guest', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['accept'], properties: { accept: { type: 'boolean' }, captchaToken: CAPTCHA_TOKEN } } } },
+    async (req, reply) => {
+      checkMutationOrigin(cfg, req);
+      if (!guests || !guests.on) throw fail(404, 'guest_off', 'There is no guest play here. Make an account with your email.');
+      const here = await sessions.lookup(req.cookies[cookieNames(cfg).session]);
+      if (here && !here.guest_until) throw fail(409, 'signed_in', 'You are signed in already.');
+      if (here) return { ok: true, csrfToken: here.csrf_token, until: here.guest_until };   // pressed twice, or back again: the same guest
+      if (!req.body.accept) throw fail(400, 'beta_accept', sessions.beta.on ? 'Tick the box: you are 16 or older and know that characters are wiped before launch.' : 'Tick the box: you are 16 or older.');
+      await captcha.check(req.body.captchaToken, req.ip, 'guest');
+      const g = await guests.start(req);
+      setSessionCookie(cfg, reply, g.token, g.until.getTime() - Date.now() + 86400_000); guests.remember(reply, g.accountId);
+      if (steps) void steps.account('guest', g.accountId);
+      return { ok: true, csrfToken: g.csrf, until: g.until };
+    });
+  /* the guest playing in this browser, if any */
+  const guestHere = async (req: FastifyRequest) => { const s = await sessions.lookup(req.cookies[cookieNames(cfg).session]); return s && s.guest_until ? s : null; };
+  const guestId = (s: SessionRow | null) => s && s.guest_until ? s.account_id : null;
+  /* a banned or suspended player tried to sign in from here: no guests from this address for a while */
+  const heldOut = (e: unknown, ip: string) => { const id = (e as { accountId?: string }).accountId; if (id && guests) void guests.saw(id, ip); };
+  /* after a sign-in over a guest: the guest's account was kept (its running game goes on under the new session), or it stays behind */
+  const settle = async (prev: SessionRow | null, now: { accountId: string; sessionId: string; token: string; kept: boolean }) => {
+    const same = guestId(prev) === now.accountId;
+    if (now.kept) onGuestKept(now.accountId, same ? prev!.id : null, { id: now.sessionId, token: now.token });
+    if (guestId(prev) && !same) await sessions.revoke(prev!.id, 'replaced_by_login');
+  };
   /* a sign-in that ends without a game account leaves no live session behind at Supabase either */
   const refused = async (s: { access_token: string }, ip: string) => { try { await sessions.from(ip).auth.logout(s.access_token, 'local'); } catch { /* it expires by itself */ } };
 
@@ -57,14 +86,17 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       // Supabase refuses more than 72 bytes (letters such as é are two): said before anything is done for the address
       if (Buffer.byteLength(req.body.password) > 72) throw fail(400, 'weak_password', 'That password is too long. Choose a shorter one.');
       const auth = sessions.from(req.ip).auth; await serviceUp(auth);   // first, so tries while it is away do not count
-      const pass = await sessions.beta.needPass(req);   // closed beta: no code, no sign-up and no e-mail
+      const guest = await guestHere(req);
+      const pass = await sessions.beta.needPass(req, !!guest);   // closed beta: no code, no sign-up and no e-mail
       const { verifier, challenge } = await sessions.flowPair('signup', req.cookies[cookieNames(cfg).flow]);
-      const flow = await sessions.createFlow('signup', verifier, { provider: 'email' });
+      const flow = await sessions.createFlow('signup', verifier, { provider: 'email', accountId: guest?.account_id });
+      if (guest && guests) await guests.extend(guest.account_id);
       const refusal = await evenly(cfg.authAnswerMs, async () => {
         try {
           const id = await signUp(auth, { email: req.body.email.trim(), password: req.body.password, displayName: req.body.displayName?.trim(), redirectTo: callbackUrl, verifier, challenge }, req.log);
           // for an address already registered Supabase answers a made-up id: its row is never used and is swept after 7 days
           if (pass && id) await sessions.beta.remember(id, pass);
+          if (guest && guests && id) await guests.claim(guest.account_id, id, tagOf(verifier));
         } catch (e) {
           // these three Supabase decides before it looks at the address
           if (e instanceof AuthError && (e.code === 'weak_password' || !e.unavailable && /password/i.test(e.message))) return fail(400, 'weak_password', 'Choose a stronger password (at least 10 characters, not a common one).');
@@ -96,18 +128,20 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
         await until(t0, cfg.authAnswerMs / 2);
         throw fail(401, 'invalid_credentials', 'The email or password is not right. New here? Open the link in the email we sent you first.');
       }
-      const old = req.cookies[cookieNames(cfg).session]; if (old) { const prev = await sessions.lookup(old); if (prev) await sessions.revoke(prev.id, 'replaced_by_login'); }
+      const prev = await sessions.lookup(req.cookies[cookieNames(cfg).session]); if (prev && !prev.guest_until) await sessions.revoke(prev.id, 'replaced_by_login');   // a guest's ends only once this sign-in went through
       let created;
-      try { created = await sessions.create(s, 'full', sessions.beta.newcomer(req)); } catch (e) { if (/^beta_/.test((e as any).code)) await refused(s, req.ip); throw e; }
+      const guest = guests ? await guests.guestOf(s.user.id, s.user.user_metadata?.signup, guestId(prev)) : null;
+      try { created = await sessions.create(s, 'full', { ...sessions.beta.newcomer(req), guest }); } catch (e) { if (/^beta_/.test((e as any).code)) await refused(s, req.ip); heldOut(e, req.ip); throw e; }
+      await settle(prev, created);
       if (created.made && steps) void steps.account('account', created.accountId);
       if (sessions.beta.on) sessions.beta.clear(reply);
       sessionReply(reply, created);
-      return { ok: true, csrfToken: created.csrf };
+      return { ok: true, csrfToken: created.csrf, kept: created.kept };
     });
 
-  app.post('/api/auth/logout', { preHandler: guards.requireSession({ allowRecovery: true }) }, async (req, reply) => {
+  app.post('/api/auth/logout', { preHandler: guards.requireSession({ allowRecovery: true, guest: true }) }, async (req, reply) => {
     const s = req.sess!;
-    try { await sessions.from(req.ip).auth.logout(await sessions.from(req.ip).accessToken(s.id), 'local'); } catch (e) { req.log.info({ code: (e as AuthError).code }, 'provider logout failed (session revoked here anyway)'); }
+    if (!s.guest_until) try { await sessions.from(req.ip).auth.logout(await sessions.from(req.ip).accessToken(s.id), 'local'); } catch (e) { req.log.info({ code: (e as AuthError).code }, 'provider logout failed (session revoked here anyway)'); }
     await sessions.revoke(s.id, 'logout'); await audit(db, s.account_id, 'session.logout', {});
     clearSessionCookie(cfg, reply); onSessionsEnded([s.id]);
     return { ok: true };
@@ -170,11 +204,12 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     });
 
   /* Google / Apple: start (a top-level navigation). 404 when the provider is not configured. */
-  app.get<{ Params: { provider: string } }>('/api/auth/oauth/:provider', { config: authLimit }, async (req, reply) => {
+  app.get<{ Params: { provider: string }; Querystring: { keep?: string } }>('/api/auth/oauth/:provider', { config: authLimit }, async (req, reply) => {
     const p = req.params.provider; if (!(PROVIDERS as readonly string[]).includes(p)) throw fail(404, 'unknown_provider', 'Unknown sign-in provider.');
     const st = await providerStatus(cfg, sessions.from(req.ip)); if (!(st as any)[p]) throw fail(404, 'provider_disabled', 'This sign-in option is not available.');
     const { verifier, challenge } = pkcePair();
-    const flow = await sessions.createFlow('oauth', verifier, { provider: p });
+    const keep = req.query.keep ? guestId(await sessions.lookup(req.cookies[cookieNames(cfg).session])) : null;   // a guest keeping the character
+    const flow = await sessions.createFlow('oauth', verifier, { provider: p, ...(keep ? { accountId: keep } : {}) });
     setFlowCookie(cfg, reply, flow);
     return reply.redirect(sessions.from(req.ip).auth.authorizeUrl(p, callbackUrl, challenge), 303);
   });
@@ -225,18 +260,24 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       await audit(db, flow.accountId, flow.kind === 'link' ? 'identity.linked' : 'reauth.ok', { provider: flow.provider });
       return reply.redirect(home('account', flow.kind === 'link' ? { linked: flow.provider || '' } : { reauth: 'ok' }), 303);
     }
-    const old = req.cookies[cookieNames(cfg).session]; if (old) { const prev = await sessions.lookup(old); if (prev) await sessions.revoke(prev.id, 'replaced_by_login'); }
+    const prev = await sessions.lookup(req.cookies[cookieNames(cfg).session]); if (prev && !prev.guest_until) await sessions.revoke(prev.id, 'replaced_by_login');   // a guest's ends only once this sign-in went through
     let kind: 'full' | 'recovery' = 'full';
     try { const p = await proven(sessions.from(req.ip).auth, flow.kind, flow.verifier, s); s.user = p.user; if (p.choose) kind = 'recovery'; }
     catch (e) { req.log.warn({ code: (e as AuthError).code }, 'callback: the earlier password could not be ended'); return reply.redirect(home('signin', { auth_error: (e as AuthError).unavailable ? 'unavailable' : 'failed' }), 303); }
     let created;
-    try { created = await sessions.create(s, kind, sessions.beta.newcomer(req)); } catch (e) { const c = (e as AuthError).code;
+    /* the guest who becomes this player: the one who asked for this e-mail or pressed Keep, or (a reset link) whoever's sign-up it was */
+    const guest = flow.kind === 'recovery' ? guests && await guests.guestOf(s.user.id, s.user.user_metadata?.signup, guestId(prev)) : flow.accountId;
+    if (flow.kind === 'oauth' && guest && (await db.query('select 1 from game.accounts where auth_subject = $1', [s.user.id])).rowCount) {   // that Google or Discord has an account already: the guest is not dropped for it
+      await refused(s, req.ip); return reply.redirect(home('roster', { auth_error: 'guest_has_account' }), 303);
+    }
+    try { created = await sessions.create(s, kind, { ...sessions.beta.newcomer(req), guest }); } catch (e) { const c = (e as AuthError).code; heldOut(e, req.ip);
       if (/^beta_/.test(c)) { await refused(s, req.ip); return reply.redirect(home('signin', { auth_error: c }), 303); }
       return reply.redirect(home('signin', { auth_error: c === 'account_banned' || c === 'account_suspended' ? c : 'account_unavailable' }), 303); }   // PL-11-01
     if (created.made && steps) void steps.account('account', created.accountId);
+    await settle(prev, created);
     if (sessions.beta.on) sessions.beta.clear(reply);
     sessionReply(reply, created, kind);
     if (kind === 'recovery' && flow.kind === 'signup') return reply.redirect(home('reset', { auth_notice: 'choose_password' }), 303);
-    return reply.redirect(home(kind === 'recovery' ? 'reset' : flow.kind === 'signup' ? 'verified' : 'roster'), 303);
+    return reply.redirect(home(kind === 'recovery' ? 'reset' : created.kept ? 'kept' : flow.kind === 'signup' ? 'verified' : 'roster'), 303);
   });
 }

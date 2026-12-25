@@ -15,6 +15,7 @@ import { Sessions } from './auth/sessions';
 import { makeGuards, HttpError } from './auth/guard';
 import { registerAuthRoutes } from './auth/routes';
 import { Captcha } from './auth/captcha';
+import { Guests } from './auth/guests';   // playing before signing up
 import { registerAccountRoutes } from './accounts/routes';
 import { Characters } from './characters/service';
 import { registerCharacterRoutes } from './characters/routes';
@@ -48,7 +49,7 @@ import { registerGame } from './webgame';   // the page, packed or single file
 import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
 
-export interface App { app: FastifyInstance; cfg: Config; db: Db; sessions: Sessions; chars: Characters; gateway: Gateway; world: World; living: Living | null; captcha: Captcha; close(): Promise<void> }
+export interface App { app: FastifyInstance; cfg: Config; db: Db; sessions: Sessions; chars: Characters; gateway: Gateway; world: World; living: Living | null; captcha: Captcha; guests: Guests; close(): Promise<void> }
 
 /* the newest committed browser build (Shardfall_vX.Y[.Z].html), the same file GitHub Pages publishes */
 export function latestBuild(root: string): string | null {
@@ -183,9 +184,11 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   });
   const endSessions = (ids: string[]) => gateway.closeSessions(ids);
   const captcha = new Captcha(cfg.captcha);   // anticheat audit 2026-12-18: optional Cloudflare Turnstile (off without its keys)
-  registerAuthRoutes(app, cfg, db, sessions, guards, endSessions, watch, captcha, steps);
+  const guests = new Guests(cfg, db, sessions.beta, app.log); gateway.guests = guests;
+  guests.world = { room: () => gateway.guestRoom(), busy: id => !!gateway.deleteRefusal(id), gone: (accountId, characterIds, sessionIds) => { gateway.closeSessions(sessionIds); gateway.closeAccount(accountId); for (const id of characterIds) world.characterDeleted(id, true); } };
+  registerAuthRoutes(app, cfg, db, sessions, guards, endSessions, watch, captcha, steps, guests, (id, old, now) => gateway.guestKept(id, old, now));
   registerStepRoutes(app, cfg, steps);
-  registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id), release);
+  registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id), release, guests);
   chars.sworn = id => world.bannerHolds(id);   // BW-03: a sworn character is not deleted
   registerCharacterRoutes(app, chars, rules, guards, id => { gateway.closeCharacter(id); world.characterDeleted(id); }, id => gateway.deleteRefusal(id), id => { void steps.character(id); });
   const pages = new HelpPages(db); gateway.attachHelp(pages);   // MP-08d: the help queue
@@ -245,9 +248,10 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   /* a guild roll still naming a deleted character (deleted before a crash could save the guild, or purged since) is put right */
   const guildSweep = async () => { for (const g of await chars.deletedOf(world.guildRoll())) world.characterDeleted(g.id, g.purged); };
   if (living) void guildSweep().catch(e => app.log.error({ err: e && e.message }, 'guild sweep failed'));
-  const purge = setInterval(() => { chars.purge().then(guildSweep).catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); purgeSuspicions(db).catch(() => {}); steps.purge().catch(() => {}); watch.prune(); }, 3600_000); purge.unref();
+  const guestSweep = () => { if (!(living && living.stats.fenced)) guests.purge(auth).catch(e => app.log.error({ err: e && e.message }, 'guest sweep failed')); };
+  const purge = setInterval(() => { guestSweep(); chars.purge().then(guildSweep).catch(() => {}); sessions.cleanup().catch(() => {}); pages.purge().catch(() => {}); purgeSuspicions(db).catch(() => {}); steps.purge().catch(() => {}); watch.prune(); }, 3600_000); purge.unref();
   return {
-    app, cfg, db, sessions, chars, gateway, world, living, captcha,
+    app, cfg, db, sessions, chars, gateway, world, living, captcha, guests,
     async close() { clearInterval(purge); if (metricsLog) clearInterval(metricsLog); world.stop(); world.metrics.stop(); await gateway.shutdown(); if (living) { living.stop(); await living.flush(); } await app.close(); await steps.stop(); if (!opts.db) await db.end(); },
   };
 }

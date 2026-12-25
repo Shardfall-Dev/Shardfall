@@ -86,6 +86,7 @@ const GM_PASSIVE = new Set(['move', 'ignore', 'help', 'guide']);   // SBX-8: wha
 import { GUIDE, LINES as GUIDE_LINES, GuideDesk, callRefusal, guideRefusal, stepRefusal, callView, listView, type Call as GuideCall } from '../world/guides';   // UOR-9c
 import type { GuideBook, GuideWorld } from '../gm/guides';
 import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
+import { GUEST_SHARE, type Guests } from '../auth/guests';   // playing before signing up
 import { WaitLine, type Turn } from './waitline';   // the waiting line of a full realm
 import { addrPrefix } from '../ops/addr';   // IPv6 by its /64 (anticheat audit 2026-12-18, O-04)
 
@@ -93,7 +94,7 @@ interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
   seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; urgent: boolean; ps: { p: { tick: number; you: unknown; moves: unknown[] }; seq: number; id?: string; texts: string[] | null } | null; closed: boolean; noGrace: boolean; leaving?: boolean; log: any; resyncAt?: number; resyncWait?: ReturnType<typeof setTimeout> | null;
   openedAt: number; bytesIn: number; bytesOut: number; msgsOut: number;   // traffic of this connection, for the health metrics
-  ip: string; helloTimer: NodeJS.Timeout | null; lined: boolean;   // lined: let in by the waiting line, its character not yet in the world
+  ip: string; helloTimer: NodeJS.Timeout | null; lined: boolean; guest: boolean;   // lined: let in by the waiting line, its character not yet in the world
                             // admission (MP-01-03)
 }
 interface Entry { characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null; leaveAt?: number; lingering?: boolean;
@@ -187,6 +188,7 @@ export class Gateway implements PageWorld, GuideWorld {
   private ledger: Ledger | null = null;
   watch: SuspicionWatch | null = null;   // PL-03-06: action floods and accounts per address
   steps: Steps | null = null;            // where newcomers stop (ops/steps.ts)
+  guests: Guests | null = null;
   alerts: PlayerAlerts | null = null;    // a Discord ping when somebody starts playing (ops/player-alerts.ts)
   private fenced = false;
   readonly line: WaitLine;   // who waits for a place in a full realm
@@ -860,7 +862,7 @@ export class Gateway implements PageWorld, GuideWorld {
     if (this.fenced) { try { socket.close(P.CLOSE.TRY_LATER, 'server moving'); } catch { /* closing */ } return; }
     const c: Conn = { id: this.nextId++, socket, sessionId: req.sess!.id, sessionToken: req.sessToken!, accountId: req.sess!.account_id, characterId: null, realmId: null, joining: null,
       seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, urgent: false, ps: null, closed: false, noGrace: false, log: this.log.child({ conn: 0 }), openedAt: Date.now(), bytesIn: 0, bytesOut: 0, msgsOut: 0,
-      ip: req.ip, helloTimer: null, lined: false };
+      ip: req.ip, helloTimer: null, lined: false, guest: !!req.sess!.guest_until };
     c.log = this.log.child({ conn: c.id, account: c.accountId });
     /* MP-01-03: counted here, where adding the connection cannot interleave with another open (the upgrade check above can) */
     const A = this.cfg.admission, refuse = this.admit(c, this.isGm(req.sess!));
@@ -868,8 +870,8 @@ export class Gateway implements PageWorld, GuideWorld {
     if (refuse) {
       c.log.warn({ ip: c.ip, why: refuse }, 'connection refused');
       if (refuse === 'full') { this.counters.refusedFull++; this.close(c, P.CLOSE.TRY_LATER, 'server full', true); }
-      else { if (refuse === 'account') this.counters.refusedAccount++; else { this.counters.refusedIp++; this.noteIpRefusal(c.ip); }
-        this.close(c, P.CLOSE.TOO_MANY, refuse === 'account' ? 'too many connections for this account' : 'too many connections from this address', true); }
+      else { if (refuse === 'account') this.counters.refusedAccount++; else if (refuse === 'guests') this.line.dropAccount(c.accountId); else { this.counters.refusedIp++; this.noteIpRefusal(c.ip); }
+        this.close(c, P.CLOSE.TOO_MANY, refuse === 'guests' ? 'too many guests' : refuse === 'account' ? 'too many connections for this account' : 'too many connections from this address', true); }
     } else this.helloDeadline(c, A.helloMs);
     socket.on('pong', () => { c.alive = true; });
     socket.on('message', (data: any, isBinary: boolean) => { this.onMessage(c, data, isBinary).catch(e => { c.log.error({ err: (e as Error).message }, 'ws message failed'); this.error(c, 'server_error', 'Something went wrong.'); }); });
@@ -901,7 +903,8 @@ export class Gateway implements PageWorld, GuideWorld {
      is still in the world and its account is not playing on another connection. Coming back never adds a place where it can help it:
      the account's own old connections are closed first (quiet, or never entered), then the oldest one of anybody that has had time
      to say hello and has not; only then does it take a reserved place, all but the Game Masters'. */
-  private admit(c: Conn, gm: boolean): 'full' | 'account' | 'ip' | null {
+  private admit(c: Conn, gm: boolean): 'full' | 'account' | 'ip' | 'guests' | null {
+    if (c.guest && !this.guestRoom() && !this.returning(c.accountId)) return 'guests';
     const first = this.line.size > 0 && (gm || this.returning(c.accountId));   // asked before their old connections are closed
     const why = this.room(c, gm); if (!this.line.size) return why;
     if (why) { if (why === 'full') this.line.snatched(c.accountId); return why; }
@@ -910,14 +913,17 @@ export class Gateway implements PageWorld, GuideWorld {
     if (this.line.has(c.accountId)) { this.line.opened(c.accountId); c.lined = true; }
     return null;
   }
+  /* guests hold at most a share of the ordinary places, so that they never keep the players out (auth/guests.ts) */
+  guestRoom() { let n = 0; for (const o of this.conns) if (o.guest && o.socket.readyState === 1) n++; return n < Math.floor((this.cfg.admission.total - this.cfg.admission.reserved) * GUEST_SHARE); }
   private freePlaces(except?: Conn) { let n = 0; for (const o of this.conns) if (o !== except && o.socket.readyState === 1) n++; return this.cfg.admission.total - this.cfg.admission.reserved - n; }
   private returning(accountId: string) { return this.cameBack(accountId, [...this.conns].filter(o => o.accountId === accountId && o.socket.readyState === 1), Date.now()); }
   /* the waiting line, for its routes (line.ts). A place is asked for with a session (join), the rest with the ticket it gave.
      come: no line for this one, open a socket (a Game Master, a player coming back: places are kept for them) */
-  lineJoin(s: SessionRow, ip: string): (Turn & { ticket: string }) | { state: 'come' | 'playing' | 'closed' | 'address' } {
+  lineJoin(s: SessionRow, ip: string): (Turn & { ticket: string }) | { state: 'come' | 'playing' | 'closed' | 'address' | 'guests' } {
     const id = s.account_id, k = addrPrefix(ip);
     if (this.isGm(s) || this.returning(id)) return { state: 'come' };
     for (const o of this.conns) if (o.accountId === id && o.characterId && o.socket.readyState === 1) return { state: 'playing' };
+    if (s.guest_until && !this.guestRoom()) return { state: 'guests' };
     if (!this.line.has(id) && this.openFrom(ip) + this.line.from(k, id) >= this.cfg.admission.perIp) { this.line.counters.refusedIp++; this.noteIpRefusal(ip); return { state: 'address' }; }
     const ticket = this.line.join(id, s.id, k); if (!ticket) return { state: 'closed' };
     return { ...this.lineAsk(ticket, ip)!, ticket };
@@ -1254,10 +1260,11 @@ export class Gateway implements PageWorld, GuideWorld {
     const rc = this.chars.rulesCharacter(ch); const ctx = MV.ctxFor(this.chars.SF, rc);
     rc.quests = cleanQuests(this.world.quests, ch.quests);
     rc.wo = cleanWorkOrders((ch as any).workOrders);   // QA-013: the hour each craft's work order was taken (saved with the order item)   // MP-05-10: the saved quest state, the build's quests only
-    const { actor, resumed: inWorld } = this.world.add({ characterId, accountId: c.accountId, realmId: ch.realmId, ctx, stam: ch.vitals.stam, greenhand, guide,
+    const { actor, resumed: inWorld } = this.world.add({ characterId, accountId: c.accountId, realmId: ch.realmId, ctx, stam: ch.vitals.stam, greenhand, guide, guest: c.guest,
       ch: rc, hp: ch.vitals.hp, mana: ch.vitals.mana, ghost: !!ch.ghost, bound: ch.boundShrine, pets: ch.pets, law: (ch as any).law,
       position: ch.position, info: { characterId, name: ch.name, body: ch.body, appearance: ch.appearance, title: ch.title, town: ch.startingTown, equip: wornOf(ch) } });
     if (this.watch) this.watch.entered(c.accountId, c.ip, characterId);   // PL-03-06: accounts per address (hashed)
+    if (!resumed) void this.guests?.saw(c.accountId, c.ip);   // auth/guests.ts: no new guests from a banned player's address
     this.world.bannerAddress(characterId, c.ip);   // BW-05: the anti-farm address rule (hashed; never kept in the clear)
     const t = this.world.terrain!;
     if (actor.hotbar) ch.hotbar = actor.hotbar;
@@ -1702,6 +1709,16 @@ export class Gateway implements PageWorld, GuideWorld {
 
   /* hooks for the HTTP side */
   closeSessions(ids: string[]) { const set = new Set(ids); this.line.dropSessions(set); for (const c of [...this.conns]) if (set.has(c.sessionId)) this.endConn(c, 'session_ended'); }
+  /* a guest added an e-mail (auth/guests.ts): the game it is playing in that browser goes on under its new session; anywhere else it ends */
+  guestKept(accountId: string, old: string | null, now: { id: string; token: string }) {
+    this.line.dropAccount(accountId); this.world.guestKept(accountId);
+    for (const c of [...this.conns]) {
+      if (c.accountId !== accountId || c.closed || c.sessionId === now.id) continue;
+      if (c.sessionId !== old) { this.endConn(c, 'session_ended'); continue; }
+      c.sessionId = now.id; c.sessionToken = now.token; c.guest = false;
+      this.send(c, 'notice', { from: 'account', text: 'Your character is yours to keep. Sign in with your email from now on.' });
+    }
+  }
   /* PL-11-01 (gm/sanctions.ts): a ban or suspension ends every socket of the account at once (no grace, no D-05 linger: a GM
      decision), the player told why; a character left lingering from an earlier logout leaves too */
   sanctionAccount(accountId: string, x: Sanction): number {

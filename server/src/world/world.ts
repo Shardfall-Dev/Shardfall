@@ -111,10 +111,10 @@ import BN = require('../../../shared/banner');
 /* BW-07 / BW-08: the banner commands of the offices, the quartermaster and the healer (bannerOffice) */
 const BANNER_OFFICE_OPS = new Set(['stand', 'vote', 'tithe', 'proclaim', 'appoint', 'hire', 'fire', 'tax', 'gear', 'heal']);
 const BANNER_WHY = {
-  you: { side: 'You are sworn to the other side.', sworn: 'You are sworn to a side: you may join only a guild sworn to the same side.', greenhand: 'A Greenhand cannot join a guild sworn to a side. Renounce your Greenhand standing first.',
+  you: { side: 'You are sworn to the other side.', sworn: 'You are sworn to a side: you may join only a guild sworn to the same side.', guest: 'Guests cannot join a guild sworn to a side. Add your email first.', greenhand: 'A Greenhand cannot join a guild sworn to a side. Renounce your Greenhand standing first.',
     account: 'Another character of your account is sworn to a side. Only one may be.', rejoin: 'You left a side not long ago: you cannot join a sworn guild yet.', balance: 'That side has too many sworn for now.' },
-  they: { side: 'they are sworn to the other side.', sworn: 'they are sworn to a side, and your guild is not.', greenhand: 'they are a Greenhand.', account: 'another character of their account is sworn.', rejoin: 'they left a side not long ago.', balance: 'your side has too many sworn for now.' },
-  short: { side: 'sworn to the other side', sworn: 'sworn elsewhere', greenhand: 'a Greenhand', account: 'another character of the account is sworn', rejoin: 'left a side not long ago', balance: 'the side is full' },
+  they: { side: 'they are sworn to the other side.', sworn: 'they are sworn to a side, and your guild is not.', guest: 'they are playing as a guest.', greenhand: 'they are a Greenhand.', account: 'another character of their account is sworn.', rejoin: 'they left a side not long ago.', balance: 'your side has too many sworn for now.' },
+  short: { side: 'sworn to the other side', sworn: 'sworn elsewhere', guest: 'a guest', greenhand: 'a Greenhand', account: 'another character of the account is sworn', rejoin: 'left a side not long ago', balance: 'the side is full' },
 } as const;
 import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, greenhandsToDrop, type Party, type Invite } from './party';   // MP-08b
 import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, currentStep, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, audience, COURT, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
@@ -163,6 +163,8 @@ export interface Actor {
   keen?: boolean;
   /* UOR-9c: the account is a Greenhand guide (gm/guides.ts), read at the hello; others see gd: 1 with the guild tag */
   guide?: boolean;
+  /* the account is a guest's, deleted after 7 days unless an e-mail is added (auth/guests.ts): it owns nothing that would be left without an owner */
+  guest?: boolean;
   s: MV.MoveState; ctx: MV.MoveCtx; speed: number; changed: boolean;
   walked?: { x: number; y: number; sect?: number };   // where the last movement step left it: put elsewhere since (boarded, sent home, turned to face), it has moved for those who see it
   inputs: Input[]; lastSeq: number; credit: number; acked: number;
@@ -884,12 +886,12 @@ export class World {
   }
 
   /* add(…) a character to the world (or return it if already there: a reconnect or a takeover) */
-  add(o: { characterId: string; accountId: string; realmId: string; info: ActorInfo; position: any; stam: number; ctx: MV.MoveCtx; ch?: any; hp?: number; mana?: number; ghost?: boolean; bound?: string | null; pets?: unknown; greenhand?: unknown; law?: unknown; guide?: boolean }): { actor: Actor; resumed: boolean } {
+  add(o: { characterId: string; accountId: string; realmId: string; info: ActorInfo; position: any; stam: number; ctx: MV.MoveCtx; ch?: any; hp?: number; mana?: number; ghost?: boolean; bound?: string | null; pets?: unknown; greenhand?: unknown; law?: unknown; guide?: boolean; guest?: boolean }): { actor: Actor; resumed: boolean } {
     const had = this.actors.get(o.characterId);
     if (had) {
       // a reconnect or a takeover is a new connection, and every connection numbers its movement intents from 0 (SF-QA-016):
       // the old numbering is forgotten, or a reloaded page (which starts again at 0) would have every step dropped as late
-      had.viewing = true; had.doorsLate = undefined; had.known = new Known(); had.inputs = []; had.lastSeq = -1; had.acked = -1; had.credit = 0;
+      had.guest = !!o.guest; had.viewing = true; had.doorsLate = undefined; had.known = new Known(); had.inputs = []; had.lastSeq = -1; had.acked = -1; had.credit = 0;
       // the look others see is the live one: the saved rows the hello read can be older than what the character wears (SF-QA-019)
       had.info = had.ch ? Object.assign({}, o.info, { equip: wornOf(had.ch) }) : Object.assign({}, o.info, { equip: had.info.equip });
       return { actor: had, resumed: true };
@@ -899,7 +901,7 @@ export class World {
     const a: Actor = { kind: 'player', nid: this.nextNid++, characterId: o.characterId, accountId: o.accountId, realmId: o.realmId, info: o.info,
       s: { x: p.x, y: p.y, sect: p.sect, stam: Math.min(o.stam, o.ctx.stamMax), lastDrain: -99, t: 0, sc: undefined, sl: undefined }, ctx: o.ctx, speed: 0, changed: true,
       inputs: [], lastSeq: -1, credit: 0, acked: -1, viewing: true, known: new Known(), cell: -1, slot: -1, dirty: false, lastSentSelf: null, heldAt: -9,
-      gh: GH.clean(o.greenhand), ghArmed: null, guide: !!o.guide, toil: null, toilIdle: false, ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false, mg: newCasting(),
+      gh: GH.clean(o.greenhand), ghArmed: null, guide: !!o.guide, guest: !!o.guest, toil: null, toilIdle: false, ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false, mg: newCasting(),
       /* 2026-12-23 (tick cost at 200 players): every field set later on some characters is here from the start, undefined as before, so
          that all characters share one object shape (as creatures do: Population.born): added one by one, in whatever order each
          player's hour went, they gave characters many shapes, and every system read them the slow way. A new
@@ -928,6 +930,8 @@ export class World {
     if (this.housingOn) { this.guard('houseDebt', () => this.houseDebtIn(a)); this.guard('houseWarn', () => this.houseWarnIn(a)); }   // MP-08h-05: the weeks paid while away leave the bank now; a house in trouble says so
     return { actor: a, resumed: false };
   }
+  /* a guest added an e-mail: from now on a player like any other */
+  guestKept(accountId: string) { for (const a of this.actors.values()) if (a.accountId === accountId) a.guest = false; }
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
   reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = null; a.doorsLate = undefined; } }   // the resync carries every door
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
@@ -2998,6 +3002,7 @@ export class World {
   /* who may place here now (shared/housing.js placeRefusal): the account's limit (this realm's houses, pending ones too, and the
      others read at the hello), alive, at peace 10 s, within reach, not hunted by the law */
   private houseWho(a: Actor, plan: HS.Plan, x: number, y: number, side: HS.Side): string | null {
+    if (a.guest) return 'Guests cannot own a house. Add your email first.';
     let mine = a.houseAway ?? 0; for (const h of this.housesOf(a.realmId).values()) if (h.account === a.accountId) mine++;
     const noto = this.notoOf(a);
     return HS.placeRefusal({ dead: a.ghost, housesOfAccount: mine, criminal: noto === 'criminal', murderer: noto === 'murderer',
@@ -3416,6 +3421,7 @@ export class World {
     return null;
   }
   private vendorPlace(a: Actor, cmd: VendorCmd): string | null {
+    if (a.guest) return 'Guests cannot hire a vendor. Add your email first.';
     if (!this.vendorsOn) return 'Vendors are not open on this server yet.';
     const SF = this.SF, it = cmd.item ? findSid(a.ch.pack.items, cmd.item) : null;
     if (!it || it.id !== HS.VENDOR.CONTRACT) return 'Use a vendor contract from your backpack.';
@@ -3668,6 +3674,7 @@ export class World {
       case 'list': {
         const list = String(cmd.list || ''), t = this.houseTarget(a, cmd.nid);
         const why = HS.listRefusal(lists, list, who, t ? { id: t.characterId, account: t.accountId } : null); if (why) return why;
+        if (list === 'coowners' && t!.guest) return 'They are playing as a guest and cannot co-own a house yet.';
         if (list === 'bans') {   // a ban reaches only someone in the house or at its door (design 5.1)
           const rs = HS.rects(h.plan, h.x, h.y, h.side), inside = HS.inside(rs, Math.floor(t!.s.x), Math.floor(t!.s.y));
           if (!inside && !HS.nearDoor(HS.doorOf(h.plan, h.x, h.y, h.side)!, t!.s.x, t!.s.y, HS.SIGN_REACH + 1)) return 'They must be in the house or at its door to be banned.';
@@ -3821,6 +3828,7 @@ export class World {
   }
   /* the checks a transfer needs, at the offer and again at the accept */
   private transferWhy(h: House, o: Actor, t: Actor | null): string | null {
+    if (t?.guest) return 'Guests cannot own a house.';
     let mine = t ? (t.houseAway ?? 0) : 0;
     if (t) for (const x of this.housesOf(t.realmId).values()) if (x.account === t.accountId && x.id !== h.id) mine++;
     return HS.transferRefusal({ role: this.roleIn(h, o), dead: o.ghost, target: !!t, self: !!t && t.characterId === o.characterId, targetDead: !!t && t.ghost,
@@ -9349,6 +9357,7 @@ export class World {
       refresh('"I will cry it no more," says the clerk.'); return null;
     }
     if (cmd.act !== 'hire') return 'Say whether to hire a crier or call one off.';
+    if (a.guest) return 'Guests cannot hire a crier. Add your email first.';
     if (this.notoOf(a) === 'murderer') return 'The crier will not cry for a murderer.';
     if (this.charterBlocked(a.characterId)) return 'Finish saving your last trade first, then try again.';   // a trade's pair write never carries the herald row
     const by = shownName(a.mg as Guise, a.info.name), r = HERALD.hireCheck(H, { town, towns, who: a.accountId, by, text: cmd.text, hours: cmd.hours, now }); if (!r.ok) return r.reason;
@@ -9541,6 +9550,7 @@ export class World {
     const done = (msg: string) => { this.inventoryChanged(a, true); this.sink(a, 'combat', this.boardView(a, r.town, msg)); return null; };
     switch (cmd.op) {
       case 'post': {
+        if (a.guest) return 'Guests cannot post a contract. Add your email first.';
         const kind = String(cmd.kind || ''), reward = cmd.reward as number;
         const mine = B.contracts().filter(c => c.acct === a.accountId && c.town === r.town).length, here = B.contracts().filter(c => c.town === r.town).length;
         let target: { name: string; red: boolean; sameAccount: boolean } | null = null, ta: Actor | null = null;
@@ -9965,6 +9975,7 @@ export class World {
     const BB = this.bannerOf(a.realmId), mine = BB.sideOf(a.characterId);
     if (mine) return mine === side ? null : 'side';
     if (BB.members.has(a.characterId)) return 'rejoin';   // its window is over and the law still lingers: never revived, never another side
+    if (a.guest) return 'guest';
     if (GH.active(a.gh)) return 'greenhand';
     if (BB.accountSworn(a.accountId, a.characterId)) return 'account';
     if (BB.rejoinLeft(a.characterId) > 0) return 'rejoin';
@@ -10832,6 +10843,7 @@ export class World {
   private houseTradeWhy(h: House, G: Actor, R: Actor | null, offer: boolean): string | null {
     if (h.owner !== G.characterId || this.roleIn(h, G) !== 'owner') return HOUSE_TRADE_LINES.notMine;
     if (h.realmId !== G.realmId) return HOUSE_TRADE_LINES.gone;
+    if (R?.guest) return 'Guests cannot own a house.';
     let mine = R ? (R.houseAway ?? 0) : 0;
     if (R) for (const x of this.housesOf(R.realmId).values()) if (x.account === R.accountId && x.id !== h.id) mine++;
     if (R && R.accountId === G.accountId) mine = 0;   // between two characters of one account the house stays the account's one

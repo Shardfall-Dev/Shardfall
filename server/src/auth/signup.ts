@@ -17,7 +17,7 @@ import { randomToken } from './crypto';
 import { AuthError, type AuthSession, type AuthUser, type SupabaseAuth } from './supabase';
 
 const TAG = 'signup', HELD = 'signup_held', CHOOSE = 'choose:', JUST_CONFIRMED_MS = 3600_000;   // a flow lives an hour (Sessions.createFlow)
-const tagOf = (verifier: string) => crypto.createHash('sha256').update('shardfall/signup/v1:' + verifier).digest('hex').slice(0, 32);
+export const tagOf = (verifier: string) => crypto.createHash('sha256').update('shardfall/signup/v1:' + verifier).digest('hex').slice(0, 32);
 const nobodys = () => randomToken(32) + 'aA1!';   // random, and past any "letters, digits and symbols" rule of the project
 /* metadata from an earlier sign-up goes, the name typed now stays */
 const cleared = (u: AuthUser, tag: string, displayName?: string) => ({ ...Object.fromEntries(Object.keys(u.user_metadata || {}).map(k => [k, null])), ...(displayName ? { display_name: displayName } : {}), [TAG]: tag });

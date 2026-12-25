@@ -23,10 +23,11 @@ import { tx } from '../db/pool';
 import { encrypt, decrypt, safeEqual } from './crypto';
 import { fail } from './guard';
 import { addrPrefix } from '../ops/addr';
+import { adoptGuest } from './guests';
 
 export interface BetaConfig { code: string | null; max: number; noCode?: true }   // noCode: BETA_CODE is "open"
 export interface BetaPass { code: string; acceptedAt: Date }   // code: the fingerprint, never the code
-export interface Newcomer { pass: BetaPass | null; ip: string }
+export interface Newcomer { pass: BetaPass | null; ip: string; guest?: string | null }   // guest: the guest's account that becomes this player's (auth/guests.ts)
 
 export const normalizeCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 export const DEFAULT_MAX = 50;
@@ -111,12 +112,13 @@ export class Beta {
     const raw = req.cookies[this.cookie]; if (!this.fp || !raw || raw.length > 1024) return null;
     try { const p = JSON.parse(decrypt(this.cfg.sessionKey, Buffer.from(raw, 'base64url'), PASS_AAD)); return (this.noCode || p.c === this.fp) && p.x > Date.now() ? { code: this.fp, acceptedAt: new Date(p.a) } : null; } catch { return null; }
   }
+  private guestPass(): BetaPass | null { return this.noCode && this.fp ? { code: this.fp, acceptedAt: new Date() } : null; }   // when the box was ticked stays on the account (adoptGuest)
   clear(reply: FastifyReply) { reply.clearCookie(this.cookie, { path: '/', httpOnly: true, secure: this.cfg.cookieSecure, sameSite: 'lax' }); }
 
   /* before a sign-up is sent to Supabase Auth: no pass or no room, no e-mail */
-  async needPass(req: FastifyRequest): Promise<BetaPass | null> {
+  async needPass(req: FastifyRequest, guest = false): Promise<BetaPass | null> {   // guest: ticked the box before playing, so is not asked again (never instead of a code)
     if (!this.on) return null;
-    const p = this.passOf(req); if (!p) throw this.fp ? this.needed() : full();
+    const p = this.passOf(req) || (guest ? this.guestPass() : null); if (!p) throw this.fp ? this.needed() : full();
     if (!await this.hasRoom()) throw full();
     const from = addrPrefix(req.ip);   // checked and counted in one go, so many at once are counted one by one
     if (this.spent(this.mails, from, MAIL_MAX)) throw fail(429, 'beta_try_later', 'Too many sign-ups from your connection today. Check your e-mail (and the spam folder), or ask us on Discord.');
@@ -142,13 +144,14 @@ export class Beta {
 
   /* a Supabase user without a game account signs in: make one, if it holds a pass and there is room. One at a time (advisory
      lock), so the limit holds however many arrive together */
-  async admit(authSubject: string, displayName: string | null, who: Newcomer | null): Promise<{ id: string; status: string; created: boolean }> {
+  async admit(authSubject: string, displayName: string | null, who: Newcomer | null): Promise<{ id: string; status: string; created: boolean; kept?: boolean }> {
     /* the pass first, outside the lock: someone without one costs a read, not a turn in the queue */
     let pass = who?.pass || null;
     if (!pass && this.fp) {
       const r = await this.db.query(`select accepted_at from game.beta_passes where auth_subject = $1 and ($3 or beta_code = $2) and created_at > now() - interval '7 days'`, [authSubject, this.fp, this.noCode]);
       if (r.rowCount) pass = { code: this.fp, acceptedAt: r.rows[0].accepted_at };
     }
+    if (!pass && who?.guest) pass = this.guestPass();
     if (!pass || pass.code !== this.fp) throw this.fp ? this.needed() : full();
     const from = addrPrefix(who?.ip || ''), given = pass;
     const made = await tx(this.db, async c => {
@@ -157,10 +160,11 @@ export class Beta {
       if (have.rowCount) return { ...have.rows[0], created: false };   // a second sign-in of the same user got here first
       if (await this.made(c as any) >= this.cfg.beta!.max) throw full();
       if (this.spent(this.fresh, from, NEW_MAX)) throw fail(403, 'beta_address', 'Several beta accounts were already made from your connection today. Try again tomorrow, or ask us on Discord.');
-      const r = await c.query('insert into game.accounts (auth_subject, display_name, beta_code, beta_accepted_at) values ($1, $2, $3, $4) returning id, status', [authSubject, displayName, given.code, given.acceptedAt]);
+      const kept = who?.guest ? await adoptGuest(c, who.guest, authSubject, displayName, given) : null;   // the guest's account, with its character, takes the place
+      const r = kept ? { rows: [kept] } : await c.query('insert into game.accounts (auth_subject, display_name, beta_code, beta_accepted_at) values ($1, $2, $3, $4) returning id, status', [authSubject, displayName, given.code, given.acceptedAt]);
       await c.query('delete from game.beta_passes where auth_subject = $1', [authSubject]);
       this.count(this.fresh, from);   // still inside the lock, so many at once are counted one by one
-      return { ...r.rows[0], created: true };
+      return { ...r.rows[0], created: true, kept: !!kept };
     });
     if (made.created) this.seen = null;
     return made;

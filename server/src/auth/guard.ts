@@ -51,12 +51,13 @@ export function makeGuards(cfg: Config, sessions: Sessions) {
     req.sess = s; req.sessToken = token; return s;
   }
   const isMutation = (req: FastifyRequest) => !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
-  /* requireSession: a full session (recovery sessions only reach the routes that allow them) + CSRF on mutations */
-  const requireSession = (opt: { allowRecovery?: boolean } = {}) => async (req: FastifyRequest, reply: FastifyReply) => {
+  /* requireSession: a full session (recovery sessions and guests only reach the routes that allow them) + CSRF on mutations */
+  const requireSession = (opt: { allowRecovery?: boolean; guest?: boolean } = {}) => async (req: FastifyRequest, reply: FastifyReply) => {
     if (isMutation(req)) checkMutationOrigin(cfg, req);
     const s = await loadSession(req, reply);
     if (!s) throw fail(401, 'not_signed_in', 'Please sign in.');
     if (s.kind === 'recovery' && !opt.allowRecovery) throw fail(403, 'recovery_only', 'Choose a new password first.');
+    if (s.guest_until && !opt.guest) throw fail(403, 'guest_account', 'Guests cannot do that. Add your email first; your character stays the same.');   // auth/guests.ts
     if (isMutation(req)) { const h = req.headers['x-csrf-token']; if (typeof h !== 'string' || !safeEqual(h, s.csrf_token)) throw fail(403, 'bad_csrf', 'Your session token is out of date. Reload the page.'); }
   };
   const requireRecentAuth = async (req: FastifyRequest) => {
