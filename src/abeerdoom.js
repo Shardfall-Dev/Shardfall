@@ -607,6 +607,13 @@ function abTinker(npc) {
   const J = AB.b.joinery; if (!J) return;
   const e = npc('tinker', 'Odo Cogwell, tinker', J.x + 7.5, J.y + 2.6); e.town = 'abeerdoom';
 }
+/* the capital's teachers of the skills nobody there taught (2026-12-25): a beggar on Exchange Square and the watch's tracker in the Eastward
+   Watch House. They sell nothing. populate() adds them after everyone else, for the same reason as the tinker */
+function abLateTeachers(npc) {
+  const E = AB.b.eastward; if (!E) return;
+  npc('beggar', 'Old Jem Threadbare, beggar', 407.5, 1059.5).town = 'abeerdoom';
+  npc('tracker', 'Runa Tracewell, watch tracker', E.x + 10.5, E.y + 2.6).town = 'abeerdoom';
+}
 /* the Vespar captain of the royal packet answers on the far end too */
 function abVesparTalk(n) {
   if (n.role !== 'royalboat' || n.town === 'abeerdoom') return false; return abTalk(Object.assign({}, n, { town: 'abeerdoom' }));

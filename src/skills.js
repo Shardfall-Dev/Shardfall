@@ -224,7 +224,8 @@ SK.TRAINERS = {
   guard: ['swordsmanship', 'macefighting', 'fencing', 'wrestling', 'tactics', 'parrying'],
   smith: ['blacksmithy', 'armslore', 'mining'], miner: ['mining'], tailor: ['tailoring'], tinker: ['tinkering'], fishmonger: ['fishing'],
   workshop: ['bowcraft', 'carpentry', 'lumberjacking'], carpenter: ['carpentry', 'lumberjacking'],   // Abeerdoom's joiner (SF-QA-034)
-  rogue: ['hiding', 'lockpicking', 'stealing'],   // the dock fixer in Abeerdoom: a shady teacher, not a hostile outlaw (SF-QA-034)
+  rogue: ['hiding', 'lockpicking', 'stealing', 'snooping', 'stealth', 'removetrap', 'poisoning'],   // the dock fixer in Abeerdoom: a shady teacher, not a hostile outlaw (SF-QA-034); no guild behind her, anyone may learn
+  beggar: ['begging'], tracker: ['tracking', 'detectinghidden'],   // Abeerdoom's beggar and the watch's tracker (src/abeerdoom.js abLateTeachers): no shop
   fletcher: ['bowcraft'],
   apothecary: ['alchemy', 'tasteidentification'], reagents: ['alchemy', 'tasteidentification'],
   healer: ['anatomy', 'healing', 'forensicevaluation', 'spiritspeak'],
