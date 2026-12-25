@@ -80,6 +80,10 @@ off after Stop tracking or Hide suggestions, and while the king has not been see
 `at`: the nearest living place above ground of a creature, and the nearest tree, vein or water; both think at most once a second and
 fall back to the giver. A new hunting or gathering step should use them instead of pointing at its giver. `teachMap()`: the nearest
 teacher of each skill.
+Also for a step's `at` (a full hour played, 2026-12-25): `crossing(giver, only)` for travel, `workplace(kinds, giver, n)` for making something,
+`delve(types, x, y)` for a dungeon ((x, y) is its stair in the open; inside, the nearest such creature or the stair toward them),
+`openCountry(giver)` for outside the walls, `lacking(id, n)` for a `deliver` step whose goods are still to be found. `fit: n` on a quest is
+the Tactics it is made for: nobody is refused, but below it the giver and the journal warn and `gqLead` does not point at it.
 The king's audiences are kept with the quests under `COURT`, a key no quest has: `p[0]` counts them.
 
 Dena and Mara give work and nothing else: they keep a post of kind `quest` (`server/data/economy.json`, exported from

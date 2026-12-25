@@ -11,6 +11,7 @@
        nobody else may loot a Greenhand's kill;
      · may not help a criminal (grey) or a murderer (red): no heal, cure, boon, ward, bandage or return to life on them, no trade
        and no party with them (owner, 2026-12-17); the refusal tells how to give the standing up (aidRefusal, LINES.aid);
+     · wakes whole when restored to life (RESTORED), where everyone else comes back at a quarter of their health;
      · leaves the world at once when logging out (no linger);
      · it ends for good after PLAY_S seconds of play, or at once when the player revokes it (say RENOUNCE_LINE twice).
    State: { s: seconds played as a Greenhand so far, end: null | 'time' | 'renounced' | 'veteran' }.
@@ -60,6 +61,10 @@
     return { s, end: end === null && s >= G.PLAY_S ? 'time' : end };
   };
   G.active = g => !!g && !g.end && (g.s || 0) < G.PLAY_S;
+  /* the share of full health a character comes back with: played for a full hour (2026-12-25), a newcomer's first death cost three minutes
+     of standing still, since wounds close slowly and beginners' bandages mostly fail */
+  G.RESTORED = 1;
+  G.restored = g => G.active(g) ? G.RESTORED : .25;
   G.left = g => G.active(g) ? Math.max(0, G.PLAY_S - (g.s || 0)) : 0;
   /* dt seconds of play: true exactly when this tick ended the standing */
   G.tick = (g, dt) => {

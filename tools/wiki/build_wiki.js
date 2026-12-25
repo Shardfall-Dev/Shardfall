@@ -264,7 +264,7 @@ const armorRows = Object.entries(SF.ARMOR_AR).filter(([k]) => k !== 'none').map(
 add('combat', 'Combat', `
 <p>Combat is real-time and skill-based. Ready your weapon, pick a target and the swings follow automatically; you move, heal, drink and cast between them.</p>
 <h2>War mode</h2>
-<p>Peace is your normal state and is never saved. You attack only from <b>war mode</b> (press <kbd>Tab</kbd>, or the Peace/War button on a phone), with your weapon raised; <kbd>Q</kbd> cycles targets. The server refuses a swing from peace. Weapons have no pressed abilities: each carries one effect that happens on its own (see <a href="weapons.html">Weapons</a>), there are no talent trees and no weapon levels. Every weapon is the best pick in some situation and none is best in all: light blades slip through armour, maces and hammers break plate, and exceptional quality, metals and woods add percentages, not doublings, so the best gear never makes anyone untouchable.</p>
+<p>Peace is your normal state and is never saved. You attack only from <b>war mode</b> (press <kbd>Tab</kbd>, or the Peace/War button on a phone), with your weapon raised; <kbd>Q</kbd> cycles targets. A creature that strikes you while you stand in war mode with no target becomes your target, unless you called the attack on it off yourself. The server refuses a swing from peace. Weapons have no pressed abilities: each carries one effect that happens on its own (see <a href="weapons.html">Weapons</a>), there are no talent trees and no weapon levels. Every weapon is the best pick in some situation and none is best in all: light blades slip through armour, maces and hammers break plate, and exceptional quality, metals and woods add percentages, not doublings, so the best gear never makes anyone untouchable.</p>
 <h2>Hit chance</h2>
 <p>The attacker's weapon skill is compared with the defender's: <b>chance = (attack + 50) ÷ (2 × (defence + 50))</b>, kept between 0 and 100%. Equal skills hit about half the time. A higher skill than your target's hits more often, and raising your skill by fighting is how you improve.</p>
 <h2>Damage</h2>
@@ -287,7 +287,7 @@ ${table(['Item', 'Effect', 'Repeat delay'], Object.values(SF.CONSUMABLES).map(c 
 <h2>Greenhand: your first hours</h2>
 <p>A new player is a <b>Greenhand</b> for their first 5 hours of play, shown by a green name and the tag (Greenhand). The realm protects a Greenhand:</p>
 <ul><li>Creatures that would attack on sight leave you be, unless you strike them first. Your journal tells you when one holds back, so you learn which ones are dangerous.</li>
-<li>When you die you keep all your belongings, and your spirit is carried to the nearest healer or shrine.</li>
+<li>When you die you keep all your belongings, and your spirit is carried to the nearest healer or shrine. You come back with full health; everyone else comes back with a quarter of theirs.</li>
 <li>Other players cannot harm you, and you cannot harm other players or innocent townsfolk. You cannot steal.</li>
 <li>Nobody else may loot a creature you killed. You may loot a creature someone else killed only two minutes after it fell.</li>
 <li>You cannot help criminals (grey) or murderers (red) or their pets: no healing, curing, blessing, bandaging or bringing them back to life, and no trading or partying with them. If someone in your party turns grey or red, you leave the party (you stay a Greenhand).</li></ul>

@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — A full hour as a newcomer
+
+Sixty-one minutes played online in one sitting as a new swordsman, and what got in the way (`src/leads.js`, `src/online.js`, `docs/server/QUESTS.md` "Leads"):
+
+- **You strike back.** Online, a creature that bites you while you stand in war mode with no target becomes your target, as offline. The second and third market rat used to bite for half a minute while you stood there, sword out. Never from peace, never on a person or a pet, and not on a creature you called the attack off yourself.
+- **Interact picks what is beside you.** An open door waits for the shopkeeper in reach instead of swinging shut, someone or something still selected across the square no longer blocks what is at your feet, and water you did not choose no longer comes before a ferryman.
+- **Arrows go where the work is.** To the moongate or the ferry when the work says travel, to the forge, fire, bench or still when it says make, to deer when Maeve wants sinew, out of the gate for a campfire. Inside a dungeon the arrow leads down to the work; it used to say "the way out" all the way.
+- **Hard work says so.** The Winter Ledger's chapters are open to anyone but are dungeon fights; below the Tactics they are made for, the giver and the journal say so, and no lead points back at them. After the footpads a fighter is pointed at Hale's wolves.
+- **A Greenhand wakes whole.** Restored to life, a Greenhand has full health; everyone else still comes back at a quarter. A first death used to cost minutes of standing still.
+- Tests: `tests/world-smoke/first_hour.py`, `tests/online-buttons.test.js`, `tests/greenhand.test.js`, `tests/server/unit/combat.test.ts`.
+
 ## v0.338 — The first hour does not run dry
 
 Minutes 10 to 60 played online as a stranger, a fighter on a phone and a blacksmith on a computer, and the places where they stood lost (`src/leads.js`, `docs/server/QUESTS.md` "Leads"):

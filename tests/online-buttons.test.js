@@ -69,3 +69,14 @@ test('Cancel can stop every piece of work the server times', () => {
   const stop = online.match(/const OW_TASK_STOP = \{([^}]*)\}/)[1], quick = ['poison', 'owappraise'];   // two seconds each; walking ends them
   assert.deepStrictEqual([...kinds].filter(k => !quick.includes(k) && !new RegExp(`\\b${k}:`).test(stop)), []);
 });
+
+/* a full hour as a new player, 2026-12-25: in war mode with no target, the second rat bit for half a minute and nothing struck back */
+test('a creature that strikes you in war mode becomes your target, unless you chose otherwise', () => {
+  const at = online.indexOf('function owWarDefend('), src = online.slice(at, online.indexOf('\n}', at) + 2), rat = { kind: 'mon', nid: 7, hp: 5 }, other = { kind: 'mon', nid: 8, hp: 5 };
+  const run = (P, a = rat) => { let armed = null; const ONW = { combat: true, remotes: new Map([[7, rat], [8, other], [9, a]]) }; new Function('P', 'ONW', 'owArmMon', src + '; return owWarDefend;')(P, ONW, t => { armed = t; })(a); return armed; };
+  assert.equal(run({ war: true }), rat); assert.equal(run({ war: true, sel: { kind: 'corpse' } }), rat);
+  assert.equal(run({ war: false }), null, 'never from peace'); assert.equal(run({ war: true, armed: true }), null); assert.equal(run({ war: true, ghost: true }), null);
+  assert.equal(run({ war: true, calmOn: rat }), null, 'the attack you called off stays off'); assert.equal(run({ war: true, sel: other }), null, 'you chose another');
+  assert.equal(run({ war: true }, { kind: 'mon', nid: 9, hp: 5, ownedBy: 'x' }), null, 'never a pet'); assert.equal(run({ war: true }, { kind: 'remote', nid: 9, hp: 5 }), null, 'never a person');
+  assert.ok(online.split('\n').some(l => l.includes('owWarDefend(a); refreshHud();')), 'the blow that lands calls it');
+});

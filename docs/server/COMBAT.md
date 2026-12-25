@@ -15,7 +15,7 @@ a skill or a stat.
 | Creature blows | Telegraph (species wind-up) → strike if still in reach (+0.35) and sight → `combat.ts creatureBlow` → recover | The wind-up ring and bestiary wind-up/impact poses, damage floaters, hurt voice |
 | Health | Server-owned; regenerates out of combat (6 s) at the game's unfed rate (0.1/s); saved | HUD from `state.you.hp` / `hpMax` |
 | Death | Once: a ghost (no sprint), disarmed, ignored by creatures; belongings stay with you online (no corpse until items are server-owned) | The game's ghost panel, the arrow to the nearest shrine, the ghost look |
-| Resurrection | `resurrect { at: 'shrine' }` within 2.5 tiles of a shrine or of a healer at their post (a healer refuses a murderer), or `{ at: 'bound' }` after 12 s (to your bound shrine); 25 % health, 20 % stamina and mana | "Be restored" in the online bar when at a shrine or a healer, or Interact there; the ghost panel's Return button |
+| Resurrection | `resurrect { at: 'shrine' }` within 2.5 tiles of a shrine or of a healer at their post (a healer refuses a murderer), or `{ at: 'bound' }` after 12 s (to your bound shrine); 25 % health (a Greenhand all of it), 20 % stamina and mana | "Be restored" in the online bar when at a shrine or a healer, or Interact there; the ghost panel's Return button |
 | Learning | The weapon skill from the hit chance, Tactics and Anatomy on a hit, Parrying from a parry; stats rise with them (`SF.SK.use` / `SF.SK.check`, stat locks respected); saved | Gains in the log, as offline |
 
 ## The rules (`server/src/world/combat.ts`, the game's `fighter` / `swingAt` / `strikeOne` / `applyBlow`)
