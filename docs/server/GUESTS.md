@@ -60,4 +60,5 @@ An hourly sweep (`Guests.purge`) deletes, as an account deletion does, never whi
 
 `game.guest_starts` is kept 2 days, `game.account_addresses` (keyed hashes, never an address) 30 days.
 
-A guest has no confirmed email. Whatever is promised to beta players after the wipe should ask for `guest_until is null`.
+A guest is not on the list of who gets something at launch ([BETA_KEEPSAKE.md](BETA_KEEPSAKE.md)), however long they played: it takes a
+confirmed email. Once the character is kept, playing it as a guest counts. The title, the banner and the Keep form say so.

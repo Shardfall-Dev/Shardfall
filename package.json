@@ -24,6 +24,7 @@
     "db:verify": "node --import tsx server/src/ops/backup.ts verify",
     "db:restore": "node --import tsx server/src/ops/backup.ts restore",
     "db:drill": "node --import tsx server/src/ops/backup.ts drill",
+    "beta:list": "node --import tsx server/src/ops/beta-list.ts",
     "db:status": "node --import tsx server/src/ops/backup.ts status",
     "test": "npm run test:unit && npm run test:server"
   },

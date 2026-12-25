@@ -521,3 +521,10 @@ tick, e-mail confirmation and the account and online limits stay. This replaces 
 "Yes, guests can play first." One press puts a stranger in the online world; the guest character is deleted after 7 days unless they add
 an email, and then the same character stays with everything on it. Guests must never be a way round bans, the beta places, the limits per
 address or the 16+ tick. They take no beta place until they add an email. `docs/server/GUESTS.md`.
+
+## What beta players keep (owner, 2026-12-25)
+
+On "what should players keep after the wipe before launch?" the owner chose "Name, beta cape and title". Everyone who played the beta
+keeps the names of the characters they played and gets a beta cape and a title at launch. No gold, no other items, no power. Who counts:
+a confirmed e-mail address and a character that has been in the world; no minimum time. The list travels to the launch realm before its
+doors open. The names were not limited further: an account has five character slots. `docs/server/BETA_KEEPSAKE.md`.

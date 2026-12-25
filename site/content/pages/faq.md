@@ -33,7 +33,7 @@ has been announced.
 Yes. The **open beta** is free, runs in your browser and is for players **16 or older**; no key is needed. Press
 **[Play now](https://test.anniabreen.com/)**, create an account and join our [Discord](https://discord.gg/g5gNRxPzNM). There are
 **200 places** and **50 players can be online at once**; when the places are gone no new accounts can be made. It is a beta: the server may restart or go down, and **all characters and everything they own
-are wiped before launch**.
+are wiped before launch**. Your character names stay yours; see "What do I keep from the beta?" below.
 
 The first start loads a few MB and usually takes a few seconds. More art and sound load as you explore, so Wi-Fi is nicer the first time. At most five new
 accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play** again; you come back to the same spot.
@@ -47,6 +47,12 @@ There are two different things:
   houses live. Features that work there are marked **Online · verified**. Today it runs as the open beta.
 
 An offline character cannot be carried into the online realm.
+
+### What do I keep from the beta?
+Everyone who plays the beta keeps something at launch: **the name of every character you have played**, a **beta cape** and the
+title **Beta Veteran**. Two things are needed: a character that has entered the online world, and a **confirmed email address**.
+A guest who played without an email gets these only after adding and confirming one. The email is how we know you again, so sign up with the same one at launch. Everything else, gold, items, houses and skills, is
+wiped and everybody starts equal. The cape protects like any plain cape, and it cannot be sold, traded, dropped or lost.
 
 ### What does it cost?
 The open beta is free. No price has been announced for the game, and this site says nothing about it until one is decided.

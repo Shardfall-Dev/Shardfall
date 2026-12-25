@@ -12990,6 +12990,25 @@
    ]
   },
   {
+   "id": "beta_cape",
+   "n": "Beta cape",
+   "cat": "clothing",
+   "stack": false,
+   "kg": 0.8,
+   "trade": false,
+   "nosell": true,
+   "price": null,
+   "recipes": [],
+   "routes": [],
+   "soldBy": [],
+   "mentions": [],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "unobtainable-or-unlisted"
+   ]
+  },
+  {
    "id": "draught_lesser",
    "n": "Lesser healing draught",
    "cat": "potion",

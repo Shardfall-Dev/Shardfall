@@ -71,9 +71,10 @@ export async function heldInWorld(db: Db | Tx, accountId: string): Promise<'owns
 }
 /* the account, its characters and what it filed go; the row stays, empty. In the caller's transaction. → the sessions ended */
 export async function eraseAccount(c: Tx, accountId: string, why: Record<string, unknown> = {}): Promise<string[]> {
-  await c.query(`update game.accounts set status = 'deleted', deleted_at = now(), display_name = null, guide_since = null, guide_by = null, guest_until = null, auth_subject = 'deleted:' || id::text, updated_at = now() where id = $1`, [accountId]);
+  await c.query(`update game.accounts set status = 'deleted', deleted_at = now(), display_name = null, guide_since = null, guide_by = null, guest_until = null, first_played_at = null, beta_email_key = null, auth_subject = 'deleted:' || id::text, updated_at = now() where id = $1`, [accountId]);
   await journalGone(c, 'ch.account_id = $1', [accountId]);   // MP-02-04: their gold is a sink
   await c.query('delete from game.characters where account_id = $1', [accountId]);   // items cascade
+  await c.query('delete from game.beta_keepers where account_id = $1', [accountId]);   // off the beta list; its names are free
   await c.query('delete from game.help_pages where account_id = $1', [accountId]);   // MP-08d: the pages it filed
   await c.query('delete from game.guest_claims where account_id = $1', [accountId]);
   await c.query(`delete from game.account_addresses where account_id = $1 and not exists (select 1 from game.account_sanctions s where s.account_id = $1 and s.lifted_at is null and (s.until is null or s.until > now()))`, [accountId]);

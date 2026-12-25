@@ -4,13 +4,18 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Play before signing up
+## v0.342 — Play before signing up, and what beta players keep
 
 - **One press and you are in the world** (`src/guest.js`, `server/src/auth/guests.ts`, `docs/server/GUESTS.md`). The realm's title suggests a name; tick that you are 16 or older, press Play now, and a ready-made swordsman stands in Abeerdoom. No email. "Choose my own look and skills first" opens the creator instead.
 - **Keep the character.** A guest character is deleted after 7 days. Adding an email and a password, in the game or on the characters screen, keeps the same character with everything on it, and the running game goes on.
 - **Fair to everyone else.** Guests take no beta place until they add an email, hold at most half of the world's places, never stand in the waiting line, and cannot start where a banned player just played. They cannot own houses, vendors, contracts, bounties or adverts, or swear to a side.
-- Switched on with `GUEST_PLAY=true`. One migration, additive.
-- Tests: `tests/server/guests.test.ts`, `tests/e2e/guest_flow.py`.
+- Switched on with `GUEST_PLAY=true`.
+- **Everyone who plays the beta keeps something** (owner, 2026-12-25; `docs/server/BETA_KEEPSAKE.md`): at launch the names of the characters they played are still theirs, and each of their characters gets a beta cape (royal blue with a gold hem) and the title Beta Veteran. No gold, no other items, no power: the cape protects like a plain cape and cannot be sold, traded, dropped or lost. It needs a confirmed email address and a character that has entered the world, so a guest earns it by adding an email.
+- **The list exists before any wipe.** The realm notes when an account first plays and keeps a one-way code of its confirmed address, never the address. `npm run beta:list` carries the list to the launch realm, which refuses the kept names to everyone else.
+- The promise stands on the website, in the FAQ, on Create an account and above your characters.
+- **Leaving the world** says what is still in hand, or what could come next.
+- Two migrations, additive.
+- Tests: `tests/server/guests.test.ts`, `tests/e2e/guest_flow.py`, `tests/server/beta-keepsake.test.ts`, `tests/server/unit/beta-keepsake.test.ts`.
 
 ## v0.341 — One Play button
 

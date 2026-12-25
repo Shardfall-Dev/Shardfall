@@ -120,6 +120,10 @@ Do steps 2 and 3 with `production`: `fly apps create shardfall-realm`, `deploy.s
 you open the realm to players, decide whether alpha characters are wiped. A wipe means a fresh production database, not a
 script.
 
+**Before the doors open, bring the beta list over** ([BETA_KEEPSAKE.md](BETA_KEEPSAKE.md)): export it from the test realm, import it
+into production, check it with `status`. Keep the test realm's database and its Supabase project until that is done. Players were
+promised their names, a cape and a title, and a name somebody else takes first cannot be given back.
+
 ## 6. Backups (you, 15 minutes; then automatic)
 
 1. On your PC: `winget install FiloSottile.age`, then `age-keygen -o shardfall-backup.key`. The line `# public key: age1…` is

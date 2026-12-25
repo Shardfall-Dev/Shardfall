@@ -33,6 +33,7 @@ gameplay itself is server-authoritative.
 - Going online step by step (what the owner clicks): [LAUNCH.md](LAUNCH.md)
 - Hosting, Google / Apple sign-in, backups, rollback: [DEPLOYMENT.md](DEPLOYMENT.md)
 - Backups and the restore drill: [BACKUPS.md](BACKUPS.md); incident runbooks: [RUNBOOKS.md](RUNBOOKS.md)
+- What beta players keep at launch, and how the list is brought over: [BETA_KEEPSAKE.md](BETA_KEEPSAKE.md)
 - Where newcomers stop, and errors in players' browsers: [NEWCOMER_STEPS.md](NEWCOMER_STEPS.md)
 - Playing before signing up (guests): [GUESTS.md](GUESTS.md)
 - Game Master accounts and the GM password secret: [GAME_MASTER.md](GAME_MASTER.md)

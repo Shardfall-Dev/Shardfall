@@ -6,6 +6,8 @@ const GUEST = { open: false, name: '', ok: false, err: '', busy: '', asked: fals
 const guestNow = () => ON.session && ON.session.account && ON.session.account.guest || null;
 /* what an e-mail does, said truly: in the beta every character goes before launch */
 const guestStays = () => onBetaOn() ? 'it stays like every other player\'s, with everything on it, until the wipe before launch' : 'it is yours for good, with everything on it';
+/* the beta's thank-you goes to confirmed addresses only (docs/server/BETA_KEEPSAKE.md) */
+const guestReward = () => onBetaOn() ? ' At launch, players with a confirmed email also keep their names and get a beta cape and a title; guests do not.' : '';
 const guestDay = until => new Date(until).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
 /* a name to start with; the server has the last word on whether it is free */
@@ -27,7 +29,7 @@ function guestHomeHtml() {
     <label class="ccchk"><input type="checkbox" id="gu-ok"${GUEST.ok ? ' checked' : ''}> <span>I am <b>16 or older</b>${onBetaOn() ? ', and I understand this is a test: <b>all characters are wiped before launch</b>' : ''}.</span></label>
     ${onCaptchaHtml('guest')}${GUEST.err ? `<p class="onerr" role="alert">${onEsc(GUEST.err)}</p>` : ''}
     <div class="ccmenu"><button class="ccb pri big" type="submit"${dis}>${GUEST.busy || 'Play now'}</button></div>
-    <p class="ccnote">No email needed. You play as a guest: your character is kept for ${ON.cfg.guest.days} days. Add an email in that time and it stays. <a href="https://anniabreen.com/privacy.html" target="_blank" rel="noopener noreferrer">Privacy notice</a></p>
+    <p class="ccnote">No email needed. You play as a guest: your character is kept for ${ON.cfg.guest.days} days. Add an email in that time and it stays.${guestReward()} <a href="https://anniabreen.com/privacy.html" target="_blank" rel="noopener noreferrer">Privacy notice</a></p>
     <button type="button" class="gown" data-c="gu-own"${dis}>Choose my own look and skills first</button></form>`;
 }
 function guestRead() { const n = document.getElementById('gu-name'), k = document.getElementById('gu-ok'); if (n) GUEST.name = n.value.trim(); if (k) GUEST.ok = k.checked; }
@@ -51,18 +53,18 @@ async function guestStart(own) {
     for (let i = 0; ; i++) {
       CCD.name = GUEST.name;
       try { const r = await onApi('POST', `/api/realms/${encodeURIComponent(ON.realm)}/characters`, ccPayload()); guestGone(); CCD.screen = 'online'; await onLoadRoster(); if (ON.view === 'roster') onPlay(r.character.id); return; }
-      catch (e) { if (e.code !== 'name_taken' || typed || i > 4) throw e; GUEST.name = GUEST.given = guestName(); }   // a suggested name that is taken: the next one
+      catch (e) { if (!/^name_(taken|kept)$/.test(e.code || '') || typed || i > 4) throw e; GUEST.name = GUEST.given = guestName(); }   // a suggested name that is taken: the next one
     }
   } catch (e) {
     if (e.code === 'no_free_slot') { guestGone(); return onOpen(); }
-    guestFail(/^(guest_|beta_full)/.test(e.code || '') || e.message ? e.message : 'Something went wrong. Try again.', e.code === 'name_taken' ? 'gu-name' : '');
+    guestFail(/^(guest_|beta_full)/.test(e.code || '') || e.message ? e.message : 'Something went wrong. Try again.', /^name_(taken|kept)$/.test(e.code || '') ? 'gu-name' : '');
   }
 }
 function guestGone() { GUEST.open = false; GUEST.busy = ''; GUEST.err = ''; CCD.name = ''; }
 function guestAnother() { guestRead(); GUEST.name = GUEST.given = guestName(); const el = document.getElementById('gu-name'); if (el) el.value = GUEST.name; }
 
 /* ---- keeping the character ---- */
-const guestKeepLine = g => `Your character is kept until <b>${onEsc(guestDay(g.until))}</b>. Add your email and ${guestStays()}.`;
+const guestKeepLine = g => `Your character is kept until <b>${onEsc(guestDay(g.until))}</b>. Add your email and ${guestStays()}.${guestReward()}`;
 const guestBannerHtml = () => { const g = guestNow(); return g ? `<div class="gkeep" role="note"><p>You are playing as a guest. ${guestKeepLine(g)}</p>${ccBtn('on-keep', 'Keep my character', {}, 'pri')}</div>` : ''; };
 function guestKeepHtml() {   // in place of the sign-up form
   return onFrame('Keep your character', `<p>${guestKeepLine(guestNow())}</p><form class="onform" data-f="register" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="email" inputmode="email" required maxlength="254"')}${onNewPwField('on-pw', 'Choose a password')}

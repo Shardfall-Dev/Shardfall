@@ -521,6 +521,13 @@ D.CLOAKS = [
   ['watchcrown', 'Old Crown watch cloak', '#8c1c2c', '#e4c25c', 2, null, ['reg:abeerdoom']]];
 D.HUE = {}; for (const [id, n, hex, g] of D.HUES) D.HUE[id] = { id, n, hex, g };
 for (const [id, n, hex, hem, g, fx] of D.CLOAKS) D.HUE[id] = { id, n, hex, g, hem, fx, on: 'cape' };
+/* the beta keepsake (owner, 2026-12-25; docs/server/BETA_KEEPSAKE.md): what everyone who played the beta is given at launch, on every
+   character of theirs. A back cape in its own colour, made by the server alone: no recipe, no drop, no shop. It protects as a plain
+   cape does and never changes hands (trade: false), so it is never lost at death, stolen, dropped, sold or traded. Tier 0: not a rare find. */
+D.HUE.beta = { id: 'beta', n: 'Beta cape', hex: '#1f47a6', g: 0, hem: '#f2c14a', fx: null, on: 'beta_cape' };
+SF.ITEMS.beta_cape = Object.assign({}, SF.ITEMS.cape, { id: 'beta_cape', n: 'Beta cape', base: 'beta cape', icon: 'cloak', capeArt: 'cape', trade: false, nosell: true, price: 0,
+  flavor: 'Given at launch to everyone who played the beta. It is yours alone and stays with you.' });
+SF.BETA_KEEPSAKE = { ITEM: 'beta_cape', HONOUR: 'beta', make: () => Object.assign(SF.EQ.make('beta_cape', { origin: 'gift' }), { rhue: 'beta', dye: D.HUE.beta.hex, nodye: true }) };
 /* a find's id read: { base, hue } for a coloured piece of cloth, else null */
 D.cloth = id => {
   const m = typeof id === 'string' ? id.split('~') : []; if (m.length !== 2 || !D.HUE.hasOwnProperty(m[1]) || !Object.prototype.hasOwnProperty.call(SF.ITEMS, m[0])) return null;

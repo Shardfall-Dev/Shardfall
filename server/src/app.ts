@@ -246,6 +246,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   world.metrics.start();
   const metricsLog = cfg.metricsLogSeconds > 0 ? setInterval(() => { try { app.log.info({ metrics: world.metrics.summary() }, 'server metrics'); world.metrics.resetWindow(); } catch { /* never stops the server */ } }, cfg.metricsLogSeconds * 1000) : null; metricsLog?.unref();
   world.start(); if (living) living.start(); steps.start();
+  void sessions.keepsake.start(auth, app.log).catch(e => app.log.error({ err: e && e.message }, 'beta list: the look at the start failed'));
   /* a guild roll still naming a deleted character (deleted before a crash could save the guild, or purged since) is put right */
   const guildSweep = async () => { for (const g of await chars.deletedOf(world.guildRoll())) world.characterDeleted(g.id, g.purged); };
   if (living) void guildSweep().catch(e => app.log.error({ err: e && e.message }, 'guild sweep failed'));

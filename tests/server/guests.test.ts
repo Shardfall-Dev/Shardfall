@@ -4,6 +4,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, Client, WsClient, creation, uniqueEmail, waitForEmail, signUp, sleep, untilDeletable, PASSWORD, type TestServer } from './helpers';
 import crypto = require('node:crypto');
+import { exportList } from '../../server/src/ops/beta-list';
 
 const RT = '/api/realms/anniabreen/characters', open: TestServer[] = [];
 const start = async (env: Record<string, string> = {}) => { const s = await startServer({ GUEST_PLAY: 'true', BETA_CODE: 'open', TRUST_PROXY: 'true', ...env }); open.push(s); return s; };
@@ -197,4 +198,21 @@ test('a bounty is not earned by a guest: nothing is left at the bank for an acco
   W.SF.CONTRACT.bountyEarned = () => true; B.contracts = () => [c]; W.contractWin = () => { won++; };
   try { assert.equal(W.contractBounty(t, a, true), false); assert.equal(won, 0); a.guest = false; assert.equal(W.contractBounty(t, a, true), true); assert.equal(won, 1); } finally { W.SF.CONTRACT.bountyEarned = real; B.contracts = list; W.contractWin = win; a.guest = true; }
   w.close(); w2.close();
+});
+
+test('the beta list: a guest is not on it however long it played; adding and confirming an e-mail puts it there, with its name', async () => {
+  const s = await start(), g = await guest(s), a = await acct(s, g.id), email = uniqueEmail('veteran');
+  const listed = async (c: Client) => (await c.get(RT)).json.beta.listed, out = async () => { const r = await exportList(s.db as any); return { names: r.list.keepers.map(k => k.names.map(n => n.name)), without: r.without }; };
+  (await enter(s, g.c, g.id)).close(); for (let i = 0; i < 50 && !(await acct(s, g.id)).first_played_at; i++) await sleep(50);   // written just after the welcome
+  assert.ok((await acct(s, g.id)).first_played_at);
+  assert.equal(await listed(g.c), false); assert.deepEqual(await out(), { names: [], without: 1 });
+  /* not even with a code on the row: only guest_until null counts */
+  await s.db.query("update game.accounts set beta_email_key = repeat('a', 64) where id = $1", [a.id]);
+  assert.equal(await listed(g.c), false); assert.deepEqual(await out(), { names: [], without: 1 });
+  await s.db.query('update game.accounts set beta_email_key = null where id = $1', [a.id]);
+  let looked = 0; await s.app.sessions.keepsake.start({ hasServiceKey: true, adminGetUser: async () => { looked++; throw new Error('a guest is nobody at Supabase'); } } as any, { info() {}, warn() {} }); assert.equal(looked, 0);
+  assert.equal((await g.c.post('/api/auth/register', { email, password: PASSWORD })).status, 200);
+  assert.equal(await listed(g.c), false, 'asked for the e-mail, not confirmed yet');
+  await g.c.follow((await waitForEmail(email)).link); await g.c.session();
+  assert.equal(await listed(g.c), true, 'without playing again'); assert.deepEqual(await out(), { names: [[g.name]], without: 0 });
 });
