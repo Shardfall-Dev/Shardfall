@@ -5231,10 +5231,10 @@ const GQD = {
     reward: { gold: 45 }, done: '“She told you about the long dusk, I expect. Good. The lamps are lit; the college thanks you.”',
     next: 'Astronomer Iska has a question about the tide (The Tide That Keeps Its Own Time).' },
   FT1: { id: 'FT1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', after: 'CG1', skill: 'tactics', min: 10, n: 'Footpads in the Outer Fields',
-    say: '“Past the starter fields, between the gates and the first farms, footpads have taken to waiting by the roads: ragged men in worn leather, no match for a soldier but plenty for a traveller alone. Put three of them down with your own weapon. They carry little, but what they carry is worn starter leather, and a purse. Stay in war mode, mind your health, and fall back to the gates if it goes wrong.”',
+    say: '“Footpads have taken to the fields outside our gates, a few within sight of the walls and more further out: ragged men in worn leather, no match for a soldier but plenty for a traveller alone. Put three of them down with your own weapon. They carry little, but what they carry is worn starter leather, and a purse. Stay in war mode, mind your health, and fall back to the gates if it goes wrong.”',
     grant: [],
     steps: [
-      { t: 'Defeat 3 footpads in the outer fields (230 to 285 m out from Abeerdoom’s gates)', short: 'Defeat 3 footpads', need: 3, ev: e => e.type === 'kill' && e.mon === 'footpad' ? 1 : 0, at: () => haunt(['footpad'], 'Footpads') || gqNpc(GQD.FT1) }],
+      { t: 'Defeat 3 footpads (the nearest keep to the fields 70 m and more outside Abeerdoom’s gates; most are further out)', short: 'Defeat 3 footpads', need: 3, ev: e => e.type === 'kill' && e.mon === 'footpad' ? 1 : 0, at: () => haunt(['footpad'], 'Footpads') || gqNpc(GQD.FT1) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Roads quieter already. The watch owes you one, and so do the farmers.”',
     next: 'Salt Hanna by the royal docks has darker work (The Bell Under the Boats).' },
   BN1: { id: 'BN1', guild: 'brinn', npc: 'innkeeper', town: 'skara', giver: 'Maeve', skill: 'tactics', min: 0, plain: true, n: 'The Rope Across the Strait',

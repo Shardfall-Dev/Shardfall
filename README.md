@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — A full hour as a newcomer
+## v0.339 — A full hour as a newcomer
 
 Sixty-one minutes played online in one sitting as a new swordsman, and what got in the way (`src/leads.js`, `src/online.js`, `docs/server/QUESTS.md` "Leads"):
 
@@ -14,6 +14,14 @@ Sixty-one minutes played online in one sitting as a new swordsman, and what got 
 - **Hard work says so.** The Winter Ledger's chapters are open to anyone but are dungeon fights; below the Tactics they are made for, the giver and the journal say so, and no lead points back at them. After the footpads a fighter is pointed at Hale's wolves.
 - **A Greenhand wakes whole.** Restored to life, a Greenhand has full health; everyone else still comes back at a quarter. A first death used to cost minutes of standing still.
 - Tests: `tests/world-smoke/first_hour.py`, `tests/online-buttons.test.js`, `tests/greenhand.test.js`, `tests/server/unit/combat.test.ts`.
+
+## v0.339 — The first fights are quicker and nearer
+
+- **A footpad stands and fights.** Offline it judged every newcomer too strong and ran for 13 of a fight's 15 seconds; online it ran once badly hurt. It no longer runs, in either game.
+- **A quicker fight:** 30 hit points (was 40), defence 30 (was 40), 7–11 damage (was 8–12). A fresh swordsman wins in about 11 s of blows (16 before), a fencer in about 14 (21 before). A master still needs about one blow. Loot and the worn leather are unchanged.
+- **Nearer the start:** two posts of footpads by each of Abeerdoom's gates, 70 to 135 m out, off the roads (`WILDS_FIRST`, `src/wilds.js`). From the market the nearest is 225 m on foot, about 42 s at a run (was 392 m, about 74 s). A Greenhand is left alone until they strike first.
+- **Online, a badly wounded fighter limps** (0.7 of its speed, was 0.85), as it always has offline. A wounded wolf used to run as fast as a walking player and was never caught; now a walk catches it in about 4 s. This holds for every kind that breaks off when hurt: wolves, cougars, bears, hounds, bandits, alligators.
+- Nothing stronger moved and no older spawner moved. Tests: `tests/world-smoke/wilds.py`, `tests/server/unit/starter-kit.test.ts`.
 
 ## v0.338 — The first hour does not run dry
 

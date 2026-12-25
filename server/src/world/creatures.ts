@@ -1023,7 +1023,7 @@ export class Population {
         const dd = p ? Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y) : Infinity;
         if (!p || (this.t > c.fleeUntil && dd > safe) || dd > safe * 1.8) { c.state = 'return'; c.threat = 0; c.why = 'safe again'; break; }
         const x0 = c.s.x, y0 = c.s.y;
-        let fs = d.speed * .85;   // a badly wounded fighter limps
+        let fs = d.speed * (c.fleeDone ? .7 : .85);   // a badly wounded fighter limps, so a walking character catches it (game.js aiMon 'flee')
         if (d.temper === 'timid') {   // prey: one short burst under a character's run, then slower than a walk (shared/movement.js preyFlee, as the game)
           const since = this.t - c.fleeT0, fresh = !(c.preyTired > this.t); if (!fresh || since >= MV.PREY.burstT) c.preyTired = this.t + MV.PREY.rest;
           fs = MV.preyFlee(d.speed, since, fresh, c.hp < c.max * .5);

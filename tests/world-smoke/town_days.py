@@ -6,7 +6,7 @@
 # usage: python3 tests/world-smoke/town_days.py Shardfall_vX.html [/path/to/chrome]   (also run by world-smoke/run.py)
 import sys, json, os
 from playwright.sync_api import sync_playwright
-f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.338.html')
+f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.339.html')
 chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 HOLD = "window.__rafHold = true; { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => window.__rafHold ? (window.__rafCb = cb, 0) : raf(cb); }"
 SEED = "S => { let a = 11; S.setRng(() => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }); }"
@@ -39,7 +39,8 @@ with sync_playwright() as p:
   pg.add_init_script(HOLD); pg.goto('file://' + f + '?adv=off&tiers=off'); pg.wait_for_timeout(400)
   pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400); pg.evaluate('(' + SEED + ')(__SF)')
   pg.evaluate("o => __CC.quick(o)", {'name': 'Tess'}); pg.wait_for_timeout(300); pg.evaluate(TOOLS)
-  for town, hour, least in [('abeerdoom', 14.5, 20), ('mynoc', 9, 2), ('abeerdoom', 19.4, 15)]:
+  # least: enough people outdoors for the shares below to mean something. Who has just sat down inside at 19.4h moves by one or two with any new spawner (shared random stream)
+  for town, hour, least in [('abeerdoom', 14.5, 20), ('mynoc', 9, 2), ('abeerdoom', 19.4, 12)]:
     r = pg.evaluate(RAIN, [town, hour]); n = r['open']
     check(n >= least, f'{town} at {hour:g}h: {n} people out in the open when the rain begins', r)
     check(len(r['wet']) <= .15 * n + .5, f"  after four minutes of rain {n - len(r['wet'])} of {n} are under a roof", r['wet'])
