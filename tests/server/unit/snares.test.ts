@@ -43,7 +43,7 @@ const give = (a: Actor, id: string, qty = 1) => { a.ch.pack.items.push(SF.newIte
 const msgs = (out: [Actor, string, any][], a: Actor, type: string, k?: string) => out.filter(m => m[0] === a && m[1] === type && (!k || m[2].k === k)).map(m => m[2]);
 const ticks = (w: World, s: number) => { for (let i = 0; i < Math.round(s / MV.STEP); i++) w.step(); };
 const setSkill = (a: Actor, k: string, v: number) => { a.ch.skills[k] = Object.assign(a.ch.skills[k] || { lock: 'up' }, { v: v * 10 }); };
-const rng = (w: World, v: number) => { (w as any).rng = () => v; (w as any).crng = () => v; };
+const rng = (w: World, v: number) => { (w as any).crng = () => v; };
 const clear = (w: World) => { const p = w.populations.get('realm')!; for (const c of [...p.creatures]) if (Math.hypot(c.s.x - X, c.s.y - Y) < 40) p.creatures.delete(c); };
 function snared(w: World, a: Actor) { give(a, 'trapkit'); assert.equal(w.chest(a.characterId, { op: 'snare' }), null); ticks(w, SF.TRAP.place + SF.TRAP.arm + .1); return w.snares.list.at(-1)!; }
 const put = (a: Actor, dx: number, dy: number) => { a.s.x = X + dx; a.s.y = Y + dy; };
@@ -113,7 +113,7 @@ test('finding and disarming: only one you found, the skills, a shard, and a slip
   assert.notEqual(a.noto, 'criminal');
   // a slip: sprung on the disarmer, who took the risk alone
   const s2 = snared(w, a); s2.seen.add('Tam'); setSkill(t, 'removetrap', 0); ticks(w, 10); const hp = t.hp;
-  (w as any).rng = () => .1; const check = SF.SK.check; SF.SK.check = () => ({ success: false, learn: null });
+  (w as any).crng = () => .1; const check = SF.SK.check; SF.SK.check = () => ({ success: false, learn: null });
   try { assert.equal(w.chest('Tam', { op: 'unsnare', id: s2.id }), null); ticks(w, SF.TRAP.place + .1); } finally { SF.SK.check = check; }
   assert.equal(w.snares.get(s2.id, 'realm'), undefined); assert.ok(t.hp < hp); assert.notEqual(a.noto, 'criminal');
 });

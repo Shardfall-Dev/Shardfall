@@ -12,6 +12,9 @@ floors, walls and stairs of the dungeon textures and is pictures only.
 | Sorrowstone | crypts | burial niches, candle steps, open coffin, urns, black drapes, mourners | gravestones, petals, bones, wax, dust, runner | weeping eye |
 | Wyrmhold | dragon and cult remains | dragon skull, ribs, wing, nest, reliquary, scrolls, weapon rack | claw marks, scales, ash, bones, wax, runner | circle with a dragon's eye |
 
+By the stairs down, on every level that has them, one piece says what waits below (`down` in `DUNF_KIT`): drowned bells, a wall of masks,
+a gilded robber, walled skulls, an oath stone. Hollowdeep has none. It takes the nearest stretch of far wall, hall or passage.
+
 ## Rules
 
 - **Pictures only.** No collider, no tile, no `PIECES` entry, nothing in saves or on the server. It is laid out last in `genWorld`, on its own
@@ -28,7 +31,7 @@ floors, walls and stairs of the dungeon textures and is pictures only.
 - `src/dungeonfurnish.js`: `DUNF_KIT` says what each dungeon has and how often on each level. `?dungeons=old` shows the halls as they were.
 - `tools/envkit/dungeon_props_blender.py`: the models (cloud Blender, 0 Ludo). A function `<dungeon>_<name>` is a wall piece,
   `<dungeon>_f_<name>` a floor piece. The commands to render and pack are at the top of the file.
-- `assets/art/envkit/dungeonfurn-v1/`: 127 pictures, 2 atlas pages; 779 KB in the offline build.
+- `assets/art/envkit/dungeonfurn-v1/`: 147 pictures, 2 atlas pages; 1083 KB in the offline build.
 - `tests/world-smoke/dungeonfurnish.py`: the world is the same with and without it, every piece stands where it may, no one standing before a
   piece is drawn behind it.
 

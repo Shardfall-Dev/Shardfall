@@ -61,7 +61,7 @@ function join(w: World, name: string, x: number, y: number, ch: any) {
   a.s.x = x; a.s.y = y; a.viewing = true; return a;
 }
 /* the dice: a low roll always succeeds at the skill check, a high one always fizzles (the fizzle step shows the cost) */
-const luck = (w: World, v: number) => { (w as any).crng = () => v; (w as any).rng = () => v; };
+const luck = (w: World, v: number) => { (w as any).crng = () => v; };
 const pop = (w: World) => w.populations.get('realm')!;
 const keyOf = (type: string) => DATA.spawners.find(o => o.type === type)!.key;
 const steps = (w: World, k: number) => { for (let i = 0; i < k; i++) w.step(); };

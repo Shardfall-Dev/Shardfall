@@ -63,7 +63,7 @@ for (let lvl = 1; lvl <= 5; lvl++) {
     // decode: below the floor refused, at the floor a success (forced low roll) marks it
     setSkill(a, 'cartography', Math.max(0, win[0] - 1));
     if (win[0] > 0) assert.match(w.item('Hunter', { op: 'decode', item: map.sid })!, new RegExp(`level ${lvl} map yet`));
-    setSkill(a, 'cartography', Math.max(0, win[0]) + 1); (w as any).rng = () => .001; (w as any).crng = () => .001;
+    setSkill(a, 'cartography', Math.max(0, win[0]) + 1); (w as any).crng = () => .001;
     assert.equal(w.item('Hunter', { op: 'decode', item: map.sid }), null); assert.equal(map.decoded, true, 'decoded at the floor');
     // dig with a miner at the top of the window: the chest, its tier and trap, the guardians after the digger
     setSkill(a, 'mining', dig[1]);
@@ -101,7 +101,7 @@ test('an armed trap fires on the opener who did not find it (level 5, trap 90)',
   const { w, out } = world(); const { at, st } = spotFor(77777);
   const a = join(w, 'Rash', st.x, st.y); setSkill(a, 'mining', 110); setSkill(a, 'lockpicking', 100);
   give(a, 'tmap', 1, { level: 5, seed: 1, tx: at.x, ty: at.y, decoded: true }); give(a, 'pickaxe'); give(a, 'lockpick', 2);
-  (w as any).rng = () => .001; (w as any).crng = () => .001;
+  (w as any).crng = () => .001;
   w.item('Rash', { op: 'dig' }); ticks(w, DIG.time + .2); const c = w.chestsOf(REALM).get(at.x + ',' + at.y)!; assert.equal(c.trap, TRAP[5]);
   const p = w.populations.get(REALM)!; for (const m of p.byNid.values()) if (m.target === a.nid) (m as any).target = null;
   const hp0 = a.hp; assert.equal(w.chest('Rash', { op: 'open', x: at.x, y: at.y }), null); ticks(w, SF.LOCK_TIME + .2);
@@ -114,7 +114,7 @@ test('every level\'s dug chest comes back through a restart, shut, with its trap
   const A = await boot(); const spots: { at: { x: number; y: number }; lvl: number }[] = [];
   for (let lvl = 1; lvl <= 5; lvl++) {
     const { at, st } = spotFor(9000 + lvl * 37); const a = join(A.w, 'D' + lvl, st.x, st.y); setSkill(a, 'mining', 110);
-    give(a, 'tmap', 1, { level: lvl, seed: 1, tx: at.x, ty: at.y, decoded: true }); give(a, 'pickaxe'); (A.w as any).rng = () => .001;
+    give(a, 'tmap', 1, { level: lvl, seed: 1, tx: at.x, ty: at.y, decoded: true }); give(a, 'pickaxe'); (A.w as any).crng = () => .001;
     assert.equal(A.w.item('D' + lvl, { op: 'dig' }), null); spots.push({ at, lvl });
   }
   ticks(A.w, DIG.time + .2); await A.living.save();
