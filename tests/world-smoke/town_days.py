@@ -39,7 +39,8 @@ with sync_playwright() as p:
   pg.add_init_script(HOLD); pg.goto('file://' + f + '?adv=off&tiers=off'); pg.wait_for_timeout(400)
   pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400); pg.evaluate('(' + SEED + ')(__SF)')
   pg.evaluate("o => __CC.quick(o)", {'name': 'Tess'}); pg.wait_for_timeout(300); pg.evaluate(TOOLS)
-  for town, hour, least in [('abeerdoom', 14.5, 20), ('mynoc', 9, 2), ('abeerdoom', 19.4, 15)]:
+  # least: enough people outdoors for the shares below to mean something. Who has just sat down inside at 19.4h moves by one or two with any new spawner (shared random stream)
+  for town, hour, least in [('abeerdoom', 14.5, 20), ('mynoc', 9, 2), ('abeerdoom', 19.4, 12)]:
     r = pg.evaluate(RAIN, [town, hour]); n = r['open']
     check(n >= least, f'{town} at {hour:g}h: {n} people out in the open when the rain begins', r)
     check(len(r['wet']) <= .15 * n + .5, f"  after four minutes of rain {n - len(r['wet'])} of {n} are under a roof", r['wet'])
