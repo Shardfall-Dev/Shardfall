@@ -1,0 +1,65 @@
+# Nightly copy of the TEST realm's game data (closed/open beta on test.anniabreen.com), inside its own database.
+# Each night at 02:47 UTC the game schema is copied, in one consistent snapshot, to a schema named nightly_YYYYMMDD;
+# copies older than 7 nights are dropped. The server keeps running: nobody is kicked out.
+#
+# This is NOT the off-site backup (backup.yml: production, encrypted, Cloudflare R2). It protects the beta against a bad
+# update or a game bug that damages characters, not against losing the database itself. Costs nothing and needs no new
+# account: it uses the staging environment's DATABASE_URL, which the deploy already has.
+# Restore (by hand, machine stopped): copy the tables back from nightly_YYYYMMDD into game, as docs/server/BACKUPS.md describes.
+name: tmp nightly copy test
+
+on:
+  schedule:
+    - cron: '47 2 * * *'
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-f9skyd-cert]
+    paths: [tmp-nightly.txt]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-nightly-copy
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      KEEP_NIGHTS: 7
+    steps:
+      - name: PostgreSQL client
+        run: sudo apt-get install -y -q postgresql-client >/dev/null 2>&1 || true
+      - name: Copy the game schema and drop old copies
+        run: |
+          set -euo pipefail
+          [ -n "$DATABASE_URL" ] || { echo "::error::The staging environment has no DATABASE_URL secret"; exit 1; }
+          case "$DATABASE_URL" in *sslmode=*) url="$DATABASE_URL" ;; *\?*) url="$DATABASE_URL&sslmode=require" ;; *) url="$DATABASE_URL?sslmode=require" ;; esac
+          day=$(date -u +%Y%m%d)
+          psql "$url" -v ON_ERROR_STOP=1 -v day="$day" -v keep="$KEEP_NIGHTS" <<'SQL'
+          begin isolation level repeatable read;
+          select set_config('nightly.day', :'day', true), set_config('nightly.keep', :'keep', true);
+          do $$
+          declare t record; s text := 'nightly_' || current_setting('nightly.day'); cutoff text;
+          begin
+            execute format('drop schema if exists %I cascade', s);   -- a re-run on the same day replaces that day's copy
+            execute format('create schema %I', s);
+            for t in select table_name from information_schema.tables where table_schema = 'game' and table_type = 'BASE TABLE' loop
+              execute format('create table %I.%I as table game.%I', s, t.table_name, t.table_name);
+            end loop;
+            cutoff := 'nightly_' || to_char(now() at time zone 'utc' - make_interval(days => current_setting('nightly.keep')::int), 'YYYYMMDD');
+            for t in select nspname from pg_namespace where nspname ~ '^nightly_[0-9]{8}$' and nspname < cutoff loop
+              execute format('drop schema %I cascade', t.nspname);
+            end loop;
+          end $$;
+          commit;
+          SQL
+          psql "$url" -At -F ' ' \
+            -c "select 'copy nightly_$day: tables', count(*) from information_schema.tables where table_schema = 'nightly_$day'" \
+            -c "select 'copy nightly_$day: accounts / characters / items', (select count(*) from nightly_$day.accounts), (select count(*) from nightly_$day.characters), (select count(*) from nightly_$day.items)" \
+            -c "select 'nightly copies kept:', string_agg(nspname, ', ' order by nspname) from pg_namespace where nspname like 'nightly_%'" \
+            -c "select 'database size MB:', pg_database_size(current_database()) / 1048576"
