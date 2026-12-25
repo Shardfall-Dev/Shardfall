@@ -93,3 +93,15 @@ test('never: against a Greenhand, near the gates, through the foe, for another k
   const S = scene(); S.c.state = 'stalk'; S.p.hurt(S.c, Math.ceil(S.c.max * .75), S.h[0] as any); assert.equal(S.p.stats.fetching, 0, 'another creature');
   const G = scene(); G.c.state = 'stalk'; G.p.hurt(G.c, Math.ceil(G.c.max * .75), G.a as any, false); assert.equal(G.p.stats.fetching, 0, 'a guard');
 });
+
+/* The online chase (2026-12-25, an hour played as a new swordsman): a badly wounded wolf kept 1.1 to 1.4 m ahead for 20 to 35 s. The
+   server let it run at .85 of its speed, 4.08 m/s against a walk of 4.1; the game limps at .7 (game.js aiMon 'flee', fleeDone). */
+test('a badly wounded fighter limps, as in the game: a walking character catches it', () => {
+  for (const type of ['timber_wolf', 'grey_wolf', 'bandit', 'cougar']) {
+    const S = scene({ type, gh: GH.fresh() }); S.c.state = 'stalk'; S.p.hurt(S.c, Math.ceil(S.c.max * .85), S.a as any); assert.equal(S.c.state, 'flee', type); S.c.s.x = S.a.s.x + 4; S.c.s.y = S.a.s.y;
+    const x0 = S.c.s.x, y0 = S.c.s.y; let caught = 0, t = 0;
+    S.run(12, () => { t += MV.STEP; const dx = S.c.s.x - S.a.s.x, dy = S.c.s.y - S.a.s.y, d = Math.hypot(dx, dy); if (d <= 1.3) { caught = t; return true; } S.a.s.x += dx / d * SF.WALK * MV.STEP; S.a.s.y += dy / d * SF.WALK * MV.STEP; });
+    if (process.env.SHOW) console.log(type, 'caught', caught.toFixed(1), 'ran', Math.hypot(S.c.s.x - x0, S.c.s.y - y0).toFixed(1));
+    assert.ok(caught > 0 && S.c.d.speed * .7 < SF.WALK, type + ' caught at a walk');
+  }
+});
