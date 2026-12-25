@@ -1450,8 +1450,7 @@ export class Gateway implements PageWorld, GuideWorld {
       const text = cleanText(p.text, GUIDE.textMax);
       const call = D.call({ realmId: e.realmId, gh: id, ghAccount: e.accountId, ghName: e.info.name, text }, now);
       this.counters.guideCalls++; this.log.info({ character: id, call: call.id }, 'guide: a Greenhand called');
-      const n = this.guidesIn(e.realmId).filter(g => g.accountId !== e.accountId).length;
-      this.guideState(id, n ? `Your call is out: ${n === 1 ? 'one guide is' : n + ' guides are'} in the realm. Keep playing; you will be told who is coming.` : 'No guide is in the realm right now. Your call waits a quarter of an hour; you can also page a Game Master.', reqId);
+      this.guideState(id, 'Your call is out. Keep playing; you will be told who is coming. It waits a quarter of an hour; you can also page a Game Master.', reqId);
       const where = this.guideWhere(id);
       this.guidesTell(e.realmId, `A Greenhand asks for a guide: ${e.info.name}${where && where.near ? ' near ' + where.near : ''}. Open Help to answer.`, id);
       return;

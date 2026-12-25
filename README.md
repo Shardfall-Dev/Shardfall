@@ -6,7 +6,7 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 ## vNEXT — No player counter
 
-The online bar no longer says how many players are nearby, and the screen you see while entering the world no longer counts or lists who else is there (owner, 2026-12-25: a small number makes people leave). Game Masters still see who is online.
+The online bar no longer says how many players are nearby, and the screen you see while entering the world no longer counts or lists who else is there. The Help window and the answer to a guide call no longer say how many Greenhand guides are in the realm (owner, 2026-12-25: a small number makes people leave). Game Masters still see who is online.
 
 ## v0.339 — A full hour as a newcomer
 

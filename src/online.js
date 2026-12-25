@@ -3013,7 +3013,7 @@ function owGuideHtml() {
   if (ghActive()) {
     h += '<div class="sec">Ask a guide</div>';
     if (G.call) h += `<div class="row"><span class="nm">${G.call.status === 'coming' ? esc(G.call.guide || 'A guide') + ' is on the way.' : 'Waiting for a guide…'}<br><span class="note">Your call ends in ${mins(G.call.left)}.</span></span>${btn('gdcancel', 'Withdraw')}</div>`;
-    else h += `<p class="note">Guides are experienced players a Game Master trusts. Ask one for a hand: where to train, how to earn gold, a way back to town. ${G.guides ? (G.guides === 1 ? 'One guide is' : G.guides + ' guides are') + ' in the realm now.' : 'No guide is in the realm now; your call waits a quarter of an hour.'}</p>
+    else h += `<p class="note">Guides are experienced players a Game Master trusts. Ask one for a hand: where to train, how to earn gold, a way back to town. A call waits a quarter of an hour.</p>
       <input id="gdtext" maxlength="${ONP.GUIDE_TEXT_MAX || 120}" placeholder="What do you need? (optional)" value="${esc(G.draft)}" style="width:100%;box-sizing:border-box;background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px;font:inherit;padding:6px;margin:6px 0">
       <div class="acts">${btn('gdcall', G.sending ? 'Calling…' : 'Call a guide', {}, 'ac')}</div><p class="note">The guide who answers sees your name and where you stand.</p>`;
   }
