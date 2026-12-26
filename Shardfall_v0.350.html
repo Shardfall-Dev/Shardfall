@@ -310,6 +310,7 @@ body.online:not(.online-items) .slot, body.online:not(.online-items) #b-page, bo
 #owbar{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;padding:6px 10px 6px 12px;border:1px solid var(--brass);border-radius:8px;
   background:linear-gradient(rgba(58,40,24,.94),rgba(23,13,7,.94));color:#f3e6c8;font:13px var(--px);box-shadow:0 4px 14px rgba(0,0,0,.5);white-space:nowrap}
 #tgtcast{bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+@media (min-height:521px){body:has(#hssign:not([hidden])) #tgtcast,body:has(#hosign:not([hidden])) #tgtcast{bottom:calc(140px + env(safe-area-inset-bottom,0px))}body:has(#hdopen:not([hidden])) #tgtcast{bottom:calc(184px + env(safe-area-inset-bottom,0px))}body:has(#shipbar:not([hidden])) #tgtcast{bottom:calc(216px + env(safe-area-inset-bottom,0px))}}   /* at home the House sign and Decorate buttons stand there, aboard the helm bar: the held spell's box goes above them */
 @media (max-width:620px) and (orientation:portrait){#tgtcast{bottom:calc(140px + env(safe-area-inset-bottom,0px) + var(--pb,0px) + var(--abh,99px))}}   /* upright, the strip lay over the action bar's slots */
 body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 56px)}   /* below the online bar */
 body.online #panel{top:calc(50% + 26px);max-height:min(calc(88*var(--vh)),calc(calc(100*var(--vh)) - 76px))}   /* panels (backpack, loot) clear the online bar */
@@ -29508,7 +29509,7 @@ function petRelease(mine, only) {
 function petCommand(c, only) {   // only: one pet of yours (the Pets window's row), else the selected pet, else all of them
   const pets = ents.filter(e => e.kind === 'pet' && !e.gone); if (!pets.length) return;
   const one = only && pets.includes(only) ? only : P.sel && P.sel.kind === 'pet' ? P.sel : null;
-  if (c === 'dismiss') { const p = petRelease(pets, only); if (!p) return; if (typeof packDrop === 'function') packDrop(p, 'You take its pack off and leave it on the ground.'); rmEnt(p); if (P.sel === p) P.sel = null; log(p.name + ' is released into the wild.'); return; }
+  if (c === 'dismiss') { const p = petRelease(pets, only); if (!p) return; if (typeof packDrop === 'function') packDrop(p, 'You take its pack off and leave it on the ground.'); rmEnt(p); if (P.sel === p) P.sel = null; log(cap1(p.name) + (p.summon ? ' fades away.' : ' is released into the wild.')); return; }
   if (!SF_PETORDERS.ok(c)) return;
   const tgt = c === 'attack' ? P.sel : null; if (c === 'attack' && (!tgt || tgt.kind !== 'mon')) return log('Select a creature for your pets to attack.');
   for (const p of (one ? [one] : pets)) { if (!los(P, p)) { log(p.name + ' cannot see you.'); continue; }
@@ -44861,7 +44862,8 @@ function owPetNews(p, t) {
   if (p.ph === 'order') { if (t) t.order = p.order; return; }
   if (p.ph === 'unseen') { log(cap1(nm) + ' cannot see you.'); return; }
   if (p.ph === 'balked') { log(cap1(nm) + ' looks at you and winces.'); return; }
-  if (p.ph === 'released') { if (P.sel === t) P.sel = null; log(cap1(nm) + ' is released into the wild.'); return; }
+  if (p.ph === 'released') { if (P.sel === t) P.sel = null; const sl = p.summon && SUMMON_LOOK[String(p.type || '').replace('conj:', '')];
+    log(cap1(t || !sl ? nm : 'your ' + sl.n) + (p.summon ? ' fades away.' : ' is released into the wild.')); return; }
   if (p.ph === 'died') { if (P.sel === t) P.sel = null; log(p.ghost && p.msg ? p.msg : cap1(nm) + ' has died.', p.ghost ? '#c8b0ff' : '#ff6a5a'); return; }
   /* SBX-14: bonding and a bonded pet's spirit (the offline lines: feedPet, killMon, TASKS.revive, freeSpirit) */
   if (p.ph === 'grew') { if (t) floater(t.x, t.y, 'learned', '#c8e0ff'); if (p.msg) log(p.msg, '#c8e0ff'); return; }   // SK.PET_GROW: a pet learned from a fight

@@ -310,6 +310,7 @@ body.online:not(.online-items) .slot, body.online:not(.online-items) #b-page, bo
 #owbar{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;padding:6px 10px 6px 12px;border:1px solid var(--brass);border-radius:8px;
   background:linear-gradient(rgba(58,40,24,.94),rgba(23,13,7,.94));color:#f3e6c8;font:13px var(--px);box-shadow:0 4px 14px rgba(0,0,0,.5);white-space:nowrap}
 #tgtcast{bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+@media (min-height:521px){body:has(#hssign:not([hidden])) #tgtcast,body:has(#hosign:not([hidden])) #tgtcast{bottom:calc(140px + env(safe-area-inset-bottom,0px))}body:has(#hdopen:not([hidden])) #tgtcast{bottom:calc(184px + env(safe-area-inset-bottom,0px))}body:has(#shipbar:not([hidden])) #tgtcast{bottom:calc(216px + env(safe-area-inset-bottom,0px))}}   /* at home the House sign and Decorate buttons stand there, aboard the helm bar: the held spell's box goes above them */
 @media (max-width:620px) and (orientation:portrait){#tgtcast{bottom:calc(140px + env(safe-area-inset-bottom,0px) + var(--pb,0px) + var(--abh,99px))}}   /* upright, the strip lay over the action bar's slots */
 body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 56px)}   /* below the online bar */
 body.online #panel{top:calc(50% + 26px);max-height:min(calc(88*var(--vh)),calc(calc(100*var(--vh)) - 76px))}   /* panels (backpack, loot) clear the online bar */

@@ -67,7 +67,8 @@ const ev = (w: World, a: Actor, c: Cond) => {
    o.pets: a horse following beside them; o.crowd: another character stands on the destination point first */
 interface Opt { pets?: boolean; crowd?: boolean }
 interface Res { r: string | null; moved: boolean; a: Actor; dest: { x: number; y: number } }
-const near = (w: World, a: Actor) => { for (const c of w.livePets(a)) { c.s.x = a.s.x + .8; c.s.y = a.s.y; (w as any).place(c); } };
+const TRAIL = { d: .8 };   // how far behind the pets are when their owner leaves
+const near = (w: World, a: Actor) => { for (const c of w.livePets(a)) { c.s.x = a.s.x + TRAIL.d; c.s.y = a.s.y; (w as any).place(c); } };
 const squat = (w: World, d: { x: number; y: number }) => { const o = join(w, 'Occ', d.x, d.y); return o; };
 const TRANSPORTS: Record<string, (w: World, c: Cond, o?: Opt) => Res> = {
   blink(w, c, o = {}) { const p = spot(); const d = { x: p.x + 4, y: p.y }; const a = join(w, 'T', p.x, p.y, o.pets ? [horse(1)] : undefined); near(w, a); if (o.crowd) squat(w, d); ev(w, a, c); hold(w, a, 'magery.22'); const at = where(a); const r = w.cast('T', { op: 'release', x: d.x, y: d.y }); return { r, moved: a.s.x !== at[0], a, dest: d }; },
@@ -150,12 +151,39 @@ test('followers: a pet beside its owner arrives beside them at once, whatever th
     assert.ok(COL.canStand(T.world, pet.s.x, pet.s.y), t + ': on ground');
     for (let i = 0; i < 40; i++) w.step(); assert.ok(dist(w.livePets(x.a)[0], x.a) <= 3.5, t + ': and stays with them');
   }
-  { /* a pet told to stay stays, and one out of reach (more than 6 m) is left to catch up on its own */
+  { /* a pet told to stay stays, even within reach */
     const { w } = world(); const p = spot(); const a = join(w, 'T', p.x, p.y, [horse(1), { ...horse(2), order: 'stay' }]); const [h1, h2] = w.livePets(a);
     h1.s.x = a.s.x + .8; h1.s.y = a.s.y; h2.s.x = a.s.x + 1.5; h2.s.y = a.s.y; (w as any).place(h1); (w as any).place(h2);
     const sid = markAt(a, p.x + 300, p.y); hold(w, a, 'magery.32'); assert.equal(w.cast('T', { op: 'release', rune: sid }), null);
     assert.ok(dist(h1, a) <= 3.5, 'the follower came'); assert.ok(dist(h2, a) > 100, 'the one told to stay stayed');
   }
+});
+test('followers: pets that follow or guard come down a dungeon stair and back up with their owner, trailing ones too; stay and stop wait outside', () => {
+  const stair = (T.world as any).stairs.find((st: any) => !st[4] && inPocket(RES.pockets, Math.floor(st[2]), Math.floor(st[3])) && !inPocket(RES.pockets, st[0], st[1])); assert.ok(stair, 'a way into a dungeon');
+  const house = (T.world as any).stairs.find((st: any) => st[4]); assert.ok(house, 'a house stair');
+  for (const st of [stair, house]) {
+    const { w } = world(); (w as any).populations.get(REALM).clear(); const at = COL.nearestStand(T.world, st[0] + .5, st[1] + .5, 12)!;
+    const a = join(w, 'T', at.x, at.y, [horse(1), { ...horse(2), order: 'guard' }, { ...horse(3), order: 'stay' }, { ...horse(4), order: 'halt' }, horse(5)]); const [h1, h2, h3, h4, h5] = w.livePets(a);
+    for (const [c, dx] of [[h1, 1], [h2, 2], [h3, 1.5], [h4, 2.5], [h5, 10]] as [any, number][]) { c.s.x = st[0] + .5 + dx; c.s.y = st[1] + .5; (w as any).place(c); }
+    const left = [h3, h4].map(c => [c.s.x, c.s.y]);
+    a.s.x = st[0] + .5; a.s.y = st[1] + .5; (w as any).place(a); w.step(); assert.ok(Math.hypot(a.s.x - st[2], a.s.y - st[3]) < 1, 'took the stair');
+    for (const c of [h1, h2, h5]) { assert.ok(dist(c, a) <= 3.6, `beside the owner at once (${dist(c, a).toFixed(1)} m)`); assert.ok(COL.canStand(T.world, c.s.x, c.s.y), 'on ground'); }
+    [h3, h4].forEach((c, i) => assert.deepEqual([c.s.x, c.s.y], left[i], 'told to stay or stop: it waits outside'));
+    for (let i = 0; i < 40; i++) w.step(); assert.ok(dist(h1, a) <= 3.5, 'and stays with them');
+    const back = (T.world as any).stairs.find((q: any) => Math.hypot(q[0] + .5 - a.s.x, q[1] + .5 - a.s.y) < 6 && Math.hypot(q[2] - st[0], q[3] - st[1]) < 6); if (!back) { assert.ok(st[4], 'a dungeon stair leads back'); continue; }
+    a.s.x = back[0] + .5; a.s.y = back[1] + .5; (w as any).place(a); w.step(); assert.ok(Math.hypot(a.s.x - back[2], a.s.y - back[3]) < 1, 'back out');
+    for (const c of [h1, h2, h5]) assert.ok(dist(c, a) <= 3.6, 'they come back out too');
+  }
+});
+test('followers: pets trailing 15 m behind (a rider outruns them) come along too; one left far behind comes within a second, not to a ghost, never one told to stay', () => {
+  for (const t of ['recall', 'gatestep', 'moongate', 'ferry']) {
+    const { w } = world(); const near0 = TRAIL.d; TRAIL.d = 15; try { const x = TRANSPORTS[t](w, 'mounted', { pets: true }); assert.equal(x.r, null, t); assert.ok(x.moved, t);
+      const [pet] = w.livePets(x.a); assert.ok(dist(pet, x.a) <= 3.6, `${t}: trailing 15 m behind it still came (${dist(pet, x.a).toFixed(1)} m)`); } finally { TRAIL.d = near0; }
+  }
+  const { w } = world(); const p = spot(); const a = join(w, 'T', p.x, p.y, [horse(1), { ...horse(2), order: 'stay' }]); const [h1, h2] = w.livePets(a);
+  for (const c of [h1, h2]) { c.s.x = p.x + 60; c.s.y = p.y; (w as any).place(c); } const f = spot({ x: p.x + 400, y: p.y }); a.s.x = f.x; a.s.y = f.y; (w as any).place(a);
+  a.ghost = true; for (let i = 0; i < 45; i++) w.step(); assert.ok(dist(h1, a) > 100, 'it does not come to a ghost');
+  a.ghost = false; for (let i = 0; i < 25; i++) w.step(); assert.ok(dist(h1, a) <= 3.6, `the follower is beside its owner again (${dist(h1, a).toFixed(1)} m)`); assert.ok(dist(h2, a) > 100, 'the one told to stay stays');
 });
 test('followers: Blink Step leaves a pet to walk after its owner (9 m is inside the catch-up range)', () => {
   const { w } = world(); const x = TRANSPORTS.blink(w, 'none', { pets: true }); assert.ok(x.moved); const pet = w.livePets(x.a)[0]; for (let i = 0; i < 60; i++) w.step(); assert.ok(dist(pet, x.a) <= 2.5, 'beside again');
