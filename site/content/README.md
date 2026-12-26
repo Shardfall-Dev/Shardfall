@@ -9,6 +9,9 @@ Format: Markdown with the front matter of STAGE1_PLAN §5.2, plus these conventi
   row carries. The builder should fail on an unknown id.
 - `{.dropcap}` on its own line makes the next paragraph start with a drop capital.
 - A block quote beginning `> **Box. Name.**` is a plain "box" (marginal note), rendered out of the in-world voice.
+- `:::youtube <video id> <poster> <title>`, a caption line and `:::` hold a YouTube video: a poster of our own that loads the player
+  only when it is pressed.
+- `discord: announced` keeps a dispatch out of #dev-log when its news has its own post in #announcements.
 - A `## What is playable` table closes each rules page; its badge words are the status badges of §5.4.
 - Links are written relative to the page and end in `.html`. `home-intro.md` is data for the home page, in sections
   (`## Masthead`, `## In Anniabreen`, `## Four ways to live` …); sprite figures and trailer poster are placeholders for S4-2.

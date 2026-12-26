@@ -54,6 +54,11 @@
     var b = box.querySelector('.play-tr'); if (!b) return; b.hidden = false;
     var poster = box.innerHTML;
     var start = function () {
+      if (box.dataset.youtube) {   // nothing is loaded from YouTube before this press
+        var f = document.createElement('iframe'); f.src = 'https://www.youtube-nocookie.com/embed/' + box.dataset.youtube + '?autoplay=1&rel=0';
+        f.title = box.dataset.label || 'Video'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
+        f.referrerPolicy = 'strict-origin-when-cross-origin'; box.replaceChildren(f); f.focus(); return;
+      }
       var v = document.createElement('video'); v.controls = true; v.playsInline = true; v.preload = 'auto'; v.src = box.dataset.src;
       var im = box.querySelector('img'); v.poster = im.src; v.width = im.getAttribute('width'); v.height = im.getAttribute('height');
       v.setAttribute('aria-label', box.dataset.label || 'Video');

@@ -141,6 +141,7 @@ td .badge{margin:1px 0}
 .noto-blue .noto-name{color:var(--noto-blue)}.noto-grey .noto-name{color:var(--noto-grey)}.noto-red .noto-name{color:var(--noto-red)}.noto-green .noto-name{color:var(--noto-green)}
 .video{position:relative;max-width:100%;border:1px solid #8c7440;padding:4px;background:#00000014}
 .video img,.video video{display:block;width:100%;height:auto;aspect-ratio:9/16;object-fit:cover;background:#120e0b}
+.yt .video img,.yt .video iframe{display:block;width:100%;height:auto;aspect-ratio:16/9;border:0}
 .video .vid-msg{margin:.6em 0 .2em;font-size:16px}
 .side-close{display:none}
 .gal-filter{display:flex;flex-wrap:wrap;gap:6px;margin:.8em 0 1.2em}
@@ -159,6 +160,7 @@ dialog.lightbox p{margin:.5em .3em;font-size:16px}
 dialog.lightbox button{float:right;font:600 15px/1 var(--display);padding:9px 14px;min-height:40px;background:var(--gold);color:#1d1712;border:0;cursor:pointer}
 .play-tr{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--stone);color:var(--gold-text);border:2px solid var(--gold);padding:14px 22px;font:700 15px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;min-height:44px}
 .play-tr:hover{background:var(--stone-hi);color:#fff}
+.yt .play-tr{left:auto;top:auto;right:3%;bottom:6%;transform:none;white-space:nowrap}
 
 /* rail */
 .panel{background:var(--stone-hi);border:1px solid var(--gold);padding:12px 14px 14px;margin:0 0 16px;font-size:16px;line-height:1.45}

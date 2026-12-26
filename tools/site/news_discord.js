@@ -81,7 +81,9 @@ if (require.main === module) (async () => {
   let hook = process.env.WEBHOOK || '';
   if (!hook && !dry && process.env.DISCORD_BOT_TOKEN && process.env.DISCORD_GUILD_ID) hook = await webhookFor(process.env.DISCORD_BOT_TOKEN, process.env.DISCORD_GUILD_ID);
   if (!hook && !dry) { console.log('no webhook and no bot token: nothing to announce'); return; }
-  const args = process.argv.slice(2), files = args.filter(a => a !== '--edit');
+  // `discord: announced` in the front matter: the same news already has its own post in #announcements, so it is not posted twice.
+  const args = process.argv.slice(2), files = args.filter(a => a !== '--edit' && (args.includes('--edit') || md.parseFrontMatter(fs.readFileSync(a, 'utf8')).fm.discord !== 'announced'));
+  if (!files.length) { console.log('nothing to post: already announced by hand'); return; }
   if (args.includes('--edit')) {
     if (dry || !process.env.DISCORD_BOT_TOKEN) { console.log('--edit needs the bot token and no DRY_RUN'); process.exit(dry ? 0 : 1); }
     process.exit(await edit(process.env.DISCORD_BOT_TOKEN, process.env.DISCORD_GUILD_ID, hook, files) ? 1 : 0);
