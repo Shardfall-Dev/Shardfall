@@ -870,6 +870,7 @@ function killMon(m, src, hx) {
     if (m.bonded && m.type && !m.summon) { (P.petGhosts || (P.petGhosts = [])).push(petGhostOf(m)); log(SKD.BOND_LINES.ghost(m.name || d.n), '#c8b0ff'); return; }   // SBX-14: a bonded pet's spirit stays with you
     log((m.name || d.n) + ' has died.', '#ff6a5a'); return; }   // UOR-5b: a pack animal's pack is anyone's (full loot)   // UOR-5b: a pack animal's pack is anyone's (full loot)
   if (m.quest === true) questCrabKilled();
+  if (mine && !m.quest && !m.summon) deedNote({ type: 'slain', mon: m.type, undead: ecoP(m.type).f === 'undead' });   // a deed counts whatever struck last: your blade, spell, wound or pet
   const kw = hx && hx.w;   // B03-007: the weapon that dealt the killing blow (a bow whose arrow lands after a swap to a sword is still the bow), never the one in hand now
   if (src === P && m._kind === 'phys' && kw && kw.skill) questEvent({ type: 'kill', mon: m.type, practice: m.quest || null, wskill: kw.skill, ranged: !!(kw.ammo || hx.ranged) });
   else if (src === P && m.quest === 'market') questEvent({ type: 'kill', mon: m.type, practice: 'market', wskill: '', ranged: true });   // the first errand: a spell or a bleed of yours counts too
@@ -1453,6 +1454,7 @@ function update(dt) {
   for (let i = EFX.length - 1; i >= 0; i--) { const f = EFX[i]; if (f.at && GT >= f.at) { f.at = 0; try { f.fn && f.fn(); } catch (e) { console.error(e); } if (f.k !== 'flask') { EFX.splice(i, 1); continue; } } if (f.until && GT > f.until) EFX.splice(i, 1); else if (f.k === 'proj' && GT > f.t1 + .05) EFX.splice(i, 1); }
   for (let i = FX.length - 1; i >= 0; i--) if (GT - FX[i].t0 > FX[i].dur) FX.splice(i, 1);
   if (!P) return;
+  deedTick();
   magicTick(dt);
   playerMove(dt); if (P.lunge) { P.lunge += dt / .2; if (P.lunge >= 1) P.lunge = 0; }
   if (!P.ghost) {
@@ -2670,6 +2672,7 @@ function treasureUp(it) {
   const under = tAt(x, y); tSet(x, y, T.CH); const c = { x, y, tier, open: false, refill: 0, treasure: lvl, under, trap: TMAP_TRAP[lvl], trapSeen: false };
   CHESTS.set(y * W + x, c);   // saved by treasureSave (v0.61.3: every dug chest, with its trap; was one P.cx.tchest)
   for (const g of SKD.TMAP_GUARDS[lvl]) { const m = spawnMon(g, x - P.x + (R() - .5) * 4, y - P.y + (R() - .5) * 4); if (m) { m.target = P; m.state = 'chase'; } }
+  deedNote({ type: 'treasure' });
   log('You dig up a treasure chest! Its guardians rise to defend it.', '#ffe08a'); sndAt('gather.mine', { x: x + .5, y: y + .5 });
 }
 function treasureLoot(c) { const cont = chestLoot(c.tier), g = SKD.TMAP_GOLD[c.treasure]; cont.items.push(SF.newItem('gold', rnd(g[0], g[1]))); for (let i = 0; i < c.treasure; i++) { const id = pick(['kryss', 'battleaxe', 'spear', 'mace', 'waraxe', 'chain_tunic', 'plate_arms', 'kite_shield', 'closed_helm'].concat(SF.WEAPON_NEW)); const it = lootItem(id, 1, rnd(70, 100)); magicLoot(it, c.treasure, .8); cont.items.push(it); }
@@ -5516,6 +5519,7 @@ function gqStep(id) { const d = GQD[id], q = gq(id); if (q.s !== 'active') retur
 const gqAway = id => { const s = GQD[id] && GQD[id].steps[gqStep(id)], a = s && s.at(), n = P.talkTo; return !!a && a !== n && Math.hypot(a.x - P.x, a.y - P.y) > 5; };
 const gqReady = id => gq(id).s === 'active' && gqStep(id) >= GQD[id].steps.length;
 function questEvent(e) {
+  deedNote(e);   // src/deeds-ui.js; kills are told by killMon
   P.cx.eid = (P.cx.eid || 0) + 1; e.eid = P.cx.eid;
   if (e.type === 'kill' && !e.practice && typeof bdTfKill === 'function') bdTfKill(e.mon);   // SBX-4: the townsfolk's hunts taken up at a board
   for (const id in GQD) { const q = gq(id); if (q.s !== 'active') continue; const d = GQD[id]; let moved = false;
@@ -5745,7 +5749,7 @@ Object.assign(ACT, {
   gqrechide: () => { P.cx.recHide = true; save(); renderPanel(true); },
   gqtrack: d => { P.cx.track = P.cx.track === d.q ? null : d.q; LEAD.off = !P.cx.track; TEACH = null; renderPanel(true); },
   skteach: d => teachGo(d.k), skteachstop: () => { TEACH = null; renderPanel(true); refreshHud(); },
-  jtab: d => { PTAB = d.t; renderPanel(true); snd('ui.page'); } });
+  jtab: d => { PTAB = d.t; if (d.t === 'deeds') deedAsk(); renderPanel(true); snd('ui.page'); } });
 PANELS.craft = craftPanel; PANELS.guild = guildPanel;
 
 /* ---------- save migration v1 → v2 (§10): additive, backed up once ---------- */

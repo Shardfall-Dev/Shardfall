@@ -1014,6 +1014,22 @@ html .abs{background:radial-gradient(circle at 50% 38%,rgba(160,120,78,.45),rgba
 #panel[data-kind=journal] .jbox{margin:10px 0 4px;padding:8px 10px;border:1px dashed rgba(100,64,22,.5);border-radius:4px;background:rgba(255,250,232,.3)}
 #panel[data-kind=journal] .jbox b{font:600 12px var(--wserif);letter-spacing:.06em;color:#5a300a}
 #panel[data-kind=journal] .jbox p{margin:3px 0 0;font-size:13px;line-height:1.35;color:#3c2a14}
+/* the journal's Deeds page (src/deeds-ui.js) */
+#panel[data-kind=journal] .dworn{margin:9px 0 7px;padding:9px 10px;border:1px solid #8a6a34;border-radius:4px;background:linear-gradient(rgba(255,251,236,.6),rgba(232,208,150,.34))}
+#panel[data-kind=journal] .dw-t{margin:0;font:600 17px/1.28 var(--wserif);color:#2b1c0e;overflow-wrap:anywhere}
+#panel[data-kind=journal] .dworn .note{margin:4px 0 0}
+#panel[data-kind=journal] .dw-l{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#panel[data-kind=journal] .dd{display:flex;gap:8px;align-items:flex-start;padding:7px 2px;border-bottom:1px solid rgba(100,64,22,.24)}
+#panel[data-kind=journal] .dd-mk{flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;border:1px solid #8a744a;display:grid;place-items:center;font:700 12px/1 var(--wsans);font-style:normal;color:#fff}
+#panel[data-kind=journal] .dd.ok .dd-mk{background:#3f7a2c;border-color:#24501a}
+#panel[data-kind=journal] .dd-b{flex:1;min-width:0}
+#panel[data-kind=journal] .dd-h{display:flex;gap:8px;align-items:baseline}
+#panel[data-kind=journal] .dd-h b{flex:1;min-width:0;font-size:15px;line-height:1.25}
+#panel[data-kind=journal] .dd-h .note{flex:none;margin:0;font:600 12px var(--wsans);color:#553d1c}
+#panel[data-kind=journal] .dd p{margin:1px 0 0;font-size:13px;line-height:1.3;color:#553d1c}
+#panel[data-kind=journal] .dd .dd-t b{color:#5a300a}
+#panel[data-kind=journal] .dd-bar{display:block;height:7px;margin:5px 0 2px;border-radius:4px;background:#cdb98c;box-shadow:inset 0 0 0 1px #8a744a;overflow:hidden}
+#panel[data-kind=journal] .dd-bar i{display:block;height:100%;background:#a8741c}
 @media (max-width:900px),(max-height:500px){
   #mapScr .scrbar{gap:6px;padding:5px 8px;margin-bottom:7px}#mapScr .scrbar .note{display:none}#mapScr .btn{min-height:40px;padding:3px 10px}
   #mapNear{position:absolute;right:0;top:0;bottom:0;width:min(270px,78%);z-index:2}

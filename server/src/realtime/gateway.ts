@@ -82,7 +82,7 @@ import { SaveQueue, Requeue } from './savequeue';   // PL-04-08
 import { SHIPS } from '../world/ships';   // UOR-6 step 2
 import { HELP, cleanText, pageRefusal, stuckRefusal, hear, heardFor, pageView, type Heard } from '../world/help';   // MP-08d
 import type { HelpPages, PageWorld } from '../gm/pages';
-const GM_PASSIVE = new Set(['move', 'ignore', 'help', 'guide']);   // SBX-8: what a Game Master unseen may send and stay unseen
+const GM_PASSIVE = new Set(['move', 'ignore', 'help', 'guide', 'deed']);   // SBX-8: what a Game Master unseen may send and stay unseen
 import { GUIDE, LINES as GUIDE_LINES, GuideDesk, callRefusal, guideRefusal, stepRefusal, callView, listView, type Call as GuideCall } from '../world/guides';   // UOR-9c
 import type { GuideBook, GuideWorld } from '../gm/guides';
 import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
@@ -445,7 +445,7 @@ export class Gateway implements PageWorld, GuideWorld {
     if (u && u.a === a) { u[what] = false; if (!u.items && !u.pos) this.unsaved.delete(a.characterId); }
   }
   /* the progress written with the items (SF-QA-023: a lesson's gold and skill, a death's pack and ghost, in one transaction) */
-  private progressOf(a: Actor) { const b = a.ch.base || a.ch; return { hp: Math.ceil(a.hp), mana: Math.round(a.mana), ghost: a.ghost, skills: a.ch.skills, str: b.str, dex: b.dex, int: b.int, ...(a.ch.quests ? { quests: a.ch.quests } : {}), ...(a.ch.wo ? { wo: a.ch.wo } : {}), law: this.world.lawRow(a), pets: this.world.savedPets(a) }; }   // UOR-5a: the pet rows with the items (a stable's fee and the pet it moved are one write)   // MP-07-01: the law row too (a looter's crime with the take, a count as soon as it is reported)   // MP-05-10: the quest state with the items   // MP-05-06b: the natural stats (a boon or hex is not saved)
+  private progressOf(a: Actor) { const b = a.ch.base || a.ch; return { hp: Math.ceil(a.hp), mana: Math.round(a.mana), ghost: a.ghost, skills: a.ch.skills, str: b.str, dex: b.dex, int: b.int, ...(a.ch.quests ? { quests: a.ch.quests } : {}), ...(a.ch.wo ? { wo: a.ch.wo } : {}), ...(a.ch.deeds ? { deeds: a.ch.deeds } : {}), law: this.world.lawRow(a), pets: this.world.savedPets(a) }; }   // UOR-5a: the pet rows with the items (a stable's fee and the pet it moved are one write)   // MP-07-01: the law row too (a looter's crime with the take, a count as soon as it is reported)   // MP-05-10: the quest state with the items   // MP-05-06b: the natural stats (a boon or hex is not saved)
   /* ground (MP-02-02, rule 7): something passed between this character and the ground (a drop, a take, a death). The realm's
      ground row (and the id counter it draws on) as it is this instant is written in the same transaction as the items: both
      or neither, so nothing is duplicated or lost. */
@@ -1014,6 +1014,11 @@ export class Gateway implements PageWorld, GuideWorld {
       if (why) { this.world.metrics.reject('refused:board'); this.send(c, 'combat', { k: 'refused', what: 'board', reason: why }, m.id, true); }
       return;
     }
+    if (m.type === 'deed') {   // docs/design/DEEDS.md: answered with combat { k: 'deeds' }; only a refusal is answered here
+      const why = this.world.deed(c.characterId, m.p as { op: string; title?: string });
+      if (why) { this.world.metrics.reject('refused:deed'); this.send(c, 'combat', { k: 'refused', what: 'deed', reason: why }, m.id, true); }
+      return;
+    }
     if (m.type === 'guide') return this.guide(c, m.p as { op: string; text?: string; id?: number }, m.id);   // UOR-9c
     if (m.type === 'help') return this.help(c, m.p as { op: string; cat?: string; text?: string; about?: string }, m.id);   // MP-08d
     if (m.type === 'law') { const why = this.world.report(c.characterId, m.p.id as string); if (why) { this.world.metrics.reject('refused:law'); this.send(c, 'combat', { k: 'refused', what: 'law', reason: why }, m.id, true); } return; }   // the PvP law: a ghost reports a murderer
@@ -1261,6 +1266,7 @@ export class Gateway implements PageWorld, GuideWorld {
     const rc = this.chars.rulesCharacter(ch); const ctx = MV.ctxFor(this.chars.SF, rc);
     rc.quests = cleanQuests(this.world.quests, ch.quests);
     rc.wo = cleanWorkOrders((ch as any).workOrders);   // QA-013: the hour each craft's work order was taken (saved with the order item)   // MP-05-10: the saved quest state, the build's quests only
+    rc.deeds = this.chars.SF.DEEDS.clean((ch as any).deeds); rc.honour = (ch as any).honour ?? null;   // what it has done, and the title it wears for it
     const { actor, resumed: inWorld } = this.world.add({ characterId, accountId: c.accountId, realmId: ch.realmId, ctx, stam: ch.vitals.stam, greenhand, guide, guest: c.guest,
       ch: rc, hp: ch.vitals.hp, mana: ch.vitals.mana, ghost: !!ch.ghost, bound: ch.boundShrine, pets: ch.pets, law: (ch as any).law,
       position: ch.position, info: { characterId, name: ch.name, body: ch.body, appearance: ch.appearance, title: ch.title, town: ch.startingTown, equip: wornOf(ch) } });
@@ -1274,6 +1280,7 @@ export class Gateway implements PageWorld, GuideWorld {
     (ch as any).ignores = actor.ignores;
     delete (ch as any).law;   // the PvP law: counts are the server's; the page hears its notoriety (you.noto), never the numbers
     if (actor.ch) ch.quests = actor.ch.quests || {};   // MP-05-10: the live quest state (back in the world before its last write: memory's)
+    if (actor.ch) { (ch as any).deeds = actor.ch.deeds; ch.title = this.chars.SF.CREATION.title(actor.ch); }   // the live ones too
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
     this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, ships: this.world.shipsOn, voyages: this.world.voyagesOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true, guild: true, banner: true, board: this.world.boardsOn }, clock: this.world.clockInfo(), hearthwake: { on: this.world.hearthwakeOn(), mode: this.world.hearthwakeMode }, gmdecor: this.world.gmDecorOf(actor.realmId), weather: { now: Date.now(), v: WX.VERSION },
       notice: NOTICE, givers: this.world.givers(), teachers: this.world.teachers(), resumed: resumed || inWorld, character: Array.isArray((ch as any).items) ? Object.assign({}, ch, { items: (ch as any).items.map((i: any) => Object.assign({}, i, { props: shownProps(this.chars.SF, i.itemDef, i.props, characterId) })) }) : ch, presence: this.others(c),
@@ -1285,6 +1292,7 @@ export class Gateway implements PageWorld, GuideWorld {
     this.world.sendHouseThings(characterId);   // and the furniture of the house it stands in
     this.world.welcomeBanner(characterId);   // BW-03: your standing in the banner war (and what changed while you were away)
     this.world.welcomeWarband(characterId);
+    this.world.welcomeDeeds(characterId);
     this.world.welcomeStandards(characterId);   // BW-06: where the four town standards are
     if (this.houseStore && actor.houseAway === undefined) {   // MP-08h-02: the account's houses in other realms (one per account, H-2); placing waits for this
       const store = this.houseStore; store.elsewhere(c.accountId, ch.realmId).then(n => this.world.setHouseAway(characterId, n), e => this.log.warn({ err: (e as Error).message, character: characterId }, 'reading the account\'s houses failed; placing a house waits for the next join'));

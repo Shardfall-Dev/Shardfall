@@ -474,6 +474,11 @@
    sends voyage { at } (the keeper's nid) and is carried to the far end of the captain's route; standing at a public moongate it
    sends voyage { to } (the id of the gate to step out at). The traveller hears combat { k: 'voyage', kind: 'ferry' | 'boat' | 'gate',
    to, msg } and the next state carries the new place. Refusals: combat { k: 'refused', what: 'voyage', reason }.
+   Since build vNEXT (deeds; no version change; docs/design/DEEDS.md): the character carries deeds { m, d, w }; deed { op: 'view' }
+   asks for the page, deed { op: 'wear', title } puts on a title it has earned ('beta', or 'none' for the craft alone). Answers, a
+   deed just done and the state after the welcome are combat { k: 'deeds', st, facts, got?: [deed ids], old?: how many were done
+   before deeds were kept }; a refusal is combat { k: 'refused', what: 'deed', reason }. Others hear a changed title in look { title }.
+
    Since build vNEXT (UOR-5a, stables; no version change; docs/design/STABLES.md): a stablemaster's counter view (a keeper whose role is
    'stable') carries stable { max, fee, rows: [{ id, type, name, days, due }], pets: [{ p, type, name, far, loaded }] }; counter
    { op: 'stable', at, pet } leaves that pet (its nid) there for the fee, counter { op: 'claim', at, row } takes a stabled pet back
@@ -507,7 +512,7 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor', 'guide', 'contract'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor', 'guide', 'contract', 'deed'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel', 'pet', 'unpet', 'house', 'unhouse'];   // MP-08h-06: house / unhouse { id, house }, your house's title deed on your side   // UOR-3g: pet / unpet { id, pet }, one of your pets on your side   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke', 'discord'];   // SBX-15: Discordance { nid }, Enticement's second song (docs/server/BARD.md)
     // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
@@ -755,6 +760,11 @@
       if (p.side !== 'oath' && p.side !== 'pact') return "side must be 'oath' or 'pact'";
       if (has(p, 'confirm') && typeof p.confirm !== 'boolean') return 'confirm must be true or false';
       return null;
+    },
+    deed: p => {   // docs/design/DEEDS.md: view | wear { title }
+      if (!isObj(p) || !onlyKeys(p, ['op', 'title']) || (p.op !== 'view' && p.op !== 'wear')) return "op must be 'view' or 'wear'";
+      if (p.op === 'view') return has(p, 'title') ? 'view takes nothing else' : null;
+      return typeof p.title === 'string' && p.title.length >= 1 && p.title.length <= 20 ? null : 'title must be the id of a title';
     },
     board: p => {   // UOR-9b: read { at } | post { at, title, text } | remove { at, id }; at is the banker's id
       if (!isObj(p) || !onlyKeys(p, ['op', 'at', 'title', 'text', 'id']) || !P.BOARD_OPS.includes(p.op)) return 'op must be one of ' + P.BOARD_OPS.join(', ');

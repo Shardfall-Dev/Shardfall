@@ -13,19 +13,19 @@ import GH = require('../../../shared/greenhand');   // the Greenhand standing (d
 import { dbJson } from '../db/json';
 
 export const CHAR_COLUMNS = `id, realm_id, name, body, appearance, str, dex, int, stat_locks, skills, skill_pool, template, starting_town, bound_shrine, ghost,
-  hp, stam, mana, position, hotbar, pets, quests, ignores, law, work_orders, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after, honour`;
+  hp, stam, mana, position, hotbar, pets, quests, ignores, law, work_orders, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after, honour, deeds`;
 
 export function publicCharacter(r: any, rules: RulesApi, items?: any[]) {
   const out: any = { id: r.id, realmId: r.realm_id, name: r.name, body: r.body, appearance: r.appearance, stats: { str: r.str, dex: r.dex, int: r.int },
     statLocks: r.stat_locks, skills: r.skills, skillPool: r.skill_pool, template: r.template, startingTown: r.starting_town, startingTownName: rules.townName(r.starting_town),
     boundShrine: r.bound_shrine, vitals: { hp: r.hp, stam: r.stam, mana: r.mana }, ghost: !!r.ghost, position: r.position, hotbar: r.hotbar, pets: r.pets ?? [], quests: r.quests ?? {}, ignores: r.ignores ?? [], law: r.law ?? {}, workOrders: r.work_orders ?? {}, rulesVersion: r.rules_version, stateVersion: r.state_version,
-    honour: r.honour ?? null, title: rules.title({ skills: r.skills, honour: r.honour }), createdAt: r.created_at, lastPlayedAt: r.last_played_at, deletedAt: r.deleted_at, purgeAfter: r.purge_after };
+    honour: r.honour ?? null, deeds: rules.SF.DEEDS.clean(r.deeds), title: rules.title({ skills: r.skills, honour: r.honour, deeds: rules.SF.DEEDS.clean(r.deeds) }), createdAt: r.created_at, lastPlayedAt: r.last_played_at, deletedAt: r.deleted_at, purgeAfter: r.purge_after };
   if (items) out.items = items.map(i => ({ id: i.id, container: i.container, slot: i.slot, position: i.position, itemDef: i.item_def, name: rules.itemName(i.item_def), qty: i.qty, props: i.props, stateVersion: i.state_version }));
   return out;
 }
 
 export type ItemRow = { id: string; container: string; slot: string | null; position: number; item_def: string; qty: number; props: Record<string, unknown> };
-export type Progress = { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown; law?: unknown; pets?: unknown; wo?: unknown };   // wo: QA-013, the work orders' hours taken with the order item   // pets: UOR-5a, a stable's fee and the pet rows in one write   // law: MP-07-01, the PvP law row with the items
+export type Progress = { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown; law?: unknown; pets?: unknown; wo?: unknown; deeds?: unknown };   // wo: QA-013, the work orders' hours taken with the order item   // pets: UOR-5a, a stable's fee and the pet rows in one write   // law: MP-07-01, the PvP law row with the items
 
 export class Characters {
   /* BW-03: the live banner registry (World.bannerHolds), asked before the saved row, which can lag a moment behind an oath */
@@ -219,7 +219,7 @@ export class Characters {
      that this process still owns the realm and throws FencedError, writing nothing, if it does not; the batch is one realm's
      characters and only characters of that realm are written. fence null: no living world runs, so no realm is claimed (the
      alpha lobby and the tests that run without creatures); the gateway passes one whenever a living world runs. */
-  async savePositions(list: { id: string; x: number; y: number; sect: number; ship?: string; town: string; stam: number; hotbar?: unknown[]; locks?: { str: string; dex: string; int: string }; pets?: unknown[]; ignores?: unknown[]; law?: { flag: number; counts: number[] }; greenhand?: { s: number; end: string | null }; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown } }[], fence: Fence | null) {
+  async savePositions(list: { id: string; x: number; y: number; sect: number; ship?: string; town: string; stam: number; hotbar?: unknown[]; locks?: { str: string; dex: string; int: string }; pets?: unknown[]; ignores?: unknown[]; law?: { flag: number; counts: number[] }; greenhand?: { s: number; end: string | null }; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown; deeds?: unknown } }[], fence: Fence | null) {
     if (!list.length) return 0;
     return writeTx(this.db, async c => {
       if (fence) await assertOwner(c, fence);
@@ -231,9 +231,9 @@ export class Characters {
             unnest($6::smallint[]) as str, unnest($7::smallint[]) as dex, unnest($8::smallint[]) as int) v where c.id = v.id and c.deleted_at is null and ($9::text is null or c.realm_id = $9)`,
           [fought.map(a => a.id), fought.map(a => Math.max(0, a.combat!.hp)), fought.map(a => Math.max(0, a.combat!.mana)), fought.map(a => a.combat!.ghost), fought.map(a => dbJson(a.combat!.skills)),
             fought.map(a => a.combat!.str), fought.map(a => a.combat!.dex), fought.map(a => a.combat!.int), realm]);
-        const qs = fought.filter(a => a.combat!.quests && typeof a.combat!.quests === 'object');
-        if (qs.length) await c.query(`update game.characters c set quests = v.quests from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as quests) v
-          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [qs.map(a => a.id), qs.map(a => dbJson(a.combat!.quests)), realm]);   // MP-05-10: a practice kill's count
+        const kept = (v: unknown) => v && typeof v === 'object' ? dbJson(v) : null, qs = fought.filter(a => kept(a.combat!.quests) || kept(a.combat!.deeds));
+        if (qs.length) await c.query(`update game.characters c set quests = coalesce(v.quests, c.quests), deeds = coalesce(v.deeds, c.deeds) from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as quests, unnest($4::jsonb[]) as deeds) v
+          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [qs.map(a => a.id), qs.map(a => kept(a.combat!.quests)), realm, qs.map(a => kept(a.combat!.deeds))]);   // MP-05-10: a practice kill's count; and the deeds (docs/design/DEEDS.md)
       }
       const hb = list.filter(a => Array.isArray(a.hotbar));
       if (hb.length) {   // MP-05-03b: the hotbar the page last sent (one statement for the batch)
@@ -339,6 +339,7 @@ export class Characters {
     if (progress && progress.quests && typeof progress.quests === 'object') await c.query('update game.characters set quests = $2::jsonb where id = $1 and deleted_at is null', [characterId, dbJson(progress.quests)]);   // MP-05-10: accepted / claimed with the items it gave and took
     if (progress && Array.isArray(progress.pets)) await c.query('update game.characters set pets = $2::jsonb where id = $1 and deleted_at is null', [characterId, dbJson(progress.pets)]);   // UOR-5a: a pet stabled or claimed with the fee it cost
     if (progress && progress.wo && typeof progress.wo === 'object' && !Array.isArray(progress.wo)) await c.query('update game.characters set work_orders = $2::jsonb where id = $1 and deleted_at is null', [characterId, dbJson(progress.wo)]);   // QA-013: the hour an order was taken, with the order
+    if (progress && progress.deeds && typeof progress.deeds === 'object') await c.query('update game.characters set deeds = $2::jsonb where id = $1 and deleted_at is null', [characterId, dbJson(progress.deeds)]);   // docs/design/DEEDS.md
     if (progress && progress.law && typeof progress.law === 'object') await c.query('update game.characters set law = $2::jsonb where id = $1 and deleted_at is null', [characterId, dbJson(progress.law)]);   // MP-07-01: a crime or a murder count with the death, the take or the theft that brought it
   }
   /* liveRows already locked these characters. Only their UUIDs may change hands. A UUID still held

@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Deeds, and titles to wear for them
+
+- **A Deeds page in the journal** (`src/deeds.js`, `src/deeds-ui.js`, `docs/design/DEEDS.md`): 49 deeds with your progress, in six groups: first times, the deep places, named foes, masteries, work and roads, the wilds. "Within reach" shows the three nearest to done.
+- **Titles for the harder ones.** Wear one in front of your skill title ("Crowncracker, Adept Swordsman"); others see it on your paper doll at once. Beta Veteran stays until you choose another. A borrowed name or shape hides it.
+- Recognition only: no gold, items, power or levels, and nothing says how many others have done a deed.
+- Works offline and online, on phones, and for guests, whose deeds stay when they add an email. Online the server counts (`server/src/world/deeds.ts`), from what it resolved itself. A dungeon's lord, an altar's champion or a named foe counts for everyone who fought it and their party beside them.
+- Characters from before are given, once and in one line, what their skills and finished work already show.
+- A skill that reaches its next rank now shows to others without a new login.
+- One migration, additive (`game.characters.deeds`).
+- Tests: `tests/server/unit/deeds.test.ts`, `tests/server/deeds.test.ts`, `tests/world-smoke/deeds.py`.
+
 ## v0.342 — Play before signing up, and what beta players keep
 
 - **One press and you are in the world** (`src/guest.js`, `server/src/auth/guests.ts`, `docs/server/GUESTS.md`). The realm's title suggests a name; tick that you are 16 or older, press Play now, and a ready-made swordsman stands in Abeerdoom. No email. "Choose my own look and skills first" opens the creator instead.

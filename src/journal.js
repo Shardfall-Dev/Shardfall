@@ -88,7 +88,7 @@ function quayJournal() {
 function journalPanel() {
   const home = abHome(), def = home ? (P.cx && P.cx.track ? 'guilds' : 'capital') : (Object.keys(gqAll()).length || Q().beacon >= 3 ? 'guilds' : 'quay');
   const tab = PTAB && (PTAB !== 'capital' || home) ? PTAB : def;
-  const tabs = `<div class="tabs">${home ? btn('jtab', 'Abeerdoom', { t: 'capital' }, tab === 'capital' ? 'ac' : '') : ''}${btn('jtab', 'All work', { t: 'guilds' }, tab === 'guilds' ? 'ac' : '')}${btn('jtab', 'A Light for the Quay', { t: 'quay' }, tab === 'quay' ? 'ac' : '')}</div>` + journalNow();
-  return ['Journal', tabs + (tab === 'capital' ? capitalJournal() : tab === 'guilds' ? guildJournal() : quayJournal())];
+  const tabs = `<div class="tabs">${home ? btn('jtab', 'Abeerdoom', { t: 'capital' }, tab === 'capital' ? 'ac' : '') : ''}${btn('jtab', 'All work', { t: 'guilds' }, tab === 'guilds' ? 'ac' : '')}${btn('jtab', 'A Light for the Quay', { t: 'quay' }, tab === 'quay' ? 'ac' : '')}${btn('jtab', 'Deeds', { t: 'deeds' }, tab === 'deeds' ? 'ac' : '')}</div>` + (tab === 'deeds' ? '' : journalNow());
+  return ['Journal', tabs + (tab === 'capital' ? capitalJournal() : tab === 'guilds' ? guildJournal() : tab === 'deeds' ? deedsJournal() : quayJournal())];
 }
 ACT.jfold = d => { JR.fold[d.k] = !JR.fold[d.k]; renderPanel(); };
