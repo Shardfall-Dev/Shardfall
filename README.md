@@ -26,6 +26,12 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - The box of a held spell stands above the House sign and Decorate buttons and a ship's helm bar; they covered it.
 - Tests: `tests/server/unit/travel-matrix.test.ts`, `tests/server/unit/housing.test.ts`, `tests/server/unit/summons-spells.test.ts`, `tests/housing-smoke/decorate.py`.
 
+- **A smith's armour.** The givers and the journal say to wear armour a smith has made for the Winter Ledger's fights and the six dungeon stories. In shop armour nobody finished one alone in the measured runs.
+- **Honest numbers.** "A Seal Seen in a Glass" names Tactics 75 (was 45), "By the Maw" 95 (was 65), and "The Name She Wrote" and "The Crown’s Leaf" say they are for company of three or more. It is a warning: anybody may still take them.
+- **Your pet's kill counts** for the Winter Ledger's dungeon steps, when you are alive and within 20 m, and so does a summon's. Tamers could not play the story.
+- Measured in `docs/design/QUEST_DIFFICULTY.md`. Tests: `tests/server/unit/quests.test.ts`, `tests/world-smoke/quest_ways.py`.
+
+
 ## v0.349 — A horse keeps its colour, and the Winter Ledger in company
 
 - **A horse (any tamed animal) keeps its colour** when you ride it, get down, stable it, claim it, trade it, turn it into a deed, or leave the game in the saddle. The ordinary coat came from the number an animal has while it stands in the world, and it gets a new one every time it steps back in. The coat is now the animal's own (`coat` on the pet's row, `SF_RAREHUES.coatOf`; rows without one keep the coat they are first seen in). Onlookers see the same coat under the rider, and a creature's body lies in the coat it lived in.

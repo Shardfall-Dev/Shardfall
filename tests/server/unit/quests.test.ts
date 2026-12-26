@@ -709,6 +709,16 @@ test('A party member’s kill beside you counts for the Winter Ledger’s dungeo
   assert.deepEqual([at(far), at(ghost), at(alone)], [[0, 0], [0, 0], [0, 0]], 'far off, a ghost, or no party: nothing');
   assert.equal(w.party('Bea', { op: 'leave' }), null); blow(); assert.deepEqual([at(a), at(b)], [[2, 2], [1, 0]], 'out of the party: no more');
 });
+test('Your pet’s kill beside you counts for the Winter Ledger’s dungeon steps, and where a quest asks for your own weapon it does not', () => {
+  const { w, p } = world(); const den = DATA.spawners.find((o: any) => o.type === 'sentinel')!, o = COL.nearestStand(T.world, den.x, den.y, 6)!;
+  const a = join(w, 'Tamer', o.x, o.y), b = join(w, 'Friend', o.x, o.y); for (const m of [a, b]) m.ch.quests = { WL1: { s: 'active', p: [1, 0] }, DB1: { s: 'active', p: [0] } };
+  a.known.add(b); assert.equal(w.party('Tamer', { op: 'invite', nid: b.nid }), null); assert.equal(w.party('Friend', { op: 'accept' }), null);
+  const bite = () => { const c = p.spawnAt(den.key, o.x, o.y) as any, wolf = p.spawnAt(den.key, o.x, o.y) as any; assert.ok(c && wolf); wolf.pet = { owner: 'Tamer', ownerName: 'Tamer' }; c.ward = 0; c.hp = 1; (w as any).petHits(wolf, c, { hit: true, dmg: 9 }); assert.ok(c.dead); wolf.pet = undefined; };
+  const at = (m: any) => [q(m, 'WL1').p[1], q(m, 'DB1').p[0]];
+  bite(); assert.deepEqual([at(a), at(b)], [[1, 0], [1, 0]], 'the owner, and the owner’s party');
+  a.s.x += 40; bite(); assert.deepEqual([at(a), at(b)], [[1, 0], [1, 0]], 'a pet sent off alone earns nothing');
+  a.s.x -= 40; a.ghost = true; bite(); assert.deepEqual(at(a), [1, 0], 'nor does a ghost’s');
+});
 test('The last blow by a spell counts for the Winter Ledger and not where a quest asks for your own weapon; a blade’s bleed and second hit count for both', () => {
   const { w, p } = world(); const den = DATA.spawners.find((o: any) => o.type === 'sentinel')!, o = COL.nearestStand(T.world, den.x, den.y, 6)!, a = join(w, 'Mage', o.x, o.y); a.ch.quests = { WL1: { s: 'active', p: [1, 0] }, DB1: { s: 'active', p: [0] } };
   const falls = (how: (c: any) => void) => { const c = p.spawnAt(den.key, o.x, o.y) as any; assert.ok(c); c.ward = 0; c.hp = 1; how(c); assert.ok(c.dead); };

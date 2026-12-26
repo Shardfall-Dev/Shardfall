@@ -1,6 +1,6 @@
 # How hard the dungeon quests are for whoever they are offered to
 
-Measured 2026-12-26 on v0.346 for the bug hunt "from login to finishing all quests". Proposals 1 and 4 at the end were made the same day (the coordinator's pick; the owner can change them). The others wait for the owner.
+Measured 2026-12-26 on v0.346 for the bug hunt "from login to finishing all quests". The five proposals at the end were made the same day (the coordinator's pick; the owner can change them). The table's "Tactics named" is what the giver said then.
 
 **How.** `tools/combat/quest_walk.ts` walks swordsmen from the dungeon's stair to what the quest asks for, in the real server world: creatures at full strength, real stairs, real rules. Each has the Tactics the quest names (swords and the rest in step), 60 bandages, and rests between fights. They bandage at 85 % health and back off below half. They use no potions, magic or pets, and never lure a creature away from its fellows, so a clever player does better than this and a careless one worse. Runs stop after 30 minutes.
 
@@ -31,7 +31,7 @@ Runs that finished the quest, of all runs:
 **Proposals**
 
 1. **Made.** Company shares the kill: every living party member within 20 m of the one who struck the last blow gets the count, for the Winter Ledger's dungeon steps (`PARTY_KILL`, `server/src/world/quests.ts`; `PARTY.questNear`). The givers already say "or for company".
-2. Say what to wear: the giver's warning adds "in a smith's armour, not a shop's".
-3. Raise the Tactics the story names to what one person needs: WL2 45 to 75, WL4 65 to 95, WL6K 80 to "for company". It is a warning, never a bar.
+2. **Made.** Say what to wear: the giver and the journal say to go in a smith's armour, not a shop's, at any skill, for the Winter Ledger's fights and the six dungeon stories (`gqWarnText`, `src/leads.js`).
+3. **Made.** The Tactics the story names is what one person needs: WL2 45 to 75, WL4 65 to 95, WL5 70 and WL6K 80 to "for company of three or more" (`band`). It is a warning, never a bar, but the game no longer suggests a chapter below its number.
 4. **Made.** Sorrowstone asks for 2 instead of 4 (one grave knight, the Lich, or two wraiths). Not made: thinning the skeletal knights on its first floor, which is what still kills one alone.
-5. A tamer's or bard's kill by pet counts for the Winter Ledger, which is offered to every trade.
+5. **Made.** A kill by your own pet or summon, with you alive and within 20 m, counts for the Winter Ledger's dungeon steps, and for your party beside you. Not made: a creature a bard has set on another.
