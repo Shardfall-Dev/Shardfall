@@ -873,8 +873,8 @@ function killMon(m, src, hx) {
   if (mine && !m.quest && !m.summon) deedNote({ type: 'slain', mon: m.type, undead: ecoP(m.type).f === 'undead' });   // a deed counts whatever struck last: your blade, spell, wound or pet
   const kw = hx && hx.w;   // B03-007: the weapon that dealt the killing blow (a bow whose arrow lands after a swap to a sword is still the bow), never the one in hand now
   if (src === P && m._kind === 'phys' && kw && kw.skill) questEvent({ type: 'kill', mon: m.type, practice: m.quest || null, wskill: kw.skill, ranged: !!(kw.ammo || hx.ranged) });
-  else if (src === P && m.quest === 'market') questEvent({ type: 'kill', mon: m.type, practice: 'market', wskill: '', ranged: true });   // the first errand: a spell or a bleed of yours counts too
-  // your own weapon's blow: a guard's, a pet's or a spell's kill teaches nothing here
+  else if (src === P) questEvent({ type: 'kill', mon: m.type, practice: m.quest || null, wskill: '', ranged: true, by: ['bleed', 'poison'].includes(m._kind) ? 'wound' : 'spell' });   // a spell counts where the step does not ask for your own weapon (steps[].any)
+  // a guard's or a pet's kill teaches nothing here
   const cont = SF.newContainer('corpse'); const drill = typeof m.quest === 'string';   // a tutorial's practice creature leaves an empty body with nothing to carve, under its own name, whoever killed it: a drill that comes back must not farm loot, hides or meat (Codex QA 12-23)
   if (drill) { /* no loot, rare drop, map or purse */ } else if (m.pack2) cont.items.push(...m.pack2.items); else for (const k in d.loot) { const q = rnd(d.loot[k][0], d.loot[k][1]); if (q > 0) cont.items.push(lootItem(k, q, 100)); }   // a pack that was snooped or robbed is what the body holds: nothing stolen comes back
   for (const [id, ch] of drill ? [] : d.rare || []) if (R() < ch) cont.items.push(magicLoot(lootItem(id, 1, rnd(60, 100)), d.boss ? 5 : 3, d.boss ? 1 : .35));
@@ -4913,7 +4913,7 @@ const GQD = {
   RM1: { id: 'RM1', guild: 'abbarracks', npc: null, town: 'abeerdoom', auto: true, skill: null, min: 0, plain: true, n: 'Rats at the Market',
     say: '“Rats! Rats at the stalls! Three of them!”',
     steps: [
-      { t: 'Put down 3 market rats: press Attack and walk up to one', short: 'Put down the market rats', need: 3, ev: e => e.type === 'kill' && e.mon === 'rat' && e.practice === 'market' ? 1 : 0, at: () => marketRat() || TUT_SPOT.market() }],
+      { t: 'Put down 3 market rats: press Attack and walk up to one', short: 'Put down the market rats', need: 3, any: true, ev: e => e.type === 'kill' && e.mon === 'rat' && e.practice === 'market' ? 1 : 0, at: () => marketRat() || TUT_SPOT.market() }],
     reward: { gold: 15, items: [{ id: 'leather_cap', qty: 1, starter: true }] }, done: '“Well struck! Here, for your trouble.”' },
   M1: { id: 'M1', guild: 'mining', npc: 'assay', skill: 'mining', min: 0, n: 'A Vein by the Water',
     say: '“That dark line above the tide is iron. Bring up enough for one bar.”',
@@ -5149,7 +5149,7 @@ const GQD = {
     say: '“Not every shop is mine. Folk who own a house hire vendors to sell for them while they are away, at whatever price they set. Talk to a hired vendor, look over the goods and buy something, even something small. Prices are the owner’s, not the market’s: compare before you pay. This is work for the online realm.”',
     grant: [],
     steps: [
-      { t: 'Buy something from a player’s hired vendor (talk to the vendor, choose an item, Buy)', short: 'Buy from a hired vendor', need: 1, ev: e => e.type === 'vendor' && e.op === 'buy' ? 1 : 0, at: () => gqNpc(GQD.VD1) }],
+      { t: 'Buy something from a player’s hired vendor (they stand in players’ houses with the door open to all, and players pay the town criers to call out where: talk to the vendor, choose an item, Buy)', short: 'Buy from a hired vendor', need: 1, ev: e => e.type === 'vendor' && e.op === 'buy' ? 1 : 0, at: () => hiredVendor() }],
     reward: { gold: 10 }, done: '“A fair deal, I hope. Hire your own vendor one day, and you can sell while you sleep.”',
     next: 'Wendel Crane shows where to turn for help (Where to Turn).' },
   HL1: { id: 'HL1', guild: 'aboutfit', npc: 'outfitter', town: 'abeerdoom', giver: 'Wendel Crane', skill: 'camping', min: 0, plain: true, n: 'Where to Turn',
@@ -5246,7 +5246,7 @@ const GQD = {
     say: '“Footpads have taken to the fields outside our gates, a few within sight of the walls and more further out: ragged men in worn leather, no match for a soldier but plenty for a traveller alone. Put three of them down with your own weapon. They carry little, but what they carry is worn starter leather, and a purse. Stay in war mode, mind your health, and fall back to the gates if it goes wrong.”',
     grant: [],
     steps: [
-      { t: 'Defeat 3 footpads (the nearest keep to the fields 70 m and more outside Abeerdoom’s gates; most are further out)', short: 'Defeat 3 footpads', need: 3, ev: e => e.type === 'kill' && e.mon === 'footpad' ? 1 : 0, at: () => haunt(['footpad'], 'Footpads') || gqNpc(GQD.FT1) }],
+      { t: 'Defeat 3 footpads (the nearest keep to the fields 70 m and more outside Abeerdoom’s gates; most are further out)', short: 'Defeat 3 footpads', need: 3, any: true, ev: e => e.type === 'kill' && e.mon === 'footpad' ? 1 : 0, at: () => haunt(['footpad'], 'Footpads') || gqNpc(GQD.FT1) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Roads quieter already. The watch owes you one, and so do the farmers.”',
     next: 'Salt Hanna by the royal docks has darker work (The Bell Under the Boats).' },
   BN1: { id: 'BN1', guild: 'brinn', npc: 'innkeeper', town: 'skara', giver: 'Maeve', skill: 'tactics', min: 0, plain: true, n: 'The Rope Across the Strait',
@@ -5371,14 +5371,14 @@ const GQD = {
     grant: [],
     steps: [
       { t: 'Ask Aldous Penwright at the West Bank about the Winter Ledger', short: 'Speak to Aldous Penwright', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Aldous Penwright') ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright' }) },
-      { t: 'In the Sunken Bell, quiet the bell’s guard so the drowned can speak: a bell sentinel counts 1, a drowned captain 2, the Bellkeeper 3', short: 'Quiet the bell’s guard', need: 3, ev: e => e.type === 'kill' ? (e.mon === 'bellkeeper' ? 3 : e.mon === 'captain' ? 2 : e.mon === 'sentinel' ? 1 : 0) : 0, at: () => delve(['sentinel', 'captain', 'bellkeeper'], 244.5, 1165) }],
+      { t: 'In the Sunken Bell, quiet the bell’s guard so the drowned can speak: a bell sentinel counts 1, a drowned captain 2, the Bellkeeper 3 (the last blow must be yours: blade, arrow or spell)', short: 'Quiet the bell’s guard', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'bellkeeper' ? 3 : e.mon === 'captain' ? 2 : e.mon === 'sentinel' ? 1 : 0) : 0, at: () => delve(['sentinel', 'captain', 'bellkeeper'], 244.5, 1165) }],
     reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Penwright told you a leaf is cut from the book, then. He has known for years and asked nobody. And Padrig kept the ring; I heard him say so. It is no clerk’s ring. The face is cut backwards, like a thing copied in a glass. I know one place that ever dealt in such work, and the college keeps its key.”',
     next: 'Next chapter: Archivist Venn, at the Moonglen tower library.' },
   WL2: { id: 'WL2', guild: 'mglibrary', npc: 'scholar', town: 'moonglen', giver: 'Archivist Venn', after: 'WL1', skill: 'tactics', min: 0, fit: 45, plain: true, n: 'The Winter Ledger: A Seal Seen in a Glass',
     say: '“A backwards seal. Yes. The man in the tower had a seal-cutter, and it is written that no writ under his seal was ever doubted, whoever’s name it carried. A clerk from Abeerdoom came to read those pages the spring after the Long Winter. I let him. I let anyone. Go up the mirror stair in Liar’s Keep and see what he saw; the wrapped dead will object. Then take the date on the clerk’s writ to Astronomer Iska. She will know what the sky was doing that night, and she will not care what it means.”',
     grant: [],
     steps: [
-      { t: 'In Liar’s Keep, at Moonglen’s north tip, clear the mirror stair: a mummy counts 1, the False King 3', short: 'Clear the mirror stair', need: 3, ev: e => e.type === 'kill' ? (e.mon === 'false_king' ? 3 : e.mon === 'mummy' ? 1 : 0) : 0, at: () => delve(['mummy', 'false_king'], 2348.5, 597.5) },
+      { t: 'In Liar’s Keep, at Moonglen’s north tip, clear the mirror stair: a mummy counts 1, the False King 3 (the last blow must be yours: blade, arrow or spell)', short: 'Clear the mirror stair', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'false_king' ? 3 : e.mon === 'mummy' ? 1 : 0) : 0, at: () => delve(['mummy', 'false_king'], 2348.5, 597.5) },
       { t: 'Ask Astronomer Iska about the night the writ was sealed (she keeps the stars’ hours)', short: 'Speak to Iska', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0, at: () => gqNpc({ npc: 'scholar', town: 'moonglen', giver: 'Astronomer Iska' }) }],
     reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“So he copied the levy seal in a mirror and wrote himself a second weighing. And Iska says the causeway ice broke three nights before the date on his writ. I do not know what to do with that, so I shall file it. The writ was false. The carts it moved were real, and Mynoc’s ore went first. Tollin weighs every cart that leaves the hill.”',
     next: 'Next chapter: Tollin, at the Mynoc mine stores.' },
@@ -5386,7 +5386,7 @@ const GQD = {
     say: '“The Winter Levy. Mynoc paid in ore, and I have the receipt from the Exchange, every cart. Then there is the second weighing, every season since, under the same seal. No receipt. My father marked those carts ‘for the hill’ and would not say which hill. Paper was dear, so the carters’ tallies are cut in the wall of the old camp in Hollowdeep, down the first stair. The hill does not like being read. And ask Bess Kettleby where those carters went when they had drunk their pay. She forgets nothing that owes her.”',
     grant: [],
     steps: [
-      { t: 'In Hollowdeep, under the Northern Ridge, break what guards the old camp: an earth elemental counts 1, the Hollow Mother 3', short: 'Reach the camp wall', need: 3, ev: e => e.type === 'kill' ? (e.mon === 'hollow_mother' ? 3 : e.mon === 'earth_elemental' ? 1 : 0) : 0, at: () => delve(['earth_elemental', 'hollow_mother'], 1699.5, 260.5) },
+      { t: 'In Hollowdeep, under the Northern Ridge, break what guards the old camp: an earth elemental counts 1, the Hollow Mother 3 (the last blow must be yours: blade, arrow or spell)', short: 'Reach the camp wall', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'hollow_mother' ? 3 : e.mon === 'earth_elemental' ? 1 : 0) : 0, at: () => delve(['earth_elemental', 'hollow_mother'], 1699.5, 260.5) },
       { t: 'Ask Bess Kettleby at the Mynoc inn about the carters', short: 'Speak to Bess Kettleby', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Bess Kettleby') ? 1 : 0, at: () => gqNpc({ npc: 'innkeeper', town: 'mynoc', giver: 'Bess Kettleby' }) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“East. The tallies say east and Bess says east, by Vespar, with a factor’s man riding the tailboard. Ore does not go east. There is nothing east but Greyspine and what sits in it. We dug that out of the hill and sent it there, and never asked, because the seal was good. Quill at the Vespar bank knows every factor’s house and what it swears by.”',
     next: 'Next chapter: Quill, at the Vespar bank.' },
@@ -5394,7 +5394,7 @@ const GQD = {
     say: '“A house that carries for a forged seal keeps two sets of books, and the old families kept their second books where they kept their gold: in the counting rooms, in the cliff. The house is gone into the Maw with the rest. The books may not be. Thin the serpents on the way down and read what you can; I want the account, not the gold. Then ask Old Cray at the fish hall what the bargemen say. A factor lies in ink. A bargeman only lies about fish.”',
     grant: [],
     steps: [
-      { t: 'In the Gilt Maw, in the cliffs north-east of Vespar, reach the counting rooms’ books: a giant serpent counts 1, the Gilded Wyrm 3', short: 'Reach the second books', need: 3, ev: e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 3 : e.mon === 'giant_serpent' ? 1 : 0) : 0, at: () => delve(['giant_serpent', 'gilded_wyrm'], 1923.5, 606.5) },
+      { t: 'In the Gilt Maw, in the cliffs north-east of Vespar, reach the counting rooms’ books: a giant serpent counts 1, the Gilded Wyrm 3 (the last blow must be yours: blade, arrow or spell)', short: 'Reach the second books', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 3 : e.mon === 'giant_serpent' ? 1 : 0) : 0, at: () => delve(['giant_serpent', 'gilded_wyrm'], 1923.5, 606.5) },
       { t: 'Ask Old Cray at the Vespar fish hall what the bargemen say', short: 'Speak to Old Cray', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Old Cray') ? 1 : 0, at: () => gqNpc({ npc: 'fishmonger', town: 'vespar', giver: 'Old Cray' }) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Every season: ore sold here for coin, coin by barge to the east landing, a cart into Greyspine. And the entry, in a Vespar hand, is one word. Tithe. No house of ours writes that word unless it is the plain truth and they are afraid to write another. The surety on the account is a Brackenwold name. Hewett. Go and ask the island who the Hewetts were.”',
     next: 'Next chapter: Old Rowan, the healer at Brackenwold.' },
@@ -5402,7 +5402,7 @@ const GQD = {
     say: '“I buried the Hewetts. Mother and daughter, in the Long Winter, with the strait frozen and the king’s sledges not yet come. They came, mind. Four days after. Eustace was clerking in the city and walked in at the thaw with a sack of grain on his back and nobody left to eat it. We kept the old custom: the daughter was buried with the name of the one who wronged her, and such names go to the keeper in Mirefen. I never asked whose she wrote. Go down into Sorrowstone and find out. Rob nothing. And Maeve has a letter he left at the inn, for whoever came asking.”',
     grant: [],
     steps: [
-      { t: 'In Sorrowstone, in Mirefen, lay its mourners to rest until the keeper’s book lies open: a pale wraith counts 1, a grave knight 2, the Lich of Sorrowstone 4', short: 'Read the keeper’s book', need: 4, ev: e => e.type === 'kill' ? (e.mon === 'sorrow_lich' ? 4 : e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0, at: () => delve(['pale_wraith', 'grave_knight', 'sorrow_lich'], 842.5, 1428.5) },
+      { t: 'In Sorrowstone, in Mirefen, lay its mourners to rest until the keeper’s book lies open: a pale wraith counts 1, a grave knight 2, the Lich of Sorrowstone 4 (the last blow must be yours: blade, arrow or spell)', short: 'Read the keeper’s book', need: 4, any: true, ev: e => e.type === 'kill' ? (e.mon === 'sorrow_lich' ? 4 : e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0, at: () => delve(['pale_wraith', 'grave_knight', 'sorrow_lich'], 842.5, 1428.5) },
       { t: 'Ask Maeve at the Brackenwold inn for the letter Eustace Hewett left', short: 'Speak to Maeve', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0, at: () => gqNpc({ npc: 'innkeeper', town: 'skara', giver: 'Maeve' }) }],
     reward: { gold: 50, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“She wrote his. Eustace. For leaving. And here is his own hand: that winter, not knowing they were dead, he walked to Greyspine and asked the Red Altar to lift the snow. It said yes. It named a tithe. He would not pay in blood, so he forged the second weighing and paid in the towns’ coin, every season since, for a thaw the astronomer says had already begun. Now he is dead, the coin has stopped, and the Tithe is taking its due off the eastern road the way it always has. The cut leaf is folded in the letter. It is yours now, and so is what becomes of it.”',
     next: 'Three people will take the leaf, and you can give it to only one. Aldous Penwright at the West Bank would put it before the crown. Tollin at Mynoc would read it to the charter towns. Sister Ilse at Mercy House would burn it.' },
@@ -5411,7 +5411,7 @@ const GQD = {
     grant: [],
     steps: [
       { t: 'Bring the leaf to Chamberlain Aldric Vane in the Great Hall (the court sits from nine bells until six)', short: 'Speak to the Chamberlain', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Chamberlain Aldric Vane') ? 1 : 0, at: () => gqNpc({ npc: 'chamberlain', town: 'abeerdoom', giver: 'Chamberlain Aldric Vane' }) },
-      { t: 'In Wyrmhold, in Greyspine, answer the Tithe’s collectors in the king’s name: an acolyte or flayer counts 1, a priest 2, the high priest 4, the Archdaemon 5', short: 'Answer the Tithe’s collectors', need: 5, ev: e => e.type === 'kill' ? (e.mon === 'archdaemon' ? 5 : e.mon === 'tithe_high_priest' ? 4 : e.mon === 'tithe_priest' ? 2 : e.mon.startsWith('tithe_') ? 1 : 0) : 0, at: () => delve(TITHE, 1985.5, 1206.5) }],
+      { t: 'In Wyrmhold, in Greyspine, answer the Tithe’s collectors in the king’s name: an acolyte or flayer counts 1, a priest 2, the high priest 4, the Archdaemon 5 (the last blow must be yours: blade, arrow or spell)', short: 'Answer the Tithe’s collectors', need: 5, any: true, ev: e => e.type === 'kill' ? (e.mon === 'archdaemon' ? 5 : e.mon === 'tithe_high_priest' ? 4 : e.mon === 'tithe_priest' ? 2 : e.mon.startsWith('tithe_') ? 1 : 0) : 0, at: () => delve(TITHE, 1985.5, 1206.5) }],
     reward: { gold: 60, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“The leaf is back in the book, under the royal seal this time, the right way round. The second weighing is struck from the rolls and no reason given. The towns will find the next levy lighter and thank the weather. The Chamberlain asked your name and wrote it down himself. He said only what the king says: a crown is a promise kept every day. This one was a long time late, and it was kept.”',
     next: 'The crown remembers. Nobody else will ever know what for.' },
   WL6T: { id: 'WL6T', guild: 'mystores', npc: 'miner', town: 'mynoc', giver: 'Tollin', after: 'WL5', not: ['WL6K', 'WL6C'], skill: 'tactics', min: 0, fit: 80, plain: true, n: 'The Winter Ledger: Read at the Charter Hall',
@@ -5420,7 +5420,7 @@ const GQD = {
     steps: [
       { t: 'Carry word to Quill at the Vespar bank', short: 'Speak to Quill', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Quill') ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'vespar', giver: 'Quill' }) },
       { t: 'Carry word to Maeve at the Brackenwold inn', short: 'Speak to Maeve', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0, at: () => gqNpc({ npc: 'innkeeper', town: 'skara', giver: 'Maeve' }) },
-      { t: 'In Wyrmhold, in Greyspine, break 2 of the Crimson Tithe to reach the cages', short: 'Break 2 of the Tithe', need: 2, ev: e => e.type === 'kill' && (e.mon.startsWith('tithe_') || e.mon === 'archdaemon') ? 1 : 0, at: () => delve(TITHE, 1985.5, 1206.5) },
+      { t: 'In Wyrmhold, in Greyspine, break 2 of the Crimson Tithe to reach the cages (the last blow must be yours: blade, arrow or spell)', short: 'Break 2 of the Tithe', need: 2, any: true, ev: e => e.type === 'kill' && (e.mon.startsWith('tithe_') || e.mon === 'archdaemon') ? 1 : 0, at: () => delve(TITHE, 1985.5, 1206.5) },
       { t: 'Bind 3 wounds with bandages, the captives’ or your own', short: 'Bind 3 wounds', need: 3, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) }],
     reward: { gold: 45, items: [{ id: 'arrow', qty: 20, n: '20 arrows' }] }, done: '“Read out in four towns on one day. Vespar wants its tolls back, Brackenwold its timber, and nobody sang about the Long Winter in Bess’s tonight. The crown has struck the second weighing; it could hardly do less. I am told the king read the leaf twice and asked who brought it, and was not angry. The shift passed a hat for you. It is not much. It is ours, and for once we know where it is going.”',
     next: 'The charter towns know what they paid, and who told them.' },
@@ -5526,9 +5526,9 @@ const gqReady = id => gq(id).s === 'active' && gqStep(id) >= GQD[id].steps.lengt
 function questEvent(e) {
   deedNote(e);   // src/deeds-ui.js; kills are told by killMon
   P.cx.eid = (P.cx.eid || 0) + 1; e.eid = P.cx.eid;
-  if (e.type === 'kill' && !e.practice && typeof bdTfKill === 'function') bdTfKill(e.mon);   // SBX-4: the townsfolk's hunts taken up at a board
+  if (e.type === 'kill' && !e.practice && e.wskill && typeof bdTfKill === 'function') bdTfKill(e.mon);   // SBX-4: the townsfolk's hunts taken up at a board
   for (const id in GQD) { const q = gq(id); if (q.s !== 'active') continue; const d = GQD[id]; let moved = false;
-    d.steps.forEach((s, i) => { if (!s.ev) return; const add = s.ev(e); if (!add) return; if (s.own && e.uid) (q.own = q.own || []).push(e.uid); const before = q.p[i] || 0; q.p[i] = Math.min(s.need, before + add); if (q.p[i] !== before) { moved = true; if (q.p[i] >= s.need && before < s.need) log(`${d.n}: ${stepShort(s)} — done.`, '#ffe08a'); } });
+    d.steps.forEach((s, i) => { if (!s.ev || e.by === 'spell' && !s.any) return; const add = s.ev(e); if (!add) return; if (s.own && e.uid) (q.own = q.own || []).push(e.uid); const before = q.p[i] || 0; q.p[i] = Math.min(s.need, before + add); if (q.p[i] !== before) { moved = true; if (q.p[i] >= s.need && before < s.need) log(`${d.n}: ${stepShort(s)} — done.`, '#ffe08a'); } });
     if (moved && !d.auto && gqReady(id)) log(`${d.n}: return to ${GUILDS.find(g => g.k === d.guild).who.split(',')[0]}.`, '#ffe08a'); }
 }
 /* a guild quest's buttons act only beside its giver (the same rule as Brann's and the shop counters) */
