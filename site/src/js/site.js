@@ -1,5 +1,27 @@
 // Progressive enhancement only: the site reads without this file.
 (function () {
+  // Which site led here (owner, 2026-12-26; docs/server/NEWCOMER_STEPS.md): its name goes along to the game when Play is pressed, so that a
+  // visitor from YouTube who reads a page first still counts as from YouTube. Nothing is stored in the browser: the name stands in the
+  // address for the moment of a press, is taken off again at once, and is kept in this page's own history entry (a reload keeps it).
+  (function () {
+    var GAME = 'https://test.anniabreen.com', was = null, q, by, kept = history.state && history.state.from;
+    try {
+      q = new URLSearchParams(location.search); by = q.get('from') || q.get('utm_source') || kept;
+      if (!by) { var h = (/^[a-z-]+:\/\/([^\/:?#]+)/.exec(document.referrer) || [])[1]; by = h && h !== location.hostname ? h : ''; }
+      by = String(by || '').slice(0, 80);
+      if (q.has('from')) { q.delete('from'); var rest = q.toString(); history.replaceState({ from: by }, '', location.pathname + (rest ? '?' + rest : '') + location.hash); }
+    } catch (e) { return; }
+    if (!by) return;
+    var tag = function (e) {
+      if (e.defaultPrevented) return;
+      var a = e.target.closest && e.target.closest('a[href]'); if (!a || a === was) return;
+      var u; try { u = new URL(a.href); } catch (x) { return; }
+      if (u.origin !== GAME && (u.origin !== location.origin || !/(\/|\.html)$/.test(u.pathname) || u.pathname === location.pathname)) return;
+      var plain = a.getAttribute('href'); u.searchParams.set('from', by); a.href = u.href; was = a;
+      setTimeout(function () { a.setAttribute('href', plain); was = null; }, 0);   // copying the link gives the plain one
+    };
+    window.addEventListener('click', tag); window.addEventListener('auxclick', tag);
+  })();
   // The contents drawer on narrow screens: a close button, Escape, a tap outside, focus kept inside while open, focus back after.
   var btn = document.querySelector('.contents-btn'), nav = document.getElementById('contents');
   if (btn && nav) {

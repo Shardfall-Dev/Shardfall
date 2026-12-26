@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.349</title>
+<title>Anniabreen Online v0.350</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -241,7 +241,7 @@ a.ccb{display:flex;align-items:center;justify-content:center;text-decoration:non
 .onpw{display:flex;gap:8px;align-items:stretch}.onpw input{flex:1;min-width:0}.onpw .ccb{flex:none;min-width:64px}
 .onform .ccnote a{color:#5a2c0c;text-decoration:underline}
 .onleft{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:12px}.onleft p{margin:0;flex:1 1 220px}
-.onsteps{border-collapse:collapse;font-size:13px;white-space:nowrap}.onsteps th,.onsteps td{padding:3px 8px;text-align:right;border-bottom:1px solid rgba(74,46,18,.25)}.onstack{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;margin:4px 0 0}
+.onsteps{border-collapse:collapse;font-size:13px;white-space:nowrap}.onsteps th,.onsteps td{padding:3px 8px;text-align:right;border-bottom:1px solid rgba(74,46,18,.25)}.onnewp th,.onnewp td,.onfrom th:first-child{text-align:left}.onfrom{margin-bottom:12px}.onstack{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;margin:4px 0 0}
 .ccmode,.onpage,.ccprev,.ccmain{box-shadow:0 10px 34px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,230,170,.14)}
 .gstart{display:flex;flex-direction:column;gap:12px;margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid rgba(176,141,74,.4)}.gstart .ccfield{margin:0}#cc .gstart .cclab{color:#e6d2a4}#cc .gstart .ccnote{margin:0;color:#cdb98f}#cc .gstart .ccnote a{color:#e0c27a}.gstart .ccchk{color:#eadcbc}.gstart .onerr{margin:0}
 .gown{align-self:center;min-height:44px;padding:0 8px;border:0;background:none;font:600 14px var(--px);color:#cdb98f;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
@@ -310,6 +310,7 @@ body.online:not(.online-items) .slot, body.online:not(.online-items) #b-page, bo
 #owbar{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;padding:6px 10px 6px 12px;border:1px solid var(--brass);border-radius:8px;
   background:linear-gradient(rgba(58,40,24,.94),rgba(23,13,7,.94));color:#f3e6c8;font:13px var(--px);box-shadow:0 4px 14px rgba(0,0,0,.5);white-space:nowrap}
 #tgtcast{bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+@media (min-height:521px){body:has(#hssign:not([hidden])) #tgtcast,body:has(#hosign:not([hidden])) #tgtcast{bottom:calc(140px + env(safe-area-inset-bottom,0px))}body:has(#hdopen:not([hidden])) #tgtcast{bottom:calc(184px + env(safe-area-inset-bottom,0px))}body:has(#shipbar:not([hidden])) #tgtcast{bottom:calc(216px + env(safe-area-inset-bottom,0px))}}   /* at home the House sign and Decorate buttons stand there, aboard the helm bar: the held spell's box goes above them */
 @media (max-width:620px) and (orientation:portrait){#tgtcast{bottom:calc(140px + env(safe-area-inset-bottom,0px) + var(--pb,0px) + var(--abh,99px))}}   /* upright, the strip lay over the action bar's slots */
 body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 56px)}   /* below the online bar */
 body.online #panel{top:calc(50% + 26px);max-height:min(calc(88*var(--vh)),calc(calc(100*var(--vh)) - 76px))}   /* panels (backpack, loot) clear the online bar */
@@ -29508,7 +29509,7 @@ function petRelease(mine, only) {
 function petCommand(c, only) {   // only: one pet of yours (the Pets window's row), else the selected pet, else all of them
   const pets = ents.filter(e => e.kind === 'pet' && !e.gone); if (!pets.length) return;
   const one = only && pets.includes(only) ? only : P.sel && P.sel.kind === 'pet' ? P.sel : null;
-  if (c === 'dismiss') { const p = petRelease(pets, only); if (!p) return; if (typeof packDrop === 'function') packDrop(p, 'You take its pack off and leave it on the ground.'); rmEnt(p); if (P.sel === p) P.sel = null; log(p.name + ' is released into the wild.'); return; }
+  if (c === 'dismiss') { const p = petRelease(pets, only); if (!p) return; if (typeof packDrop === 'function') packDrop(p, 'You take its pack off and leave it on the ground.'); rmEnt(p); if (P.sel === p) P.sel = null; log(cap1(p.name) + (p.summon ? ' fades away.' : ' is released into the wild.')); return; }
   if (!SF_PETORDERS.ok(c)) return;
   const tgt = c === 'attack' ? P.sel : null; if (c === 'attack' && (!tgt || tgt.kind !== 'mon')) return log('Select a creature for your pets to attack.');
   for (const p of (one ? [one] : pets)) { if (!los(P, p)) { log(p.name + ' cannot see you.'); continue; }
@@ -41441,7 +41442,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.349","protocol":8,"rules":"6903ecc8af7be00b79ddedc79eeb54db532f83dcf289c2f34faa08995ed02ad8"};
+const SF_RELEASE = {"build":"0.350","protocol":8,"rules":"6903ecc8af7be00b79ddedc79eeb54db532f83dcf289c2f34faa08995ed02ad8"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -41798,8 +41799,9 @@ async function onBetaSend(may) {   // nothing to do when the code is not asked f
 }
 const onBetaPass = code => onApi('POST', '/api/auth/beta', code ? { code, accept: true } : { accept: true });
 const ON_PROV_NAME = { google: 'Google', apple: 'Apple', discord: 'Discord' };
+const onProvQuery = keep => { const f = sfFrom().from, q = [keep ? 'keep=1' : '', f ? 'from=' + encodeURIComponent(f) : ''].filter(Boolean).join('&'); return q && onEsc('?' + q); };
 function onProvidersHtml() {
-  const p = ON.cfg && ON.cfg.providers || {}; const b = [], q = guestNow() && ON.view === 'register' ? '?keep=1' : '';   // a guest who keeps the character that way
+  const p = ON.cfg && ON.cfg.providers || {}; const b = [], q = onProvQuery(guestNow() && ON.view === 'register');   // a guest who keeps the character that way
   if (p.google) b.push(`<a class="ccb onprov" href="/api/auth/oauth/google${q}" data-c="on-prov" data-p="google">Continue with Google</a>`);
   if (p.apple) b.push(`<a class="ccb onprov onapple" href="/api/auth/oauth/apple${q}" data-c="on-prov" data-p="apple">Sign in with Apple</a>`);
   if (p.discord) b.push(`<a class="ccb onprov ondiscord" href="/api/auth/oauth/discord${q}" data-c="on-prov" data-p="discord">Continue with Discord</a>`);
@@ -41866,7 +41868,7 @@ function onFixMail() {
 }
 async function onResend() {
   const R = ON.reg; if (!R || onResendLeft()) return;
-  const body = onCaptchaBody(Object.assign({}, R.body));
+  const body = onCaptchaBody(Object.assign(sfFrom(), R.body));
   if (R.beta) await onBetaPass(R.beta.code);   // the pass lasts an hour
   try { await onApi('POST', '/api/auth/register', body); }
   catch (e) { if (e.status === 429) onResendWait(); throw e; }
@@ -41972,12 +41974,27 @@ function onGmSanctionsHtml(G) {
 /* how far newcomers got, day by day, and what broke in their browsers (server/src/ops/steps.ts, docs/server/NEWCOMER_STEPS.md) */
 const ON_STEPS = [['open', 'Opened'], ['loaded', 'Loaded'], ['play', 'Play'], ['guest', 'Guest'], ['form', 'Form'], ['signup', 'Sent'], ['account', 'Confirmed'], ['character', 'Character'], ['world', 'World'], ['min1', '1 min'], ['min5', '5 min'], ['min10', '10 min'], ['min30', '30 min']];
 const ON_AD_STEPS = ON_STEPS.filter(s => ['open', 'play', 'guest', 'world', 'min1', 'min5'].includes(s[0]));   // AD_STEPS in steps.ts
+/* the new players of the last 30 days and where they came from (server/src/ops/arrival.ts): new accounts only, and only what is known */
+function onGmPeopleHtml(R) {
+  const L = R.people || []; if (!L.length) return '';
+  const min = m => m >= 300 ? '5 h or more' : m >= 60 ? Math.floor(m / 60) + ' h ' + m % 60 + ' min' : m + ' min', when = t => t ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  return `<div class="ccsec"><div class="cchd"><span>New players</span></div><div style="overflow-x:auto"><table class="onsteps onnewp"><thead><tr>${['Name', 'Came from', 'Country', 'On', 'Account', 'Played', 'First came', 'Last came'].map(s => `<th scope="col">${s}</th>`).join('')}</tr></thead>
+    <tbody>${L.map(p => `<tr><th scope="row">${onEsc(p.names.join(', '))}</th>${[p.from || 'not recorded', p.country || '', p.device || '', p.guest ? 'guest' : 'email', min(+p.minutes || 0), when(p.since), when(p.played)].map(s => `<td>${onEsc(s)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+}
+/* the days' totals by site, country and device: opened the page / new in the world / five minutes */
+function onGmFromHtml(R) {
+  const sum = k => { const o = {}; for (const d of R.days) for (const [x, n] of Object.entries((d.from || {})[k] || {})) { const e = o[x] = o[x] || { open: 0, play: 0, world: 0, min5: 0 }; for (const s in e) e[s] += +n[s] || 0; } return Object.entries(o).sort((a, b) => b[1].open - a[1].open || b[1].world - a[1].world); };
+  const T = [['from', 'Came from'], ['land', 'Country'], ['on', 'On']].map(([k, t]) => [t, sum(k)]).filter(x => x[1].length); if (!T.length) return '';
+  return `<p class="ccnote">Where they came from, these ${R.days.length} days together:</p>${T.map(([t, l]) => `<div style="overflow-x:auto"><table class="onsteps onfrom"><thead><tr><th scope="col">${t}</th><th scope="col">Opened</th><th scope="col">Play</th><th scope="col">World</th><th scope="col">5 min</th></tr></thead>
+    <tbody>${l.slice(0, 20).map(([x, n]) => `<tr><th scope="row">${onEsc((R.names || {})[x] || x)}</th><td>${n.open}</td><td>${n.play}</td><td>${n.world}</td><td>${n.min5}</td></tr>`).join('')}</tbody></table></div>`).join('')}`;
+}
 function onGmStepsHtml(G) {
   const R = G.steps; if (!R) return ''; const ads = R.days.flatMap(d => Object.entries(d.ads || {}).sort().map(([ad, n]) => ({ day: d.day, ad, n })));
-  return `<div class="ccsec"><div class="cchd"><span>Newcomers, step by step</span></div><div style="overflow-x:auto"><table class="onsteps"><thead><tr><th scope="col">Day</th>${ON_STEPS.map(s => `<th scope="col">${s[1]}</th>`).join('')}<th scope="col">Errors</th></tr></thead>
+  return onGmPeopleHtml(R) + `<div class="ccsec"><div class="cchd"><span>Newcomers, step by step</span></div><div style="overflow-x:auto"><table class="onsteps"><thead><tr><th scope="col">Day</th>${ON_STEPS.map(s => `<th scope="col">${s[1]}</th>`).join('')}<th scope="col">Errors</th></tr></thead>
     <tbody>${R.days.map(d => `<tr><th scope="row">${onEsc(d.day.slice(5))}</th>${ON_STEPS.map(s => `<td>${+d.steps[s[0]] || 0}</td>`).join('')}<td>${+d.errors.n || 0}</td></tr>`).join('')}</tbody></table></div>
     ${ads.length ? `<p class="ccnote">Of these, brought by our ads:</p><div style="overflow-x:auto"><table class="onsteps onads"><thead><tr><th scope="col">Day</th><th scope="col">Ad</th>${ON_AD_STEPS.map(s => `<th scope="col">${s[1]}</th>`).join('')}</tr></thead>
     <tbody>${ads.map(x => `<tr><th scope="row">${onEsc(x.day.slice(5))}</th><td>${onEsc(x.ad)}</td>${ON_AD_STEPS.map(s => `<td>${+x.n[s[0]] || 0}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+    ${onGmFromHtml(R)}
     ${R.errors.length ? `<details class="ccguide"><summary>Errors in players' browsers (${R.errors.length} kinds)</summary>${R.errors.map(e => `<div class="ccgi"><b>${+e.n} × ${onEsc(e.message)}</b><br><span class="ccnote">${onEsc(e.day)} · ${onEsc(e.build)} · ${onEsc(e.browser)} · ${onEsc(e.place)}</span><pre class="onstack">${onEsc(e.stack)}</pre></div>`).join('')}</details>` : ''}</div>`;
 }
 function onGmSuspicionsHtml(G) {
@@ -42093,7 +42110,7 @@ function onDrawPortraits() { onCaptchaMount(); document.querySelectorAll('#ccin 
 
 /* ---- events (delegated from the title screen's listeners in src/creation-ui.js) ---- */
 async function onClick(c, d) {
-  if (c === 'on-prov') return document.getElementById('on-betaok') ? onAct(async () => { await onBetaSend(); location.assign('/api/auth/oauth/' + d.p); }) : undefined;   // a plain link to the provider start: the browser navigates (with the beta code asked for, the code goes first)
+  if (c === 'on-prov') return document.getElementById('on-betaok') ? onAct(async () => { await onBetaSend(); location.assign('/api/auth/oauth/' + d.p + (sfFrom().from ? '?from=' + encodeURIComponent(sfFrom().from) : '')); }) : undefined;   // a plain link to the provider start: the browser navigates (with the beta code asked for, the code goes first)
   if (c === 'on-home') { onLobbyClose(true); CCD.screen = 'home'; ccRender('[data-c=online]'); return; }
   if (c === 'on-home' || c === 'on-view') ON.reg = null;   // what was typed at sign-up is not kept past this
   if (c === 'on-fixmail') return onFixMail();
@@ -42152,7 +42169,7 @@ async function onSubmit(form) {
       const body = { email: v('on-email').trim(), password: v('on-pw') };
       const fix = onMailFix(body.email); if (fix && ON.askedMail !== body.email) { ON.askedMail = body.email; throw { message: `Did you mean ${fix}? Correct it, or press “Create account” again to keep it as typed.`, at: 'on-email' }; }
       if (ON.reg && onResendLeft() && JSON.stringify(ON.reg.body) === JSON.stringify(body)) { ON.view = 'sent'; return; }   // nothing was changed: the e-mail asked for a moment ago stands
-      await onBetaSend(); const beta = ON.betaVal; await onApi('POST', '/api/auth/register', onCaptchaBody(Object.assign({}, body))); ON.reg = { body, beta }; ON.betaVal = null; ON.view = 'sent'; onResendWait(); return;
+      await onBetaSend(); const beta = ON.betaVal; await onApi('POST', '/api/auth/register', onCaptchaBody(Object.assign(sfFrom(), body))); ON.reg = { body, beta }; ON.betaVal = null; ON.view = 'sent'; onResendWait(); return;
     }
     if (f === 'forgot') { if (!onMailOk(v('on-email'))) throw ON_MAIL_ERR; const r = await onApi('POST', '/api/auth/recover', onCaptchaBody({ email: v('on-email') })); ON.msg = r.message; ON.view = 'signin'; return; }
     if (f === 'reset' || f === 'password') {
@@ -44845,7 +44862,8 @@ function owPetNews(p, t) {
   if (p.ph === 'order') { if (t) t.order = p.order; return; }
   if (p.ph === 'unseen') { log(cap1(nm) + ' cannot see you.'); return; }
   if (p.ph === 'balked') { log(cap1(nm) + ' looks at you and winces.'); return; }
-  if (p.ph === 'released') { if (P.sel === t) P.sel = null; log(cap1(nm) + ' is released into the wild.'); return; }
+  if (p.ph === 'released') { if (P.sel === t) P.sel = null; const sl = p.summon && SUMMON_LOOK[String(p.type || '').replace('conj:', '')];
+    log(cap1(t || !sl ? nm : 'your ' + sl.n) + (p.summon ? ' fades away.' : ' is released into the wild.')); return; }
   if (p.ph === 'died') { if (P.sel === t) P.sel = null; log(p.ghost && p.msg ? p.msg : cap1(nm) + ' has died.', p.ghost ? '#c8b0ff' : '#ff6a5a'); return; }
   /* SBX-14: bonding and a bonded pet's spirit (the offline lines: feedPet, killMon, TASKS.revive, freeSpirit) */
   if (p.ph === 'grew') { if (t) floater(t.x, t.y, 'learned', '#c8e0ff'); if (p.msg) log(p.msg, '#c8e0ff'); return; }   // SK.PET_GROW: a pet learned from a fight
@@ -45662,7 +45680,7 @@ async function guestStart(own) {
   if (GUEST.busy) return; guestRead(); const typed = GUEST.name && GUEST.name !== GUEST.given; GUEST.err = '';
   const bad = own ? '' : CR.checkName(GUEST.name); if (bad) return guestFail(bad, 'gu-name');
   if (!GUEST.ok) return guestFail('Tick the box to go on: guests must be 16 or older too.', 'gu-ok');
-  let body; try { body = ON.session ? null : onCaptchaBody(Object.assign({ accept: true }, window.SF_STEPS && window.SF_STEPS.ad ? { ad: window.SF_STEPS.ad } : {})); } catch (e) { return guestFail(e.message); }
+  let body; try { body = ON.session ? null : onCaptchaBody(Object.assign({ accept: true }, sfFrom(), window.SF_STEPS && window.SF_STEPS.ad ? { ad: window.SF_STEPS.ad } : {})); } catch (e) { return guestFail(e.message); }
   GUEST.busy = 'Opening the gates…'; ccRender(); sfStep('play');
   try {
     if (body) { await onApi('POST', '/api/auth/guest', body); await onRefreshSession(); if (!ON.session) throw { message: 'Your browser did not keep the sign-in. Allow cookies for this page and try again.' }; }
@@ -47916,6 +47934,7 @@ const ccBrandHtml = () => '<div class="ccbrand"><h1>Anniabreen <small>Online</sm
 /* the invite the website uses (site/, marketing/). Always a new tab: the game stays where it is */
 const SF_DISCORD = 'https://discord.gg/g5gNRxPzNM', sfDiscordHtml = (label, cls) => `<a class="ccb ondiscord${cls ? ' ' + cls : ''}" href="${SF_DISCORD}" target="_blank" rel="noopener noreferrer">${label || 'Join us on Discord'}</a>`;
 const sfStep = s => { if (window.SF_STEPS) window.SF_STEPS.step(s); };   // where newcomers stop (tools/web/steps.js): only the realm's own page has it, the offline build tells nobody anything
+const sfFrom = () => window.SF_STEPS && window.SF_STEPS.from ? { from: window.SF_STEPS.from } : {};   // which site led to this page, by name (the same file)
 function ccHomeHtml() {
   const sv0 = CC.bootErr ? null : ccSaved(), only = ONLINE.only();
   const offline = first => `<div class="ccmenu">${sv0 ? ccBtn('cont', `Continue as ${esc(sv0.char.name)}${sv0.char.ghost ? ' (ghost)' : ''}`, {}, first + 'big') : ''}${ccBtn('new', 'New character', {}, sv0 ? first && 'big' : first + 'big')}</div>`;

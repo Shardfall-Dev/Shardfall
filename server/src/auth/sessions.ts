@@ -177,10 +177,10 @@ export class Sessions {
   }
 
   /* ---- PKCE flows: the verifier stays in the database (encrypted); the browser gets a random flow id cookie ---- */
-  async createFlow(kind: 'signup' | 'recovery' | 'oauth' | 'link' | 'reauth', verifier: string, opt: { provider?: string; accountId?: string; sessionId?: string } = {}) {
+  async createFlow(kind: 'signup' | 'recovery' | 'oauth' | 'link' | 'reauth', verifier: string, opt: { provider?: string; accountId?: string; sessionId?: string; from?: string } = {}) {
     const id = randomToken(32);
-    await this.db.query(`insert into game.auth_flows (id_hash, kind, provider, code_verifier, account_id, session_id, expires_at) values ($1,$2,$3,$4,$5,$6, now() + interval '1 hour')`,
-      [sha256(id), kind, opt.provider || null, encrypt(this.cfg.sessionKey, verifier, FLOW_AAD), opt.accountId || null, opt.sessionId || null]);
+    await this.db.query(`insert into game.auth_flows (id_hash, kind, provider, code_verifier, account_id, session_id, came_from, expires_at) values ($1,$2,$3,$4,$5,$6,$7, now() + interval '1 hour')`,
+      [sha256(id), kind, opt.provider || null, encrypt(this.cfg.sessionKey, verifier, FLOW_AAD), opt.accountId || null, opt.sessionId || null, opt.from || null]);
     return id;
   }
   /* the verifier of an unfinished flow of this kind that the browser already holds, or a new pair: asked for the same e-mail again
@@ -195,9 +195,9 @@ export class Sessions {
   async takeFlow(id: string | undefined) {
     if (!id || id.length < 20 || id.length > 128) return null;
     const r = await this.db.query(`update game.auth_flows set used_at = now() where id_hash = $1 and used_at is null and expires_at > now()
-      returning kind, provider, code_verifier, account_id, session_id`, [sha256(id)]);
+      returning kind, provider, code_verifier, account_id, session_id, came_from`, [sha256(id)]);
     if (!r.rowCount) return null; const f = r.rows[0];
-    return { kind: f.kind as string, provider: f.provider as string | null, verifier: decrypt(this.cfg.sessionKey, f.code_verifier, FLOW_AAD), accountId: f.account_id as string | null, sessionId: f.session_id as string | null };
+    return { kind: f.kind as string, provider: f.provider as string | null, verifier: decrypt(this.cfg.sessionKey, f.code_verifier, FLOW_AAD), accountId: f.account_id as string | null, sessionId: f.session_id as string | null, from: f.came_from as string | null };
   }
   async cleanup() {
     await this.db.query(`delete from game.auth_flows where expires_at < now() - interval '1 day'`);

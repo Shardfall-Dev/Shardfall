@@ -59,6 +59,38 @@ and the check on `game.accounts.came_by`.
   guest the ad brought still does.
 - One person who opens both ads counts under both, and once in the day's total.
 
+## Where they come from
+
+Owner, 2026-12-26: "we need stats where they coming from and who they are". `server/src/ops/arrival.ts`; recorded from the first deploy
+with it, nothing before that can be filled in. Three things, no finer: the **site or app** that led here, the **country**, and **phone,
+tablet or computer**.
+
+- **For each new player:** in the Discord alert when they first enter, and in the game under Account → Game Master → "New players" (the
+  last 30 days: names, site, country, device, guest or email, time played, first and last visit).
+- **Totals a day:** the morning post ("Came from", "Countries", "Playing on"), and the tables under "Newcomers, step by step".
+
+```sql
+select a.created_at, array_agg(c.name) as names, a.guest_until is not null as guest, a.came_from, a.came_country, a.came_device, a.greenhand_s / 60 as minutes
+  from game.accounts a join game.characters c on c.account_id = a.id where a.created_at > now() - interval '1 day' group by a.id order by 1 desc;
+select day, step, n from game.step_counts where step like '%:from:%' or step like '%:land:%' or step like '%:on:%' order by day desc, n desc;
+```
+
+Rows are named `open:from:youtube`, `play:land:PL`, `world:on:phone`; counted for `open`, `play`, `world` and `min5`. `open` and `play`
+count visitors, also returning ones; `world` and `min5` count new players. A visitor counts under the first site of the day only.
+
+**The site** is, in this order: `from=` in the game's address, `utm_source=`, the page that linked here (host only). Our website puts
+`from=` on its links into the game, so a visitor who comes from YouTube, reads a page and then presses Play is from YouTube
+(`site/src/js/site.js`). Known sites have one name (`SITES` in `arrival.ts`), others their host name, at most 40 a day; made-up words are
+`other`. `website` means our website with nothing known before it. `direct` means typed in, a bookmark, or an app that does not say:
+Discord's and most phone apps do not, so for our own posts **use links with a source**, for example
+`https://anniabreen.com/?utm_source=discord` or `https://test.anniabreen.com/?utm_source=tiktok`.
+
+**The country** is Cloudflare's `CF-IPCountry` header, believed only with the origin secret. It needs Cloudflare → the domain → Network →
+**IP Geolocation** switched on; without it the country stays empty and the rest works. A VPN shows the VPN's country.
+
+**Not known:** the site of somebody who confirms the email in another browser, and of a guest or sign-up from before the deploy.
+An iPad calls itself a Mac and counts as a computer. Who a guest is in person is not known and not guessed.
+
 ## What is left out
 
 Headless browsers and robots, load bots, sign-ups on the game mailbox's plus-addresses, Game Masters and `PLAYER_ALERT_SKIP`.
@@ -66,9 +98,11 @@ The page's own steps cannot know an account, so the owner opening the page count
 
 ## Privacy
 
-- Only day totals are written: no account, name, address or browser. The player notice says so (`site/content/pages/privacy.md`).
+- The steps are written as day totals only: no account, name, address or browser. The player notice says so (`site/content/pages/privacy.md`).
 - A guest an ad brought has the ad's letter on the account until five minutes of play are counted, else for six days (then the hourly
   sweep takes it off); it goes with the account's deletion, and the account export shows it. The notice says so.
+- A new account carries site, country and device for 30 days (`came_from`, `came_country`, `came_device`; the hourly sweep takes them off), and they go
+  with the account's deletion. The account export shows them. Never an address, a full link or a city.
 - To count a visitor once a day the server keeps a keyed hash of step (and ad), address prefix and browser in memory. The key is random,
   made anew each day and never written. A restart forgets it, so a visitor may count twice on a day with a deploy.
 - Error texts are cleaned on the server (`scrub`): email addresses, IP addresses, link queries, long codes and long quotations go.
@@ -77,6 +111,6 @@ The page's own steps cannot know an account, so the owner opening the page count
 
 ## Limits
 
-`POST /api/steps` takes only the page's five step names (and an ad's letter), 30 a minute from one address and 200 a day. `POST /api/browser-error`
+`POST /api/steps` takes only the page's five step names (with an ad's letter and the site's name), 30 a minute from one address and 200 a day. `POST /api/browser-error`
 takes 10 a minute from one address, 200 kinds a day, and a page sends five at most. Both need the page's own origin. Counts sit
 in memory for up to a minute; a crash loses that minute. Nothing in the game waits for any of it.

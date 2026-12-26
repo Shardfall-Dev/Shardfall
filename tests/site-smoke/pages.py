@@ -133,6 +133,19 @@ with sync_playwright() as p:
             if msg: pg.locator('.vid-msg a').click(trial=True, timeout=3000)   # nothing may lie over the direct link
             check(msg and abs(h1 - h0) < 60, f'video error: the poster comes back with a message and a direct link {msg} (height {h0:.0f} -> {h1:.0f} px)')
         ctx.close()
+    # 5b. where a visitor came from goes along to the game, over other pages and a reload, and stays out of the address and the browser
+    def ways(start, referer=None, steps=()):
+        ctx = b.new_context(viewport={'width': 1366, 'height': 900}); got = []
+        ctx.route('https://test.anniabreen.com/**', lambda r: (got.append(r.request.url), r.fulfill(status=200, content_type='text/html', body='<p>game</p>')))
+        pg = ctx.new_page(); pg.goto(base + start, referer=referer) if referer else pg.goto(base + start)
+        for s in steps:
+            if s == 'reload': pg.reload()
+            else: pg.evaluate("h => [...document.querySelectorAll('a')].find(a => a.href.split('?')[0].endsWith(h)).click()", s); pg.wait_for_load_state('load'); pg.wait_for_timeout(200)
+        clean = 'from=' not in pg.url and pg.evaluate("localStorage.length + sessionStorage.length") == 0
+        pg.evaluate("[...document.querySelectorAll('a')].find(a => a.href.startsWith('https://test.anniabreen.com')).click()"); pg.wait_for_url('https://test.anniabreen.com/**'); ctx.close()
+        return urllib.parse.parse_qs(urllib.parse.urlparse(got[0]).query).get('from', [None])[0], clean
+    came = [ways('index.html', 'https://www.youtube.com/'), ways('index.html?utm_source=discord', None, ['faq.html', 'reload']), ways('index.html', 'https://www.reddit.com/', ['faq.html', 'about/index.html']), ways('index.html')]
+    check(came == [('www.youtube.com', True), ('discord', True), ('www.reddit.com', True), (None, True)], f'the site that led here goes along when Play is pressed, and nothing is stored {came}')
     # 6. the offline build at /play/: loads with every asset found; old addresses forward to the new places
     ctx = b.new_context(viewport={'width': 1366, 'height': 768}); pg = ctx.new_page(); errs = []; watch(pg, errs)
     pg.goto(base + 'play/', wait_until='load'); locked = pg.locator('canvas').count() == 0 and pg.locator('#pw').count() == 1

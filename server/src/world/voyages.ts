@@ -6,7 +6,7 @@
      · A public moongate (ANN.gates): standing within GATE_REACH of one (the reach the offline picker stays open at), voyage { to }
        steps out at the gate named (anniabreen.js annGateTo): at the exported landing point beside it (annArrival). No combat check,
        as offline; travelCheck and ghosts as Recall.
-   Followers come along (QA-028, World.petsAlong): the pets within 6 m of the traveller arrive beside them at once, as offline; the pet's
+   Followers come along (QA-028, World.petsAlong): the pets within 24 m of the traveller arrive beside them at once, as offline; the pet's
    own catch-up (pets.ts follow.catchUp, 24 m) only runs within ACTIVE_RADIUS of a character, so it could not carry them this far. Pure helpers here; World (world.ts voyage) owns the move. */
 export interface VoyageEnd { x: number; y: number; n: string }
 export interface Route { id: string; kind: 'ferry' | 'boat'; a: VoyageEnd; b: VoyageEnd }
