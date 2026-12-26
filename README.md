@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — The quests played on foot, with monsters at full strength
+## v0.348 — The quests played on foot, with monsters at full strength
 
 - **A mage can play the Winter Ledger.** The story is offered to every trade, but only a weapon's own blow counted, so nothing a mage killed for it did. A last blow by spell now counts for its dungeon steps and for the footpads, and the steps say whose blow counts. Quests that ask for your own weapon still do.
 - A creature that falls to your weapon's second hit, wide swing, bleed or venom counts as your weapon's kill, as the second hit always did offline.
