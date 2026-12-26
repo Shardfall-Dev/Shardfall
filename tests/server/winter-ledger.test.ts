@@ -129,7 +129,7 @@ test('chapters three to five, with the server restarted in the middle of the thi
     if (p === C) await p.kill('hollow_mother'); else await p.kill('earth_elemental', 2);
     await p.claim('WL3', 'Tollin');
     await p.accept('WL4', 'Quill'); if (p === M) await p.kill('gilded_wyrm'); else await p.kill('giant_serpent', 3); await p.talk('Old Cray'); await p.claim('WL4', 'Quill');
-    await p.accept('WL5', 'Old Rowan'); if (p === K) await p.kill('sorrow_lich'); else { await p.kill('grave_knight'); await p.kill('pale_wraith', 2); }
+    await p.accept('WL5', 'Old Rowan'); if (p === K) await p.kill('sorrow_lich'); else if (p === M) await p.kill('grave_knight'); else await p.kill('pale_wraith', 2);
     await p.talk('Maeve'); await p.claim('WL5', 'Old Rowan');
   }));
 });

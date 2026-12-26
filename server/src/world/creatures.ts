@@ -181,6 +181,10 @@ export interface CreatureHost {
 }
 
 export type CreatureState = 'idle' | 'stalk' | 'tele' | 'rec' | 'flee' | 'return';
+/* the ordinary coat a pet keeps for life (shared/rarehues.js coatOf): the one it wore when it was tamed or first seen, by the id the
+   game draws it with (src/online.js: a million and its number) */
+export const coatOfNid = (nid: number) => RH.coatOf(1e6 + nid);
+const keepCoat = (c: { nid: number }, pet: PetState) => { if (!RH.coatOk(pet.coat)) pet.coat = coatOfNid(c.nid); };
 export interface Creature {
   /* the Greenhand standing: when each character (by nid) or its pet last struck this one (the population clock): within a minute it
      may go for a Greenhand, in self-defence */
@@ -1379,7 +1383,7 @@ export class Population {
     if (!this.creatures.has(c) || c.pet) return false;
     this.unrally(c); c.sp.n--; this.campLeft(c.sp, false); c.sp = petSpawner(c.type); c.sp.n = 1;
     for (const o of this.creatures) { if (o.leader === c) o.leader = null; if (o.target === c.nid && !o.pet) { o.state = 'return'; o.target = 0; } }
-    c.aloft = undefined; c.leader = null; c.pet = pet; c.held = 0; c.state = 'idle'; c.act = 'following'; c.target = 0; c.threat = 0; c.why = ''; c.home = { x: c.s.x, y: c.s.y }; c.fleeDone = false;
+    c.aloft = undefined; c.leader = null; c.pet = pet; keepCoat(c, pet); c.held = 0; c.state = 'idle'; c.act = 'following'; c.target = 0; c.threat = 0; c.why = ''; c.home = { x: c.s.x, y: c.s.y }; c.fleeDone = false;
     this.host.unplace(c); this.host.place(c); return true;
   }
   /* UOR-3g: a pet that changed master through a trade: taken out of everyone's view and put back, so every client meets it again
@@ -1393,7 +1397,7 @@ export class Population {
     if (this.host.petMaxHp) c.max = this.host.petMaxHp(type, pet.q, pet.gr);   // its grade's health (SK.PET_QUALITY) and the toughness it has learned (SK.PET_GROW)
     else if (pet.gr && pet.gr.h) c.max += pet.gr.h;
     if (pet.q !== undefined && (!this.host.qualityOk || this.host.qualityOk(type, pet.q))) c.q = pet.q;
-    c.hp = Math.max(1, Math.min(c.max, hp)); c.pet = pet; c.act = 'following'; if (pet.hue && RH.ok(type, pet.hue)) c.hue = pet.hue; return c;   // owner 12-19: its rare coat
+    c.hp = Math.max(1, Math.min(c.max, hp)); c.pet = pet; c.act = 'following'; if (pet.hue && RH.ok(type, pet.hue)) c.hue = pet.hue; keepCoat(c, pet); return c;   // owner 12-19: its rare coat
   }
   /* MP-05-06b: a summon called into the world (conjure.ts): its own species (the spell's numbers), its caster as owner */
   conjure(type: string, d: Species, x: number, y: number, pet: PetState, summon: SummonState): Creature | null {

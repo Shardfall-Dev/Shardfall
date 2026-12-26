@@ -155,7 +155,7 @@ document.addEventListener('click', e => {
 document.addEventListener('pointerdown', e => { if (PW.el && !PW.el.hidden && e.target.closest && e.target.closest('#petwin') && winTop() !== 'petwin') winRaise('petwin'); }, true);
 /* Escape (and the controller's B) closes it when it is the window on top (src/ui-shell.js closes the top window) */
 WIN.close = WIN.close || {}; WIN.close.petwin = () => pwClose();
-/* the HUD paw button (only while you have pets here) and the menu entry */
+/* the HUD paw button (only while you have pets here; a ghost commands none, and on a phone it lay over the ghost panel's words) and the menu entry */
 function pwHudBtn() {
   if (PW.btn) return PW.btn; pwCss();
   const b = document.createElement('button'); b.type = 'button'; b.id = 'b-pets'; b.className = 'round'; b.dataset.pw = 'toggle'; b.dataset.qbid = 'ui:pets'; b.hidden = true;
@@ -169,7 +169,7 @@ function pwMenu(on) {
 }
 function pwTick() {
   if (!P) { if (PW.btn) PW.btn.hidden = true; pwMenu(false); if (PW.el && !PW.el.hidden) pwClose(); return; }
-  const n = pwPets().length, b = pwHudBtn(); pwMenu(n > 0); const hide = !n || (typeof SCREEN !== 'undefined' && !!SCREEN);
+  const n = pwPets().length, b = pwHudBtn(); pwMenu(n > 0); const hide = !n || !!P.ghost || (typeof SCREEN !== 'undefined' && !!SCREEN);
   if (b.hidden !== hide) b.hidden = hide;
   if (!hide) { const tr = document.getElementById('topr'), r = tr && tr.getBoundingClientRect(); const right = (r && r.width ? Math.max(4, VW - r.right) : 8) + 'px'; let y = r && r.height ? r.bottom + 8 : 200;
     const tf = document.getElementById('tgt'), q = tf && !tf.hidden && tf.getBoundingClientRect(); if (q && q.height && q.right > VW - 54 && q.top < y + 46 && q.bottom > y) y = q.bottom + 6;   // on a phone the target frame sits right there: the button covered its ×

@@ -1590,7 +1590,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  P.mount = typeof you.rd === 'string' && MON[you.rd] ? { type: you.rd, ...(SF_RAREHUES.ok(you.rd, you.rh) ? { hue: you.rh } : {}) } : null; if (typeof rideHud === 'function') rideHud();   // UOR-5c: in the saddle since the last session
+  P.mount = typeof you.rd === 'string' && MON[you.rd] ? { type: you.rd, ...(SF_RAREHUES.ok(you.rd, you.rh) ? { hue: you.rh } : {}), ...(SF_RAREHUES.coatOk(you.rc) ? { coat: you.rc } : {}) } : null; if (typeof rideHud === 'function') rideHud();   // UOR-5c: in the saddle since the last session
   ONW = { L, givers: Array.isArray(w.givers) ? w.givers : [], teachers: Array.isArray(w.teachers) ? w.teachers : [], ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), voyages: !!(w.authoritative && w.authoritative.voyages), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), bannerOn: !!(w.authoritative && w.authoritative.banner), boardOn: !!(w.authoritative && w.authoritative.board), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.skSent = owSkillLocks();
@@ -1859,7 +1859,7 @@ function owMessage(m) {
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, toil: WFX.toil(p.wk), mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, mountHue: typeof p.rd === 'string' && SF_RAREHUES.ok(p.rd, p.rh) ? p.rh : undefined, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, toil: WFX.toil(p.wk), mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, mountHue: typeof p.rd === 'string' && SF_RAREHUES.ok(p.rd, p.rh) ? p.rh : undefined, mountCoat: SF_RAREHUES.coatOk(p.rc) ? p.rc : undefined, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -2541,7 +2541,7 @@ function owRemainsEnter(p, now) {
   let gear = null; if (!p.mon && !p.pile) { try {
     if (p.fig) gear = SF.GEAR.snapshot({ equip: Object.assign(emptyEquip(), p.fig.eq || {}), look: CR.normalizeLook(p.fig.ap || { body: p.fig.b === 'female' ? 'female' : 'male' }) });
     else if (p.owner && SF.GEAR.npcLook) gear = SF.GEAR.snapshot({ equip: emptyEquip(), look: SF.GEAR.npcLook(p.owner, null) }); } catch (x) { gear = null; } }
-  const e = { kind: 'corpse', online: true, full: !!p.full, gear, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, pile: !!p.pile,
+  const e = { kind: 'corpse', online: true, full: !!p.full, gear, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, ...(p.mon && SF_RAREHUES.coatOk(p.coat) ? { coat: p.coat } : {}), ...(p.mon && SF_RAREHUES.ok(p.mon, p.hue) ? { hue: p.hue } : {}), pile: !!p.pile,
     mine: !!(p.owner && p.owner === W.charId), owner: p.owner || null, cont, one: Array.isArray(p.one) ? p.one : null, expires: GT + (p.left || 600), t0: GT - 1, skinned: !!p.carved || !p.mon, speed: 0, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
   if (e.mon && MON[e.mon] && MON[e.mon].scout) e.fell = owFell(e);
   W.remotes.set(p.nid, e); ents.unshift(e);
@@ -3371,7 +3371,7 @@ function owTheftNews(p, me) {
    someone else's as a creature with its owner's name. Taming, every order and every blow are the server's. */
 function owPetEnter(p, now) {
   const W = ONW, mine = p.owner === W.charId, hue = SF_RAREHUES.clean(p.type, p.hue), n = SF_RAREHUES.name(hue, MON[p.type].n);   // owner 12-19: a rare coat
-  const e = { kind: mine ? 'pet' : 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, ...(hue ? { hue } : {}), name: mine ? 'your ' + n : (p.ownerName || 'someone') + "'s " + n, ownedBy: p.owner,
+  const e = { kind: mine ? 'pet' : 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, ...(hue ? { hue } : {}), ...(SF_RAREHUES.coatOk(p.coat) ? { coat: p.coat } : {}), name: mine ? 'your ' + n : (p.ownerName || 'someone') + "'s " + n, ownedBy: p.owner,
     order: p.order || 'follow', loyal: p.loyal, x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: p.hp, max: p.max, state: 'idle', buf: [[now, p.x, p.y, p.sect, p.speed]] };
   W.remotes.set(p.nid, e); ents.push(e); if (mine && W.tamedNid === p.nid) { W.tamedNid = 0; P.sel = e; } owBar();
 }
@@ -3384,7 +3384,7 @@ function owTame() {
 function owPetCmd(c, only) {   // only: one pet of yours (the Pets window's row), else the selected pet, else all of them
   const mine = ents.filter(e => e.kind === 'pet' && e.online && !e.gone && !e.foreign && !(c !== 'dismiss' && e.summon && e.summon.wild)); if (!mine.length) return;   // MP-05-06b: someone else's summon is drawn as a pet but is not yours; a wild one hears nobody
   const one = only && mine.includes(only) ? only : P.sel && P.sel.kind === 'pet' && !P.sel.foreign && mine.includes(P.sel) ? P.sel : null;
-  if (c === 'dismiss') { const p = one || mine[0]; return owSend('pet', { op: 'release', nid: p.nid }); }
+  if (c === 'dismiss') { const p = petRelease(mine, only); if (!p) return; return owSend('pet', { op: 'release', nid: p.nid }); }
   if (c === 'attack') {   // the PvP law, part 3c: a creature, another character or someone else's pet (the server judges the law)
     const t = P.sel, ok = t && t !== P && ((t.kind === 'mon' && t.online) || (t.kind === 'remote' && !t.ghost) || owTheirPet(t));
     if (!ok) return log('Select a creature or someone for your pets to attack.'); say(P, 'Attack!'); return owSend('pet', one ? { op: 'attack', nid: one.nid, at: t.nid } : { op: 'attack', at: t.nid }); }

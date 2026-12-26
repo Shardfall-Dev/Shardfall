@@ -37,7 +37,7 @@ export type Quests = Record<string, QState>;
 export type QEvent =
   | { type: 'harvest'; skill: string; mat: string | null; qty: number; x: number; y: number }
   | { type: 'smelt' | 'make'; out: string; mat: string | null; qty: number; anvil: boolean; sid?: string; exceptional?: boolean }
-  | { type: 'kill'; mon: string; practice: string | null; wskill: string; ranged: boolean; by?: 'spell' | 'wound' }   // by: what struck last when it was no blow or arrow of the weapon itself (wskill '')
+  | { type: 'kill'; mon: string; practice: string | null; wskill: string; ranged: boolean; by?: 'spell' | 'wound'; shared?: true }   // shared: a party member's kill beside you (PARTY_KILL); by: what struck last when it was no blow or arrow of the weapon itself (wskill '')
   /* Stage 4 starter lessons (game.js ACT buy/sell/dep/wd/train, finishFirstAid): the counter acts the server resolved, and a bandage carried through */
   | { type: 'trade'; op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' | 'note' | 'cash'; skill?: string; gold?: number }   // gold: the coins a deposit put into the bank box, 0 for goods or a worn piece
   | { type: 'bandage'; kind: string }
@@ -88,6 +88,9 @@ type Rule = (e: QEvent, B: QuestBook) => number;
 /* steps that do not ask for your own weapon (game.js steps[].any): a spell's kill counts too. Played as a mage (2026-12-26): the Winter Ledger is
    offered to every trade, and nothing a mage killed for it ever counted */
 export const ANY_KILL = new Set(['RM1.0', 'LQ1.0', 'FT1.0', 'WL1.1', 'WL2.0', 'WL3.0', 'WL4.0', 'WL5.0', 'WL6K.1', 'WL6T.2']);
+/* the Winter Ledger's dungeon steps: a party member's kill beside you counts for you too (2026-12-26, docs/design/QUEST_DIFFICULTY.md). Each
+   giver says "or for company", and three friends needed three times the kills */
+export const PARTY_KILL = new Set(['WL1.1', 'WL2.0', 'WL3.0', 'WL4.0', 'WL5.0', 'WL6K.1', 'WL6T.2']);
 export const STEP_RULES: Record<string, Rule> = {
   'RM1.0': e => e.type === 'kill' && e.mon === 'rat' && e.practice === 'market' ? 1 : 0,   // Rats at the Market: any kill of yours, a spell too
   'FI1.0': (e, B) => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' && inMine(B, e.x, e.y) ? e.qty : 0,
@@ -188,7 +191,7 @@ export const STEP_RULES: Record<string, Rule> = {
   'WL3.1': e => e.type === 'talk' && e.npc.startsWith('Bess Kettleby') ? 1 : 0,
   'WL4.0': e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 3 : e.mon === 'giant_serpent' ? 1 : 0) : 0,
   'WL4.1': e => e.type === 'talk' && e.npc.startsWith('Old Cray') ? 1 : 0,
-  'WL5.0': e => e.type === 'kill' ? (e.mon === 'sorrow_lich' ? 4 : e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0,
+  'WL5.0': e => e.type === 'kill' ? (e.mon === 'sorrow_lich' || e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0,
   'WL5.1': e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0,
   'WL6K.0': e => e.type === 'talk' && e.npc.startsWith('Chamberlain Aldric Vane') ? 1 : 0,   // the crown
   'WL6K.1': e => e.type === 'kill' ? (e.mon === 'archdaemon' ? 5 : e.mon === 'tithe_high_priest' ? 4 : e.mon === 'tithe_priest' ? 2 : e.mon.startsWith('tithe_') ? 1 : 0) : 0,
@@ -366,7 +369,7 @@ export function questEvent(SF: any, B: QuestBook, ch: any, e: QEvent): Moved[] {
     const q = qs[id], d = B.byId.get(id); if (!d || q.s !== 'active') continue;
     d.steps.forEach((s, i) => {
       const k = id + '.' + i, rule = STEP_RULES[k]; if (!s.need || !rule) return;
-      if (e.type === 'kill' && e.by === 'spell' && !ANY_KILL.has(k)) return;
+      if (e.type === 'kill' && (e.by === 'spell' && !ANY_KILL.has(k) || e.shared && !PARTY_KILL.has(k))) return;
       const add = rule(e, B); if (!add) return;
       if (OWN_STEPS.has(k) && 'sid' in e && e.sid) { q.own = (q.own || []).concat(e.sid).slice(-QUESTS.maxOwn); }
       const before = q.p[i] || 0; q.p[i] = Math.min(s.need, before + add);

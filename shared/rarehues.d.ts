@@ -11,6 +11,8 @@ export declare function eligible(SF: any, type: string, d?: { boss?: unknown; sc
 export declare function list(type: string): Hue[];
 export declare function ok(type: string, hue: unknown): hue is Hue;
 export declare function clean(type: string, hue: unknown): Hue | undefined;
+export declare function coatOf(id: number): number;
+export declare function coatOk(n: unknown): n is number;
 export declare function roll(SF: any, type: string, d: { boss?: unknown; scout?: unknown } | null | undefined, rng: () => number, chance?: number): Hue | null;
 export declare function name(hue: string | null | undefined, n: string): string;
 export declare function colour(hue: string | null | undefined): string | null;

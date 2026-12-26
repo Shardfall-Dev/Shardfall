@@ -76,6 +76,12 @@ with sync_playwright() as p:
   ctx, pg = start(b, 844, 390, True, True)
   for (w, h) in ((568, 320), (390, 844), (667, 375), (1280, 720), (568, 320)):
     pg.set_viewport_size({'width': w, 'height': h}); pg.wait_for_timeout(700); upright(pg); look(pg, f'resized to {w}x{h}')
+  # five effects at once take two lines in the player frame: the errand line goes down with it (it lay over "poisoned")
+  pg.set_viewport_size({'width': 390, 'height': 844}); pg.wait_for_timeout(700); upright(pg)
+  fx = """on => { const S = __SF, P = S.P, u = S.GT + 60; P.mg = on ? { armor: { v: 9, until: u }, reactive: { pool: 40, until: u }, mirror: { n: 3, until: u }, night: u } : {}; P.poison = null; S.refreshHud(); S.hudFit();
+    const m = document.getElementById('me').getBoundingClientRect(), o = document.getElementById('obj').getBoundingClientRect(); return [Math.round(m.bottom), Math.round(o.top), Math.round(m.height)]; }"""
+  one, two = pg.evaluate(fx, False), pg.evaluate(fx, True); check(two[2] > one[2] and two[1] >= two[0], 'a second line of effects is never behind the errand line', [one, two]); pg.evaluate(fx, False)
+  pg.set_viewport_size({'width': 568, 'height': 320}); pg.wait_for_timeout(700); upright(pg)
   pg.reload(); pg.wait_for_timeout(900); go = pg.locator('[data-c=cont]')
   if go.count(): go.first.click()
   pg.wait_for_timeout(1500); check(pg.evaluate("() => !!(window.__SF && __SF.P)"), 'the character is back after a reload'); look(pg, 'after a reload at 568x320'); slots(pg, 'after a reload')

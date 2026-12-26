@@ -66,7 +66,7 @@ const ACT_PETS = [['attack', 'Pets: all kill (attack my selection)', 'Your pets 
   ['guard', 'Pets: all guard me', 'Your pets (or the selected one) follow you and go for whoever attacks you.', 'guard'],
   ['follow', 'Pets: all follow me', 'Your pets (or the selected one) follow you.', 'follow'], ['stay', 'Pets: all stay', 'Your pets (or the selected one) stay where they are.', 'stay'],
   ['stop', 'Pets: all stop (peace)', 'Your pets (or the selected one) stop fighting and stand passive until your next order.', 'halt'],
-  ['dismiss', 'Pets: release the selected pet', 'Release the selected pet (or your first) into the wild. It is gone for good.', 'dismiss']];
+  ['dismiss', 'Pets: release the selected pet', 'Release the selected pet into the wild: press twice. It is gone for good.', 'dismiss']];
 const actNoOnline = what => { if (typeof inputNo === 'function') return inputNo(what); log(what + ' is not available online yet.', '#ffb070'); };
 const actGhost = () => { if (P.ghost) { log('Ghosts cannot do that.', '#ffb070'); return true; } return false; };
 const actHas = id => typeof findTool === 'function' ? !!findTool(id) : SF.count(P.pack, id) > 0;

@@ -62,6 +62,10 @@
     ok: (type, hue) => typeof hue === 'string' && Object.prototype.hasOwnProperty.call(HUES, hue) && RH.list(type).indexOf(hue) >= 0,
     /* a hue read back from a save: the coat, or undefined */
     clean: (type, hue) => (RH.ok(type, hue) ? hue : undefined),
+    /* the ordinary coat (brown, grey, bay): a number from the animal's id, so all who see it see the same one. A tamed animal keeps its
+       number (`coat` on the pet, its row, the stable row and the deed): the world gives it a new id every time it steps back in */
+    coatOf: id => ((+id || 0) * 2654435761) >>> 0,
+    coatOk: n => Number.isSafeInteger(n) && n >= 0 && n <= 4294967295,
     /* a respawn's roll: rng() < chance; a second draw picks the grade (GRADE_SHARE), a third the coat among the kind's coats of
        that grade (a kind with none of that grade takes one a grade lower). null: an ordinary coat. */
     roll(SF, type, d, rng, chance) {
