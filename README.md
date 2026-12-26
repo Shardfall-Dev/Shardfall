@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — From login to the last quest, in Abeerdoom and beyond
+## v0.347 — From login to the last quest, in Abeerdoom and beyond
 
 ### Login and Abeerdoom
 

@@ -1,6 +1,6 @@
 # The way to work outside Abeerdoom (2026-12-26 bug hunt, src/leads.js) in the built game (Playwright + Chrome): boats and ferries are ways as
 # the moongates are, a place over the water gets a way too, no step points back at a giver who cannot help, and Interact takes what the work asks for.
-# usage: python3 tests/world-smoke/quest_ways.py Shardfall_v0.346.html [/path/to/chrome]
+# usage: python3 tests/world-smoke/quest_ways.py Shardfall_v0.347.html [/path/to/chrome]
 import sys, json, os
 from playwright.sync_api import sync_playwright
 f = os.path.abspath(sys.argv[1]); chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
