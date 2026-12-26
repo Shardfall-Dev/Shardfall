@@ -31,7 +31,7 @@ what is still missing: [DISCORD_WAVES.md](DISCORD_WAVES.md). **Never put the cod
 Invite message (draft, send privately):
 
 > You're in the Anniabreen Online closed test, for people 16 or older.
-> 1. Open https://test.anniabreen.com and press **Play Online**, then **Create an account**.
+> 1. Open https://test.anniabreen.com and press **Play**, then **Create an account**.
 > 2. Enter your e-mail, a password (10 characters or more) and the code **<code>**.
 > 3. Open the confirmation link we mail you. Create a character.
 >
@@ -64,7 +64,7 @@ To remove a tester, ban or suspend them in the in-game GM panel ([SANCTIONS.md](
 Invite message for the fallback (draft):
 
 > You're in the Anniabreen Online closed test, for people 16 or older. We use your e-mail only to sign you in.
-> 1. Open https://test.anniabreen.com and press **Play Online**.
+> 1. Open https://test.anniabreen.com and press **Play**.
 > 2. Press **Forgot your password?**, enter this e-mail address, and open the link we mail you **in the same browser**, within
 >    an hour. Set your password (10 characters or more).
 > 3. Create a character. Test characters will be wiped before launch.

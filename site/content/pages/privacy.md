@@ -15,20 +15,25 @@ The Anniabreen team, [support@anniabreen.com](mailto:support@anniabreen.com).
 ## What we keep
 
 - Your e-mail address and password, held by our sign-in provider, Supabase. The password is stored only as a hash.
-- Your display name.
+- A display name, if you set one on the account screen.
 - Your characters and what they do, including items, gold and text that others can see.
 - Sign-in and security records, help requests and reports. A report about a player includes the lines you saw shortly before.
   Speech is not otherwise saved as a chat log.
 - Your IP address, which we and our providers receive, used to limit abuse.
+- How many people a day take each step from opening the game to half an hour of play. Only the day's totals are saved, not who
+  took them. To count a visitor once, the server keeps a scrambled mark made from the address and browser in its memory until
+  the day ends; it is never saved.
+- Errors the game meets in your browser: the error text, the version of the game, and the kind of browser and device. E-mail
+  addresses, link details and long codes are removed first, and the report is not tied to your account.
 
 ## Why
 
-To run the beta you asked to join (contract), and to keep it secure and fair (legitimate interest). We do not sell your data or
+To run the beta you asked to join (contract), and to keep it secure, fair and working (legitimate interest). We do not sell your data or
 show advertising.
 
 ## Who processes it for us
 
-Supabase (sign-in and database), Fly.io (game server), Cloudflare (traffic protection, backup storage, counting website visits
+Supabase (sign-in and database), Discord (daily totals of the counts above, for the team), Fly.io (game server), Cloudflare (traffic protection, backup storage, counting website visits
 without cookies), Brevo (e-mail), GitHub Pages (this website) and Google Fonts (the fonts the game loads). Some are companies
 outside the European Economic Area and rely on their data processing terms.
 
@@ -39,7 +44,7 @@ The online game sets only the cookies needed to sign you in and keep your sessio
 ## How long
 
 While your account exists, and backups up to five weeks more. Security records, gold and item records and sanctions are kept
-longer. All characters and their belongings are wiped before launch.
+longer. Error reports from browsers are deleted after 30 days. All characters and their belongings are wiped before launch.
 
 ## Your choices
 

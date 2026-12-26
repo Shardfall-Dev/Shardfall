@@ -3997,10 +3997,11 @@ export class World {
      The account's: read at the hello (Characters.greenhandOf), counted here a second at a time while the character is in the
      world and connected, written with the position (Characters.savePositions, never lowered). */
   private greenhandTick(a: Actor) {
-    const g = a.gh!; const m0 = Math.floor(g.s / 60);
-    if (GH.tick(g, GH_TICKS * MV.STEP)) { a.dirty = true; this.greenhandOver(a, 'ended', GH.LINES.ended); return; }
+    const g = a.gh!, s0 = g.s, m0 = Math.floor(s0 / 60), over = GH.tick(g, GH_TICKS * MV.STEP); this.onPlayed?.(a.accountId, s0, g.s);
+    if (over) { a.dirty = true; this.greenhandOver(a, 'ended', GH.LINES.ended); return; }
     if (Math.floor(g.s / 60) !== m0) a.dirty = true;   // the minute count is saved with the next position write
   }
+  onPlayed: ((accountId: string, from: number, to: number) => void) | null = null;   // a new account's seconds of play went on (ops/steps.ts)
   /* the standing is over: the character is told, and everyone in view sees the name lose its green */
   private greenhandOver(a: Actor, ph: 'ended' | 'renounced', msg: string) {
     a.ghArmed = null; a.dirty = true; a.lastSentSelf = null;

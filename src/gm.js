@@ -71,7 +71,7 @@ function gmTitleHtml() {
 function gmOpenLogin() {
   if (document.getElementById('gml')) return;
   const d = document.createElement('div'); d.id = 'gml'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-labelledby', 'gml-h');
-  d.innerHTML = `<h2 id="gml-h">Game Master</h2><form id="gmlf" autocomplete="off"><p class="gmnote">Offline Game Master tools for this browser. Online, sign in with your account first, then use the Game Master sign-in in Play Online.</p>
+  d.innerHTML = `<h2 id="gml-h">Game Master</h2><form id="gmlf" autocomplete="off"><p class="gmnote">Offline Game Master tools for this browser. Online, sign in with your account first, then press Account, then Game Master.</p>
     <div class="gmrow"><input id="gmpw" type="password" aria-label="Game Master password" placeholder="Game Master password" autocomplete="current-password" maxlength="256" style="flex:1"></div>
     <label class="gmtog"><input id="gmrem" type="checkbox"> Remember on this device</label>
     <div class="gmerr" id="gmlerr" role="alert"></div>

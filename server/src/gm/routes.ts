@@ -32,10 +32,11 @@ import { registerGuideRoutes, type GuideBook } from './guides';   // UOR-9c
 import { registerEventRoutes } from './eventroutes';   // SBX-8: live events
 import { registerSanctionRoutes } from './sanctions';   // PL-11-01: bans, suspensions, mutes
 import { registerSuspicionRoutes } from './suspicions';   // PL-03-06: the suspicious-activity log
+import type { Steps } from '../ops/steps';   // where newcomers stop
 import { AuthError } from '../auth/supabase';
 import { GRANT_SCHEMA, REVOKE_SCHEMA, cleanReason, gmKey, normalise, fingerprint, type GmCmd } from './commands';
 
-export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, gateway: Gateway, realms: () => string[] = () => [], pages?: HelpPages, guides?: GuideBook) {
+export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, gateway: Gateway, realms: () => string[] = () => [], pages?: HelpPages, guides?: GuideBook, steps?: Steps) {
   const enabled = () => !!cfg.gm.hash;
   const off = () => fail(404, 'not_found', 'Not found.');
   const requireGm = async (req: any) => {
@@ -166,6 +167,8 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
 
   registerSanctionRoutes(app, cfg, db, sessions, gateway, pre);   // PL-11-01
   registerSuspicionRoutes(app, db, gateway.watch, pre);   // PL-03-06
+  if (steps) app.get<{ Querystring: { days?: number } }>('/api/gm/steps', { preHandler: pre('read'), schema: { querystring: { type: 'object', additionalProperties: false, properties: { days: { type: 'integer', minimum: 1, maximum: 60 } } } } },
+    async req => steps.report(req.query.days || 14));
 
   app.get('/api/gm/players', { preHandler: pre('read') }, async () => ({ players: gateway.gmPlayers(), stats: gateway.stats() }));
 

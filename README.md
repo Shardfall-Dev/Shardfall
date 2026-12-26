@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.341 — One Play button
+
+- **A clean way in** (`src/creation-ui.js`, `src/online.js`). The realm's title has one button, Play. Playing offline and the Game Master sign-in wait under "Other ways to play", which stands open for somebody with an offline character. Signing up takes an email address and one password, which can be shown; the display name (still on the Account screen) and the repeated password are gone, and so are the "Alpha" labels. The offline build keeps both ways to play.
+- **Discord** is one press away on the title, in Help, in How to play, when the connection ends and after leaving the world.
+- **Where newcomers stop** (`server/src/ops/steps.ts`, `tools/web/steps.js`, `docs/server/NEWCOMER_STEPS.md`): the server counts how many people a day open the page, press Play, sign up, confirm, make a character, enter, and play for 1, 5, 10 and 30 minutes, and collects the errors their browsers meet. Totals only, nothing about who. Yesterday's numbers are posted each morning in the private Discord channel, and the Game Master screen shows two weeks.
+- Tests: `tests/server/steps.test.ts`, `tests/server/unit/steps.test.ts`, `tests/e2e/online_flow.py`.
+
 ## v0.340 — No player counter
 
 The online bar no longer says how many players are nearby, and the screen you see while entering the world no longer counts or lists who else is there. The Help window and the answer to a guide call no longer say how many Greenhand guides are in the realm (owner, 2026-12-25: a small number makes people leave). Game Masters still see who is online.

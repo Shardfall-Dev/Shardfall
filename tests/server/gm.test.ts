@@ -25,6 +25,7 @@ test('GM routes need a signed-in session, then the GM password', async () => {
   assert.equal((await a.c.post('/api/gm/login', { password: GM_PW }, { csrf: false })).status, 403, 'CSRF still applies');
   const ok = await a.c.post('/api/gm/login', { password: GM_PW }); assert.equal(ok.status, 200); assert.equal(ok.json.gm, true);
   assert.equal((await a.c.session()).gm, true); assert.equal((await a.c.get('/api/gm/status')).json.gm, true);
+  { const s = await a.c.get('/api/gm/steps'); assert.equal(s.status, 200); assert.equal(s.json.days.length, 14, 'the counts of newcomers, two weeks'); }
   const audit = await srv.db.query(`select kind from game.audit_events where kind like 'gm.%' order by id`);
   assert.deepEqual(audit.rows.map((r: any) => r.kind), ['gm.login_failed', 'gm.login']);
   assert.equal(JSON.stringify((await srv.db.query('select * from game.audit_events')).rows).includes(GM_PW), false, 'the password is never logged');

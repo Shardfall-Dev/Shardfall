@@ -23,7 +23,7 @@ const CREATE = { type: 'object', additionalProperties: false, required: ['name',
 const perAddress = rateKey;   // IPv6 by its /64 (anticheat audit 2026-12-18, O-04)
 
 export function registerCharacterRoutes(app: FastifyInstance, chars: Characters, rules: RulesApi, guards: ReturnType<typeof makeGuards>, onCharacterGone: (id: string) => void,
-  deleteRefusal: (id: string) => string | null = () => null) {
+  deleteRefusal: (id: string) => string | null = () => null, onCreated: (accountId: string) => void = () => {}) {
   app.get('/api/creation-options', async () => rules.creationOptions());
 
   app.get('/api/realms', { preHandler: guards.requireSession() }, async req => ({ realms: await chars.realms(req.sess!.account_id) }));
@@ -36,6 +36,7 @@ export function registerCharacterRoutes(app: FastifyInstance, chars: Characters,
     async (req, reply) => {
       const key = req.headers['idempotency-key']; const creationKey = typeof key === 'string' && P.isUuid(key) ? key : null;
       const r = await chars.create(req.sess!.account_id, req.params.realmId, req.body, creationKey);
+      if (!r.replayed) onCreated(req.sess!.account_id);
       reply.code(r.replayed ? 200 : 201);
       return { character: r.character, replayed: r.replayed, notes: (r as any).notes || [] };
     });

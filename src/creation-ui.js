@@ -240,25 +240,30 @@ function ccRecoverHtml() {
     <div class="ccmenu" style="margin-top:6px">${good && good.save ? ccBtn('restore', `Restore the last good save (${esc(good.save.char.name)})`, {}, 'sm') : ''}${rs.raw ? ccBtn('export', 'Export the save', {}, 'sm') + ccBtn('savedel', 'Delete the saved game…', {}, 'sm') : ''}</div>
     <p class="ccnote">Creating a new character keeps a copy of the damaged save.</p></div>`;
 }
-const ccBrandHtml = () => '<div class="ccbrand"><h1>Anniabreen <small>Online</small></h1><div class="ccrule" aria-hidden="true"><i></i></div><div class="ccsub">A Second Age sandbox</div></div>';
+const ccBrandHtml = () => '<div class="ccbrand"><h1>Anniabreen <small>Online</small></h1><div class="ccrule" aria-hidden="true"><i></i></div><div class="ccsub">A classic sandbox MMORPG in your browser</div></div>';
+/* the invite the website uses (site/, marketing/). Always a new tab: the game stays where it is */
+const SF_DISCORD = 'https://discord.gg/g5gNRxPzNM', sfDiscordHtml = (label, cls) => `<a class="ccb ondiscord${cls ? ' ' + cls : ''}" href="${SF_DISCORD}" target="_blank" rel="noopener noreferrer">${label || 'Join us on Discord'}</a>`;
+const sfStep = s => { if (window.SF_STEPS) window.SF_STEPS.step(s); };   // where newcomers stop (tools/web/steps.js): only the realm's own page has it, the offline build tells nobody anything
 function ccHomeHtml() {
-  if (ONLINE.only()) return `<div class="cchome">${ccBrandHtml()}
-    <div class="ccmodes one"><section class="ccmode" aria-labelledby="ccm-on"><h3 id="ccm-on">Play</h3><div class="ccmenu">${ccBtn('online', 'Play Online', {}, 'pri big')}</div>
-    <p class="ccnote">Sign in or make an account. Your characters live on the Anniabreen Online server.</p></section></div></div>`;
-  const sv0 = CC.bootErr ? null : ccSaved();
-  if (ONLINE.hosted()) return `<div class="cchome">${ccBrandHtml()}${ccRecoverHtml()}
-    <div class="ccmodes"><section class="ccmode" aria-labelledby="ccm-on"><h3 id="ccm-on">Play Online</h3><div class="ccmenu">${ccBtn('online', 'Play Online', {}, 'pri big')}</div>
-    <p class="ccnote">One shared world, free to play. Make an account with your email address and step in.</p></section>
-    <section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play Offline</h3>
-    <div class="ccmenu">${sv0 ? ccBtn('cont', `Continue as ${esc(sv0.char.name)}${sv0.char.ghost ? ' (ghost)' : ''}`, {}, 'big') : ''}${ccBtn('new', 'New character', {}, sv0 ? 'sm' : 'big')}</div>
-    <p class="ccnote">Alone, saved in this browser. Offline characters cannot go online.</p></section></div>${typeof gmTitleHtml === 'function' ? gmTitleHtml() : ''}</div>`;   // the realm's page: online first (src/online.js onHosted)
-  // two modes: Offline (the single-player game, saved in this browser, unchanged) and Online (src/online.js, alpha)
+  const sv0 = CC.bootErr ? null : ccSaved(), only = ONLINE.only();
+  const offline = first => `<div class="ccmenu">${sv0 ? ccBtn('cont', `Continue as ${esc(sv0.char.name)}${sv0.char.ghost ? ' (ghost)' : ''}`, {}, first + 'big') : ''}${ccBtn('new', 'New character', {}, sv0 ? first && 'big' : first + 'big')}</div>`;
+  const gm = typeof gmTitleHtml === 'function' ? gmTitleHtml() : '';
+  /* the realm's page (src/online.js onHosted, or a realm that is online only): one button into the one world. Playing alone and the
+     Game Master sign-in wait behind a line at the foot, which stands open for somebody who has an offline character here */
+  if (only || ONLINE.hosted()) return `<div class="cchome">${ccBrandHtml()}${only ? '' : ccRecoverHtml()}
+    <div class="ccmodes one"><section class="ccmode" aria-label="Play"><div class="ccmenu">${ccBtn('online', 'Play', {}, 'pri big')}</div>
+    <p class="ccnote">One shared world, free to play in your browser.</p></section></div>
+    <div class="ccmenu cclinks">${sfDiscordHtml()}</div>
+    ${only ? '' : `<details class="ccmore"${sv0 || typeof GM !== 'undefined' && GM.on ? ' open' : ''}><summary>Other ways to play</summary><section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play offline</h3>
+    ${offline('')}<p class="ccnote">Alone, saved in this browser. Offline characters cannot go online.</p></section>${gm}</details>`}</div>`;
+  // two modes: Offline (the single-player game, saved in this browser, unchanged) and Online (src/online.js)
   return `<div class="cchome">${ccBrandHtml()}${ccRecoverHtml()}
     <div class="ccmodes"><section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play Offline</h3>
-    <div class="ccmenu">${sv0 ? ccBtn('cont', `Continue as ${esc(sv0.char.name)}${sv0.char.ghost ? ' (ghost)' : ''}`, {}, 'pri big') : ''}${ccBtn('new', 'New character', {}, (sv0 ? '' : 'pri ') + 'big')}</div>
+    ${offline('pri ')}
     ${sv0 ? '<p class="ccnote">Your character saves in this browser. Starting a new one asks before it replaces the old one.</p>' : '<p class="ccnote">Your character saves in this browser.</p>'}</section>
-    <section class="ccmode" aria-labelledby="ccm-on"><h3 id="ccm-on">Play Online <span class="ccbadge">Alpha</span></h3><div class="ccmenu">${ccBtn('online', 'Play Online', {}, 'big')}</div>
-    <p class="ccnote">An account and characters kept on the Anniabreen Online server. Separate from your offline save, which is never uploaded.</p></section></div>${typeof gmTitleHtml === 'function' ? gmTitleHtml() : ''}</div>`;
+    <section class="ccmode" aria-labelledby="ccm-on"><h3 id="ccm-on">Play Online</h3><div class="ccmenu">${ccBtn('online', 'Play Online', {}, 'big')}</div>
+    <p class="ccnote">An account and characters kept on the Anniabreen Online server. Separate from your offline save, which is never uploaded.</p></section></div>
+    <div class="ccmenu cclinks">${sfDiscordHtml()}</div>${gm}</div>`;
 }
 function ccWizHtml() {
   const v = ccValidate();
@@ -320,7 +325,7 @@ function ccContinue() { if (CC.dirty) return location.reload(); const rs = readS
 $('#cc').addEventListener('click', ev => {
   const b = ev.target.closest('[data-c]'); if (!b || b.disabled || b.tagName === 'SELECT' || b.tagName === 'INPUT') return; const c = b.dataset.c; const d = b.dataset;
   if (c === 'cont') return ccContinue();
-  if (c === 'online') { snd('ui.page'); ONLINE.open(); return; }
+  if (c === 'online') { snd('ui.page'); sfStep('play'); ONLINE.open(); return; }
   if (c === 'gm') { snd('ui.page'); gmOpenLogin(); return; }
   if (c === 'gm-off') { gmSignOut(); ccRender(); return; }
   if (c.startsWith('on-')) { if (c !== 'on-prov' || document.getElementById('on-beta')) ev.preventDefault(); ONLINE.click(c, d); return; }
@@ -394,4 +399,4 @@ function ccScene() {
     document.addEventListener('visibilitychange', run); document.addEventListener('pointerdown', () => { if (v.paused) run(); }, { passive: true });
   } catch (e) { console.warn('title scene', e); }
 }
-ONLINE.probeMode(); ccScene(); if (!ONLINE.bootFromUrl()) ccRender(); resize(); requestAnimationFrame(loop);
+ONLINE.probeMode(); ccScene(); if (!ONLINE.bootFromUrl()) ccRender(); sfStep('loaded'); resize(); requestAnimationFrame(loop);

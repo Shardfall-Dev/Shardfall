@@ -68,7 +68,7 @@ function figureVersions(base) {
 function boot(files, total) {
   var bar = document.getElementById('sfbar'), txt = document.getElementById('sftxt'), box = document.getElementById('sfload'), got = files.map(function () { return 0; });
   function show() { var n = got.reduce(function (a, b) { return a + b; }, 0), k = Math.min(100, Math.round(100 * n / total)); bar.style.width = k + '%'; txt.textContent = k < 100 ? 'Loading the game… ' + k + ' %' : 'Starting…'; }
-  function fail() { txt.textContent = 'The game could not be loaded. Check your connection.'; var b = document.createElement('button'); b.textContent = 'Try again'; b.style.cssText = 'font:inherit;padding:10px 22px;background:#5a3a1a;color:#eadcbc;border:1px solid #b08d4a;border-radius:5px'; b.onclick = function () { location.reload(); }; box.appendChild(b); }
+  function fail(e) { if (window.SF_STEPS) window.SF_STEPS.error('loading', e instanceof Error ? e : new Error('a code file did not run')); txt.textContent = 'The game could not be loaded. Check your connection.'; var b = document.createElement('button'); b.textContent = 'Try again'; b.style.cssText = 'font:inherit;padding:10px 22px;background:#5a3a1a;color:#eadcbc;border:1px solid #b08d4a;border-radius:5px'; b.onclick = function () { location.reload(); }; box.appendChild(b); }
   function get(i, tries) {
     got[i] = 0;
     return fetch(files[i][0]).then(function (r) {
@@ -106,8 +106,9 @@ async function page(file) {
   const base = (/const HERO3D = \{[^\n]{0,200}?"base":"([^"]+)"/.exec(src.toString('utf8')) || [])[1]; if (!base) throw new Error('pack: HERO3D.base not found');
   const pack = { h3: { v: figureVersions(path.relative('assets/art/blender/hero3d', base)) } };
   s = s.replace(/(<link href="https:\/\/fonts\.googleapis\.com\/css2[^>]*?) rel="stylesheet">/, '$1 rel="stylesheet" media="print" onload="this.media=\'all\'">');   // the first paint does not wait for the web fonts
-  s = s.replace('<body>', '<body>' + LOADER).replace('</body>', () => `<script>window.SF_PACK=${JSON.stringify(pack)};(${boot})(${JSON.stringify(files)},${files.reduce((n, f) => n + f[1], 0)})</script>\n</body>`);
-  if (!s.includes('id="sfload"') || !s.includes('window.SF_PACK=')) throw new Error('pack: the page has no body to put the loader in');
+  const early = (await terser.minify(fs.readFileSync(path.join(__dirname, 'steps.js'), 'utf8'), { compress: false, mangle: false, format: { comments: false } })).code.replace('BUILD_NAME', file.replace(/^Shardfall_v|\.html$/g, ''));   // before anything else, so that it sees everything that goes wrong
+  s = s.replace('<body>', () => `<body><script>${early}</script>` + LOADER).replace('</body>', () => `<script>window.SF_PACK=${JSON.stringify(pack)};(${boot})(${JSON.stringify(files)},${files.reduce((n, f) => n + f[1], 0)})</script>\n</body>`);
+  if (!s.includes('id="sfload"') || !s.includes('window.SF_PACK=') || !s.includes('window.SF_STEPS=')) throw new Error('pack: the page has no body to put the loader in');
   const html = writeText(path.join(OUT, 'index.html'), s);
   fs.writeFileSync(path.join(OUT, 'pack.json'), JSON.stringify({ build: file, sha256: crypto.createHash('sha256').update(src).digest('hex') }) + '\n');
   console.log(`page: ${file} ${mb(src.length)} -> page ${mb(html)} + code ${mb(js)} (brotli) + ${pics.size} pictures ${mb(a)} -> ${mb(z)}`);
