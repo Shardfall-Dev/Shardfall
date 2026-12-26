@@ -1,6 +1,6 @@
 /* MP-08b — parties (docs/server/SOCIAL.md "Parties"). The old-school way: a leader invites another player in view, that player
    accepts within PARTY.inviteFor seconds, at most P.PARTY_MAX members. Members see each other's health and where they are, and a
-   member who lets the party loot them ("loot" on) may be looted by any other member without a crime. Nothing else changes: an attack
+   member who lets the party loot them ("loot" on) may be looted by any other member without a crime. Members beside the killer share the kill for the story's dungeon steps (quests.ts PARTY_KILL). Nothing else changes: an attack
    on a member is judged by the law as any other, there is no party chat (speech stays overhead, no chat window), and a party is not
    saved: a character that leaves the world leaves its party. Pure rules here (no clock, no sockets); World holds the realm's parties. */
 import P = require('../../../shared/protocol');
@@ -8,6 +8,7 @@ import P = require('../../../shared/protocol');
 export const PARTY = {
   inviteFor: 30,   // seconds an invitation stands
   inviteCd: 2,     // seconds between one character's invitations
+  questNear: 20,   // metres: a member this near the one who struck the last blow shares the kill (quests.ts PARTY_KILL)
   statusEvery: 40, // ticks between member status updates (2 s at 50 ms)
 };
 

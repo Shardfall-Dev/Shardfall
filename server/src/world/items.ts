@@ -54,6 +54,7 @@ export interface Remains {
   kind: 'remains'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number;
   cont: { cid: string; kind: string; items: any[]; ver: number }; name: string; mon: string | null; owner: string | null; ownerName: string | null;
   expires: number; pile: boolean; killer: string | null;
+  coat?: number; hue?: string;   // a creature's body lies in the coat it lived in (shared/rarehues.js); not saved
   /* a person's body: how they looked when they fell (body, appearance, worn items: the public face the live player sends), so the body is drawn as them */
   fig?: Fig;
   /* QA-1812: a pile's kind (PileKind), absent on anything that is not a pile */

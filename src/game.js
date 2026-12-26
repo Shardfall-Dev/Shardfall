@@ -2179,7 +2179,7 @@ const TRAPS = [];
    One usage delay per skill (P.cdA), checks through skillCheck/skillUse, targets by selection or by a tap after a prompt (pickTarget). */
 const SKD = SF.SK;
 /* owner 12-19 (shared/rarehues.js): a rare coat travels with its animal: { hue } to spread into a pet, a save row, a ghost or a stable row, or nothing */
-const rareHue = e => { const h = e && SF_RAREHUES.clean(e.type, e.hue); return Object.assign(h ? { hue: h } : {}, e && SF.SK.qualOk(e.q) ? { q: e.q } : {}); };   // owner 12-19: its rare coat and (SK.PET_QUALITY) its quality grade travel together
+const rareHue = e => { const h = e && SF_RAREHUES.clean(e.type, e.hue), c = !e ? null : SF_RAREHUES.coatOk(e.coat) ? e.coat : e.kind === 'pet' ? SF_RAREHUES.coatOf(e.id) : null; return Object.assign(h ? { hue: h } : {}, c !== null ? { coat: c } : {}, e && SF.SK.qualOk(e.q) ? { q: e.q } : {}); };   // owner 12-19: its rare coat and (SK.PET_QUALITY) its quality grade travel together, and the ordinary coat it wears (its id is new each time it steps back into the world, and the coat came from the id)
 const rareAlpha = e => (e && e.hue && SF_RAREHUES.ok(e.type || e.mon, e.hue) ? SF_RAREHUES.alpha(e.hue) : 1);   // the spectral coat (ultra rare) is half see-through
 const petNameOf = (type, hue) => 'your ' + SF_RAREHUES.name(SF_RAREHUES.clean(type, hue), MON[type].n);
 const ITEM_SKILL = {};   // item-target skills (Arms Lore, Taste Identification, treasure maps) register here; itemSkill() dispatches
@@ -3702,7 +3702,7 @@ function warOf(e) { if (!e) return false; if (e === P) return !!P.war; if (e.kin
 const bsLayout = t => (BMOB[t] && BMOB[t].layout) || null;
 const bsTone = (c, t) => t > 1 ? c + (255 - c) * Math.min(1, (t - 1) * .55) : c * t;
 function bsVariantOf(e) { const hue = e.hue && SF_RAREHUES.ok(e.type || e.mon, e.hue) ? e.hue : null; if (hue) return 'h:' + hue;   // owner 12-19: a rare coat is a variant of its own, never one of the ordinary coats
-  const md = MON[e.type || e.mon]; if (md && md.bsVari != null) return md.bsVari; const vs = BMOB[e.type || e.mon] && BMOB[e.type || e.mon].variants; if (!vs || vs.length < 2) return 0; if (e.vari == null) e.vari = ((e.id || 0) * 2654435761 >>> 0) % vs.length; return e.vari; }
+  const md = MON[e.type || e.mon]; if (md && md.bsVari != null) return md.bsVari; const vs = BMOB[e.type || e.mon] && BMOB[e.type || e.mon].variants; if (!vs || vs.length < 2) return 0; if (e.vari == null) e.vari = (SF_RAREHUES.coatOk(e.coat) ? e.coat : SF_RAREHUES.coatOf(e.id)) % vs.length; return e.vari; }
 /* Colour variants recolour the R-masked pixels one 160 px cell at a time, the first time that cell is drawn (a small LRU of cells), so a variant
    costs a few cells of memory rather than a second copy of a 28 MB sheet. The mean luminance of the masked pixels is measured once per species,
    at embed time (BESTIARY.maskRef); a sheet embedded without it is measured here the first time. */
@@ -5380,14 +5380,14 @@ const GQD = {
     grant: [],
     steps: [
       { t: 'Ask Aldous Penwright at the West Bank about the Winter Ledger', short: 'Speak to Aldous Penwright', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Aldous Penwright') ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright' }) },
-      { t: 'In the Sunken Bell, quiet the bell’s guard so the drowned can speak: a bell sentinel counts 1, a drowned captain 2, the Bellkeeper 3 (the last blow must be yours: blade, arrow or spell)', short: 'Quiet the bell’s guard', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'bellkeeper' ? 3 : e.mon === 'captain' ? 2 : e.mon === 'sentinel' ? 1 : 0) : 0, at: () => delve(['sentinel', 'captain', 'bellkeeper'], 244.5, 1165) }],
+      { t: 'In the Sunken Bell, quiet the bell’s guard so the drowned can speak: a bell sentinel counts 1, a drowned captain 2, the Bellkeeper 3 (the last blow must be yours or that of a party member beside you: blade, arrow or spell)', short: 'Quiet the bell’s guard', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'bellkeeper' ? 3 : e.mon === 'captain' ? 2 : e.mon === 'sentinel' ? 1 : 0) : 0, at: () => delve(['sentinel', 'captain', 'bellkeeper'], 244.5, 1165) }],
     reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Penwright told you a leaf is cut from the book, then. He has known for years and asked nobody. And Padrig kept the ring; I heard him say so. It is no clerk’s ring. The face is cut backwards, like a thing copied in a glass. I know one place that ever dealt in such work, and the college keeps its key.”',
     next: 'Next chapter: Archivist Venn, at the Moonglen tower library.' },
   WL2: { id: 'WL2', guild: 'mglibrary', npc: 'scholar', town: 'moonglen', giver: 'Archivist Venn', after: 'WL1', skill: 'tactics', min: 0, fit: 45, plain: true, n: 'The Winter Ledger: A Seal Seen in a Glass',
     say: '“A backwards seal. Yes. The man in the tower had a seal-cutter, and it is written that no writ under his seal was ever doubted, whoever’s name it carried. A clerk from Abeerdoom came to read those pages the spring after the Long Winter. I let him. I let anyone. Go up the mirror stair in Liar’s Keep and see what he saw; the wrapped dead will object. Then take the date on the clerk’s writ to Astronomer Iska. She will know what the sky was doing that night, and she will not care what it means.”',
     grant: [],
     steps: [
-      { t: 'In Liar’s Keep, at Moonglen’s north tip, clear the mirror stair: a mummy counts 1, the False King 3 (the last blow must be yours: blade, arrow or spell)', short: 'Clear the mirror stair', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'false_king' ? 3 : e.mon === 'mummy' ? 1 : 0) : 0, at: () => delve(['mummy', 'false_king'], 2348.5, 597.5) },
+      { t: 'In Liar’s Keep, at Moonglen’s north tip, clear the mirror stair: a mummy counts 1, the False King 3 (the last blow must be yours or that of a party member beside you: blade, arrow or spell)', short: 'Clear the mirror stair', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'false_king' ? 3 : e.mon === 'mummy' ? 1 : 0) : 0, at: () => delve(['mummy', 'false_king'], 2348.5, 597.5) },
       { t: 'Ask Astronomer Iska about the night the writ was sealed (she keeps the stars’ hours)', short: 'Speak to Iska', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0, at: () => gqNpc({ npc: 'scholar', town: 'moonglen', giver: 'Astronomer Iska' }) }],
     reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“So he copied the levy seal in a mirror and wrote himself a second weighing. And Iska says the causeway ice broke three nights before the date on his writ. I do not know what to do with that, so I shall file it. The writ was false. The carts it moved were real, and Mynoc’s ore went first. Tollin weighs every cart that leaves the hill.”',
     next: 'Next chapter: Tollin, at the Mynoc mine stores.' },
@@ -5395,7 +5395,7 @@ const GQD = {
     say: '“The Winter Levy. Mynoc paid in ore, and I have the receipt from the Exchange, every cart. Then there is the second weighing, every season since, under the same seal. No receipt. My father marked those carts ‘for the hill’ and would not say which hill. Paper was dear, so the carters’ tallies are cut in the wall of the old camp in Hollowdeep, down the first stair. The hill does not like being read. And ask Bess Kettleby where those carters went when they had drunk their pay. She forgets nothing that owes her.”',
     grant: [],
     steps: [
-      { t: 'In Hollowdeep, under the Northern Ridge, break what guards the old camp: an earth elemental counts 1, the Hollow Mother 3 (the last blow must be yours: blade, arrow or spell)', short: 'Reach the camp wall', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'hollow_mother' ? 3 : e.mon === 'earth_elemental' ? 1 : 0) : 0, at: () => delve(['earth_elemental', 'hollow_mother'], 1699.5, 260.5) },
+      { t: 'In Hollowdeep, under the Northern Ridge, break what guards the old camp: an earth elemental counts 1, the Hollow Mother 3 (the last blow must be yours or that of a party member beside you: blade, arrow or spell)', short: 'Reach the camp wall', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'hollow_mother' ? 3 : e.mon === 'earth_elemental' ? 1 : 0) : 0, at: () => delve(['earth_elemental', 'hollow_mother'], 1699.5, 260.5) },
       { t: 'Ask Bess Kettleby at the Mynoc inn about the carters', short: 'Speak to Bess Kettleby', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Bess Kettleby') ? 1 : 0, at: () => gqNpc({ npc: 'innkeeper', town: 'mynoc', giver: 'Bess Kettleby' }) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“East. The tallies say east and Bess says east, by Vespar, with a factor’s man riding the tailboard. Ore does not go east. There is nothing east but Greyspine and what sits in it. We dug that out of the hill and sent it there, and never asked, because the seal was good. Quill at the Vespar bank knows every factor’s house and what it swears by.”',
     next: 'Next chapter: Quill, at the Vespar bank.' },
@@ -5403,7 +5403,7 @@ const GQD = {
     say: '“A house that carries for a forged seal keeps two sets of books, and the old families kept their second books where they kept their gold: in the counting rooms, in the cliff. The house is gone into the Maw with the rest. The books may not be. Thin the serpents on the way down and read what you can; I want the account, not the gold. Then ask Old Cray at the fish hall what the bargemen say. A factor lies in ink. A bargeman only lies about fish.”',
     grant: [],
     steps: [
-      { t: 'In the Gilt Maw, in the cliffs north-east of Vespar, reach the counting rooms’ books: a giant serpent counts 1, the Gilded Wyrm 3 (the last blow must be yours: blade, arrow or spell)', short: 'Reach the second books', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 3 : e.mon === 'giant_serpent' ? 1 : 0) : 0, at: () => delve(['giant_serpent', 'gilded_wyrm'], 1923.5, 606.5) },
+      { t: 'In the Gilt Maw, in the cliffs north-east of Vespar, reach the counting rooms’ books: a giant serpent counts 1, the Gilded Wyrm 3 (the last blow must be yours or that of a party member beside you: blade, arrow or spell)', short: 'Reach the second books', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 3 : e.mon === 'giant_serpent' ? 1 : 0) : 0, at: () => delve(['giant_serpent', 'gilded_wyrm'], 1923.5, 606.5) },
       { t: 'Ask Old Cray at the Vespar fish hall what the bargemen say', short: 'Speak to Old Cray', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Old Cray') ? 1 : 0, at: () => gqNpc({ npc: 'fishmonger', town: 'vespar', giver: 'Old Cray' }) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Every season: ore sold here for coin, coin by barge to the east landing, a cart into Greyspine. And the entry, in a Vespar hand, is one word. Tithe. No house of ours writes that word unless it is the plain truth and they are afraid to write another. The surety on the account is a Brackenwold name. Hewett. Go and ask the island who the Hewetts were.”',
     next: 'Next chapter: Old Rowan, the healer at Brackenwold.' },
@@ -5411,7 +5411,7 @@ const GQD = {
     say: '“I buried the Hewetts. Mother and daughter, in the Long Winter, with the strait frozen and the king’s sledges not yet come. They came, mind. Four days after. Eustace was clerking in the city and walked in at the thaw with a sack of grain on his back and nobody left to eat it. We kept the old custom: the daughter was buried with the name of the one who wronged her, and such names go to the keeper in Mirefen. I never asked whose she wrote. Go down into Sorrowstone and find out. Rob nothing. And Maeve has a letter he left at the inn, for whoever came asking.”',
     grant: [],
     steps: [
-      { t: 'In Sorrowstone, in Mirefen, lay its mourners to rest until the keeper’s book lies open: a pale wraith counts 1, a grave knight 2, the Lich of Sorrowstone 4 (the last blow must be yours: blade, arrow or spell)', short: 'Read the keeper’s book', need: 4, any: true, ev: e => e.type === 'kill' ? (e.mon === 'sorrow_lich' ? 4 : e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0, at: () => delve(['pale_wraith', 'grave_knight', 'sorrow_lich'], 842.5, 1428.5) },
+      { t: 'In Sorrowstone, in Mirefen, lay its mourners to rest until the keeper’s book lies open: a pale wraith counts 1, a grave knight or the Lich of Sorrowstone 2 (the last blow must be yours or that of a party member beside you: blade, arrow or spell)', short: 'Read the keeper’s book', need: 2, any: true, ev: e => e.type === 'kill' ? (e.mon === 'sorrow_lich' || e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0, at: () => delve(['pale_wraith', 'grave_knight', 'sorrow_lich'], 842.5, 1428.5) },
       { t: 'Ask Maeve at the Brackenwold inn for the letter Eustace Hewett left', short: 'Speak to Maeve', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0, at: () => gqNpc({ npc: 'innkeeper', town: 'skara', giver: 'Maeve' }) }],
     reward: { gold: 50, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“She wrote his. Eustace. For leaving. And here is his own hand: that winter, not knowing they were dead, he walked to Greyspine and asked the Red Altar to lift the snow. It said yes. It named a tithe. He would not pay in blood, so he forged the second weighing and paid in the towns’ coin, every season since, for a thaw the astronomer says had already begun. Now he is dead, the coin has stopped, and the Tithe is taking its due off the eastern road the way it always has. The cut leaf is folded in the letter. It is yours now, and so is what becomes of it.”',
     next: 'Three people will take the leaf, and you can give it to only one. Aldous Penwright at the West Bank would put it before the crown. Tollin at Mynoc would read it to the charter towns. Sister Ilse at Mercy House would burn it.' },
@@ -5420,7 +5420,7 @@ const GQD = {
     grant: [],
     steps: [
       { t: 'Bring the leaf to Chamberlain Aldric Vane in the Great Hall (the court sits from nine bells until six)', short: 'Speak to the Chamberlain', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Chamberlain Aldric Vane') ? 1 : 0, at: () => gqNpc({ npc: 'chamberlain', town: 'abeerdoom', giver: 'Chamberlain Aldric Vane' }) },
-      { t: 'In Wyrmhold, in Greyspine, answer the Tithe’s collectors in the king’s name: an acolyte or flayer counts 1, a priest 2, the high priest 4, the Archdaemon 5 (the last blow must be yours: blade, arrow or spell)', short: 'Answer the Tithe’s collectors', need: 5, any: true, ev: e => e.type === 'kill' ? (e.mon === 'archdaemon' ? 5 : e.mon === 'tithe_high_priest' ? 4 : e.mon === 'tithe_priest' ? 2 : e.mon.startsWith('tithe_') ? 1 : 0) : 0, at: () => delve(TITHE, 1985.5, 1206.5) }],
+      { t: 'In Wyrmhold, in Greyspine, answer the Tithe’s collectors in the king’s name: an acolyte or flayer counts 1, a priest 2, the high priest 4, the Archdaemon 5 (the last blow must be yours or that of a party member beside you: blade, arrow or spell)', short: 'Answer the Tithe’s collectors', need: 5, any: true, ev: e => e.type === 'kill' ? (e.mon === 'archdaemon' ? 5 : e.mon === 'tithe_high_priest' ? 4 : e.mon === 'tithe_priest' ? 2 : e.mon.startsWith('tithe_') ? 1 : 0) : 0, at: () => delve(TITHE, 1985.5, 1206.5) }],
     reward: { gold: 60, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“The leaf is back in the book, under the royal seal this time, the right way round. The second weighing is struck from the rolls and no reason given. The towns will find the next levy lighter and thank the weather. The Chamberlain asked your name and wrote it down himself. He said only what the king says: a crown is a promise kept every day. This one was a long time late, and it was kept.”',
     next: 'The crown remembers. Nobody else will ever know what for.' },
   WL6T: { id: 'WL6T', guild: 'mystores', npc: 'miner', town: 'mynoc', giver: 'Tollin', after: 'WL5', not: ['WL6K', 'WL6C'], skill: 'tactics', min: 0, fit: 80, plain: true, n: 'The Winter Ledger: Read at the Charter Hall',
@@ -5429,7 +5429,7 @@ const GQD = {
     steps: [
       { t: 'Carry word to Quill at the Vespar bank', short: 'Speak to Quill', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Quill') ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'vespar', giver: 'Quill' }) },
       { t: 'Carry word to Maeve at the Brackenwold inn', short: 'Speak to Maeve', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0, at: () => gqNpc({ npc: 'innkeeper', town: 'skara', giver: 'Maeve' }) },
-      { t: 'In Wyrmhold, in Greyspine, break 2 of the Crimson Tithe to reach the cages (the last blow must be yours: blade, arrow or spell)', short: 'Break 2 of the Tithe', need: 2, any: true, ev: e => e.type === 'kill' && (e.mon.startsWith('tithe_') || e.mon === 'archdaemon') ? 1 : 0, at: () => delve(TITHE, 1985.5, 1206.5) },
+      { t: 'In Wyrmhold, in Greyspine, break 2 of the Crimson Tithe to reach the cages (the last blow must be yours or that of a party member beside you: blade, arrow or spell)', short: 'Break 2 of the Tithe', need: 2, any: true, ev: e => e.type === 'kill' && (e.mon.startsWith('tithe_') || e.mon === 'archdaemon') ? 1 : 0, at: () => delve(TITHE, 1985.5, 1206.5) },
       { t: 'Bind 3 wounds with bandages, the captives’ or your own', short: 'Bind 3 wounds', need: 3, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) }],
     reward: { gold: 45, items: [{ id: 'arrow', qty: 20, n: '20 arrows' }] }, done: '“Read out in four towns on one day. Vespar wants its tolls back, Brackenwold its timber, and nobody sang about the Long Winter in Bess’s tonight. The crown has struck the second weighing; it could hardly do less. I am told the king read the leaf twice and asked who brought it, and was not angry. The shift passed a hat for you. It is not much. It is ours, and for once we know where it is going.”',
     next: 'The charter towns know what they paid, and who told them.' },
@@ -5884,10 +5884,22 @@ function petLoyaltyTick() {
     if (p.loyal <= 0) { log(`${cap1(p.name)} seems to have decided that it is better off without a master!`, '#ff8a6a'); p.kind = 'mon'; p.name = undefined; p.order = null; p.loyal = undefined; p.home = { x: p.x, y: p.y }; p.state = 'return'; if (P.sel === p) P.sel = null; simAdopt(p); if (typeof packDrop === 'function') packDrop(p, 'It sheds its pack.'); }   // UOR-5b
   }
 }
+/* which pet a release means, or null. It is gone for good, so it is never a guess: another's creature on the card is refused, one of several must
+   be chosen, and the same pet has to be named twice within 4 s (the Pets window, `only`, asked already; a summons just fades). Game and online */
+let PET_SURE = null;
+const petSureOf = p => !!PET_SURE && PET_SURE.p === p && GT < PET_SURE.until;
+function petRelease(mine, only) {
+  if (only && mine.includes(only)) return only;
+  const s = P.sel, p = s && s.kind === 'pet' ? s : mine.length === 1 ? mine[0] : null;
+  if (!p) { log('Select the pet to release first.', '#9fd0ff'); return null; }
+  if (!mine.includes(p)) { log('That one is not yours to release.', '#ffb070'); return null; }
+  if (p.summon || petSureOf(p)) { PET_SURE = null; return p; }
+  PET_SURE = { p, until: GT + 4 }; log('Press it again to let ' + p.name + ' go for good.', '#ffb070'); return null;
+}
 function petCommand(c, only) {   // only: one pet of yours (the Pets window's row), else the selected pet, else all of them
   const pets = ents.filter(e => e.kind === 'pet' && !e.gone); if (!pets.length) return;
   const one = only && pets.includes(only) ? only : P.sel && P.sel.kind === 'pet' ? P.sel : null;
-  if (c === 'dismiss') { const p = one || pets[0]; if (typeof packDrop === 'function') packDrop(p, 'You take its pack off and leave it on the ground.'); rmEnt(p); if (P.sel === p) P.sel = null; log(p.name + ' is released into the wild.'); return; }
+  if (c === 'dismiss') { const p = petRelease(pets, only); if (!p) return; if (typeof packDrop === 'function') packDrop(p, 'You take its pack off and leave it on the ground.'); rmEnt(p); if (P.sel === p) P.sel = null; log(p.name + ' is released into the wild.'); return; }
   if (!SF_PETORDERS.ok(c)) return;
   const tgt = c === 'attack' ? P.sel : null; if (c === 'attack' && (!tgt || tgt.kind !== 'mon')) return log('Select a creature for your pets to attack.');
   for (const p of (one ? [one] : pets)) { if (!los(P, p)) { log(p.name + ' cannot see you.'); continue; }
@@ -6017,7 +6029,7 @@ addEventListener('keydown', e => { if (!P || e.target.matches('input,select,text
   escapeWorld(); closePanel(); refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
 addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; keyMove(e, null, false); if (e.key === 'Shift') KEYS.shift = 0; if (RUNK.delete(e.code || e.key) && !RUNK.size) KEYS.sprint = 0; });
 /* QA-434 W3: the turn-sideways gate is for phones in portrait, and once the player has chosen to play on it stays away (it came back on every entry, and on tablets) */
-const rotNeeded = () => VH > VW && Math.min(VW, VH) < 600 && !ROTOK;
+const rotNeeded = () => VH > VW && Math.min(VW, VH) < 600 && !ROTOK && !ONW;   // online plays upright too (its own layout): turning the phone or a keyboard opening must not put this screen over a fight
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } $('#rot').hidden = !(P && rotNeeded()); });
 /* Safari can report the old size while a phone is being turned, and can leave the page pushed up after its keyboard has gone */
 addEventListener('orientationchange', () => { for (const ms of [250, 800]) setTimeout(() => { if (innerWidth !== VW || innerHeight !== VH) dispatchEvent(new Event('resize')); }, ms); });

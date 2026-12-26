@@ -32,7 +32,15 @@ function hfSig() {
     ...[...HF_ABOVE, ...HF_BELOW, '#owbar'].map(s => { const r = hfRect(s); return r ? [r.left | 0, r.top | 0, r.right | 0, r.bottom | 0].join() : '-'; })].join(';');
 }
 function hfTick() { if (++HF.n % 13 && hfSig() === HF.sig) return; hudFit(); HF.sig = hfSig(); }
+/* the errand line stands at a fixed height, and a second line of effects in the player frame (poisoned, a boon, a disguise) ran
+   behind it: when the frame grows past that height, the line goes down with it */
+function hfObj() {
+  const o = document.getElementById('obj'); if (!o) return; if (o.style.top) o.style.top = '';
+  const me = hfRect('#me'), r = hfRect('#obj'); if (!me || !r || r.top >= me.bottom || r.left >= me.right || r.right <= me.left) return;
+  o.style.top = Math.round((me.bottom + 4) / hfZoom(o) - (parseFloat(getComputedStyle(o).marginTop) || 0)) + 'px';
+}
 function hudFit() {
+  hfObj();
   const log = document.getElementById('log'), gph = document.getElementById('gph');
   if (gph) { gph.classList.toggle('two', innerHeight < 900 && !document.body.classList.contains('padon')); hfLift(gph); }
   if (!log) return;

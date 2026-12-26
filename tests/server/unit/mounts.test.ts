@@ -12,7 +12,8 @@ import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
 import { loadEconomy } from '../../../server/src/world/economy';
-import { cleanRows } from '../../../server/src/world/pets';
+import RH = require('../../../shared/rarehues');
+import { cleanRows, cleanStabled } from '../../../server/src/world/pets';
 import { World, type Actor } from '../../../server/src/world/world';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -99,4 +100,23 @@ test('a heavy blow may throw the rider, death always unseats it; the horse waits
   near(w, a, h); assert.equal(w.pet('Edda', { op: 'ride', nid: h.nid }), null); assert.equal(a.ch.mount, 'horse');
   W.die(a, 'a troll'); assert.equal(a.ghost, true); assert.equal(a.ch.mount, undefined); assert.equal(w.livePets(a).length, 1, 'the horse waits by the body');
   const [h3] = w.livePets(a); near(w, a, h3); assert.equal(w.pet('Edda', { op: 'ride', nid: h3.nid }), 'You cannot do that now.', 'a ghost does not ride');
+});
+
+/* the live beta, 12-26: "Every time I dismount horse it changes color". The ordinary coat came from the number the horse has while it
+   stands in the world, and it has a new one each time it steps back in */
+test('a horse keeps its ordinary coat: ridden, dismounted, stabled, claimed, and through a session ended in the saddle', () => {
+  const { w } = world(); const { a, k } = beside(w, 'Edda', [horse(1)]); setGold(a.ch.pack, 600); w.wallNow = () => 1_000_000_000;
+  const [h] = w.livePets(a), coat = (w.creaturePayload(h) as any).coat; assert.equal(coat, RH.coatOf(1e6 + h.nid), 'a horse from before keeps the coat it is first seen in');
+  near(w, a, h); assert.equal(w.pet('Edda', { op: 'ride', nid: h.nid }), null);
+  assert.equal((w.playerPayload(a) as any).rc, coat, 'others see it under the rider'); assert.equal((w.selfPayload(a) as any).rc, coat);
+  const rows = JSON.parse(JSON.stringify(w.savedPets(a)));
+  assert.equal(w.pet('Edda', { op: 'dismount' }), null); const [h2] = w.livePets(a); assert.notEqual(h2.nid, h.nid); assert.equal((w.creaturePayload(h2) as any).coat, coat, 'dismounted');
+  near(w, a, h2); assert.equal(w.counter('Edda', { op: 'open', at: k.nid }), null);
+  assert.equal(w.counter('Edda', { op: 'stable', at: k.nid, pet: h2.nid }), null); assert.equal(a.stabled![0].coat, coat);
+  assert.equal(cleanStabled(SF, DATA.species, [a.stabled![0]])[0].coat, coat);
+  const deed = SF.SK.petDeedItem(a.stabled![0], 'horse'); assert.equal(SF.SK.petDeedPet(deed).coat, coat, 'and on a deed');
+  assert.equal(w.counter('Edda', { op: 'claim', at: k.nid, row: a.stabled![0].id }), null); assert.equal((w.creaturePayload(w.livePets(a)[0]) as any).coat, coat, 'claimed');
+  const { w: w2 } = world(); const { a: b } = beside(w2, 'Edda', cleanRows(SF, DATA.species, rows)); assert.equal((w2.selfPayload(b) as any).rc, coat, 'back in the saddle');
+  assert.equal(w2.pet('Edda', { op: 'dismount' }), null); assert.equal((w2.creaturePayload(w2.livePets(b)[0]) as any).coat, coat);
+  assert.equal(cleanRows(SF, DATA.species, [Object.assign(horse(2), { coat: -1 })])[0].coat, undefined, 'a number out of range is no coat');
 });

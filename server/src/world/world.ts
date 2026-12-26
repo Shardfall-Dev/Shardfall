@@ -34,7 +34,7 @@ import MV = require('../../../shared/movement');
 import GH = require('../../../shared/greenhand');   // the Greenhand standing (docs/design/GREENHAND.md)
 import type { Terrain } from './terrain';
 import { Metrics } from '../metrics';
-import { Population, type Creature, type Species, type CreatureHost, type PlayerView, type PopulationData, type Clock } from './creatures';
+import { Population, coatOfNid, type Creature, type Species, type CreatureHost, type PlayerView, type PopulationData, type Clock } from './creatures';
 import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter';
 import adapter = require('../../../shared/game-rules-adapter');
 import { characterSwing, type PvpResult } from './combat';   // PvP (docs/design/PVP_LAW.md)
@@ -775,7 +775,7 @@ export class World {
       /* MP-04-04b: creatures against creatures (ecology.js): a blow stepped near someone, a death in a fight settled far away, and the
          rules such a fight uses (the species' accuracy against defence, armour from its T2A numbers: pets.ts beastBlow) */
       creatureBites: (c, t) => this.creatureBites(c, t),
-      creatureSlain: (c, by) => { this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: by ? by.nid : 0, name: c.d.n }); this.creatureRemains(c.realmId, c.type, c.d, c.s.x, c.s.y, c.s.sect, by ? by.d.n : 'the wild', c.practice, undefined, c.bag); },
+      creatureSlain: (c, by) => { this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: by ? by.nid : 0, name: c.d.n }); this.creatureRemains(c.realmId, c.type, c.d, c.s.x, c.s.y, c.s.sect, by ? by.d.n : 'the wild', c.practice, undefined, c.bag, undefined, c); },
       blowRules: () => { const SF = this.SF; return SF ? { hit: (a: number, d: number) => SF.hitChance(a, d), mit: (v: number, D: any, rng: () => number) => SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: monT2A(D).ar, player: false, mace: false }, rng).final } : null as any; },
       /* MP-04-01c: the merchant and his guard as quarry, a creature's blow at them, the raiders of Brigand's Rest */
       folkView: (realm, nid) => { const f = this.creatureFolk(realm, nid); return f ? { nid, s: f.fr.f.s, speed: f.fr.f.speed, ghost: false } : null; },
@@ -980,11 +980,11 @@ export class World {
   /* the public face of an actor for actor.enter */
   enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : b.kind === 'folk' ? ((b as Folk).d.id.startsWith('esc:') || (b as Folk).d.id.startsWith('gmh:') || (b as Folk).d.id.startsWith('wcf:') ? escortPayload(b as Folk) : this.folk.get(b.realmId)!.payload(b as Folk)) : b.kind === 'guard' ? ((b as Guard).bs ? guardPayload(b as Guard) : this.watches.get(b.realmId)!.payload(b as Guard)) : this.playerPayload(b); }
   keeperPayload(k: Keeper) { const v = k.post.kind === 'vendor' ? this.vendorOfKeeper(k) : null; return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town, ...(v && v.quit ? { quit: true } : {}) }; }   // UOR-4a: a player vendor that quit
-  remainsPayload(r: Remains) { return { kind: 'remains', ...(r.fig ? { fig: r.fig } : {}), nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(this.groundOne(r) ? { one: this.groundOne(r) } : {}), ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}), ...(r.ship ? { ship: shipView(r.ship, this.now) } : {}) }; }   // MP-03-03: never the items; UOR-6: a ship's face
+  remainsPayload(r: Remains) { return { kind: 'remains', ...(r.fig ? { fig: r.fig } : {}), nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, ...(r.coat !== undefined ? { coat: r.coat } : {}), ...(r.hue ? { hue: r.hue } : {}), pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(this.groundOne(r) ? { one: this.groundOne(r) } : {}), ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}), ...(r.ship ? { ship: shipView(r.ship, this.now) } : {}) }; }   // MP-03-03: never the items; UOR-6: a ship's face
   /* ground items (src/rules.js SF.GROUND): a pile that holds one thing shows everyone in view what it is, [item id, qty] (the old
      game's items lay in plain sight); a heap of several stays a heap whose contents only those who open it see (MP-03-03) */
   groundOne(r: Remains): [string, number] | null { if (!r.pile || r.ship) return null; const it = this.SF.GROUND.one(r.cont.items); return it ? [it.id, it.qty | 0] : null; }
-  creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : RH.name(c.hue, c.d.n), ...(c.hue ? { hue: c.hue } : {}), ...(c.aloft ? { aloft: true } : {}), x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
+  creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : RH.name(c.hue, c.d.n), ...(c.hue ? { hue: c.hue } : {}), ...(c.aloft ? { aloft: true } : {}), x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal, ...(sm || pt.coat === undefined ? {} : { coat: pt.coat }) } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: shownLook(a.mg as Guise, a.info.appearance), title: this.titleShown(a), town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}), ...(a.ch && a.ch.mount ? { rd: a.ch.mount, ...this.rideHue(a) } : {}), ...(a.toil ? { wk: a.toil } : {}), ...this.guildTag(a) }; }   // UOR-5c: rd, the kind it rides   // MP-08c: g, ga   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
   /* what a character is told of itself in every state. tick cost (200 players, 2026-12-18): built field by field (it is built for every
      viewer every tick) instead of from spread pieces; the same fields in the same order, so the same object and the same text
@@ -998,7 +998,7 @@ export class World {
     if (a.noto && a.noto !== 'innocent') { o.noto = notoShort(a.noto); if (a.noto === 'criminal') o.cl = Math.ceil(this.lawOf(a.realmId).flagLeft(a.characterId, this.now)); }   // your notoriety, and a criminal's seconds left
     o.mana = Math.floor(a.mana); o.manaMax = a.ch ? this.SF.maxMana(a.ch) : 0;   // MP-05-06: mana is the server's
     if (a.ship) o.sh = a.ship;
-    if (a.ch && a.ch.mount) { o.rd = a.ch.mount; const rh = this.rideHue(a).rh; if (rh) o.rh = rh; }   // rh: a rare-coated mount's coat
+    if (a.ch && a.ch.mount) { o.rd = a.ch.mount; Object.assign(o, this.rideHue(a)); }   // rh: a rare-coated mount's coat
     if (a.hidden) { o.hid = true; o.qs = a.quiet ? Math.max(0, a.quiet.left) : 0; if (a.veil) o.iv = veilLeft(a.veil, this.now); }   // MP-05-08a: hid, and qs the quiet steps left; MP-05-06b: iv, the veil's seconds left
     return o;
   }
@@ -1493,7 +1493,7 @@ export class World {
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const drill = c.practice;
     const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, drill, a, c.bag, c.sp); }
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, drill, a, c.bag, c.sp, c); }
     /* MP-05-10 (game.js killMon): your own weapon's killing blow on a practice creature counts for its drill, if you are on that
        drill's step yourself (quests.ts: the step's rule takes the drill's key); a pet's, a spell's or a bleed's kill teaches
        no drill (they are told as `by`, for the work outside the yard). Closed beta 12-23: whose drill the creature was raised for no longer matters. In a full yard every rat
@@ -1620,7 +1620,7 @@ export class World {
     if (hpAfter <= 0) this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a ? a.nid : undefined, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a || { nid: 0, s: c.s, speed: 0, ghost: true });
-    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', c.practice, a || undefined, c.bag, c.sp); }
+    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', c.practice, a || undefined, c.bag, c.sp, c); }
     if (killed && a) this.questHappened(a, { type: 'kill', mon: type, practice: c.practice ? c.practice.key : null, wskill: '', ranged: true, by: ['arc', 'proc', 'cleave', 'bleed', 'poison'].includes(why) ? 'wound' : 'spell' });   // the last life lost to your weapon's second hit, its bleed or its venom is your weapon's kill
   }
   /* bleed ticks (SF.PROC.bleedDue): whole points every SF.PROC.BLEED_TICK s, from the character who opened the wound */
@@ -2036,7 +2036,7 @@ export class World {
     if (hpAfter <= 0) this.event(a.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a.nid, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a);   // even 0 provokes it, as a blow does
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, c.practice, a, c.bag, c.sp); }
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, c.practice, a, c.bag, c.sp, c); }
     if (killed) this.questHappened(a, { type: 'kill', mon: type, practice: c.practice ? c.practice.key : null, wskill: '', ranged: true, by: 'spell' });   // a spell counts where the work does not ask for a weapon (quests.ts ANY_KILL): the beacon's crab, the Winter Ledger
   }
   /* ---------- MP-05-06b: poison and cures ----------
@@ -4407,7 +4407,7 @@ export class World {
     if (r.hit && hpAfter <= 0) this.event(g.realmId, x, y, { k: 'death', t: c.nid, by: g.nid, name: d.n });
     if (p.hurt(c, r.hit ? r.dmg : 0, { nid: g.nid, s: g.s, speed: g.speed, ghost: false } as any, false)) {
       g.beast = 0; this.stats.guardKills++;
-      this.creatureRemains(g.realmId, type, d, x, y, sect, g.name.split(',')[0], c.practice, undefined, bag);
+      this.creatureRemains(g.realmId, type, d, x, y, sect, g.name.split(',')[0], c.practice, undefined, bag, undefined, c);
     }
   }
   /* a character the watch may fight now (src/law.js lawGuardTarget): alive, in the world, not hidden, grey or red */
@@ -4754,12 +4754,13 @@ export class World {
   private bondRow(c: Creature, r: PetRow) {
     const pt = c.pet!; if (c.summon) return;
     if (pt.gr) r.gr = pt.gr;   // what it has learned (SK.PET_GROW)
+    if (pt.coat !== undefined) r.coat = pt.coat;   // its ordinary coat, kept for life
     if (pt.bonded) { r.bd = 1; delete r.bond; return; }
     const secs = Math.max(0, Math.round(this.now - (pt.bondAt ?? this.now))); if (secs > 0) r.bond = Math.min(secs, this.SF.SK.BOND.secs);
   }
-  private bondState(r: { bond?: number; bd?: 1; gr?: Grow; hue?: string; q?: number }) { return { bondAt: this.now - (r.bond || 0), bonded: r.bd === 1, ...(r.gr ? { gr: r.gr } : {}), ...(r.hue ? { hue: r.hue } : {}), ...(r.q !== undefined ? { q: r.q } : {}) }; }   // q: its quality grade (owner 12-19)   // gr: SK.PET_GROW; hue: its rare coat (owner 12-19)
+  private bondState(r: { bond?: number; bd?: 1; gr?: Grow; hue?: string; coat?: number; q?: number }) { return { bondAt: this.now - (r.bond || 0), bonded: r.bd === 1, ...(r.gr ? { gr: r.gr } : {}), ...(r.hue ? { hue: r.hue } : {}), ...(r.coat !== undefined ? { coat: r.coat } : {}), ...(r.q !== undefined ? { q: r.q } : {}) }; }   // q: its quality grade (owner 12-19)   // gr: SK.PET_GROW; hue: its rare coat (owner 12-19)
   /* owner 12-19: the rare coat of the horse a character rides ({ rh } on its payload and ride news), or nothing */
-  private rideHue(a: Actor): { rh?: string } { const r = this.rideRow(a); return r && r.hue ? { rh: r.hue } : {}; }
+  private rideHue(a: Actor): { rh?: string; rc?: number } { const r = this.rideRow(a); if (!r) return {}; if (r.coat === undefined) r.coat = coatOfNid(a.nid); return { ...(r.hue ? { rh: r.hue } : {}), rc: r.coat }; }   // rc: its ordinary coat (a horse ridden since before coats were kept gets one now)
   /* what the character's pets column holds: the live rows (petRows) and, UOR-5a, the stabled ones (pets.ts StabledRow) */
   savedPets(a: Actor): (PetRow | StabledRow)[] | undefined {
     const live = this.petRows(a); if (!live) return undefined;
@@ -5008,7 +5009,7 @@ export class World {
     } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
     if (!ok) { this.sink(a, 'combat', { k: 'pet', ph: 'revived', ok: false, msg: L.fail }); return; }
     const hp = Math.max(1, Math.round(SF.SK.tamedOf(sp[row.type]).hp * SF.SK.BOND.hp));
-    const c = p.petAt(row.type, at.x, at.y, hp, { owner: a.characterId, ownerName: a.info.name, row: row.id, order: 'follow', tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now - (row.fedAgo || 0), bondAt: this.now, bonded: true, ...(row.gr ? { gr: row.gr } : {}), ...(row.hue ? { hue: row.hue } : {}), ...(isPackBeast(SF, row.type) ? { pack: [] } : {}) }, row.id);
+    const c = p.petAt(row.type, at.x, at.y, hp, { owner: a.characterId, ownerName: a.info.name, row: row.id, order: 'follow', tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now - (row.fedAgo || 0), bondAt: this.now, bonded: true, ...(row.gr ? { gr: row.gr } : {}), ...(row.hue ? { hue: row.hue } : {}), ...(row.coat !== undefined ? { coat: row.coat } : {}), ...(isPackBeast(SF, row.type) ? { pack: [] } : {}) }, row.id);
     if (!c) return this.endRevive(a, 'There is no room here for your pet.');
     delete row.gh; row.hp = hp; row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); if (row.pack) row.pack = [];
     a.dirty = true; this.stats.petsRevived++;
@@ -5272,7 +5273,7 @@ export class World {
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: c.nid, t: t.nid, dmg: r.hit ? v : 0, ward: ward || undefined, hp: hpAfter, max: t.max });
     if (r.hit && hpAfter <= 0) this.event(t.realmId, t.s.x, t.s.y, { k: 'death', t: t.nid, by: c.nid, name: t.d.n });
     const x = t.s.x, y = t.s.y, sect = t.s.sect, d = t.d, type = t.type; this.stats.creatureBites++;
-    if (p.hurt(t, r.hit ? v : 0, c as unknown as PlayerView)) { this.stats.creatureKills++; this.creatureRemains(t.realmId, type, d, x, y, sect, c.d.n, t.practice, undefined, t.bag); p.fed(c, t); }
+    if (p.hurt(t, r.hit ? v : 0, c as unknown as PlayerView)) { this.stats.creatureKills++; this.creatureRemains(t.realmId, type, d, x, y, sect, c.d.n, t.practice, undefined, t.bag, undefined, t); p.fed(c, t); }
   }
   /* a pet's blow at the creature it was set on: as a character's would land (ward, provocation, death, remains), credited to its owner.
      roll: a blow or bolt already rolled (a summon's, MP-05-06b); spell: it was a bolt of that circle. Returns what landed. */
@@ -5286,7 +5287,7 @@ export class World {
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: pc.nid, t: t.nid, dmg: v, ward: ward || undefined, hp: hpAfter, max: t.max, spell: r.spell || undefined, resisted: r.resisted || undefined });
     if (r.hit && hpAfter <= 0) this.event(t.realmId, t.s.x, t.s.y, { k: 'death', t: t.nid, by: pc.nid, name: t.d.n });
     const x = t.s.x, y = t.s.y, sect = t.s.sect, d = t.d, type = t.type;
-    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, t.practice, o, t.bag, t.sp); }
+    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, t.practice, o, t.bag, t.sp, t); }
     return r.hit ? v : 0;
   }
   /* ---------- MP-05-06b: the summons (conjure.ts; magic.js summonAt, summonTarget, summonTick, summonMelee, summonRanged, banish) ----------
@@ -5829,13 +5830,14 @@ export class World {
     this.remains.set(r.nid, r); this.place(r); return r;
   }
   private rareWho(a: Actor) { return GH.active(a.gh) ? 'greenhand' as const : 'player' as const; }   // who a rare find would go to (SF.RARES.DROPS, off)
-  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, practice?: Creature['practice'], by?: Actor, bag?: Bag, sp?: { key: string }): Remains {
+  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, practice?: Creature['practice'], by?: Actor, bag?: Bag, sp?: { key: string }, of?: Creature): Remains {
     const drill = !!practice || (!!d.gmEv && !d.gmLoot);   // SBX-8: an event's creature drops nothing unless an admin raised it with its loot
     const roll: Parameters<typeof rollLoot>[4] & object = { type, winter: this.hearthwakeOn(), who: by ? this.rareWho(by) : '', x, y, dry: this.rares.dry(this.SF, sp, this.now) };
     const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined, roll);   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
     if (!drill) { if (this.cemeterySpawners(realmId, type).some(s => Math.hypot(s.x - x, s.y - y) <= s.r + 8)) items.push(...cemeteryLoot(this.SF, type, this.crng as () => number)); }   // a town cemetery's first loot (game.js cemLoot): a creature of a cemetery spawner, near it, as offline's m.sp.cem
     const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { const m = this.mapMaker(realmId, this.crng)(lvl); if (m) { items.push(m); this.stats.mapsDropped++; } }   // MP-05-09f: game.js killMon's treasure maps
     const r = this.addRemains(realmId, { name: (practice ? practice.name : d.n) + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
+    if (of) { r.coat = of.pet && of.pet.coat !== undefined ? of.pet.coat : coatOfNid(of.nid); if (of.hue) r.hue = of.hue; }   // it lies in the coat it lived in
     if (roll.find && by) this.rares.found(this.SF, realmId, roll.find, { by: { characterId: by.characterId, name: by.info.name }, source: 'kill', remains: r.id, x, y, mon: type, spawner: sp }, this.now, this.ledger);
     if (drill) r.carved = true;   // SBX-8: nor hides or meat from an event creature raised without its loot, nor (Codex QA 12-23) from a practice creature, whoever killed it: the drill comes back, so its body gives nothing. Saved with the ground row (sk)
     if (by) { r.kc = by.characterId; r.kg = GH.active(by.gh); r.at = this.now; }   // the Greenhand loot rules (lootRefusal): whose kill, and when
@@ -8254,7 +8256,7 @@ export class World {
       const hpAfter = Math.max(0, c.hp - r.dmg), x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
       this.event(f.realmId, x, y, { k: r.hit ? 'hit' : 'miss', a: f.nid, t: c.nid, dmg: r.dmg, hp: hpAfter, max: c.max, w: fam });
       if (r.hit && hpAfter <= 0) this.event(f.realmId, x, y, { k: 'death', t: c.nid, by: f.nid, name: d.n });
-      if (p.hurt(c, r.hit ? r.dmg : 0, { nid: f.nid, s: f.s, speed: f.speed, ghost: false })) { fr.foe = 0; const rm = this.creatureRemains(f.realmId, type, d, x, y, sect, f.d.name.split(',')[0], c.practice, undefined, c.bag); if (fr.prof === 'adventurer') this.advKilled(f.realmId, f.nid, rm); }
+      if (p.hurt(c, r.hit ? r.dmg : 0, { nid: f.nid, s: f.s, speed: f.speed, ghost: false })) { fr.foe = 0; const rm = this.creatureRemains(f.realmId, type, d, x, y, sect, f.d.name.split(',')[0], c.practice, undefined, c.bag, undefined, c); if (fr.prof === 'adventurer') this.advKilled(f.realmId, f.nid, rm); }
       return;
     }
     const ff = this.folkFighter(f.realmId, nid); if (ff && ff.fr !== fr) { this.folkStrikesFolk(fr, ch, ff, dd, fam); return; }   // MP-04-04e part 3: a person of the world (an outlaw and its prey)
@@ -8619,7 +8621,7 @@ export class World {
       const r = spellHit(SF, sp, base, { M, E, R: creatureResist(c.d) }, this.crng, null, this.now), hpAfter = Math.max(0, c.hp - r.applied), x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
       this.event(realmId, x, y, { k: r.applied > 0 ? 'hit' : 'miss', a: f.nid, t: c.nid, dmg: r.applied, hp: hpAfter, max: c.max, w: 'Magic', spell: sp.id });
       if (hpAfter <= 0) this.event(realmId, x, y, { k: 'death', t: c.nid, by: f.nid, name: d.n });
-      if (pop!.hurt(c, r.applied, { nid: f.nid, s: f.s, speed: f.speed, ghost: false })) { a.fr.foe = 0; this.advKilled(realmId, f.nid, this.creatureRemains(realmId, type, d, x, y, sect, f.d.name.split(',')[0], c.practice, undefined, c.bag)); }
+      if (pop!.hurt(c, r.applied, { nid: f.nid, s: f.s, speed: f.speed, ghost: false })) { a.fr.foe = 0; this.advKilled(realmId, f.nid, this.creatureRemains(realmId, type, d, x, y, sect, f.d.name.split(',')[0], c.practice, undefined, c.bag, undefined, c)); }
       return;
     }
     const ff = this.folkFighter(realmId, nid);
@@ -8651,7 +8653,7 @@ export class World {
     const res = this.creatureOpts!.sim.resolveEncounter(rows, { rng: this.crng, hit: rules.hit, mit: rules.mit }, this.creatureOpts!.sim.PATROL_CFG);
     const ra = res.rows.find(r => r.id === 'adv')!, rc = res.rows.find(r => r.id === 'c')!;
     this.advSettleBlows(a, ra.blows || 0, rc.blows || 0, row.atk, d.def || 30);
-    if (rc.out === 'dead') { const x = c.s.x, y = c.s.y, sect = c.s.sect, type = c.type; if (pop.hurt(c, c.hp, { nid: a.f.nid, s: a.f.s, speed: 0, ghost: false })) this.advKilled(realmId, a.f.nid, this.creatureRemains(realmId, type, d, x, y, sect, a.d.name.split(',')[0], c.practice, undefined, c.bag)); }
+    if (rc.out === 'dead') { const x = c.s.x, y = c.s.y, sect = c.s.sect, type = c.type; if (pop.hurt(c, c.hp, { nid: a.f.nid, s: a.f.s, speed: 0, ghost: false })) this.advKilled(realmId, a.f.nid, this.creatureRemains(realmId, type, d, x, y, sect, a.d.name.split(',')[0], c.practice, undefined, c.bag, undefined, c)); }
     else { if (rc.hp < c.hp) c.lastHurt = pop.now; c.hp = Math.max(1, Math.min(c.max, rc.hp)); if (c.target === a.f.nid) { c.target = 0; c.state = 'idle'; } }
     const lost = Math.max(0, fr.hp - ra.hp);
     if (ra.out === 'dead' || lost > 0) { if (A.hurt(fr, ra.out === 'dead' ? fr.hp : lost, { nid: c.nid, name: d.n, creature: true, raider: false, raiders: 0, id: c.id })) return 'lost'; }
@@ -9018,7 +9020,7 @@ export class World {
       if (why) return why;
       this.petRows(a); const row = c!.pet!.row;
       { const fee = SF.SK.stableFee(c!.type); if (!SF.SK.stablePay(ch, fee).ok) return L.owe(fee); }
-      { const lr = a.pets.find(r => r.id === row); st.push({ id: row, type: c!.type, ...(c!.hue ? { hue: c!.hue } : {}), ...(c!.q !== undefined ? { q: c!.q } : {}), hp: Math.max(1, Math.ceil(c!.hp)), st: this.wallNow(), ...(lr && lr.bd ? { bd: 1 as const } : lr && lr.bond ? { bond: lr.bond } : {}), ...(c!.pet!.gr ? { gr: c!.pet!.gr } : {}) }); }   // SBX-14: the bond goes with it (and SK.PET_GROW, what it has learned)
+      { const lr = a.pets.find(r => r.id === row); st.push({ id: row, type: c!.type, ...(c!.hue ? { hue: c!.hue } : {}), ...(c!.pet!.coat !== undefined ? { coat: c!.pet!.coat } : {}), ...(c!.q !== undefined ? { q: c!.q } : {}), hp: Math.max(1, Math.ceil(c!.hp)), st: this.wallNow(), ...(lr && lr.bd ? { bd: 1 as const } : lr && lr.bond ? { bond: lr.bond } : {}), ...(c!.pet!.gr ? { gr: c!.pet!.gr } : {}) }); }   // SBX-14: the bond goes with it (and SK.PET_GROW, what it has learned)
       a.pets = a.pets.filter(r => r.id !== row); this.petLive.delete(c!.nid); const cp = this.populations.get(c!.realmId); if (cp) cp.banish(c!);
       this.tames.delete(a.characterId); this.stableNote = { pet: row, type: c!.type }; this.stats.petsStabled++;
       line = L.inn(((sp[c!.type] && sp[c!.type].n) || c!.type));
@@ -9049,7 +9051,7 @@ export class World {
       if (SF.SK.slotRefusal(followerSlots(SF, a.pets), r.type)) return L.full;
       const d = sp[r.type], q = SF.SK.qualOk(r.q) && SF.SK.qualEligible(r.type, d) ? r.q as number : undefined, gr = SF.SK.growClean(r.gr, SF.SK.petBase(d, q)) as Grow | null, hue = RH.clean(r.type, r.hue);
       const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
-      const row: PetRow = { id: '', type: r.type, hp: Math.min(r.hp, SF.SK.petMaxHp(d, q, gr)), order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(gr ? { gr } : {}), ...(hue ? { hue } : {}), ...(q !== undefined ? { q } : {}) };
+      const row: PetRow = { id: '', type: r.type, hp: Math.min(r.hp, SF.SK.petMaxHp(d, q, gr)), order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(gr ? { gr } : {}), ...(hue ? { hue } : {}), ...(RH.coatOk(r.coat) ? { coat: r.coat } : {}), ...(q !== undefined ? { q } : {}) };
       const at = petSpot(row, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
       const c = p.petAt(r.type, at.x, at.y, row.hp, { owner: a.characterId, ownerName: a.info.name, row: '', order: 'follow', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max, fedAt: this.now, ...this.bondState(row), ...(isPackBeast(SF, r.type) ? { pack: [] } : {}) });
       if (!c) return 'There is no room here for the animal.';
@@ -9062,7 +9064,7 @@ export class World {
       const r = st[i]; if (SF.SK.slotRefusal(followerSlots(SF, a.pets), r.type)) return L.full;   // SBX-14: control slots
       const due = SF.SK.stableDue(r.st, this.wallNow(), r.type); if (!SF.SK.stablePay(ch, due).ok) return L.owe(due);
       const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
-      const row: PetRow = { id: r.id, type: r.type, hp: r.hp, order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(r.bd ? { bd: 1 as const } : r.bond ? { bond: r.bond } : {}), ...(r.gr ? { gr: r.gr } : {}), ...(r.hue ? { hue: r.hue } : {}), ...(r.q !== undefined ? { q: r.q } : {}) };
+      const row: PetRow = { id: r.id, type: r.type, hp: r.hp, order: 'follow', x: -1, y: -1, loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(r.bd ? { bd: 1 as const } : r.bond ? { bond: r.bond } : {}), ...(r.gr ? { gr: r.gr } : {}), ...(r.hue ? { hue: r.hue } : {}), ...(r.coat !== undefined ? { coat: r.coat } : {}), ...(r.q !== undefined ? { q: r.q } : {}) };
       const at = petSpot(row, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
       const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: 'follow', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max, fedAt: this.now, ...this.bondState(row), ...(isPackBeast(SF, r.type) ? { pack: [] } : {}) }, r.id);
       if (c) { row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); }
@@ -9104,6 +9106,10 @@ export class World {
   private questHappened(a: Actor, e: QEvent, saved = false) {
     if (e.type === 'kill' && !e.practice && e.wskill && this.contractTaken.size) this.guard('contracts', () => this.contractKill(a, e.mon));   // SBX-4: a taken hunt counts the kill
     if (e.type !== 'kill' && a.ch) this.guard('deeds', () => this.deeds.note(a, e));   // a kill is counted where the creature falls (deeds.ts fell)
+    if (e.type === 'kill' && !e.shared && !e.practice) for (const m of this.partyBy.get(a.characterId)?.members || []) {   // the living members beside the killer
+      const o = m.id === a.characterId ? undefined : this.actors.get(m.id);
+      if (o && !o.ghost && o.realmId === a.realmId && Math.hypot(o.s.x - a.s.x, o.s.y - a.s.y) <= PARTY.questNear) this.questHappened(o, { type: 'kill', mon: e.mon, practice: null, wskill: '', ranged: e.ranged, by: e.by, shared: true });
+    }
     if (!this.quests || !a.ch || !a.ch.quests) return;
     const moved: Moved[] = questEvent(this.SF, this.quests, a.ch, e); if (!moved.length) return;
     if (!saved) a.dirty = true;

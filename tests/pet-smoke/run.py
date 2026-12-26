@@ -95,13 +95,26 @@ PACK = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, D = S.stableD
   killMon(h, null); const pile = S.ents.find(e => e.kind === 'corpse' && e.pile && !e.gone && /pack/.test(e.name));
   out.dropped = !!pile && S.SF.count(pile.cont, 'ironbar') === 20 && Math.hypot(pile.x - h.x, pile.y - h.y) < .01;
   return out; }"""
+# the card of the selected animal (12-26): Ride and Pack were on no card, somebody else's creature offered Dismiss (it let your own first
+# pet go), and one press was enough to lose a pet for good
+CARD = """() => { const S = __SF, P = S.P, out = {}, D = S.stableDev, { addEnt, ACT, MON } = D;
+  const wipe = () => { for (const e of S.ents.slice()) if (e.kind === 'pet') S.rmEnt(e); }, mine = () => S.ents.filter(e => e.kind === 'pet' && !e.gone && !e.foreign); wipe(); P.mount = null;
+  const mk = (type, o) => addEnt(Object.assign({ kind: 'pet', type, name: 'your ' + type, x: P.x + .8, y: P.y, hp: 9, max: MON[type].hp, state: '', home: { x: P.x, y: P.y }, order: 'follow', slots: 1, target: null }, o));
+  const card = e => { P.sel = e; S.TGT.more = false; S.renderTarget(); S.TGT.more = true; S.renderTarget(); return [...document.querySelectorAll('#tgt [data-a]')].map(b => b.dataset.a + (b.dataset.c || b.dataset.id || '')); };
+  const h = mk('horse'), m = mk('pack_mule'), f = mk('hound', { foreign: true, name: "Ann's hound", summon: { id: 'magery.40' } });
+  out.ride = card(h).includes('ride') && !card(h).includes('beastopen'); out.pack = card(m).includes('beastopen') && !card(m).includes('ride');
+  const theirs = card(f); out.theirs = !theirs.some(a => /petcmd|vet|feed|ride|beast/.test(a)) && theirs.includes('abillore');
+  P.sel = f; ACT.petcmd({ c: 'dismiss' }); ACT.petcmd({ c: 'dismiss' }); P.sel = null; ACT.petcmd({ c: 'dismiss' }); ACT.petcmd({ c: 'dismiss' }); out.neverGuessed = mine().length === 2;
+  P.sel = h; ACT.petcmd({ c: 'dismiss' }); out.asks = mine().length === 2 && /Sure/.test((card(h), document.getElementById('tgt').textContent));
+  P.sel = m; ACT.petcmd({ c: 'dismiss' }); out.asksEach = mine().length === 2; P.sel = h; ACT.petcmd({ c: 'dismiss' }); ACT.petcmd({ c: 'dismiss' }); out.twice = mine().length === 1 && mine()[0] === m;
+  wipe(); P.sel = null; S.renderTarget(); return out; }"""
 RIDE = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, D = S.stableDev, { ACT, MON } = D;
   const rolf = S.ents.find(e => e.kind === 'npc' && /Rolf/.test(e.name));
   for (const e of S.ents.slice()) if (e.kind === 'pet' || e.kind === 'corpse') S.rmEnt(e);
   P.x = rolf.x + 1; P.y = rolf.y + .5; P.talkTo = rolf; P.stabled = []; P.mount = null; P.hp = S.SF.maxHp(P);
   P.pack.items = P.pack.items.filter(i => i.id !== 'gold'); S.SF.addItem(P.pack, S.SF.newItem('gold', 1200));
   D.openPanel('trainer'); out.forSale = !!document.querySelector('[data-a="packbuy"][data-t="horse"]');
-  ACT.packbuy({ t: 'horse' }); const h = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'horse');
+  ACT.packbuy({ t: 'horse' }); const h = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'horse'), coat = S.bsVariantOf(h);
   out.bought = !!h && !h.cont && S.SF.count(P.pack, 'gold') === 1200 - SK.MOUNTS.horse.price && h.order === 'follow';
   ACT.packbuy({ t: 'pack_horse' }); const ph = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'pack_horse'); ph.x = P.x + .5; ph.y = P.y;
   P.sel = ph; S.rideMount(ph); out.packNotRidden = !P.mount && !ph.gone;
@@ -114,6 +127,8 @@ RIDE = """() => { const S = __SF, P = S.P, out = {}, SK = S.SF.SK, D = S.stableD
   const sd = S.saveData(); out.saved = sd.char.mount && sd.char.mount.type === 'horse' && !sd.pets.some(p => p.type === 'horse');
   ACT.dismount(); const back = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'horse');
   out.dismounted = !P.mount && !!back && back.order === 'follow' && back.actorId === aid && document.getElementById('b-ride').hidden;
+  // its ordinary coat came from the id it has while it stands in the world: every dismount gave it another (12-26)
+  back.id += 1; delete back.vari; const rows = S.saveData().pets.filter(p => p.type === 'horse'); out.coat = S.bsVariantOf(back) === coat && rows.length === 1 && rows[0].coat === back.coat && sd.char.mount.coat === back.coat;
   /* 2026-12-19: a double-click (two taps within 0.7 s) on your own horse mounts it; one tap only selects it */
   back.x = P.x + .8; back.y = P.y; P.sel = null; P._selAt = 0; const sp = S.screenOf(back); S.tapWorld(sp.x, sp.y); out.oneTapSelects = P.sel === back && !P.mount;
   S.tapWorld(sp.x, sp.y); out.dblMounts = !!P.mount && P.mount.type === 'horse' && back.gone; ACT.dismount(); const back2 = S.ents.find(e => e.kind === 'pet' && !e.gone && e.type === 'horse');
@@ -239,8 +254,11 @@ with sync_playwright() as p:
   out = pg.evaluate(PILE)
   for k in ['merged', 'tooHeavyWhole', 'dropped', 'halfTakesMostThatFits', 'backOnPile', 'takeTakesMostThatFits', 'zeroFit', 'stale', 'oreFirst', 'takeAllGetsValuable', 'takeAllTakesOre', 'underLimit', 'conserved', 'noCrime', 'emptiedInTrips', 'saved', 'expired']:
     ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'pack pile: ' + k + ('' if ok else ' ' + str(out)))
+  out = pg.evaluate(CARD)
+  for k in ['ride', 'pack', 'theirs', 'neverGuessed', 'asks', 'asksEach', 'twice']:
+    ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'the pet card: ' + k + ('' if ok else ' ' + str(out)))
   out = pg.evaluate(RIDE)
-  for k in ['forSale', 'bought', 'packNotRidden', 'far', 'mounted', 'button', 'pace', 'follower', 'saved', 'dismounted', 'oneTapSelects', 'dblMounts', 'lightStays', 'thrown', 'death', 'ghostRefused']:
+  for k in ['forSale', 'bought', 'packNotRidden', 'far', 'mounted', 'button', 'pace', 'follower', 'saved', 'dismounted', 'coat', 'oneTapSelects', 'dblMounts', 'lightStays', 'thrown', 'death', 'ghostRefused']:
     ok = out.get(k) is True; fails += not ok; print(('ok   ' if ok else 'FAIL ') + 'mounts: ' + k)
   out = pg.evaluate(DEPTH)
   for k in ['slots', 'slotRefused', 'tooSoon', 'bondSaved', 'bonded', 'ghost', 'ghostSaved', 'reviveNeedsSkill', 'reviveNeedsBandage', 'reviving', 'revived', 'freed', 'unbondedGone', 'discorded', 'once', 'wearsOff', 'buttons']:

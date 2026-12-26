@@ -514,10 +514,10 @@ SK.petDeedPet = (it, known) => {
   const p = it && it.id === 'pet_deed' && it.pet; if (!p || typeof p !== 'object' || typeof p.type !== 'string' || !/^[a-z_]{1,32}$/.test(p.type) || typeof SK.TAME_MIN[p.type] !== 'number' || (known && !known(p.type))) return null;
   const hp = Math.floor(Number(p.hp)); if (!(hp >= 1 && hp <= 100000)) return null;
   const n = typeof p.n === 'string' && /^[A-Za-z' -]{1,48}$/.test(p.n) ? p.n : null; if (!n) return null;
-  return { type: p.type, hp, n, ...(typeof p.hue === 'string' ? { hue: p.hue } : {}), ...(Number.isSafeInteger(p.q) ? { q: p.q } : {}), ...(p.gr && typeof p.gr === 'object' ? { gr: p.gr } : {}) };
+  return { type: p.type, hp, n, ...(typeof p.hue === 'string' ? { hue: p.hue } : {}), ...(Number.isSafeInteger(p.coat) ? { coat: p.coat } : {}), ...(Number.isSafeInteger(p.q) ? { q: p.q } : {}), ...(p.gr && typeof p.gr === 'object' ? { gr: p.gr } : {}) };
 };
 /* a new deed for a stabled row (n: what it is called, "gilded horse"): the row's kind, health, coat, grade and training, never its bond */
-SK.petDeedItem = (r, n) => SF.newItem('pet_deed', 1, { pet: { type: r.type, hp: Math.max(1, Math.floor(r.hp)), n: String(n).replace(/[^A-Za-z' -]/g, '').slice(0, 48) || 'animal', ...(r.hue ? { hue: r.hue } : {}), ...(Number.isSafeInteger(r.q) ? { q: r.q } : {}), ...(r.gr ? { gr: Object.assign({}, r.gr) } : {}) } });
+SK.petDeedItem = (r, n) => SF.newItem('pet_deed', 1, { pet: { type: r.type, hp: Math.max(1, Math.floor(r.hp)), n: String(n).replace(/[^A-Za-z' -]/g, '').slice(0, 48) || 'animal', ...(r.hue ? { hue: r.hue } : {}), ...(Number.isSafeInteger(r.coat) ? { coat: r.coat } : {}), ...(Number.isSafeInteger(r.q) ? { q: r.q } : {}), ...(r.gr ? { gr: Object.assign({}, r.gr) } : {}) } });
 { const base = SF.itemName; SF.itemName = it => { if (!it || it.id !== 'pet_deed') return base(it); const p = SK.petDeedPet(it); return 'Pet deed · ' + (p ? p.n + (SK.qualOk(p.q) ? ' (' + SK.PET_QUALITY.names[p.q] + ')' : '') : 'spoilt'); }; }
 /* what a pet deed tells whoever reads it (owner 12-19: "jak sprawdzisz deed … powinien powiedziec jakie ma staty i skille"): its grade,
    its numbers as it would come out (grade and training) and what it has learned. d: its species. [label, value] pairs. */

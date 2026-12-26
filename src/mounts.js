@@ -65,16 +65,16 @@ function rideDied() { if (P.mount) rideDown(SF.SK.RIDE_LINES.died, { stay: true,
 function rideHud() { const b = typeof $ === 'function' && $('#b-ride'); if (b) b.hidden = !(P && P.mount && !P.ghost); }
 /* online: the server's answer (combat { k: 'ride' }): rd is the kind you ride, or none */
 function owRideNews(p, t) {
-  if (t === P || p.t === (ONW && ONW.nid)) { const was = !!P.mount; P.mount = p.rd && MON[p.rd] ? { type: p.rd, ...(SF_RAREHUES.ok(p.rd, p.rh) ? { hue: p.rh } : {}) } : null; ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
+  if (t === P || p.t === (ONW && ONW.nid)) { const was = !!P.mount; P.mount = p.rd && MON[p.rd] ? { type: p.rd, ...(SF_RAREHUES.ok(p.rd, p.rh) ? { hue: p.rh } : {}), ...(SF_RAREHUES.coatOk(p.rc) ? { coat: p.rc } : {}) } : null; ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
     if (p.own && p.msg) { log(p.msg, p.why === 'thrown' || p.why === 'died' ? '#ffb070' : '#e8d8b0'); if (was !== !!P.mount) try { snd('ui.open'); } catch (x) { } }   // the rider's own answer carries the line; the view's copy only the state
     rideHud(); return; }
-  if (t && t.kind === 'remote') { t.mount = p.rd && MON[p.rd] ? p.rd : null; t.mountHue = t.mount && SF_RAREHUES.ok(t.mount, p.rh) ? p.rh : undefined; }
+  if (t && t.kind === 'remote') { t.mount = p.rd && MON[p.rd] ? p.rd : null; t.mountHue = t.mount && SF_RAREHUES.ok(t.mount, p.rh) ? p.rh : undefined; t.mountCoat = SF_RAREHUES.coatOk(p.rc) ? p.rc : undefined; }
 }
 /* ---- drawing (game.js drawEnt0): the horse under the rider, then the rider's upper body in the saddle ---- */
 function rideSeat(g, e, type, x, y) {
   const h = e._rideH || (e._rideH = { type, id: (e.id || 0) + 7, x: 0, y: 0, sect: 0, speed: 0 });
-  if (h.type !== type) { h.type = type; delete h.vari; }
-  const mv = e === P && P.mount && P.mount.vari; if (Number.isSafeInteger(mv)) h.vari = mv;   // offline: the coat of the horse you mounted
+  const coat = e === P ? P.mount && P.mount.coat : e.mountCoat; if (h.type !== type || h.coat !== coat) { h.type = type; h.coat = coat; delete h.vari; }   // the coat of the horse you mounted, not one from the rider's own id
+  const mv = e === P && P.mount && P.mount.vari; if (coat === undefined && Number.isSafeInteger(mv)) h.vari = mv;   // a rider saved before coats were kept
   h.hue = (e === P ? P.mount && P.mount.hue : e.mountHue) || undefined;   // owner 12-19: a rare coat (online: the rider's rh)
   h.x = e.x; h.y = e.y; h.sect = e.sect || 0; h.speed = Math.max(e.speed || 0, e === P && P.sprinting ? 2 : 0);
   h.run = e === P ? !!P.sprinting : (e.speed || 0) > 4.5;   // the gallop sheets (horse and rider) when the rider runs

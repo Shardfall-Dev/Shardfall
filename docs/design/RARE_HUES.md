@@ -48,5 +48,5 @@ An unknown or mismatched coat read from a save or a client is read as none.
 
 ## Not done
 
-- Online corpses do not show the coat (remains carry the kind only).
+- A body on the ground shows the coat while the server runs; after a restart it lies in an ordinary one (the coat is not saved with remains).
 - No Ludo or Blender art: the coats are recolours of the existing sheets (0 credits).

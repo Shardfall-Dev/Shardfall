@@ -664,7 +664,7 @@ test('The Winter Ledger: each chapter waits for the one before, and the ending t
   assert.ok(accept(SF, B, ch, 'WL2', 1).ok); kill('false_king'); talk('Astronomer Iska'); done('WL2');
   assert.ok(accept(SF, B, ch, 'WL3', 1).ok); kill('earth_elemental'); kill('earth_elemental'); kill('ogre'); assert.equal(ch.quests.WL3.p[0], 2, 'only the hill’s own count'); kill('earth_elemental'); talk('Bess Kettleby, publican'); done('WL3');
   assert.ok(accept(SF, B, ch, 'WL4', 1).ok); kill('giant_serpent'); kill('gilded_wyrm'); talk('Old Cray, fishmonger'); done('WL4');
-  assert.ok(accept(SF, B, ch, 'WL5', 1).ok); kill('grave_knight'); kill('pale_wraith'); kill('pale_wraith'); talk('Maeve, innkeeper'); done('WL5');
+  assert.ok(accept(SF, B, ch, 'WL5', 1).ok); kill('pale_wraith'); assert.equal(ch.quests.WL5.p[0], 1); kill('pale_wraith'); assert.equal(ch.quests.WL5.p[0], 2, 'two wraiths are enough (four until 2026-12-26)'); talk('Maeve, innkeeper'); done('WL5');
   /* all three stand open until one is taken */
   for (const id of ['WL6K', 'WL6T', 'WL6C']) assert.deepEqual(B.byId.get(id)!.not!.slice().sort(), ['WL6K', 'WL6T', 'WL6C'].filter(x => x !== id).sort());
   assert.ok(accept(SF, B, ch, 'WL6T', 1).ok, 'the charter towns');
@@ -696,6 +696,18 @@ test('The Winter Ledger at the counters: the crown’s ending is taken at the We
   at('Aldous Penwright'); const gold0 = SF.count(a.ch.pack, 'gold'); assert.equal(ask(w, a, k, 'WL6K', 'claim'), null);
   assert.equal(q(a, 'WL6K').s, 'done'); assert.equal(SF.count(a.ch.pack, 'gold') - gold0, 60);
   assert.match(ask(w, a, at('Tollin'), 'WL6T', 'accept')!, /gave your word elsewhere/);
+});
+test('A party member’s kill beside you counts for the Winter Ledger’s dungeon steps, and for nothing else', () => {
+  const { w, p } = world(); const den = DATA.spawners.find((o: any) => o.type === 'sentinel')!, o = COL.nearestStand(T.world, den.x, den.y, 6)!;
+  const [a, b, far, ghost, alone] = ['Ann', 'Bea', 'Far', 'Gus', 'Zed'].map(n => join(w, n, o.x, o.y));
+  for (const m of [a, b, far, ghost, alone]) { m.ch.quests = { WL1: { s: 'active', p: [1, 0] }, DB1: { s: 'active', p: [0] } }; }
+  for (const m of [b, far, ghost]) { (w as any).partyCds.clear(); assert.equal((a.known.add(m), w.party('Ann', { op: 'invite', nid: m.nid })), null); assert.equal(w.party(m.characterId, { op: 'accept' }), null); }
+  far.s.x += 40; ghost.ghost = true;
+  const blow = () => { const c = p.spawnAt(den.key, o.x, o.y) as any; assert.ok(c); c.ward = 0; c.hp = 1; (w as any).woundCreature(a, p, c, 5, 'proc'); assert.ok(c.dead); };
+  blow(); const at = (m: any) => [q(m, 'WL1').p[1], q(m, 'DB1').p[0]];
+  assert.deepEqual(at(a), [1, 1], 'the one who struck'); assert.deepEqual(at(b), [1, 0], 'beside the killer: the story moves, own-weapon work does not');
+  assert.deepEqual([at(far), at(ghost), at(alone)], [[0, 0], [0, 0], [0, 0]], 'far off, a ghost, or no party: nothing');
+  assert.equal(w.party('Bea', { op: 'leave' }), null); blow(); assert.deepEqual([at(a), at(b)], [[2, 2], [1, 0]], 'out of the party: no more');
 });
 test('The last blow by a spell counts for the Winter Ledger and not where a quest asks for your own weapon; a blade’s bleed and second hit count for both', () => {
   const { w, p } = world(); const den = DATA.spawners.find((o: any) => o.type === 'sentinel')!, o = COL.nearestStand(T.world, den.x, den.y, 6)!, a = join(w, 'Mage', o.x, o.y); a.ch.quests = { WL1: { s: 'active', p: [1, 0] }, DB1: { s: 'active', p: [0] } };

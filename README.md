@@ -4,6 +4,20 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.349 — A horse keeps its colour, and the Winter Ledger in company
+
+- **A horse (any tamed animal) keeps its colour** when you ride it, get down, stable it, claim it, trade it, turn it into a deed, or leave the game in the saddle. The ordinary coat came from the number an animal has while it stands in the world, and it gets a new one every time it steps back in. The coat is now the animal's own (`coat` on the pet's row, `SF_RAREHUES.coatOf`; rows without one keep the coat they are first seen in). Onlookers see the same coat under the rider, and a creature's body lies in the coat it lived in.
+- **Ride and Pack are on the card of your own animal**, as the stablemaster says; they were on no card, so on a phone there was no button to mount.
+- **Letting a pet go asks twice, and never guesses.** Dismiss on somebody else's summoned creature let your own first pet go for good. Their creatures now show no orders, and with several pets you must choose one.
+- Phones held upright: turning the phone, or a keyboard opening, no longer puts "Turn your phone sideways" over a running online game; a ghost's bar shows Help, Options and Leave again; the Pets button no longer lies over the ghost panel; the house plan bar is one row and stays under an open window; a second line of effects (poisoned and four more) is no longer hidden behind the errand line.
+- "Right here" in the journal and on the map means within 2 metres, the reach of a forge; it said so from 4 metres away.
+- Tests: `tests/server/unit/mounts.test.ts`, `tests/pet-smoke/run.py`, `tests/layout-smoke/hud.py`, `tests/online-buttons.test.js`.
+
+- **A party shares the kill.** In the Winter Ledger's dungeons, a last blow by a party member within 20 m counts for you too. Three friends used to need three times the kills. Quests that ask for your own weapon, board hunts, deeds and loot are not shared.
+- **Sorrowstone asks for less:** two pale wraiths, or one grave knight, instead of twice that. It is still a place for company (`docs/design/QUEST_DIFFICULTY.md`).
+- Tests: `tests/server/unit/quests.test.ts`, `tests/server/winter-ledger.test.ts`.
+
+
 ## v0.348 — The quests played on foot, with monsters at full strength
 
 - **A mage can play the Winter Ledger.** The story is offered to every trade, but only a weapon's own blow counted, so nothing a mage killed for it did. A last blow by spell now counts for its dungeon steps and for the footpads, and the steps say whose blow counts. Quests that ask for your own weapon still do.
