@@ -104,6 +104,8 @@ jobs:
           select 'N audit:', e.created_at::timestamp(0), e.kind from game.audit_events e join game.accounts a on a.id = e.account_id join game.characters c on c.account_id = a.id where lower(c.name) in ('son','asmer','smode') order by 1;
           select 'N claims:', count(*) from game.guest_claims g join game.characters c on c.account_id = g.account_id where lower(c.name) in ('son','asmer','smode');
           select 'N items:', count(*) from game.items i join game.characters c on c.id=i.character_id where lower(c.name) in ('son','asmer','smode');
+          select 'R recent:', c.name, c.updated_at::timestamp(0), c.created_at::timestamp(0), a.created_at::timestamp(0), a.guest_until is not null, a.id='f8e26829-d85d-42db-97b3-83e61a8cbc0a', c.position::text, (to_jsonb(a)->>'greenhand_s'), (select string_agg(q.key||':'||coalesce(q.value->>'s',''), ',') from jsonb_each(case when jsonb_typeof(c.quests)='object' then c.quests else '{}'::jsonb end) q) from game.characters c join game.accounts a on a.id=c.account_id where c.updated_at > now() - interval '45 minutes' order by c.updated_at desc;
+          select 'R sessions 2h:', s.created_at::timestamp(0), (select string_agg(c.name, ',') from game.characters c where c.account_id = s.account_id) from game.sessions s where s.created_at > now() - interval '2 hours' order by 1;
           select 'told rows:', day, step, n from game.step_counts where step = 'told';
           select 'steps:', day, step, n from game.step_counts where day >= '2026-12-25' order by day, step;
           select 'errors:', day, n, build, browser, place, left(message,200), first_at::timestamp(0), last_at::timestamp(0) from game.browser_errors order by day, n desc;
