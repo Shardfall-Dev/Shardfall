@@ -200,6 +200,8 @@ export const STEP_RULES: Record<string, Rule> = {
   'LQ1.0': e => e.type === 'kill' && e.mon === 'wreckcrab' && e.practice === 'crab' ? 1 : 0,
   'LQ1.1': e => e.type === 'beacon' ? 1 : 0,
 };
+/* does some step want this person spoken to? (World.givers) */
+export const spokenTo = (name: string) => Object.values(STEP_RULES).some(r => r({ type: 'talk', npc: name } as QEvent, null as unknown as QuestBook) > 0);
 /* steps that keep the piece they counted (game.js steps[].own): only that piece can be delivered */
 const OWN_STEPS = new Set(['ED1.0']);
 /* the 'have' and 'show' steps (game.js steps[].have / show), on the character as it is now */

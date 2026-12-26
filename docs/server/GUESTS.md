@@ -34,6 +34,8 @@ say `requireSession({ guest: true })`.
   was signed in to one. The answer names no reason. Signing up by email is as before.
 - **Ownership:** a guest cannot own what would be left behind: no house (or share in one), vendor, contract, bounty, crier's advert
   or sworn side.
+- **Surveying is allowed:** with the surveyor's rod alone a guest may ask whether land is good (the errand "A Plot of One's Own" asks it of
+  everybody). With a house deed in the pack the answer is about placing it, and a guest is told to add an email.
 
 Known limits: a shared address with a banned player on it takes no guests for 30 days; guests a banned person had already made
 elsewhere are banned one by one.

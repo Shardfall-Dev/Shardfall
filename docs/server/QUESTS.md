@@ -82,6 +82,9 @@ and the moongate. A returning Greenhand with nothing in hand is given the next l
 **After the third piece of work** (2026-12-26): `leadCard()`, "Where next?", offers up to three ways to go on (`gqChoices`) under the work just
 handed in, which then stands first in its giver's window (`leadFirst`), and in the journal while nothing is tracked. Its button `gqgo` is on the
 online allow-list `OW_UI`. `giverWay(at)`: for a giver over the water or a long walk off, the arrow goes to the nearest moongate, ferry or boat.
+**In hand** (`leadHeld`, 2026-12-26): work ready to hand in comes first, then the newest. `LEAD_COMPANY` (`PT1`, `VD1`) needs another player: it is
+on offer and in the journal, but no lead points at it and it does not hold up the next one. `World.givers()` also names the people a step sends you
+to who give no work themselves (`spokenTo`: Sela, Old Cray, the Chamberlain), or such a step has no arrow online. `grounds` looks 240 tiles far.
 A new quest for a trade goes into `LEAD_BIG` or `LEAD_BY`, with a few words in `LEAD_WHY`. `haunt(types, n)` and `grounds(skill, n)` are for a step's
 `at`: the nearest living place above ground of a creature, and the nearest tree, vein or water; both think at most once a second and
 fall back to the giver. A new hunting or gathering step should use them instead of pointing at its giver. `teachMap()`: the nearest

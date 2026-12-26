@@ -4915,7 +4915,7 @@ const GQD = {
     steps: [
       { t: 'Mine 3 iron ore at a marked Quay face (Dena lends a pick there)', short: 'Mine iron ore at the marked faces', need: 3, ev: e => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' && e.quay ? e.qty : 0, at: () => markedFace() },
       { t: 'Smelt 1 iron bar at the public forge', short: 'Smelt an iron bar', need: 1, ev: e => e.type === 'smelt' && e.mat === 'iron' ? e.qty : 0, at: () => QUAY_FORGE() },
-      { t: 'Show Dena an iron bar (you keep it)', short: 'Show Dena your bar', show: () => SF.count(P.pack, 'ironbar') >= 1, at: () => npcBy('assay') }],
+      { t: 'Show Dena an iron bar (you keep it)', short: 'Show Dena your bar', show: () => SF.count(P.pack, 'ironbar') >= 1, at: () => gqNpc(GQD.M1) }],
     reward: { gold: 12, pins: ['quarry', 'forge'] }, done: '“Good clean bar. Keep it — the first one is always yours. Mara pays for rivets, if you want to see it worked.”',
     next: 'A Map That Pays (Mining 30) opens in a later build.' },
   S1: { id: 'S1', guild: 'smithing', npc: 'qsmith', skill: 'blacksmithy', min: 0, n: 'Holdfast',
@@ -4923,7 +4923,7 @@ const GQD = {
     steps: [
       { t: 'Get 1 iron bar: Harl sells them, or mine 3 ore at a marked Quay face and smelt it', short: 'Get an iron bar', have: () => SF.count(P.pack, 'ironbar') >= 1, at: () => SF.count(P.pack, 'ore') >= 3 ? QUAY_FORGE() : markedFace() },
       { t: 'Forge 8 iron rivets at the anvil (Mara lends tongs there)', short: 'Forge iron rivets', need: 8, ev: e => e.type === 'make' && e.out === 'rivet' && e.mat === 'iron' ? e.qty : 0, at: () => QUAY_ANVIL() },
-      { t: 'Give Mara 4 iron rivets (keep the other four)', short: 'Give Mara 4 rivets', deliver: { id: 'rivet', mat: 'iron', n: 4 }, at: () => npcBy('qsmith') }],
+      { t: 'Give Mara 4 iron rivets (keep the other four)', short: 'Give Mara 4 rivets', deliver: { id: 'rivet', mat: 'iron', n: 4 }, at: () => gqNpc(GQD.S1) }],
     reward: { gold: 15, pins: ['anvil'], ledger: true }, done: '“That will hold. Keep the other four — a carpenter will want them for hinges. Here is my supply ledger.”',
     next: 'An Edge for Brine Road (Blacksmithy 20) opens in a later build.' },
   /* Abeerdoom skill tutorial 1 (docs/design/ABEERDOOM_TUTORIAL_QUEUE.md): any character may take it, a pure miner included. Smelting rolls Blacksmithy, not Mining, so the step
@@ -5491,7 +5491,6 @@ function tutSpawn(k, c, at, j) {
 }
 function gqAll() { const q = Q(); return q.guild || (q.guild = {}); }
 function gq(id) { const g = gqAll(); return g[id] || { s: 'none' }; }
-const npcBy = role => ents.find(e => e.kind === 'npc' && e.role === role);
 const markedFace = () => { const [x, y] = QUAY_ROCKS[1]; return { x, y }; };
 /* the giver of a quest: a quest that names a town (Abeerdoom's Greta) finds its NPC there, so Mynoc's miner is never mistaken for her */
 const gqGiver = (d, n) => n.role === d.npc && (!d.town || n.town === d.town) && (!d.giver || (n.name || '').startsWith(d.giver));   // two smiths work in Abeerdoom: the quest names its own

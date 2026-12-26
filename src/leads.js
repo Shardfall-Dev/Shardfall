@@ -23,6 +23,9 @@ const LEAD_BIG = { swordsmanship: BIG_FIGHT, macefighting: BIG_FIGHT, fencing: B
   fishing: ['MO3'], cooking: ['MY3', 'MO3'], animaltaming: BIG_BEAST, animallore: BIG_BEAST, veterinary: BIG_BEAST, magery: ['ML1'], healing: ['BN3'], alchemy: ['BN3'], hiding: ['MO2'], stealth: ['MO2'], tailoring: ['VS2'], cartography: ['MO1'], tracking: ['BN4'], musicianship: ['BN4', 'VS1'] };
 /* a reason to see the realm, whatever your trade; and the counters' lessons, which wait until there is nothing better */
 const LEAD_WIDE = ['BN4', 'BN1', 'VS1', 'MO3'], LEAD_LATE = ['NT1', 'NB1', 'GD1', 'ES1', 'VD1', 'HL1', 'WM1', 'LS1'];
+/* work that waits for another player (company, a hired vendor): on offer and in the journal, but no arrow sends a newcomer to it, and while it is
+   in hand the next lead still comes. With several things in hand "Still in hand: Shoulder to Shoulder" led back to Hale, who had nothing to say */
+const LEAD_COMPANY = ['PT1', 'VD1'];
 /* what is in it for you, in a few words */
 const LEAD_WHY = { FT1: 'Your first fight outside the walls, and worn leather to win', BN2: 'Wolves on the forest road: a real hunt', MY2: 'Ratmen in the old mine', VS3: 'The drowned dead of Vespar', DB1: 'Your first dungeon: the Sunken Bell', MY1: 'Dig and smelt for the rail-gang, for double pay', TM2: 'Win a horse of your own',
   RD1: 'Learn to ride', HS1: 'Find the ground for a house of your own', BR1: 'Arrows for the rangers, and some to keep', ML1: 'See the college of mages', BN3: 'Learn to brew a healing draught', MO2: 'Harpies: fight them, or slip past unseen', MO3: 'Feed a college', MY3: 'Feed forty miners', VS2: 'Sew for the infirmary',
@@ -42,15 +45,16 @@ const leadNear = L => L.filter(leadWho).sort((a, b) => leadFar(a) - leadFar(b))[
 function gqNextLead(done) {
   const from = GQD[done] ? GQD[done].town : 'abeerdoom', here = id => (GQD[id].town === from || GQD[id].town === 'abeerdoom') && leadWho(id), local = from !== 'abeerdoom' && leadNear(Object.keys(GQD).filter(id => GQD[id].town === from && !LEAD_LATE.includes(id)));
   return Object.keys(GQD).find(id => GQD[id].after === done && !LEAD_LATE.includes(id) && leadWho(id)) || (P.cx.recs || []).map(r => r.q).find(id => GQD[id] && here(id)) || local || leadSkills().flatMap(k => (LEAD_BY[k] || []).filter(here).concat(LEAD_BIG[k] || [])).find(leadWho)
-    || leadNear(LEAD_ANY) || leadNear(LEAD_LATE) || LEAD_WIDE.find(leadWho) || null;
+    || leadNear(LEAD_ANY) || leadNear(LEAD_LATE.filter(id => !LEAD_COMPANY.includes(id))) || LEAD_WIDE.find(leadWho) || null;
 }
-const leadHeld = () => Object.keys(gqAll()).filter(id => GQD[id] && gq(id).s === 'active' && !gqTooHard(id)).sort((a, b) => (gq(b).at || 0) - (gq(a).at || 0));
+/* what is in hand: ready to hand in first, then the newest */
+const leadHeld = () => Object.keys(gqAll()).filter(id => GQD[id] && gq(id).s === 'active' && (gqReady(id) || !gqTooHard(id) && !LEAD_COMPANY.includes(id))).sort((a, b) => gqReady(b) - gqReady(a) || (gq(b).at || 0) - (gq(a).at || 0));
 const leadTown = id => SF.BOARD.NAMES[GQD[id].town] || (GQD[id].town === 'skaraland' ? 'the Brackenwold ferry' : '');
 function gqLead(done) {
   if (!GQD[done] || GQD[done].auto) return; LEAD.last = done; if (LEAD_TIP[done]) log(LEAD_TIP[done], '#ffe08a');
   if (LEAD.off || P.cx.recHide || P.cx.track || !ghActive() || abObjective()) return;
   const held = leadHeld()[0], id = held || gqNextLead(done); if (!id) return;
-  P.cx.track = id; if (held) return logKeep(`Still in hand: ${GQD[id].n}. The arrow shows the way.`, '#ffe08a', 20);
+  P.cx.track = id; if (held) return logKeep(`${gqReady(id) ? 'Ready to hand in' : 'Still in hand'}: ${GQD[id].n}. The arrow shows the way.`, '#ffe08a', 20);
   const n = jrGiver(GQD[id]), who = n.name.split(',')[0], near = dist(n, P) < 5, why = LEAD_WHY[id];
   if (GQD[id].town !== 'abeerdoom' && GQD[id].town !== GQD[done].town) return logKeep(`Further off now: ${why ? why + '. ' : ''}${who}${leadTown(id) ? (GQD[id].town === 'skaraland' ? ' at ' : ' in ') + leadTown(id) : ''} pays ${GQD[id].reward.gold} gold. ${giverWay(n) ? 'The arrow leads to the moongate' : 'Follow the arrow'}, or go your own way.`, '#ffe08a', 25);
   logKeep(`${who} has ${near ? 'more work' : 'work too'}: ${GQD[id].n}. ${near ? 'Ask, ' : 'Follow the arrow, '}or go your own way.`, '#ffe08a', 20);
@@ -141,8 +145,8 @@ const openCountry = giver => !protAt(P.x, P.y) ? undefined : grounds('lumberjack
 const lacking = (id, n) => SF.count(P.pack, id) < n;
 /* ---------- where gathering goes ---------- the nearest tree or vein you may work, or water with a bank to stand on */
 const GROUNDS = {};
-function grounds(skill, n, far = 170) {
-  const h = GROUNDS[skill] || (GROUNDS[skill] = { t: -99, at: undefined }); if (GT >= h.t && GT - h.t < (h.at ? 4 : 15)) return h.at; h.t = GT; h.at = undefined;
+function grounds(skill, n, far = 240) {   // 240: from the middle of Abeerdoom the nearest trees are 175 tiles off, and at 170 the arrow turned back to the giver
+  const h = GROUNDS[skill] || (GROUNDS[skill] = { t: -99, at: undefined }); if (GT >= h.t && GT - h.t < (h.at && Math.hypot(h.at.x - P.x, h.at.y - P.y) < 60 ? 4 : 15)) return h.at; h.t = GT; h.at = undefined;
   const o = surfaceOf(P.x, P.y), cx = Math.floor(o.x), cy = Math.floor(o.y), stand = { kind: 'npc' };
   const fits = (x, y) => { const q = nodeAt(x, y); if (skill === 'fishing' ? tAt(x, y) !== T.WA : !q || q.skill !== skill || (sv(skill) < SF.NODE_TIER_MIN[nodeTier(x, y)] || (RES.get(y * W + x) || { n: 1 }).n <= 0)) return false; return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => canStand(stand, x + a + .5, y + b + .5)); };
   for (let r = 1; r <= far; r++) { let best = null, bd = Infinity; const see = (x, y) => { const d = Math.hypot(x - cx, y - cy); if (d < bd && fits(x, y)) { bd = d; best = { x, y, name: n }; } };

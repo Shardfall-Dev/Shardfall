@@ -127,6 +127,16 @@ test('owner call 2026-12-13: a name someone chose stays when the house changes h
   assert.equal(H.nameAfter("Lord's stone cottage", 'Lord', 'Pal', 'cottage_timber'), "Lord's stone cottage", 'only the exact default changes');
 });
 
+test('the rod only looks: a guest and someone who has a house may survey, and only the deed asks who may own one', () => {
+  const { w, out } = hworld(); const s = spot(); const a = hjoin(w, 'Guest', s.st.x, s.st.y); a.guest = true;
+  SF.addItem(a.ch.pack, Object.assign(SF.newItem('survey_rod', 1, null), { sid: uid() }));
+  const ask = (x: number, y: number) => { w.houseSurvey('Guest', { plan: 'cottage_timber', x, y, side: 'S' }); return lastHouse(out, a, 'survey'); };
+  assert.equal(ask(s.x, s.y).ok, true, 'a guest may look (the errand HS1 asks it of everybody)');
+  a.guest = false; a.houseAway = 9; assert.equal(ask(s.x, s.y).ok, true, 'and so may someone with a house');
+  giveDeed(a); assert.equal(ask(s.x, s.y).ok, false, 'with the deed the answer is about placing it');
+  a.houseAway = 0; assert.equal(ask(s.x, s.y).ok, true); a.guest = true; assert.equal(ask(s.x, s.y).ok, false, 'a guest may not');
+});
+
 test('MP-08h-02: placing a house takes the deed once, stands it in the realm and its walls in the walkable view', () => {
   const { w, out, L } = hworld(); const s = spot(); const a = hjoin(w, 'Owner', s.st.x, s.st.y); const deed = giveDeed(a);
   // the survey answers at once and changes nothing
