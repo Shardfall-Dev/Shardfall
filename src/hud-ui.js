@@ -46,7 +46,7 @@ document.addEventListener('click', e => { if (performance.now() < CLICK_SWALLOW 
 
 /* ---------- item tooltip (desktop hover, about 300 ms) ---------- */
 const TIP_DELAY = 300;
-const HOV = { t: 0, key: null, x: 0, y: 0 };
+const HOV = { t: 0, key: null, x: 0, y: 0, shown: null };
 function tipCancel() { clearTimeout(HOV.t); HOV.t = 0; HOV.key = null; }
 /* replaces the instant hover handlers of v0.25: one delayed tooltip for every [data-tip], backpack tiles included */
 document.addEventListener('pointerover', e => {
@@ -56,8 +56,11 @@ document.addEventListener('pointerover', e => {
   if (ITIP.key === key && !ITIP.pin) return;
   tipCancel(); if (ITIP.key && !ITIP.pin) hideTip();
   HOV.key = key; HOV.x = e.clientX; HOV.y = e.clientY;
-  HOV.t = setTimeout(() => { if (HOV.key === key && !DRAG.on && IPOP.key !== key && document.querySelector('[data-tip="' + CSS.escape(key) + '"]:hover')) showTip(key, HOV.x, HOV.y); HOV.t = 0; }, TIP_DELAY);
+  HOV.t = setTimeout(() => { if (HOV.key === key && !DRAG.on && IPOP.key !== key && tipHovered(key)) { showTip(key, HOV.x, HOV.y); HOV.shown = key; } HOV.t = 0; }, TIP_DELAY);
 }, true);
+const tipHovered = key => !!document.querySelector('[data-tip="' + CSS.escape(key) + '"]:hover');
+/* a thing redrawn away under a still mouse sends no pointerout: its tooltip used to stay over the world until the mouse met another one */
+setInterval(() => { if (HOV.shown && ITIP.key === HOV.shown && !ITIP.pin && !tipHovered(HOV.shown)) hideTip(); if (!ITIP.key) HOV.shown = null; }, 250);
 document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && HOV.t) { HOV.x = e.clientX; HOV.y = e.clientY; } }, true);
 document.addEventListener('pointerout', e => {
   if (e.pointerType !== 'mouse') return; const t = e.target.closest('[data-tip]'); if (!t || t.contains(e.relatedTarget)) return;

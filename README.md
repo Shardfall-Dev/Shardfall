@@ -4,6 +4,16 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Bugs found by playing the first quests online
+
+- **The golden arrow was missing online** for steps that send you to someone who gives no work: "Speak to Sela", "Ask in Vespar" (a bard's first suggestion), "Speak to Old Cray", "Speak to the Chamberlain", "Show Dena your bar" and "Give Mara 4 rivets".
+- **"A Plot of One's Own" can be finished by everybody.** The surveyor's rod refused guests and anyone who already had a house. Looking at land is open to all; placing a house has the same rules as before.
+- From the middle of Abeerdoom the wood and campfire quests pointed back at their giver; the arrow now finds the trees outside the walls.
+- With several quests in hand the arrow goes first to the one that is ready to hand in, and no longer to work that needs a second player.
+- Esc puts away the house plan, the surveyor's rod and the decorating bar online, as they say it does.
+- An item's tooltip no longer stays on the screen after its window closed. "All 1 slots are in use" reads "Your one character slot is in use".
+- Tests: `tests/world-smoke/first_hour.py`, `tests/e2e/house_flow.py`, `tests/server/unit/quests.test.ts`, `tests/server/unit/housing.test.ts`.
+
 ## v0.345 — Which ad brought which players
 
 - An ad's link to the online game ends in `utm_content=a` or `b`. The day's totals now also say, for each ad, how many opened the game, pressed Play, started as a guest, entered the world and played one and five minutes (`server/src/ops/steps.ts`, `tools/web/steps.js`). Any other value is ignored.

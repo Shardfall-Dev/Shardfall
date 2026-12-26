@@ -625,6 +625,7 @@ test('Lord Scottish holds court online: the audience is counted and kept, the co
 test('the welcome’s givers name a post for every quest, so the guide arrow never goes blank out of view', () => {
   const { w } = world(); const G = w.givers();
   for (const d of B.D.quests) if (!d.auto) assert.ok(G.some(g => g.role === d.npc && g.town === d.town && (!d.giver || g.name.startsWith(d.giver)) && g.x > 0 && g.y > 0), d.id);
+  for (const n of ['Sela', 'Old Cray', 'Chamberlain']) assert.ok(G.some(g => g.name.startsWith(n) && g.x > 0), n + ' gives no work, but a step sends you there');
   assert.ok(G.length < 80, 'a short list');
 });
 

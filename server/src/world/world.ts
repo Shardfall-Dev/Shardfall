@@ -118,7 +118,7 @@ const BANNER_WHY = {
 } as const;
 import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, greenhandsToDrop, type Party, type Invite } from './party';   // MP-08b
 import { Deeds, DEEDS } from './deeds';
-import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, currentStep, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, audience, COURT, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
+import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, currentStep, questsAt, spokenTo, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, audience, COURT, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { ContractBook, CONTRACTS, HOLDER as CHOLDER, unpackContracts, newContract, newParcel, rowOf as rowOfRec, type Contract, type Parcel, type Rec } from './contracts';   // SBX-4, contracts and bounties
 import { VendorBook, VENDORS, unpackVendors, freshVendor, goodsView, wageOf, notePeak, rowOf as rowOfVendor, holder as vholder, type Vendor } from './vendors';   // UOR-4a, player vendors
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
@@ -3006,7 +3006,10 @@ export class World {
     if (plan.later) return answer(false, HS.TEXT.later, 'later');
     if (!HS.SIDES.includes(side)) return answer(false, HS.TEXT.side, 'side');
     if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return answer(false, HS.TEXT.edge, 'edge');
-    const why = this.houseWho(a, plan, x!, y!, side); if (why) return answer(false, why, 'who');
+    /* the rod alone only looks at the land: a guest, or someone who has a house, may do that (and the joiner's errand HS1 asks it of
+       everybody). With the deed in the pack the answer is about placing it, so whether you may own one counts too */
+    const look = !items.some(it => it && it.id === HS.deedId(planId));
+    const why = this.houseWho(a, plan, x!, y!, side, look); if (why) return answer(false, why, 'who');
     const res = this.houseGround(a, planId, x!, y!, side, true);
     this.questHappened(a, { type: 'house', op: 'survey', ok: !!res.ok });   // Stage 8: A Plot of One's Own (a survey the rules answered; ok: good land)
     if (!res.ok) return answer(false, res.text, res.reason, res.tiles);
@@ -3014,9 +3017,9 @@ export class World {
   }
   /* who may place here now (shared/housing.js placeRefusal): the account's limit (this realm's houses, pending ones too, and the
      others read at the hello), alive, at peace 10 s, within reach, not hunted by the law */
-  private houseWho(a: Actor, plan: HS.Plan, x: number, y: number, side: HS.Side): string | null {
-    if (a.guest) return 'Guests cannot own a house. Add your email first.';
-    let mine = a.houseAway ?? 0; for (const h of this.housesOf(a.realmId).values()) if (h.account === a.accountId) mine++;
+  private houseWho(a: Actor, plan: HS.Plan, x: number, y: number, side: HS.Side, look = false): string | null {
+    if (a.guest && !look) return 'Guests cannot own a house. Add your email first.';
+    let mine = look ? 0 : a.houseAway ?? 0; if (!look) for (const h of this.housesOf(a.realmId).values()) if (h.account === a.accountId) mine++;
     const noto = this.notoOf(a);
     return HS.placeRefusal({ dead: a.ghost, housesOfAccount: mine, criminal: noto === 'criminal', murderer: noto === 'murderer',
       warAgo: a.war ? 0 : this.now - (a.peaceAt ?? -1e9), dist: footDistance(HS.rects(plan, x, y, side), a.s.x, a.s.y) });
@@ -8896,8 +8899,9 @@ export class World {
     const r = audience(a.ch); if (r.moved) a.dirty = true;
     return Object.assign(o, { aud: r.n });
   }
-  /* PL-09-01: where the quest givers stand, for the welcome (their actors reach a page only in view) */
-  givers() { const B = this.quests; return B && this.eco ? this.eco.posts.filter(p => questsAt(B, p).length).map(p => ({ role: p.role, name: p.name, town: p.town, x: p.x, y: p.y })) : []; }
+  /* PL-09-01: where the quest givers stand, for the welcome (their actors reach a page only in view), and the people a step sends
+     you to who give no work themselves (Sela, Old Cray, the Chamberlain): without them such a step had no arrow */
+  givers() { const B = this.quests; return B && this.eco ? this.eco.posts.filter(p => questsAt(B, p).length || spokenTo(p.name)).map(p => ({ role: p.role, name: p.name, town: p.town, x: p.x, y: p.y })) : []; }
   /* who gives lessons and where, for the Skills window (src/leads.js teachMap): the watch and outlaws are left out */
   teachers() { return this.eco ? this.eco.posts.filter(p => this.eco!.trainers[p.role] && p.role !== 'guard' && p.role !== 'outlaw').map(p => ({ role: p.role, name: p.name, town: p.town, x: p.x, y: p.y })) : []; }
   private counterOp(characterId: string, cmd: CounterCmd): string | null {

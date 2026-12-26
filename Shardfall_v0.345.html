@@ -23372,6 +23372,9 @@ const LEAD_BIG = { swordsmanship: BIG_FIGHT, macefighting: BIG_FIGHT, fencing: B
   fishing: ['MO3'], cooking: ['MY3', 'MO3'], animaltaming: BIG_BEAST, animallore: BIG_BEAST, veterinary: BIG_BEAST, magery: ['ML1'], healing: ['BN3'], alchemy: ['BN3'], hiding: ['MO2'], stealth: ['MO2'], tailoring: ['VS2'], cartography: ['MO1'], tracking: ['BN4'], musicianship: ['BN4', 'VS1'] };
 /* a reason to see the realm, whatever your trade; and the counters' lessons, which wait until there is nothing better */
 const LEAD_WIDE = ['BN4', 'BN1', 'VS1', 'MO3'], LEAD_LATE = ['NT1', 'NB1', 'GD1', 'ES1', 'VD1', 'HL1', 'WM1', 'LS1'];
+/* work that waits for another player (company, a hired vendor): on offer and in the journal, but no arrow sends a newcomer to it, and while it is
+   in hand the next lead still comes. With several things in hand "Still in hand: Shoulder to Shoulder" led back to Hale, who had nothing to say */
+const LEAD_COMPANY = ['PT1', 'VD1'];
 /* what is in it for you, in a few words */
 const LEAD_WHY = { FT1: 'Your first fight outside the walls, and worn leather to win', BN2: 'Wolves on the forest road: a real hunt', MY2: 'Ratmen in the old mine', VS3: 'The drowned dead of Vespar', DB1: 'Your first dungeon: the Sunken Bell', MY1: 'Dig and smelt for the rail-gang, for double pay', TM2: 'Win a horse of your own',
   RD1: 'Learn to ride', HS1: 'Find the ground for a house of your own', BR1: 'Arrows for the rangers, and some to keep', ML1: 'See the college of mages', BN3: 'Learn to brew a healing draught', MO2: 'Harpies: fight them, or slip past unseen', MO3: 'Feed a college', MY3: 'Feed forty miners', VS2: 'Sew for the infirmary',
@@ -23391,15 +23394,16 @@ const leadNear = L => L.filter(leadWho).sort((a, b) => leadFar(a) - leadFar(b))[
 function gqNextLead(done) {
   const from = GQD[done] ? GQD[done].town : 'abeerdoom', here = id => (GQD[id].town === from || GQD[id].town === 'abeerdoom') && leadWho(id), local = from !== 'abeerdoom' && leadNear(Object.keys(GQD).filter(id => GQD[id].town === from && !LEAD_LATE.includes(id)));
   return Object.keys(GQD).find(id => GQD[id].after === done && !LEAD_LATE.includes(id) && leadWho(id)) || (P.cx.recs || []).map(r => r.q).find(id => GQD[id] && here(id)) || local || leadSkills().flatMap(k => (LEAD_BY[k] || []).filter(here).concat(LEAD_BIG[k] || [])).find(leadWho)
-    || leadNear(LEAD_ANY) || leadNear(LEAD_LATE) || LEAD_WIDE.find(leadWho) || null;
+    || leadNear(LEAD_ANY) || leadNear(LEAD_LATE.filter(id => !LEAD_COMPANY.includes(id))) || LEAD_WIDE.find(leadWho) || null;
 }
-const leadHeld = () => Object.keys(gqAll()).filter(id => GQD[id] && gq(id).s === 'active' && !gqTooHard(id)).sort((a, b) => (gq(b).at || 0) - (gq(a).at || 0));
+/* what is in hand: ready to hand in first, then the newest */
+const leadHeld = () => Object.keys(gqAll()).filter(id => GQD[id] && gq(id).s === 'active' && (gqReady(id) || !gqTooHard(id) && !LEAD_COMPANY.includes(id))).sort((a, b) => gqReady(b) - gqReady(a) || (gq(b).at || 0) - (gq(a).at || 0));
 const leadTown = id => SF.BOARD.NAMES[GQD[id].town] || (GQD[id].town === 'skaraland' ? 'the Brackenwold ferry' : '');
 function gqLead(done) {
   if (!GQD[done] || GQD[done].auto) return; LEAD.last = done; if (LEAD_TIP[done]) log(LEAD_TIP[done], '#ffe08a');
   if (LEAD.off || P.cx.recHide || P.cx.track || !ghActive() || abObjective()) return;
   const held = leadHeld()[0], id = held || gqNextLead(done); if (!id) return;
-  P.cx.track = id; if (held) return logKeep(`Still in hand: ${GQD[id].n}. The arrow shows the way.`, '#ffe08a', 20);
+  P.cx.track = id; if (held) return logKeep(`${gqReady(id) ? 'Ready to hand in' : 'Still in hand'}: ${GQD[id].n}. The arrow shows the way.`, '#ffe08a', 20);
   const n = jrGiver(GQD[id]), who = n.name.split(',')[0], near = dist(n, P) < 5, why = LEAD_WHY[id];
   if (GQD[id].town !== 'abeerdoom' && GQD[id].town !== GQD[done].town) return logKeep(`Further off now: ${why ? why + '. ' : ''}${who}${leadTown(id) ? (GQD[id].town === 'skaraland' ? ' at ' : ' in ') + leadTown(id) : ''} pays ${GQD[id].reward.gold} gold. ${giverWay(n) ? 'The arrow leads to the moongate' : 'Follow the arrow'}, or go your own way.`, '#ffe08a', 25);
   logKeep(`${who} has ${near ? 'more work' : 'work too'}: ${GQD[id].n}. ${near ? 'Ask, ' : 'Follow the arrow, '}or go your own way.`, '#ffe08a', 20);
@@ -23490,8 +23494,8 @@ const openCountry = giver => !protAt(P.x, P.y) ? undefined : grounds('lumberjack
 const lacking = (id, n) => SF.count(P.pack, id) < n;
 /* ---------- where gathering goes ---------- the nearest tree or vein you may work, or water with a bank to stand on */
 const GROUNDS = {};
-function grounds(skill, n, far = 170) {
-  const h = GROUNDS[skill] || (GROUNDS[skill] = { t: -99, at: undefined }); if (GT >= h.t && GT - h.t < (h.at ? 4 : 15)) return h.at; h.t = GT; h.at = undefined;
+function grounds(skill, n, far = 240) {   // 240: from the middle of Abeerdoom the nearest trees are 175 tiles off, and at 170 the arrow turned back to the giver
+  const h = GROUNDS[skill] || (GROUNDS[skill] = { t: -99, at: undefined }); if (GT >= h.t && GT - h.t < (h.at && Math.hypot(h.at.x - P.x, h.at.y - P.y) < 60 ? 4 : 15)) return h.at; h.t = GT; h.at = undefined;
   const o = surfaceOf(P.x, P.y), cx = Math.floor(o.x), cy = Math.floor(o.y), stand = { kind: 'npc' };
   const fits = (x, y) => { const q = nodeAt(x, y); if (skill === 'fishing' ? tAt(x, y) !== T.WA : !q || q.skill !== skill || (sv(skill) < SF.NODE_TIER_MIN[nodeTier(x, y)] || (RES.get(y * W + x) || { n: 1 }).n <= 0)) return false; return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => canStand(stand, x + a + .5, y + b + .5)); };
   for (let r = 1; r <= far; r++) { let best = null, bd = Infinity; const see = (x, y) => { const d = Math.hypot(x - cx, y - cy); if (d < bd && fits(x, y)) { bd = d; best = { x, y, name: n }; } };
@@ -28445,7 +28449,7 @@ const GQD = {
     steps: [
       { t: 'Mine 3 iron ore at a marked Quay face (Dena lends a pick there)', short: 'Mine iron ore at the marked faces', need: 3, ev: e => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' && e.quay ? e.qty : 0, at: () => markedFace() },
       { t: 'Smelt 1 iron bar at the public forge', short: 'Smelt an iron bar', need: 1, ev: e => e.type === 'smelt' && e.mat === 'iron' ? e.qty : 0, at: () => QUAY_FORGE() },
-      { t: 'Show Dena an iron bar (you keep it)', short: 'Show Dena your bar', show: () => SF.count(P.pack, 'ironbar') >= 1, at: () => npcBy('assay') }],
+      { t: 'Show Dena an iron bar (you keep it)', short: 'Show Dena your bar', show: () => SF.count(P.pack, 'ironbar') >= 1, at: () => gqNpc(GQD.M1) }],
     reward: { gold: 12, pins: ['quarry', 'forge'] }, done: '“Good clean bar. Keep it — the first one is always yours. Mara pays for rivets, if you want to see it worked.”',
     next: 'A Map That Pays (Mining 30) opens in a later build.' },
   S1: { id: 'S1', guild: 'smithing', npc: 'qsmith', skill: 'blacksmithy', min: 0, n: 'Holdfast',
@@ -28453,7 +28457,7 @@ const GQD = {
     steps: [
       { t: 'Get 1 iron bar: Harl sells them, or mine 3 ore at a marked Quay face and smelt it', short: 'Get an iron bar', have: () => SF.count(P.pack, 'ironbar') >= 1, at: () => SF.count(P.pack, 'ore') >= 3 ? QUAY_FORGE() : markedFace() },
       { t: 'Forge 8 iron rivets at the anvil (Mara lends tongs there)', short: 'Forge iron rivets', need: 8, ev: e => e.type === 'make' && e.out === 'rivet' && e.mat === 'iron' ? e.qty : 0, at: () => QUAY_ANVIL() },
-      { t: 'Give Mara 4 iron rivets (keep the other four)', short: 'Give Mara 4 rivets', deliver: { id: 'rivet', mat: 'iron', n: 4 }, at: () => npcBy('qsmith') }],
+      { t: 'Give Mara 4 iron rivets (keep the other four)', short: 'Give Mara 4 rivets', deliver: { id: 'rivet', mat: 'iron', n: 4 }, at: () => gqNpc(GQD.S1) }],
     reward: { gold: 15, pins: ['anvil'], ledger: true }, done: '“That will hold. Keep the other four — a carpenter will want them for hinges. Here is my supply ledger.”',
     next: 'An Edge for Brine Road (Blacksmithy 20) opens in a later build.' },
   /* Abeerdoom skill tutorial 1 (docs/design/ABEERDOOM_TUTORIAL_QUEUE.md): any character may take it, a pure miner included. Smelting rolls Blacksmithy, not Mining, so the step
@@ -29021,7 +29025,6 @@ function tutSpawn(k, c, at, j) {
 }
 function gqAll() { const q = Q(); return q.guild || (q.guild = {}); }
 function gq(id) { const g = gqAll(); return g[id] || { s: 'none' }; }
-const npcBy = role => ents.find(e => e.kind === 'npc' && e.role === role);
 const markedFace = () => { const [x, y] = QUAY_ROCKS[1]; return { x, y }; };
 /* the giver of a quest: a quest that names a town (Abeerdoom's Greta) finds its NPC there, so Mynoc's miner is never mistaken for her */
 const gqGiver = (d, n) => n.role === d.npc && (!d.town || n.town === d.town) && (!d.giver || (n.name || '').startsWith(d.giver));   // two smiths work in Abeerdoom: the quest names its own
@@ -34492,7 +34495,7 @@ document.addEventListener('click', e => { if (performance.now() < CLICK_SWALLOW 
 
 /* ---------- item tooltip (desktop hover, about 300 ms) ---------- */
 const TIP_DELAY = 300;
-const HOV = { t: 0, key: null, x: 0, y: 0 };
+const HOV = { t: 0, key: null, x: 0, y: 0, shown: null };
 function tipCancel() { clearTimeout(HOV.t); HOV.t = 0; HOV.key = null; }
 /* replaces the instant hover handlers of v0.25: one delayed tooltip for every [data-tip], backpack tiles included */
 document.addEventListener('pointerover', e => {
@@ -34502,8 +34505,11 @@ document.addEventListener('pointerover', e => {
   if (ITIP.key === key && !ITIP.pin) return;
   tipCancel(); if (ITIP.key && !ITIP.pin) hideTip();
   HOV.key = key; HOV.x = e.clientX; HOV.y = e.clientY;
-  HOV.t = setTimeout(() => { if (HOV.key === key && !DRAG.on && IPOP.key !== key && document.querySelector('[data-tip="' + CSS.escape(key) + '"]:hover')) showTip(key, HOV.x, HOV.y); HOV.t = 0; }, TIP_DELAY);
+  HOV.t = setTimeout(() => { if (HOV.key === key && !DRAG.on && IPOP.key !== key && tipHovered(key)) { showTip(key, HOV.x, HOV.y); HOV.shown = key; } HOV.t = 0; }, TIP_DELAY);
 }, true);
+const tipHovered = key => !!document.querySelector('[data-tip="' + CSS.escape(key) + '"]:hover');
+/* a thing redrawn away under a still mouse sends no pointerout: its tooltip used to stay over the world until the mouse met another one */
+setInterval(() => { if (HOV.shown && ITIP.key === HOV.shown && !ITIP.pin && !tipHovered(HOV.shown)) hideTip(); if (!ITIP.key) HOV.shown = null; }, 250);
 document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && HOV.t) { HOV.x = e.clientX; HOV.y = e.clientY; } }, true);
 document.addEventListener('pointerout', e => {
   if (e.pointerType !== 'mouse') return; const t = e.target.closest('[data-tip]'); if (!t || t.contains(e.relatedTarget)) return;
@@ -41764,7 +41770,7 @@ function onRosterHtml() {
       ${del ? `<form class="ondel" data-f="delete" data-id="${c.id}"><label class="cclab" for="on-delname">Type <b>${onEsc(c.name)}</b> to delete. It can be restored for ${ON_PURGE} days.</label><input id="on-delname" autocomplete="off" ${ON_KB_NAME} maxlength="40"><div class="ccrow"><button class="ccb sm" type="submit">Delete</button>${ccBtn('on-delno', 'Keep', {}, 'sm')}</div></form>`
         : `<div class="ccrow">${ccBtn('on-play', 'Play', { id: c.id }, 'pri')}${ccBtn('on-del', 'Delete…', { id: c.id }, 'sm')}</div>`}</div></article>`; }).join('');
   const free = R.slots.max - R.slots.used;
-  const empty = free > 0 ? `<button type="button" class="oncard onnew" data-c="on-new"${R.realm.status !== 'open' ? ' disabled' : ''}><b>+ New character</b><span class="ccnote">${free} of ${R.slots.max} slots free</span></button>` : `<p class="ccnote">All ${R.slots.max} slots are in use.</p>`;
+  const empty = free > 0 ? `<button type="button" class="oncard onnew" data-c="on-new"${R.realm.status !== 'open' ? ' disabled' : ''}><b>+ New character</b><span class="ccnote">${free} of ${R.slots.max} slots free</span></button>` : `<p class="ccnote">${R.slots.max === 1 ? 'Your one character slot is' : `All ${R.slots.max} slots are`} in use.</p>`;
   const gone = R.deleted.length ? `<details class="ccguide"><summary>Recently deleted (${R.deleted.length})</summary>${R.deleted.map(c => `<div class="ccgi"><b>${onEsc(c.name)}</b> <span class="ccnote">restorable until ${onEsc(new Date(c.purgeAfter).toLocaleDateString())}</span> ${ccBtn('on-restore', 'Restore', { id: c.id }, 'sm')}</div>`).join('')}</details>` : '';
   /* what the beta leaves you (docs/server/BETA_KEEPSAKE.md): a promise on the beta realm, the names still kept for you on the launch realm */
   const B = R.beta || {}, title = SF.CREATION.HONOURS.beta, keep = B.keeper ? (B.names.length ? `You played the beta. ${B.names.length > 1 ? 'These names are' : 'This name is'} kept for you: <b>${B.names.map(onEsc).join(', ')}</b>. ` : 'You played the beta. ') + `Each of your characters gets the title ${title} and a beta cape when it enters the world.`
@@ -45428,6 +45434,7 @@ addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,te
   if (typeof kbMoveDir === 'function' && (kbMoveDir(e) || kbSprintHit(e))) return;   // walking and running keys (Options > Controls) pass, whatever they are
   if (typeof inputResolve === 'function' && inputResolve(e)) return;   // controls stage 1: a binding (every spell, ability, window, slot, Q, F, E, R, Space, Tab, 1 2 3) goes on to the game's key handler, whose resolver runs it through its online adapter (src/keys.js inputOnline): never an offline rule
   if (ONW.items && (e.key === 'i' || e.key === 'I') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) uiOpen('bag'); refreshHud(); return; }   // I: the backpack too, online
+  if (e.key === 'Escape' && !SCREEN && !PANEL && !(P.prep || P.held) && ((typeof HSU !== 'undefined' && HSU.on) || (typeof DEC !== 'undefined' && DEC.on))) return;   // the surveyor's rod, a house plan and the decorating bar say "Cancel (Esc)": theirs too, registered after this (src/housing-ui.js, src/decorate-ui.js)
   if (ONW.combat && e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); if (SCREEN && !(P.prep || P.held || P.meditating)) closeScreen(); else if (!owCancel()) P.sel = null; return; }   // the world map closes on Escape (and B on a controller) as offline
   if (!OW_KEYS.has(e.key) && !kbMoveDir(e) && !kbSprintHit(e)) e.stopImmediatePropagation(); }, true);   // online, only walking and the bound keys are live: other keys are held back here, before the offline handlers see them
 document.addEventListener('click', e => {

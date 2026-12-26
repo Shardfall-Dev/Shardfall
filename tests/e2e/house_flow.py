@@ -26,7 +26,9 @@ async def main():
                 Player().make(R, b, tag='Stig', x=DX - 3, y=DY + 3),
                 Player().make(R, b, tag='Crafty', x=64.5, y=327.6, skills={'carpentry': 1000}, items=[['pine', 32], ['ironshard', 24], ['knife', 1]]))
 
-            # ---- building it
+            # ---- building it (Esc puts the plan away, as the bar says: online the key used to be held back)
+            await own.js("S.ACT.hsuse({ u: P.pack.items.find(i => i.id === 'deed_cottage_timber').uid })"); await own.until('S.HSU.on'); await own.page.keyboard.press('Escape')
+            ck(await own.until('!S.HSU.on'), 'Esc puts the house plan away')
             await own.js("S.ACT.hsuse({ u: P.pack.items.find(i => i.id === 'deed_cottage_timber').uid }); S.HSU.pin = { x: arg[0] + 2.5, y: arg[1] + 3 }", [X, Y])
             ck(await own.until('S.HSU.ans && S.HSU.ans.ok'), 'the survey says the land is free'); await own.press('[data-hs=place]')
             ck(all(await asyncio.gather(*[p.until(HOUSE) for p in (own, fr, st)])), 'the house stands for the owner, the friend and the stranger')
@@ -104,6 +106,8 @@ async def main():
             await fr.press('#hdopen:not([hidden])'); await fr.until("document.querySelector('#hdbar:not([hidden])')")
             box = await fr.page.evaluate("(() => { const r = document.querySelector('#hdbar').getBoundingClientRect(); return [r.left, r.right, r.width, r.height]; })()"); await fr.shot('house_decorate_phone')
             ck(box[0] >= 0 and box[1] <= 390 and box[2] > 300 and box[3] < 260, f'the decorator is a low, wide bar on a phone, not a column over the house ({[round(v) for v in box]})'); await fr.press('#hdbar [data-dec=done]')
+            await fr.press('#hdopen:not([hidden])'); await fr.until("document.querySelector('#hdbar:not([hidden])')"); await fr.page.keyboard.press('Escape')
+            ck(await fr.until("document.querySelector('#hdbar').hidden"), 'Esc ends the decorating')
             await sign(fr); await fr.until("S.HSU.sign.role === 'owner'"); await pull(fr); ck(await fr.until('S.HSU.signErr') and await fr.js(f'return !!{HOUSE}'), 'a house with things in it is not pulled down')
             await fr.press('[data-a=hsstore]'); await fr.until("S.PANEL === 'hstore' && S.HSU.store")
             await fr.press('[data-a=hstake]'); await fr.until('S.HSU.store.boxes[0].n === 0')

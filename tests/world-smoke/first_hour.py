@@ -69,5 +69,13 @@ with sync_playwright() as p:
   pg.locator('#panel [data-a=gqgo]').first.click(); r = J("() => [__SF.P.cx.track, document.querySelector('#panel').hidden, !!__SF.questObjective()]"); check(r[0] and r[1] and r[2], 'one press shuts the window and sets the arrow', r)
   J(NEXT, [FIGHT, ['RM1', 'BW1', 'CG1', 'FT1']]); J("() => { const S = __SF, P = S.P; S.LEAD.last = 'FT1'; P.talkTo = S.ents.find(e => e.kind === 'npc' && e.name.startsWith('Sergeant-at-arms Roderic Hale')); P.x = P.talkTo.x + 1; P.y = P.talkTo.y; S.openPanel('trainer'); }"); pg.locator('#panel [data-a=tab][data-t=work]').click()
   r = J("() => [...document.querySelectorAll('#panel .sec')].slice(0, 2).map(e => e.textContent)"); check(len(r) == 2 and 'Footpads' in r[0] and r[1] == 'Where next?', 'the work just handed in stands first at its giver, with the choice under it', r)
+  # the bug hunt of 2026-12-26: what is in hand, trees from the middle of the city, a tooltip that stayed
+  HELD = "([held, done]) => { const S = __SF, P = S.P, q = S.gqAll(); for (const k in q) delete q[k]; P.greenhand = { s: 0, end: null }; P.cx.abAud = { n: 1 }; P.cx.track = null; P.cx.recs = []; P.cx.recHide = false; P.ghost = false; S.LEAD.off = false; held.forEach(([id, p], i) => { q[id] = { s: 'active', p, at: 10 + i }; }); q[done] = { s: 'done', p: [], at: 1 }; S.gqLead(done); return [P.cx.track, S.LOG.slice(-1)[0].t]; }"
+  r = J(HELD, [[['TJ1', [99, 99, 99, 99]], ['CF1', [0, 0]]], 'BK1']); check(r[0] == 'TJ1' and 'Ready to hand in' in r[1], 'work ready to hand in comes before newer work', r)
+  r = J(HELD, [[['PT1', [0, 0, 0]]], 'BK1']); check(r[0] and r[0] != 'PT1', 'work that needs company is not what the arrow falls back on', r)
+  r = J("() => { __SF.P.pack.items = __SF.P.pack.items.filter(i => i.id !== 'log' && i.id !== 'pine'); return __at('CF1', [0, 0], 427.5, 1068.5); }"); check(r['kind'] != 'npc' and r['x'] == 252, 'from the middle of Abeerdoom the arrow finds the trees', r)
+  J("() => { const S = __SF; S.closePanel(); S.openPanel('bag'); }"); pg.wait_for_timeout(300); t = pg.locator('#panel [data-tip]:visible').first.bounding_box()
+  pg.mouse.move(t['x'] + t['width'] / 2, t['y'] + t['height'] / 2); pg.wait_for_timeout(900); a = J("() => !document.querySelector('#itip').hidden"); J("() => __SF.closePanel()"); pg.wait_for_timeout(600)
+  check(a and J("() => document.querySelector('#itip').hidden"), 'the tooltip goes when its window does', a)
   check(not errs, 'no page errors', errs[:5]); b.close()
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)
