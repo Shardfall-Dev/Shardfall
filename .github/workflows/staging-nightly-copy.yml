@@ -57,6 +57,6 @@ jobs:
           SQL
           psql "$url" -At -F ' ' \
             -c "select 'copy nightly_$day: tables', count(*) from information_schema.tables where table_schema = 'nightly_$day'" \
-            -c "select 'copy nightly_$day: accounts / characters / items', (select count(*) from nightly_$day.accounts), (select count(*) from nightly_$day.characters), (select count(*) from nightly_$day.items)" \
+            -c "select 'copy nightly_$day: accounts / characters / items present (counts stay out of this public log)', (select count(*) > 0 from nightly_$day.accounts), (select count(*) > 0 from nightly_$day.characters), (select count(*) > 0 from nightly_$day.items)" \
             -c "select 'nightly copies kept:', string_agg(nspname, ', ' order by nspname) from pg_namespace where nspname like 'nightly_%'" \
             -c "select 'database size MB:', pg_database_size(current_database()) / 1048576"
