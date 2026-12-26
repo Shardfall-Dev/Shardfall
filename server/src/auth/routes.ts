@@ -14,7 +14,7 @@ import { signUp, beforeReset, proven, tagOf } from './signup';   // whose passwo
 import { Sessions, audit, type SessionRow } from './sessions';
 import { fail, setSessionCookie, clearSessionCookie, setFlowCookie, clearFlowCookie, cookieNames, checkMutationOrigin, makeGuards } from './guard';
 import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
-import { ourAddress, type Steps } from '../ops/steps';   // where newcomers stop
+import { ourAddress, FROM_SAID, type Steps } from '../ops/steps';   // where newcomers stop
 import { Captcha, CAPTCHA_TOKEN } from './captcha';   // anticheat audit 2026-12-18: optional Cloudflare Turnstile
 
 export const EMAIL = { type: 'string', minLength: 3, maxLength: 254, pattern: '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$' } as const;
@@ -51,7 +51,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       return { ok: true };
     });
   /* play first (auth/guests.ts): a guest's account and session in one press. The page then makes the character as for anybody */
-  app.post<{ Body: { accept: boolean; captchaToken?: string; ad?: string } }>('/api/auth/guest', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['accept'], properties: { accept: { type: 'boolean' }, captchaToken: CAPTCHA_TOKEN, ad: { type: 'string', maxLength: 40 } } } } },
+  app.post<{ Body: { accept: boolean; captchaToken?: string; ad?: string; from?: string } }>('/api/auth/guest', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['accept'], properties: { accept: { type: 'boolean' }, captchaToken: CAPTCHA_TOKEN, ad: { type: 'string', maxLength: 40 }, from: FROM_SAID } } } },
     async (req, reply) => {
       checkMutationOrigin(cfg, req);
       if (!guests || !guests.on) throw fail(404, 'guest_off', 'There is no guest play here. Make an account with your email.');
@@ -62,6 +62,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       await captcha.check(req.body.captchaToken, req.ip, 'guest');
       const g = await guests.start(req);
       setSessionCookie(cfg, reply, g.token, g.until.getTime() - Date.now() + 86400_000); guests.remember(reply, g.accountId);
+      if (steps) await steps.arrived(g.accountId, req, req.body.from);
       if (steps) await steps.guest(g.accountId, req.body.ad);   // waited for, so that the ad is noted before the world is entered
       return { ok: true, csrfToken: g.csrf, until: g.until };
     });
@@ -79,7 +80,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
   /* a sign-in that ends without a game account leaves no live session behind at Supabase either */
   const refused = async (s: { access_token: string }, ip: string) => { try { await sessions.from(ip).auth.logout(s.access_token, 'local'); } catch { /* it expires by itself */ } };
 
-  app.post<{ Body: { email: string; password: string; displayName?: string; captchaToken?: string } }>('/api/auth/register', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['email', 'password'], properties: { email: EMAIL, password: PASSWORD, displayName: DISPLAY, captchaToken: CAPTCHA_TOKEN } } } },
+  app.post<{ Body: { email: string; password: string; displayName?: string; captchaToken?: string; from?: string } }>('/api/auth/register', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['email', 'password'], properties: { email: EMAIL, password: PASSWORD, displayName: DISPLAY, captchaToken: CAPTCHA_TOKEN, from: FROM_SAID } } } },
     async (req, reply) => {
       checkMutationOrigin(cfg, req);
       await captcha.check(req.body.captchaToken, req.ip, 'register');
@@ -89,7 +90,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       const guest = await guestHere(req);
       const pass = await sessions.beta.needPass(req, !!guest);   // closed beta: no code, no sign-up and no e-mail
       const { verifier, challenge } = await sessions.flowPair('signup', req.cookies[cookieNames(cfg).flow]);
-      const flow = await sessions.createFlow('signup', verifier, { provider: 'email', accountId: guest?.account_id });
+      const flow = await sessions.createFlow('signup', verifier, { provider: 'email', accountId: guest?.account_id, from: steps?.arrival(req, req.body.from).from });
       if (guest && guests) await guests.extend(guest.account_id);
       const refusal = await evenly(cfg.authAnswerMs, async () => {
         try {
@@ -109,7 +110,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       });
       if (refusal) { if (pass) sessions.beta.notSent(); throw refusal; }
       setFlowCookie(cfg, reply, flow);
-      if (steps && !ourAddress(req.body.email)) steps.visit('signup', req);
+      if (steps && !ourAddress(req.body.email)) steps.visit('signup', req, null, req.body.from);
       return { ok: true, message: 'If this address can be used, a confirmation email is on its way. Open the link in this browser to finish.' };
     });
 
@@ -133,7 +134,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       const guest = guests ? await guests.guestOf(s.user.id, s.user.user_metadata?.signup, guestId(prev)) : null;
       try { created = await sessions.create(s, 'full', { ...sessions.beta.newcomer(req), guest }); } catch (e) { if (/^beta_/.test((e as any).code)) await refused(s, req.ip); heldOut(e, req.ip); throw e; }
       await settle(prev, created);
-      if (created.made && steps) void steps.account('account', created.accountId);
+      if (created.made && steps) { await steps.arrived(created.accountId, req, null); void steps.account('account', created.accountId); }   // the link was opened in another browser: the site is not known
       if (sessions.beta.on) sessions.beta.clear(reply);
       sessionReply(reply, created);
       return { ok: true, csrfToken: created.csrf, kept: created.kept };
@@ -204,12 +205,12 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     });
 
   /* Google / Apple: start (a top-level navigation). 404 when the provider is not configured. */
-  app.get<{ Params: { provider: string }; Querystring: { keep?: string } }>('/api/auth/oauth/:provider', { config: authLimit }, async (req, reply) => {
+  app.get<{ Params: { provider: string }; Querystring: { keep?: string; from?: string } }>('/api/auth/oauth/:provider', { config: authLimit }, async (req, reply) => {
     const p = req.params.provider; if (!(PROVIDERS as readonly string[]).includes(p)) throw fail(404, 'unknown_provider', 'Unknown sign-in provider.');
     const st = await providerStatus(cfg, sessions.from(req.ip)); if (!(st as any)[p]) throw fail(404, 'provider_disabled', 'This sign-in option is not available.');
     const { verifier, challenge } = pkcePair();
     const keep = req.query.keep ? guestId(await sessions.lookup(req.cookies[cookieNames(cfg).session])) : null;   // a guest keeping the character
-    const flow = await sessions.createFlow('oauth', verifier, { provider: p, ...(keep ? { accountId: keep } : {}) });
+    const flow = await sessions.createFlow('oauth', verifier, { provider: p, from: steps?.arrival(req, String(req.query.from || '').slice(0, 80)).from, ...(keep ? { accountId: keep } : {}) });
     setFlowCookie(cfg, reply, flow);
     return reply.redirect(sessions.from(req.ip).auth.authorizeUrl(p, callbackUrl, challenge), 303);
   });
@@ -273,7 +274,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
     try { created = await sessions.create(s, kind, { ...sessions.beta.newcomer(req), guest }); } catch (e) { const c = (e as AuthError).code; heldOut(e, req.ip);
       if (/^beta_/.test(c)) { await refused(s, req.ip); return reply.redirect(home('signin', { auth_error: c }), 303); }
       return reply.redirect(home('signin', { auth_error: c === 'account_banned' || c === 'account_suspended' ? c : 'account_unavailable' }), 303); }   // PL-11-01
-    if (created.made && steps) void steps.account('account', created.accountId);
+    if (created.made && steps) { await steps.arrived(created.accountId, req, flow.from); void steps.account('account', created.accountId); }
     await settle(prev, created);
     if (sessions.beta.on) sessions.beta.clear(reply);
     sessionReply(reply, created, kind);

@@ -168,3 +168,9 @@ test('a summon fades when its time is up, dies like a pet, and leaves the world 
   assert.equal(call(w, a, AIR), null); const [air] = mineOf(w, a);
   w.remove('Ilse'); assert.ok(air.dead || !pop(w).byNid.has(air.nid), 'gone with its caster');
 });
+
+test('a dismissed summon is told as a summon (it fades away), never as a pet let go into the wild', () => {
+  const { w, a, out } = scene(); assert.equal(call(w, a, FIRE), null); const c = mineOf(w, a)[0]; assert.ok(c);
+  assert.equal(w.pet('Ilse', { op: 'release', nid: c.nid }), null);
+  const ev = combat(out, a).find(m => m.k === 'pet' && m.ph === 'released'); assert.equal(ev.summon, 1); assert.equal(ev.type, 'conj:' + FIRE); assert.equal(mineOf(w, a).length, 0);
+});

@@ -7,10 +7,11 @@ sends the message itself (`server/src/ops/player-alerts.ts`); no scheduled job o
 
 In the private channel `#player-alerts`, with a mention of the Discord server's owner:
 
-- `New player: <character> just entered the world.` for an account's first character to enter.
+- `New player: <character> just entered the world. Came from YouTube. Country: Poland. On a phone.` for an account's first character to
+  enter (`New guest: …` for a guest). What is not known is left out (NEWCOMER_STEPS.md, "Where they come from").
 - `<character> is playing.` for anyone else coming online.
 
-No address, account or location is ever in it.
+No address or account is ever in it, and nothing finer than the country.
 
 ## When it stays quiet
 

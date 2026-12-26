@@ -553,6 +553,18 @@ async function kept(skip: number) {
   return Object.assign(env, { clock });
 }
 
+test('Rune Recall and a Rune Gate into a house show its furniture at once, without a step; leaving by spell forgets it', async () => {
+  const env = await stored(26); const { w, a, h, s, out } = env, ww = w as any; ww.populations.get('realm')?.clear();
+  inside(w, a, s); const dagger = giveItem(a, 'dagger'); assert.equal(w.house('Lord', { op: 'down', id: h.id, item: dagger.sid }), null); await commit(env, 'Lord');
+  const home = { x: a.s.x, y: a.s.y }, away = { x: s.st.x, y: s.st.y };
+  a.ch.skills.magery.v = 1000; const rune = giveItem(a, 'rune'), out1 = giveItem(a, 'rune'); rune.mark = { x: home.x, y: home.y, name: 'Home' }; out1.mark = { x: away.x, y: away.y, name: 'Away' };
+  const cast = (id: string, cmd: any) => { a.mg.held = { id, scroll: false, until: w.now + 30 }; a.mg.readyAt = 0; out.length = 0; assert.equal(w.cast('Lord', { op: 'release', ...cmd }), null); };
+  cast('magery.32', { rune: out1.sid }); assert.equal(a.houseIn, undefined, 'outside again'); assert.equal(lastHouse(out, a, 'things'), undefined);
+  cast('magery.32', { rune: rune.sid }); assert.ok(Math.hypot(a.s.x - home.x, a.s.y - home.y) < 1); assert.ok(lastHouse(out, a, 'things')?.t.some((o: any) => o.d === 'dagger'), 'recalled home: the dagger is there');
+  cast('magery.32', { rune: out1.sid }); cast('magery.52', { rune: rune.sid });
+  const gate = out.find(m => m[1] === 'combat' && m[2].k === 'gate')![2]; out.length = 0; assert.equal(w.gate('Lord', gate.id), null); assert.ok(lastHouse(out, a, 'things'), 'through a gate');
+});
+
 test('MP-08h-05 protocol: prepay and pay are validated', () => {
   const ok = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'house', p })).ok, id = '11111111-1111-4111-8111-111111111111';
   for (const p of [{ op: 'pay', id }, { op: 'prepay', id }, { op: 'prepay', id, gold: 1400 }]) assert.ok(ok(p), JSON.stringify(p));

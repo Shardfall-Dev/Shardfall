@@ -36,7 +36,7 @@ test('a new player pings once, a quick return does not, a later one says they ar
   const p = await player('Newcomer');
   await visit(p);
   assert.equal(posts.length, 1);
-  assert.equal(posts[0].content, '<@123456789012345678> New player: **Newcomer** just entered the world.');
+  assert.equal(posts[0].content, '<@123456789012345678> New player: **Newcomer** just entered the world. Came directly, or by a link that does not say. On a computer.');
   assert.deepEqual(posts[0].allowed_mentions, { parse: [], users: ['123456789012345678'] });
   await visit(p);
   assert.equal(posts.length, 1, 'a quick return is the same visit');

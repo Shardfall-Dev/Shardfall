@@ -5899,7 +5899,7 @@ function petRelease(mine, only) {
 function petCommand(c, only) {   // only: one pet of yours (the Pets window's row), else the selected pet, else all of them
   const pets = ents.filter(e => e.kind === 'pet' && !e.gone); if (!pets.length) return;
   const one = only && pets.includes(only) ? only : P.sel && P.sel.kind === 'pet' ? P.sel : null;
-  if (c === 'dismiss') { const p = petRelease(pets, only); if (!p) return; if (typeof packDrop === 'function') packDrop(p, 'You take its pack off and leave it on the ground.'); rmEnt(p); if (P.sel === p) P.sel = null; log(p.name + ' is released into the wild.'); return; }
+  if (c === 'dismiss') { const p = petRelease(pets, only); if (!p) return; if (typeof packDrop === 'function') packDrop(p, 'You take its pack off and leave it on the ground.'); rmEnt(p); if (P.sel === p) P.sel = null; log(cap1(p.name) + (p.summon ? ' fades away.' : ' is released into the wild.')); return; }
   if (!SF_PETORDERS.ok(c)) return;
   const tgt = c === 'attack' ? P.sel : null; if (c === 'attack' && (!tgt || tgt.kind !== 'mon')) return log('Select a creature for your pets to attack.');
   for (const p of (one ? [one] : pets)) { if (!los(P, p)) { log(p.name + ' cannot see you.'); continue; }

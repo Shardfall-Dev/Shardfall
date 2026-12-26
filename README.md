@@ -4,13 +4,27 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Gear sets, and restocking from the bank
+## v0.351 — Gear sets, and restocking from the bank
 
 - **Gear sets.** Save what you wear as one of five sets, name it, and put it all back on with one press. A set remembers the exact pieces, never "a sword like that one". What is in the bank, broken or gone is left out and named; the rest goes on. Not within 10 seconds of a fight.
 - **Restock from the bank.** Make a list of what you want to carry (100 bandages, 50 ginseng). Beside a banker one press tops the backpack up from the bank, as far as the bank and the weight limit allow, and says what was short.
 - **One window, any button.** Gear sets and restock opens from the backpack and the bank. Sets, restocking and the window can go on a key, a mouse button, the action bar, a controller position or a phone's bar like any other action.
 - Online the server checks every piece and every unit, journals a restock as a bank move and keeps the lists with the character (`game.characters.kit`, a new migration). Old saves load with empty lists.
 - Design `docs/design/GEAR_SETS.md`. Tests: `tests/server/unit/loadout.test.ts`, `tests/server/bank-journal.test.ts`, `tests/server/movement.test.ts`, `tests/keys-smoke/loadout.py`.
+
+## v0.350 — Where new players come from, and pets that come with you
+
+- **The first alert about a new player says where they came from:** the site or app whose link brought them (YouTube, Discord, Reddit, our website and so on), the country, and phone, tablet or computer. The morning post has the day's totals.
+- **Game Master page:** "New players" lists everybody who joined in the last 30 days with the same facts, guest or email, and the time played; the newcomer counts can be read by site, country and device.
+- A visitor who comes to the website from elsewhere and then presses Play counts for the site that sent them. Nothing is stored in the browser.
+- Only the site's name and the country are kept, for 30 days on a new account, never an address; the privacy notice says so. How to read it: `docs/server/NEWCOMER_STEPS.md`.
+- Tests: `tests/server/unit/steps.test.ts`, `tests/server/steps.test.ts`, `tests/site-smoke/pages.py`.
+
+- **Pets come with you wherever you go online**: down a dungeon's stairs and back out, up a house's stairs, through moongates and Rune Gates, by Rune Recall and by ferry, when they follow or guard you and are within 24 metres. At stairs they always waited at the entrance, and elsewhere only those within 6 metres came, though they trail farther than that behind a rider. One left behind all the same catches up by itself. Pets told to stay or stop still wait.
+- **Arriving inside a house by Rune Recall, Blink Step or a Rune Gate shows its furniture at once**, and its crafting stations work at once. A player who had not walked in since coming online stood in bare rooms until the first step.
+- Dismissing a summoned creature says that it fades away; it said it was released into the wild.
+- The box of a held spell stands above the House sign and Decorate buttons and a ship's helm bar; they covered it.
+- Tests: `tests/server/unit/travel-matrix.test.ts`, `tests/server/unit/housing.test.ts`, `tests/server/unit/summons-spells.test.ts`, `tests/housing-smoke/decorate.py`.
 
 ## v0.349 — A horse keeps its colour, and the Winter Ledger in company
 

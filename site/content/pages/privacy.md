@@ -29,6 +29,11 @@ The Anniabreen team, [support@anniabreen.com](mailto:support@anniabreen.com).
 - If you opened the game from one of our own ads, its link says which ad it was ("a" or "b", nothing about you), and we keep the
   same kind of daily totals for each ad. If you then play as a guest, your guest account carries that letter until you have played
   five minutes, at most 7 days.
+- Where new players come from: the name of the site or app whose link brought you (such as YouTube or Discord, never the full
+  address of the page), your country as Cloudflare works it out from your IP address, and whether you play on a phone, a tablet or a
+  computer. We keep daily totals of these. When your account is made, as a guest or with an email, the three are also noted on it for
+  30 days, so that we see them beside your character's name, and then removed. Your IP address is not kept with them. This website
+  passes the name of the site along when you press Play and stores nothing in your browser for it.
 - For the thank-you at launch: when you first played, and a one-way code made from your confirmed e-mail address. The code, with the
   names of the characters you played, lets us know you again after the wipe. It does not contain your address. A guest has no such
   code until they confirm an email.
@@ -37,12 +42,12 @@ The Anniabreen team, [support@anniabreen.com](mailto:support@anniabreen.com).
 
 ## Why
 
-To run the beta you asked to join (contract), and to keep it secure, fair and working and to see where newcomers stop and which of our ads helps (legitimate interest). We do not sell your data or
+To run the beta you asked to join (contract), and to keep it secure, fair and working and to see where newcomers come from, where they stop and which of our ads helps (legitimate interest). We do not sell your data or
 show advertising in the game.
 
 ## Who processes it for us
 
-Supabase (sign-in and database), Discord (daily totals of the counts above, also per ad, for the team), Fly.io (game server), Cloudflare (traffic protection, backup storage, counting website visits
+Supabase (sign-in and database), Discord (for the team, in a private channel: the daily totals above, and a message with your character's name when you start playing, the first time also with the site, country and kind of device), Fly.io (game server), Cloudflare (traffic protection, backup storage, counting website visits
 without cookies), Brevo (e-mail), GitHub Pages (this website) and Google Fonts (the fonts the game loads). Some are companies
 outside the European Economic Area and rely on their data processing terms.
 
@@ -58,7 +63,7 @@ to that video.
 
 A guest and everything it owns is deleted 7 days after it was made, sooner if it was hardly played, and up to 30 days later if you
 confirmed an email address but have not signed in. Otherwise: while your account exists, and backups up to five weeks more. Security records, gold and item records and sanctions are kept
-longer. Error reports from browsers are deleted after 30 days. All characters and their belongings are wiped before launch. Only the beta list
+longer. Error reports from browsers are deleted after 30 days, and the site, country and kind of device are taken off your account 30 days after it was made. All characters and their belongings are wiped before launch. Only the beta list
 (the one-way code, when you first played and your character names) is carried over to the launch server, to keep your names and give
 you your beta cape and title. Deleting your account takes you off it.
 

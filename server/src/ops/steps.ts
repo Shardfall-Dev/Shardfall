@@ -9,6 +9,10 @@
    Our ads (2026-12-26): a visitor who opened the page by an ad's link (utm_content=a or b) also counts under that ad, as the step
    "open:a" beside "open". A guest's account carries the ad (accounts.came_by) until five minutes of play, six days at most.
 
+   Where they come from (owner, 2026-12-26; ops/arrival.ts): the site, the country and the kind of device count beside the total as
+   "open:from:youtube", "open:land:PL" and "open:on:phone", for FROM_STEPS. A new account carries the three for 30 days, so that the
+   owner sees them beside the new player's name.
+
    Nothing in the game waits for any of this and every failure is swallowed here. */
 import crypto = require('node:crypto');
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -16,6 +20,7 @@ import type { Config } from '../config';
 import type { Db } from '../db/pool';
 import { checkMutationOrigin } from '../auth/guard';
 import { addrPrefix } from './addr';
+import { arrivalOf, sourceName, countryName, OTHER, type Arrival } from './arrival';
 import { testAccount, type PlayerAlerts } from './player-alerts';
 
 export const PAGE_STEPS = ['open', 'loaded', 'play', 'back', 'form'] as const;
@@ -26,6 +31,12 @@ export const ADS = ['a', 'b'] as const;   // the same list as in tools/web/steps
 export type Ad = (typeof ADS)[number];
 export const AD_STEPS = ['open', 'play', 'guest', 'world', 'min1', 'min5'] as const;   // what is counted for each ad; the last one ends it
 export const adOf = (x: unknown): Ad | null => ADS.find(a => a === x) ?? null;   // anything else is no ad
+export const FROM_STEPS = ['open', 'play', 'world', 'min5'] as const;   // what is counted by site, country and device
+export const FROM_KINDS = ['from', 'land', 'on'] as const;
+export type FromKind = (typeof FROM_KINDS)[number];
+const FROM_DAYS = 30;   // then an account forgets where it came from; the privacy notice says so
+const SITES_A_DAY = 40;   // names of sites counted by themselves in a day; anyone can make one up
+const PEOPLE = 60;   // new players in the Game Master's list
 const AD_DAYS = 6;   // then the ad goes off an account that never played five minutes; the privacy notice says at most 7
 const FLUSH_MS = 60_000, KEEP_DAYS = 30, TELL_HOUR = 9;
 const SEEN_MAX = 50_000, PER_ADDRESS = 200;   // visitors remembered in a day; steps one address may add in a day
@@ -55,21 +66,23 @@ export function browserOf(ua: string): string {
   const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : 'other';
   return `${b}, ${os}`;
 }
+export const FROM_SAID = { type: 'string', maxLength: 80 } as const;   // what the page says led to it, in a request
 const ROBOT = /headless|bot\b|crawl|spider|slurp|preview|lighthouse|monitor|facebookexternalhit/i;
 export const ourAddress = (email: string) => /^anniabreen\+/i.test(email.trim());   // sign-up tests on the game's own mailbox
 
 export interface BrowserError { place: string; message: string; stack?: string; build?: string }
 interface ErrRow { day: string; kind: string; build: string; browser: string; place: string; message: string; stack: string; n: number }
-export interface DayReport { day: string; steps: Partial<Record<Step, number>>; ads: Partial<Record<Ad, Partial<Record<Step, number>>>>; errors: { kinds: number; n: number; top: string | null } }
+export type FromCounts = Record<FromKind, Record<string, Partial<Record<Step, number>>>>;
+export interface DayReport { day: string; from: FromCounts; steps: Partial<Record<Step, number>>; ads: Partial<Record<Ad, Partial<Record<Step, number>>>>; errors: { kinds: number; n: number; top: string | null } }
 
 export class Steps {
   private counts = new Map<string, number>();   // "day step" → not yet written
   private errors = new Map<string, ErrRow>();   // "day kind" → not yet written
   private kinds = new Set<string>();
-  private day = ''; private key: Buffer = Buffer.alloc(0); private seen = new Set<string>(); private from = new Map<string, number>();
+  private day = ''; private key: Buffer = Buffer.alloc(0); private seen = new Set<string>(); private sites = new Set<string>(); private from = new Map<string, number>();
   private timer: NodeJS.Timeout | null = null; private busy: Promise<void> | null = null;
   private told = ''; private tellAfter = 0;
-  constructor(private cfg: Pick<Config, 'gm' | 'playerAlerts'>, private db: Db, private alerts: PlayerAlerts | null,
+  constructor(private cfg: Pick<Config, 'gm' | 'playerAlerts' | 'originSecret'>, private db: Db, private alerts: PlayerAlerts | null,
     private log: { warn(o: object, m: string): void }, private now: () => number = Date.now) {}
 
   start() { if (!this.timer) { this.timer = setInterval(() => { void this.flush().then(() => this.tell()); }, FLUSH_MS); this.timer.unref(); } return this; }
@@ -77,20 +90,27 @@ export class Steps {
 
   private today() {
     const { day } = dayHour(this.now());
-    if (day !== this.day) { this.day = day; this.key = crypto.randomBytes(32); this.seen.clear(); this.from.clear(); this.kinds.clear(); }
+    if (day !== this.day) { this.day = day; this.key = crypto.randomBytes(32); this.seen.clear(); this.sites.clear(); this.from.clear(); this.kinds.clear(); }
     return day;
   }
   private add(step: Step) { this.bump(step); }
   private bump(step: string) { const k = this.today() + ' ' + step; this.counts.set(k, (this.counts.get(k) || 0) + 1); }
   private addAd(step: Step, ad: Ad | null) { if (ad && (AD_STEPS as readonly string[]).includes(step)) this.bump(step + ':' + ad); }
 
+  private addFrom(step: Step, a: { from: string | null; country: string | null; device: string | null }) {
+    if (!a.from || !(FROM_STEPS as readonly string[]).includes(step)) return;
+    let from = a.from; if (from.includes('.') && !this.sites.has(from)) { if (this.sites.size >= SITES_A_DAY) from = OTHER; else this.sites.add(from); }
+    this.bump(`${step}:from:${from}`); if (a.country) this.bump(`${step}:land:${a.country}`); if (a.device) this.bump(`${step}:on:${a.device}`);
+  }
+  arrival(req: Pick<FastifyRequest, 'headers'>, said: unknown): Arrival { return arrivalOf(this.cfg.originSecret, req, said); }
+
   /* a step of somebody not signed in: one visitor counts once a day, and once a day for each ad that brought them */
-  visit(step: Step, req: Pick<FastifyRequest, 'ip' | 'headers'>, ad: Ad | null = null) {
+  visit(step: Step, req: Pick<FastifyRequest, 'ip' | 'headers'>, ad: Ad | null = null, said: unknown = null) {
     const ua = String(req.headers['user-agent'] || ''); if (!ua || ROBOT.test(ua)) return; this.today();
     const from = addrPrefix(req.ip), mark = (s: string) => crypto.createHmac('sha256', this.key).update(`${s}\n${from}\n${ua}`).digest('base64');
     const id = mark(step), adId = ad && (AD_STEPS as readonly string[]).includes(step) ? mark(step + ':' + ad) : null, fresh = !this.seen.has(id), freshAd = !!adId && !this.seen.has(adId);
     const n = this.from.get(from) || 0; if (!fresh && !freshAd || n >= PER_ADDRESS || this.seen.size >= SEEN_MAX) return;
-    this.from.set(from, n + 1); if (fresh) { this.seen.add(id); this.add(step); } if (freshAd) { this.seen.add(adId!); this.addAd(step, ad); }
+    this.from.set(from, n + 1); if (fresh) { this.seen.add(id); this.add(step); this.addFrom(step, this.arrival(req, said)); } if (freshAd) { this.seen.add(adId!); this.addAd(step, ad); }
   }
 
   /* is this account the owner's, a Game Master's or a test's? Unknown counts as a player */
@@ -101,10 +121,17 @@ export class Steps {
   }
   private async quietly(f: () => Promise<void>) { try { await f(); } catch (e) { this.log.warn({ err: (e as Error).message }, 'newcomer steps: not counted'); } }
   private async adBy(accountId: string): Promise<Ad | null> { return adOf((await this.db.query('select came_by from game.accounts where id = $1', [accountId])).rows[0]?.came_by); }
+  /* the account was just made by this request: where its player came from. Before any step of the account is counted */
+  arrived(accountId: string, req: Pick<FastifyRequest, 'headers'>, said: unknown) {
+    return this.quietly(async () => { const a = this.arrival(req, said); await this.db.query('update game.accounts set came_from = $2, came_country = $3, came_device = $4 where id = $1', [accountId, a.from, a.country, a.device]); });
+  }
   /* a step of an account; the caller says it once */
   account(step: Step, accountId: string) {
     return this.quietly(async () => {
       if (await this.ours(accountId)) return; this.add(step);
+      if ((FROM_STEPS as readonly string[]).includes(step)) {
+        const a = (await this.db.query('select came_from as "from", came_country as country, came_device as device from game.accounts where id = $1', [accountId])).rows[0]; if (a) this.addFrom(step, a);
+      }
       if (!(AD_STEPS as readonly string[]).includes(step)) return;
       const ad = await this.adBy(accountId); this.addAd(step, ad);
       if (ad && step === 'min5') await this.db.query('update game.accounts set came_by = null where id = $1', [accountId]);   // nothing more is counted by it
@@ -152,21 +179,37 @@ export class Steps {
   }
   async purge() {
     await this.db.query('update game.accounts set came_by = null where came_by is not null and created_at < now() - make_interval(days => $1)', [AD_DAYS]);
+    await this.db.query('update game.accounts set came_from = null, came_country = null, came_device = null where came_from is not null and created_at < now() - make_interval(days => $1)', [FROM_DAYS]);
     await this.db.query(`delete from game.browser_errors where day < current_date - $1::int`, [KEEP_DAYS]);
   }
 
   /* the last days, newest first */
-  async report(days: number): Promise<{ days: DayReport[]; errors: any[] }> {
+  async report(days: number): Promise<{ days: DayReport[]; errors: any[]; people: any[]; names: Record<string, string> }> {
     await this.flush(); const today = this.today();
     const s = (await this.db.query(`select day::text as day, step, n from game.step_counts where step <> 'told' and day > $1::date - $2::int`, [today, days])).rows;
     const e = (await this.db.query(`select day::text as day, build, browser, place, message, stack, n, last_at from game.browser_errors where day > $1::date - $2::int order by day desc, n desc`, [today, days])).rows;
     const out: DayReport[] = [];
     for (let d = today, i = 0; i < days; i++, d = dayBefore(d)) {
-      const es = e.filter((x: any) => x.day === d), steps: DayReport['steps'] = {}, ads: DayReport['ads'] = {};
-      for (const x of s) { if (x.day !== d) continue; const [step, by] = x.step.split(':') as [Step, string?], ad = adOf(by); if (!by) steps[step] = x.n; else if (ad) (ads[ad] ||= {})[step] = x.n; }
-      out.push({ day: d, steps, ads, errors: { kinds: es.length, n: es.reduce((a: number, x: any) => a + x.n, 0), top: es.length ? es[0].message : null } });
+      const es = e.filter((x: any) => x.day === d), steps: DayReport['steps'] = {}, ads: DayReport['ads'] = {}, from: FromCounts = { from: {}, land: {}, on: {} };
+      for (const x of s) { if (x.day !== d) continue; const [step, by, name] = x.step.split(':') as [Step, string?, string?], ad = adOf(by); if (name && by! in from) { (from[by as FromKind][name] ||= {})[step] = x.n; continue; } if (!by) steps[step] = x.n; else if (ad) (ads[ad] ||= {})[step] = x.n; }
+      out.push({ day: d, steps, ads, from, errors: { kinds: es.length, n: es.reduce((a: number, x: any) => a + x.n, 0), top: es.length ? es[0].message : null } });
     }
-    return { days: out, errors: e.slice(0, 50) };
+    return { days: out, errors: e.slice(0, 50), people: await this.people(),
+      names: Object.fromEntries(out.flatMap(d => [...Object.keys(d.from.from).map(x => [x, sourceName(x)]), ...Object.keys(d.from.land).map(x => [x, countryName(x)])])) };
+  }
+  /* the new players of the last 30 days who came into the world, newest first: the Game Master's list. What is known about them,
+     which for a guest is not who they are. Accounts from before this was recorded have no site */
+  private async people() {
+    const rows = (await this.db.query(`select a.id, a.auth_subject as subject, a.created_at, a.guest_until is not null as guest, a.came_from, a.came_country, a.came_device, a.greenhand_s,
+        max(c.last_played_at) as played, array_agg(c.name order by c.created_at) as names
+      from game.accounts a join game.characters c on c.account_id = a.id
+      where a.status = 'active' and a.created_at > now() - make_interval(days => $1) and a.auth_subject not like 'loadbot:%'
+      group by a.id having max(c.last_played_at) is not null order by a.created_at desc limit $2`, [FROM_DAYS, PEOPLE])).rows, out = [];
+    for (const r of rows) {
+      if (await this.ours(r.id)) continue;
+      out.push({ names: r.names, guest: r.guest, since: r.created_at, played: r.played, minutes: Math.floor(r.greenhand_s / 60), from: r.came_from && sourceName(r.came_from), country: r.came_country && countryName(r.came_country), device: r.came_device });
+    }
+    return out;
   }
 
   /* once a day, in the morning, yesterday's numbers go to the private channel the player pings use. Nothing happened: nothing said */
@@ -189,14 +232,24 @@ export function summary(r: DayReport): string {
     ...(n('guest') ? [`Started as a guest: **${n('guest')}**`] : []), `Sent it: **${n('signup')}**`, `Confirmed the email: **${n('account')}**`, `Made a character: **${n('character')}**`, `Entered the world: **${n('world')}**`,
     `New players who reached 1 / 5 / 10 / 30 minutes: **${n('min1')} / ${n('min5')} / ${n('min10')} / ${n('min30')}**`,
     ...ADS.flatMap(ad => { const x = r.ads[ad]; if (!x) return []; const m = (s: Step) => x[s] || 0; return [`From ad ${ad}: opened **${m('open')}**, pressed Play **${m('play')}**, guest **${m('guest')}**, in the world **${m('world')}**, 1 / 5 minutes **${m('min1')} / ${m('min5')}**`]; }),
+    ...fromLines(r.from),
     r.errors.n ? `Errors in browsers: **${r.errors.n}** of ${r.errors.kinds} kind${r.errors.kinds === 1 ? '' : 's'}, most often \`${(r.errors.top || '').replace(/[`\n]/g, ' ').slice(0, 150)}\`` : 'Errors in browsers: none'].join('\n');
+}
+
+/* "YouTube 12 (2 played)": how many opened the page, and how many of the new players came into the world */
+function fromLines(f: FromCounts): string[] {
+  const line = (title: string, k: FromKind, name: (x: string) => string) => {
+    const all = Object.entries(f[k]).map(([x, n]) => ({ x, open: n.open || 0, world: n.world || 0 })).filter(e => e.open || e.world).sort((a, b) => b.open - a.open || b.world - a.world || (a.x < b.x ? -1 : 1));
+    return all.length ? [`${title}: ${all.slice(0, 8).map(e => `${name(e.x)} **${e.open}**${e.world ? ` (${e.world} new in the world)` : ''}`).join(', ')}${all.length > 8 ? `, and ${all.length - 8} more` : ''}`] : [];
+  };
+  return [...line('Came from', 'from', sourceName), ...line('Countries', 'land', countryName), ...line('Playing on', 'on', x => x)];
 }
 
 export function registerStepRoutes(app: FastifyInstance, cfg: Config, steps: Steps) {
   /* open to anyone, so small, from our own page only, and few a minute from one address */
-  app.post<{ Body: { step: Step; ad?: string } }>('/api/steps', { bodyLimit: 256, config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
-    schema: { body: { type: 'object', additionalProperties: false, required: ['step'], properties: { step: { type: 'string', enum: [...PAGE_STEPS] }, ad: { type: 'string', maxLength: 40 } } } } },
-  async (req, reply) => { checkMutationOrigin(cfg, req); steps.visit(req.body.step, req, adOf(req.body.ad)); return reply.code(204).send(); });
+  app.post<{ Body: { step: Step; ad?: string; from?: string } }>('/api/steps', { bodyLimit: 512, config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    schema: { body: { type: 'object', additionalProperties: false, required: ['step'], properties: { step: { type: 'string', enum: [...PAGE_STEPS] }, ad: { type: 'string', maxLength: 40 }, from: FROM_SAID } } } },
+  async (req, reply) => { checkMutationOrigin(cfg, req); steps.visit(req.body.step, req, adOf(req.body.ad), req.body.from); return reply.code(204).send(); });
   app.post<{ Body: BrowserError }>('/api/browser-error', { bodyLimit: 8192, config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
     schema: { body: { type: 'object', additionalProperties: false, required: ['place', 'message'], properties: { place: { type: 'string', maxLength: 20 }, message: { type: 'string', minLength: 1, maxLength: 600 }, stack: { type: 'string', maxLength: 3000 }, build: { type: 'string', maxLength: 20 } } } } },
   async (req, reply) => { checkMutationOrigin(cfg, req); steps.error(req.body, String(req.headers['user-agent'] || '')); return reply.code(204).send(); });

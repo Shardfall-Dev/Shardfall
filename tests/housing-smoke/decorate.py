@@ -89,6 +89,10 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
     r = pg.evaluate("() => { const b = document.querySelector('#hdbar'); return { on: __SF.DEC.on, hidden: !b || b.hidden, sel: __SF.FN_SEL }; }")
     check(not r['on'] and r['hidden'] and r['sel'] is None, 'Escape closes the bar', r)
+    # a spell held at home: its box stands above the Decorate button and the House sign, never under them
+    r = pg.evaluate("""() => { const S = __SF, P = S.P, h = S.HO.list[0]; P.x = h.x + 2.6; P.y = h.y + 4.2; S.decTick(); P.held = { sp: S.SF.SPELL['magery.62'], until: S.GT + 30 }; return S.GT; }"""); pg.wait_for_timeout(500)
+    r = pg.evaluate("""() => { const q = s => { const e = document.querySelector(s), r = e && !e.hidden && e.getBoundingClientRect(); return r && r.width ? [r.top, r.bottom] : null; }; const o = { box: q('#tgtcast'), btn: q('#hdopen'), sign: q('#hosign') || q('#hssign') }; __SF.P.held = null; return o; }""")
+    check(r['box'] and r['btn'] and r['box'][1] <= r['btn'][0] and (not r['sign'] or r['box'][1] <= r['sign'][0]), "a held spell's box is above the Decorate button and the House sign", r)
     # a phone held sideways: the bar fits on the screen
     pg.set_viewport_size({'width': 844, 'height': 390}); pg.evaluate("() => { const S = __SF, h = S.HO.list[0]; S.P.x = h.x + 2.6; S.P.y = h.y + 4.2; S.decOpen(); S.render(); }"); pg.wait_for_timeout(300)
     r = pg.evaluate("() => { const r = document.querySelector('#hdbar').getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, W: innerWidth, H: innerHeight }; }")

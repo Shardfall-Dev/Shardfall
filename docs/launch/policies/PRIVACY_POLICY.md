@@ -42,6 +42,10 @@ limit abuse, and it appears in short-lived server logs.
 many came from each of our own ads. The ad's link carries only a letter for the ad. A guest account carries that letter until five
 minutes of play, at most 7 days.
 
+**Where players come from.** The name of the site or app whose link led to the game (never the page's full address), the country as
+Cloudflare states it, and phone, tablet or computer: as daily totals, and on a new account for 30 days, shown to the team beside the
+character's name, also in a private Discord channel. No IP address is kept with them.
+
 ## Why, and on what legal basis
 
 | Purpose | Basis (GDPR art. 6) |

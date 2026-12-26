@@ -354,8 +354,9 @@ async function onBetaSend(may) {   // nothing to do when the code is not asked f
 }
 const onBetaPass = code => onApi('POST', '/api/auth/beta', code ? { code, accept: true } : { accept: true });
 const ON_PROV_NAME = { google: 'Google', apple: 'Apple', discord: 'Discord' };
+const onProvQuery = keep => { const f = sfFrom().from, q = [keep ? 'keep=1' : '', f ? 'from=' + encodeURIComponent(f) : ''].filter(Boolean).join('&'); return q && onEsc('?' + q); };
 function onProvidersHtml() {
-  const p = ON.cfg && ON.cfg.providers || {}; const b = [], q = guestNow() && ON.view === 'register' ? '?keep=1' : '';   // a guest who keeps the character that way
+  const p = ON.cfg && ON.cfg.providers || {}; const b = [], q = onProvQuery(guestNow() && ON.view === 'register');   // a guest who keeps the character that way
   if (p.google) b.push(`<a class="ccb onprov" href="/api/auth/oauth/google${q}" data-c="on-prov" data-p="google">Continue with Google</a>`);
   if (p.apple) b.push(`<a class="ccb onprov onapple" href="/api/auth/oauth/apple${q}" data-c="on-prov" data-p="apple">Sign in with Apple</a>`);
   if (p.discord) b.push(`<a class="ccb onprov ondiscord" href="/api/auth/oauth/discord${q}" data-c="on-prov" data-p="discord">Continue with Discord</a>`);
@@ -422,7 +423,7 @@ function onFixMail() {
 }
 async function onResend() {
   const R = ON.reg; if (!R || onResendLeft()) return;
-  const body = onCaptchaBody(Object.assign({}, R.body));
+  const body = onCaptchaBody(Object.assign(sfFrom(), R.body));
   if (R.beta) await onBetaPass(R.beta.code);   // the pass lasts an hour
   try { await onApi('POST', '/api/auth/register', body); }
   catch (e) { if (e.status === 429) onResendWait(); throw e; }
@@ -528,12 +529,27 @@ function onGmSanctionsHtml(G) {
 /* how far newcomers got, day by day, and what broke in their browsers (server/src/ops/steps.ts, docs/server/NEWCOMER_STEPS.md) */
 const ON_STEPS = [['open', 'Opened'], ['loaded', 'Loaded'], ['play', 'Play'], ['guest', 'Guest'], ['form', 'Form'], ['signup', 'Sent'], ['account', 'Confirmed'], ['character', 'Character'], ['world', 'World'], ['min1', '1 min'], ['min5', '5 min'], ['min10', '10 min'], ['min30', '30 min']];
 const ON_AD_STEPS = ON_STEPS.filter(s => ['open', 'play', 'guest', 'world', 'min1', 'min5'].includes(s[0]));   // AD_STEPS in steps.ts
+/* the new players of the last 30 days and where they came from (server/src/ops/arrival.ts): new accounts only, and only what is known */
+function onGmPeopleHtml(R) {
+  const L = R.people || []; if (!L.length) return '';
+  const min = m => m >= 300 ? '5 h or more' : m >= 60 ? Math.floor(m / 60) + ' h ' + m % 60 + ' min' : m + ' min', when = t => t ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  return `<div class="ccsec"><div class="cchd"><span>New players</span></div><div style="overflow-x:auto"><table class="onsteps onnewp"><thead><tr>${['Name', 'Came from', 'Country', 'On', 'Account', 'Played', 'First came', 'Last came'].map(s => `<th scope="col">${s}</th>`).join('')}</tr></thead>
+    <tbody>${L.map(p => `<tr><th scope="row">${onEsc(p.names.join(', '))}</th>${[p.from || 'not recorded', p.country || '', p.device || '', p.guest ? 'guest' : 'email', min(+p.minutes || 0), when(p.since), when(p.played)].map(s => `<td>${onEsc(s)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+}
+/* the days' totals by site, country and device: opened the page / new in the world / five minutes */
+function onGmFromHtml(R) {
+  const sum = k => { const o = {}; for (const d of R.days) for (const [x, n] of Object.entries((d.from || {})[k] || {})) { const e = o[x] = o[x] || { open: 0, play: 0, world: 0, min5: 0 }; for (const s in e) e[s] += +n[s] || 0; } return Object.entries(o).sort((a, b) => b[1].open - a[1].open || b[1].world - a[1].world); };
+  const T = [['from', 'Came from'], ['land', 'Country'], ['on', 'On']].map(([k, t]) => [t, sum(k)]).filter(x => x[1].length); if (!T.length) return '';
+  return `<p class="ccnote">Where they came from, these ${R.days.length} days together:</p>${T.map(([t, l]) => `<div style="overflow-x:auto"><table class="onsteps onfrom"><thead><tr><th scope="col">${t}</th><th scope="col">Opened</th><th scope="col">Play</th><th scope="col">World</th><th scope="col">5 min</th></tr></thead>
+    <tbody>${l.slice(0, 20).map(([x, n]) => `<tr><th scope="row">${onEsc((R.names || {})[x] || x)}</th><td>${n.open}</td><td>${n.play}</td><td>${n.world}</td><td>${n.min5}</td></tr>`).join('')}</tbody></table></div>`).join('')}`;
+}
 function onGmStepsHtml(G) {
   const R = G.steps; if (!R) return ''; const ads = R.days.flatMap(d => Object.entries(d.ads || {}).sort().map(([ad, n]) => ({ day: d.day, ad, n })));
-  return `<div class="ccsec"><div class="cchd"><span>Newcomers, step by step</span></div><div style="overflow-x:auto"><table class="onsteps"><thead><tr><th scope="col">Day</th>${ON_STEPS.map(s => `<th scope="col">${s[1]}</th>`).join('')}<th scope="col">Errors</th></tr></thead>
+  return onGmPeopleHtml(R) + `<div class="ccsec"><div class="cchd"><span>Newcomers, step by step</span></div><div style="overflow-x:auto"><table class="onsteps"><thead><tr><th scope="col">Day</th>${ON_STEPS.map(s => `<th scope="col">${s[1]}</th>`).join('')}<th scope="col">Errors</th></tr></thead>
     <tbody>${R.days.map(d => `<tr><th scope="row">${onEsc(d.day.slice(5))}</th>${ON_STEPS.map(s => `<td>${+d.steps[s[0]] || 0}</td>`).join('')}<td>${+d.errors.n || 0}</td></tr>`).join('')}</tbody></table></div>
     ${ads.length ? `<p class="ccnote">Of these, brought by our ads:</p><div style="overflow-x:auto"><table class="onsteps onads"><thead><tr><th scope="col">Day</th><th scope="col">Ad</th>${ON_AD_STEPS.map(s => `<th scope="col">${s[1]}</th>`).join('')}</tr></thead>
     <tbody>${ads.map(x => `<tr><th scope="row">${onEsc(x.day.slice(5))}</th><td>${onEsc(x.ad)}</td>${ON_AD_STEPS.map(s => `<td>${+x.n[s[0]] || 0}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+    ${onGmFromHtml(R)}
     ${R.errors.length ? `<details class="ccguide"><summary>Errors in players' browsers (${R.errors.length} kinds)</summary>${R.errors.map(e => `<div class="ccgi"><b>${+e.n} × ${onEsc(e.message)}</b><br><span class="ccnote">${onEsc(e.day)} · ${onEsc(e.build)} · ${onEsc(e.browser)} · ${onEsc(e.place)}</span><pre class="onstack">${onEsc(e.stack)}</pre></div>`).join('')}</details>` : ''}</div>`;
 }
 function onGmSuspicionsHtml(G) {
@@ -649,7 +665,7 @@ function onDrawPortraits() { onCaptchaMount(); document.querySelectorAll('#ccin 
 
 /* ---- events (delegated from the title screen's listeners in src/creation-ui.js) ---- */
 async function onClick(c, d) {
-  if (c === 'on-prov') return document.getElementById('on-betaok') ? onAct(async () => { await onBetaSend(); location.assign('/api/auth/oauth/' + d.p); }) : undefined;   // a plain link to the provider start: the browser navigates (with the beta code asked for, the code goes first)
+  if (c === 'on-prov') return document.getElementById('on-betaok') ? onAct(async () => { await onBetaSend(); location.assign('/api/auth/oauth/' + d.p + (sfFrom().from ? '?from=' + encodeURIComponent(sfFrom().from) : '')); }) : undefined;   // a plain link to the provider start: the browser navigates (with the beta code asked for, the code goes first)
   if (c === 'on-home') { onLobbyClose(true); CCD.screen = 'home'; ccRender('[data-c=online]'); return; }
   if (c === 'on-home' || c === 'on-view') ON.reg = null;   // what was typed at sign-up is not kept past this
   if (c === 'on-fixmail') return onFixMail();
@@ -708,7 +724,7 @@ async function onSubmit(form) {
       const body = { email: v('on-email').trim(), password: v('on-pw') };
       const fix = onMailFix(body.email); if (fix && ON.askedMail !== body.email) { ON.askedMail = body.email; throw { message: `Did you mean ${fix}? Correct it, or press “Create account” again to keep it as typed.`, at: 'on-email' }; }
       if (ON.reg && onResendLeft() && JSON.stringify(ON.reg.body) === JSON.stringify(body)) { ON.view = 'sent'; return; }   // nothing was changed: the e-mail asked for a moment ago stands
-      await onBetaSend(); const beta = ON.betaVal; await onApi('POST', '/api/auth/register', onCaptchaBody(Object.assign({}, body))); ON.reg = { body, beta }; ON.betaVal = null; ON.view = 'sent'; onResendWait(); return;
+      await onBetaSend(); const beta = ON.betaVal; await onApi('POST', '/api/auth/register', onCaptchaBody(Object.assign(sfFrom(), body))); ON.reg = { body, beta }; ON.betaVal = null; ON.view = 'sent'; onResendWait(); return;
     }
     if (f === 'forgot') { if (!onMailOk(v('on-email'))) throw ON_MAIL_ERR; const r = await onApi('POST', '/api/auth/recover', onCaptchaBody({ email: v('on-email') })); ON.msg = r.message; ON.view = 'signin'; return; }
     if (f === 'reset' || f === 'password') {
@@ -3404,7 +3420,8 @@ function owPetNews(p, t) {
   if (p.ph === 'order') { if (t) t.order = p.order; return; }
   if (p.ph === 'unseen') { log(cap1(nm) + ' cannot see you.'); return; }
   if (p.ph === 'balked') { log(cap1(nm) + ' looks at you and winces.'); return; }
-  if (p.ph === 'released') { if (P.sel === t) P.sel = null; log(cap1(nm) + ' is released into the wild.'); return; }
+  if (p.ph === 'released') { if (P.sel === t) P.sel = null; const sl = p.summon && SUMMON_LOOK[String(p.type || '').replace('conj:', '')];
+    log(cap1(t || !sl ? nm : 'your ' + sl.n) + (p.summon ? ' fades away.' : ' is released into the wild.')); return; }
   if (p.ph === 'died') { if (P.sel === t) P.sel = null; log(p.ghost && p.msg ? p.msg : cap1(nm) + ' has died.', p.ghost ? '#c8b0ff' : '#ff6a5a'); return; }
   /* SBX-14: bonding and a bonded pet's spirit (the offline lines: feedPet, killMon, TASKS.revive, freeSpirit) */
   if (p.ph === 'grew') { if (t) floater(t.x, t.y, 'learned', '#c8e0ff'); if (p.msg) log(p.msg, '#c8e0ff'); return; }   // SK.PET_GROW: a pet learned from a fight
