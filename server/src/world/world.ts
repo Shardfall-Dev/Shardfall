@@ -1954,7 +1954,7 @@ export class World {
     const ev = { k: 'spell', a: a.nid, t: a.nid, id: sp.id, from, to: dest };
     this.event(a.realmId, a.s.x, a.s.y, Object.assign({ end: 0 }, ev));   // seen where the caster leaves …
     const fol = this.followers(a, PETS_ALONG);
-    a.s.x = to.x; a.s.y = to.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.travels++; this.petsAlong(a, fol);
+    a.s.x = to.x; a.s.y = to.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.travels++; this.petsAlong(a, fol); this.houseLand(a);   // a spell can set you down inside a house: what stands in it is shown at once, not after your first step
     this.event(a.realmId, to.x, to.y, Object.assign({ end: 1 }, ev));   // … and where it arrives (end: which of the two the page draws)
     return null;
   }
@@ -2565,7 +2565,7 @@ export class World {
     const ev = { k: 'spell', a: a.nid, t: a.nid, id: GATE_SPELL, from, to: dest, gate: gt.id };
     this.event(a.realmId, a.s.x, a.s.y, Object.assign({ end: 0 }, ev));
     const fol = this.followers(a, PETS_ALONG);
-    a.s.x = to.x; a.s.y = to.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.gateSteps++; this.petsAlong(a, fol);
+    a.s.x = to.x; a.s.y = to.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.gateSteps++; this.petsAlong(a, fol); this.houseLand(a);
     this.event(a.realmId, to.x, to.y, Object.assign({ end: 1 }, ev));
     return null;
   }
@@ -3932,6 +3932,8 @@ export class World {
     t.s.x = q.x; t.s.y = q.y; t.inputs = []; t.changed = true; t.dirty = true; this.place(t); this.stats.houseEjects++;
     this.sink(t, 'combat', { k: 'house', op: 'ejected', id: h.id, msg, to: [Math.round(q.x * 100) / 100, Math.round(q.y * 100) / 100] });
   }
+  /* Rune Recall, Blink Step or a Rune Gate set someone down: the same as walking in (or out) */
+  private houseLand(a: Actor) { const w = this.worldOf(a.realmId); if (w.hin && w.hin.size) this.houseWalk(a, w); }
   /* after a step onto a house floor: a banned character is put out at once; the owner or a co-owner coming in counts as a visit */
   private houseWalk(a: Actor, w: COL.World) {
     if (!COL.houseAt(w, a.s.x, a.s.y)) { a.houseIn = undefined; return; }
@@ -4864,7 +4866,7 @@ export class World {
   }
   private releasePet(a: Actor, nid: number): string | null {
     const c = this.livePets(a).find(o => o.nid === nid); if (!c) return 'That is not your pet.';
-    this.dropPet(a, c); this.sink(a, 'combat', { k: 'pet', ph: 'released', t: nid, type: c.type }); return null;
+    const sm = !!c.summon; this.dropPet(a, c); this.sink(a, 'combat', { k: 'pet', ph: 'released', t: nid, type: c.type, ...(sm ? { summon: 1 } : {}) }); return null;
   }
   /* ---------- UOR-5b: pack animals (pets.ts isPackBeast / cleanPack, src/packbeasts.js, docs/design/STABLES.md) ----------
      pet { op: 'pack', nid } shows one of your pack animals' packs; pet { op: 'load' | 'unload', nid, item, qty? } moves a stack from

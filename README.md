@@ -4,6 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Pets come into the dungeon, and home by rune
+
+- **Pets come with you wherever you go online**: down a dungeon's stairs and back out, up a house's stairs, through moongates and Rune Gates, by Rune Recall and by ferry, when they follow or guard you and are within 24 metres. At stairs they always waited at the entrance, and elsewhere only those within 6 metres came, though they trail farther than that behind a rider. One left behind all the same catches up by itself. Pets told to stay or stop still wait.
+- **Arriving inside a house by Rune Recall, Blink Step or a Rune Gate shows its furniture at once**, and its crafting stations work at once. A player who had not walked in since coming online stood in bare rooms until the first step.
+- Dismissing a summoned creature says that it fades away; it said it was released into the wild.
+- The box of a held spell stands above the House sign and Decorate buttons and a ship's helm bar; they covered it.
+- Tests: `tests/server/unit/travel-matrix.test.ts`, `tests/server/unit/housing.test.ts`, `tests/server/unit/summons-spells.test.ts`, `tests/housing-smoke/decorate.py`.
+
 ## v0.349 — A horse keeps its colour, and the Winter Ledger in company
 
 - **A horse (any tamed animal) keeps its colour** when you ride it, get down, stable it, claim it, trade it, turn it into a deed, or leave the game in the saddle. The ordinary coat came from the number an animal has while it stands in the world, and it gets a new one every time it steps back in. The coat is now the animal's own (`coat` on the pet's row, `SF_RAREHUES.coatOf`; rows without one keep the coat they are first seen in). Onlookers see the same coat under the rider, and a creature's body lies in the coat it lived in.
