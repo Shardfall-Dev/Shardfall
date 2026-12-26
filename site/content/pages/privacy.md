@@ -51,6 +51,9 @@ outside the European Economic Area and rely on their data processing terms.
 The online game sets only the cookies needed to sign you in and keep your session safe, and one that remembers for up to 180 days
 which account this browser was signed in to, so that a ban holds. Neither is used to follow you elsewhere.
 
+Some news pages hold a video from YouTube. Nothing is loaded from YouTube until you press play; from then on Google's own rules apply
+to that video.
+
 ## How long
 
 A guest and everything it owns is deleted 7 days after it was made, sooner if it was hardly played, and up to 30 days later if you

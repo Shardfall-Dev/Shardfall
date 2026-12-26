@@ -82,6 +82,16 @@ function blocks(lines, o, headings, depth) {
       html += kind === 'aside' ? `<aside class="note">${inner}</aside>\n` : `<figure class="fig">${inner}${cap ? `<figcaption>${inline(cap, o)}</figcaption>` : ''}</figure>\n`;
       continue;
     }
+    // :::youtube <video id> <poster> <title> … caption … ::: : a poster that turns into the YouTube player when it is pressed (site.js).
+    // Nothing is asked of YouTube before that press; without scripts the link opens the video on YouTube.
+    if ((m = /^:::youtube\s+([\w-]{11})\s+(\S+)\s+(.+)$/.exec(l))) {
+      const id = m[1], src = o.image ? o.image(m[2]) : m[2], title = esc(m[3].trim()), buf = []; i++;
+      while (i < lines.length && !/^:::\s*$/.test(lines[i])) buf.push(lines[i++]);
+      i++;
+      const cap = buf.join(' ').trim(), url = `https://www.youtube.com/watch?v=${id}`;
+      html += `<figure class="fig yt"><div class="video" data-youtube="${id}" data-label="Video: ${title}"><img src="${esc(src)}" alt="${title}" width="1280" height="720" loading="lazy"><button type="button" class="play-tr" hidden><span>Play the video</span></button><noscript><a href="${url}">Watch the video on YouTube</a></noscript></div><figcaption>${cap ? inline(cap, o) + ' ' : ''}<a href="${url}" rel="noopener">Watch it on YouTube</a></figcaption></figure>\n`;
+      continue;
+    }
     if (/^\s*>/.test(l)) {
       const buf = [];
       while (i < lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/, ''));
