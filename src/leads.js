@@ -175,6 +175,8 @@ function escortBank(giver) {
 }
 /* work for outside the walls: in a town, the nearest trees out there; once you are out, no arrow, since anywhere will do */
 const openCountry = giver => !protAt(P.x, P.y) ? undefined : grounds('lumberjacking', 'Outside the walls') || openGround('Outside the walls') || gqNpc(giver);
+/* a player's hired vendor in sight; none: no arrow, since nobody but the criers knows where players keep shop (it led back to Hal, who had nothing to say) */
+const hiredVendor = () => [...ents].filter(e => e.kind === 'npc' && e.counter === 'vendor' && !e.gone).sort((a, b) => dist(a, P) - dist(b, P))[0];
 /* work that says "bring me": true while your pack holds fewer than asked, so the arrow goes where they come from first */
 const lacking = (id, n) => SF.count(P.pack, id) < n;
 /* ---------- where gathering goes ---------- the nearest tree or vein you may work, or water with a bank to stand on */

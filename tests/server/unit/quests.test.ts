@@ -697,3 +697,10 @@ test('The Winter Ledger at the counters: the crown’s ending is taken at the We
   assert.equal(q(a, 'WL6K').s, 'done'); assert.equal(SF.count(a.ch.pack, 'gold') - gold0, 60);
   assert.match(ask(w, a, at('Tollin'), 'WL6T', 'accept')!, /gave your word elsewhere/);
 });
+test('The last blow by a spell counts for the Winter Ledger and not where a quest asks for your own weapon; a blade’s bleed and second hit count for both', () => {
+  const { w, p } = world(); const den = DATA.spawners.find((o: any) => o.type === 'sentinel')!, o = COL.nearestStand(T.world, den.x, den.y, 6)!, a = join(w, 'Mage', o.x, o.y); a.ch.quests = { WL1: { s: 'active', p: [1, 0] }, DB1: { s: 'active', p: [0] } };
+  const falls = (how: (c: any) => void) => { const c = p.spawnAt(den.key, o.x, o.y) as any; assert.ok(c); c.ward = 0; c.hp = 1; how(c); assert.ok(c.dead); };
+  falls(c => (w as any).spellOnCreature(a, SF.MAGERY.SPELL['magery.05'], p, c, 999, 100, 0));
+  assert.deepEqual([q(a, 'WL1').p[1], q(a, 'DB1').p[0]], [1, 0], 'a spell: the story moves, Salt Hanna’s own-weapon work does not');
+  for (const [n, why] of [[1, 'bleed'], [2, 'proc']] as const) { falls(c => (w as any).woundCreature(a, p, c, 5, why)); assert.deepEqual([q(a, 'WL1').p[1], q(a, 'DB1').p[0]], [1 + n, n], why); }
+});

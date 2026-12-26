@@ -92,6 +92,13 @@ with sync_playwright() as p:
     txt = ev("() => { const e = document.getElementById('tgtcast'); return e && !e.hidden ? e.textContent : ''; }")
     check('Arcane Arrow' in txt and 'held' in txt and 'Last:' in txt and 'G' in txt, 'the prepared-spell indicator shows spell, time, last target and keys', txt)
     ev("() => { __SF.P.held = null; }")
+    # --- the one you armed on runs off while another stands beside you (2026-12-26): hammering Attack goes to the one beside you ---
+    ev("""() => { const S = __SF, P = S.P; const mk = (dx, name) => { const m = S.spawnMon('rat', dx, 0); m.name = name; m.hp = m.max = 500; m.aggro = 0; m.state = 'idle'; m.target = null; m.speed = 0; return m; };
+      for (const e of [...S.ents]) if (e.kind === 'mon') S.rmEnt(e); window.__C = mk(2, 'rat C'); window.__D = mk(3.5, 'rat D'); P.sel = __C; P.armed = false; P.armT = null; }"""); pg.wait_for_timeout(1300); key('Space')
+    key('Space'); check(ev("() => __SF.P.armed") and nm('__SF.P.armT') == 'rat C', 'hammering Attack keeps the attack on C while C is near', nm('__SF.P.armT'))
+    ev("() => { __C.x = __SF.P.x + 12; }"); key('Space')
+    check(ev("() => __SF.P.armed") and nm('__SF.P.armT') == 'rat D', 'C has run off: the next quick press goes to D beside you', nm('__SF.P.armT'))
+    ev("() => { const P = __SF.P; P.sel = null; P.armed = false; P.armT = null; }")
     # ---------------- online (simulated session) ----------------
     ev("""() => { const S = __SF, P = S.P; window.__sent = [];
       const ws = { readyState: 1, send: m => window.__sent.push(JSON.parse(m)) };
@@ -125,6 +132,10 @@ with sync_playwright() as p:
     key('t'); check(sent() == ['cast:release:72'], 'online: the second press confirms it', sent())
     ev(f"() => {{ __SF.P.sel = __gh; __hold('{HARM}'); }}"); sclear(); key('t'); key('t')
     check(sent() == [], 'online: a Greenhand is never harmed', sent())
+    # the server's swing is on a creature gone out of sight: hammering Attack asks for the one beside you
+    ev("() => { const P = __SF.P, B = __oB; window.__bx = [B.x, B.y]; B.x = P.x + 1; B.y = P.y; P.war = true; P.armed = true; P.armT = null; P.sel = null; }"); sclear(); key('Space'); ev("() => { __SF.P.armed = true; }"); key('Space')
+    check('target::71' in sent() and onm('__SF.P.sel') == 'B', 'online: the armed one is out of sight: hammering Attack goes to the one beside you', [sent(), onm('__SF.P.sel')])
+    ev("() => { const P = __SF.P; [__oB.x, __oB.y] = __bx; P.armed = false; P.armT = null; }"); sclear()
     # invalid Last Target online: A leaves view, then its nid comes back as someone else
     ev("() => { __SF.TG.last = { e: __oA, scope: __SF.TG.last.scope }; __SF.P.sel = __oB; __SF.tgtRemotes().delete(70); }")
     ev(f"() => __hold('{HARM}')"); sclear(); key('g')
