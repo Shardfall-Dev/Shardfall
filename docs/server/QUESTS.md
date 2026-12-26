@@ -56,7 +56,7 @@ gateway and PostgreSQL).
 | VS3 The Drowned Dead | Brother Lune, healer (Vespar) | Tactics 15 | put down 4 drowned skeletons with your own weapon | 40 gold and 5 bandages |
 | BR1 Arrows for the Wardens | Ash, fletcher (Brackenwold) | Bowcraft 10 | make 20 arrows; give Ash 15 (a knife if none) | 40 gold |
 | ML1 The Lamps of Moonglen | Magister Orrin (Moonglen) | Magery 20 | cast 3 spells; speak to Astronomer Iska | 45 gold |
-| FT1 Footpads in the Outer Fields | Roderic Hale (Abeerdoom) | after CG1; Tactics 10 | put down 3 footpads with your own weapon | 45 gold and 5 bandages |
+| FT1 Footpads in the Outer Fields | Roderic Hale (Abeerdoom) | Tactics 10 (after CG1 until 2026-12-26: an archer never got there) | put down 3 footpads with your own weapon | 45 gold and 5 bandages |
 
 RM1 is the first minute (2026-12-24). `counter { op: 'quest', at, quest: 'RM1', act }` needs no keeper (`at` is your own id); only a Greenhand
 with no quests may accept, and the pay is journaled like any other. Its drill (`practice` `market`, `bold`) goes for its own character once
@@ -74,9 +74,15 @@ It also carries `teachers`, the same for everyone who gives lessons (the watch a
 
 ### Leads (2026-12-25, `src/leads.js`)
 
-All on the page, nothing saved, nothing accepted for the player. `gqLead(done)`: a Greenhand who hands work in tracks the next giver in the
-same town (work in hand first, then the quest with `after: done`, the creation suggestions, `LEAD_BY` skill, the nearest of `LEAD_ANY`);
-off after Stop tracking or Hide suggestions, and while the king has not been seen. `haunt(types, n)` and `grounds(skill, n)` are for a step's
+All on the page, nothing saved, nothing accepted for the player. `gqLead(done)`: a Greenhand who hands work in tracks the next giver
+(`gqNextLead`: work in hand, the quest with `after: done`, the creation suggestions, other work in a town you travelled to, `LEAD_BY` for your best
+skills in the city, `LEAD_BIG` for the same skills in other towns, the nearest of `LEAD_ANY`, the counters' lessons, `LEAD_WIDE`);
+off after Stop tracking or Hide suggestions, and while the king has not been seen. For far work the line names the reason (`LEAD_WHY`), the pay
+and the moongate. A returning Greenhand with nothing in hand is given the next lead too (`owRecAgain`).
+**After the third piece of work** (2026-12-26): `leadCard()`, "Where next?", offers up to three ways to go on (`gqChoices`) under the work just
+handed in, which then stands first in its giver's window (`leadFirst`), and in the journal while nothing is tracked. Its button `gqgo` is on the
+online allow-list `OW_UI`. `giverWay(at)`: for a giver over the water or a long walk off, the arrow goes to the nearest moongate, ferry or boat.
+A new quest for a trade goes into `LEAD_BIG` or `LEAD_BY`, with a few words in `LEAD_WHY`. `haunt(types, n)` and `grounds(skill, n)` are for a step's
 `at`: the nearest living place above ground of a creature, and the nearest tree, vein or water; both think at most once a second and
 fall back to the giver. A new hunting or gathering step should use them instead of pointing at its giver. `teachMap()`: the nearest
 teacher of each skill.

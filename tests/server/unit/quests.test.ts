@@ -501,8 +501,7 @@ test('starter lessons, batch 3: logs felled, fish landed, a fire lit and a camp 
     assert.match(ask(w, a, k, 'ML1', 'claim')!, /not finished/, 'the lamp-keeper is still to be heard'); questEvent(SF, B, a.ch, { type: 'talk', npc: 'Astronomer Iska' });
     assert.equal(ask(w, a, k, 'ML1', 'claim'), null); assert.equal(q(a, 'ML1').s, 'done'); }
   { const { a, k } = beside(w, 'Wren40', 'Sergeant-at-arms Roderic Hale', rec('tactics')); a.ch.pack.items.length = 0;
-    assert.match(ask(w, a, k, 'FT1', 'accept')!, /Finish/, 'after The Cemetery Gate'); (a.ch as any).quests.CG1 = { s: 'done', p: [1] };
-    assert.equal(ask(w, a, k, 'FT1', 'accept'), null); assert.deepEqual(questEvent(SF, B, a.ch, { type: 'kill', mon: 'bandit', practice: null, wskill: 'swordsmanship', ranged: false }), [], 'a bandit is not a footpad');
+    assert.equal(ask(w, a, k, 'FT1', 'accept'), null, 'open without the sword drills, so an archer may take it'); assert.deepEqual(questEvent(SF, B, a.ch, { type: 'kill', mon: 'bandit', practice: null, wskill: 'swordsmanship', ranged: false }), [], 'a bandit is not a footpad');
     for (let i = 0; i < 3; i++) questEvent(SF, B, a.ch, { type: 'kill', mon: 'footpad', practice: null, wskill: 'swordsmanship', ranged: i === 2 });
     assert.equal(ask(w, a, k, 'FT1', 'claim'), null); assert.equal(q(a, 'FT1').s, 'done'); assert.equal(SF.count(a.ch.pack, 'bandage'), 5); }
   { const { a, k } = beside(w, 'Wren41', 'Magister Orrin', rec('swordsmanship', 'moonglen')); assert.match(ask(w, a, k, 'ML1', 'accept')!, /Needs Magery 20/, 'mid-level work asks for a skill first'); }

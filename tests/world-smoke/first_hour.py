@@ -49,5 +49,25 @@ with sync_playwright() as p:
 
   r = J("""() => { const S = __SF, P = S.P, max = S.SF.maxHp(P), go = () => { P.ghost = true; P.hp = 0; S.resurrect({ x: 426.5, y: 1067.5 }); return Math.round(100 * P.hp / max); }; const g = P.greenhand; P.greenhand = { s: 0, end: null }; const green = go(); P.greenhand = { s: 0, end: 'veteran' }; const vet = go(); P.greenhand = g; return { green, vet }; }""")
   check(r['green'] == 100 and 24 <= r['vet'] <= 27, 'a Greenhand wakes whole, a veteran at a quarter', r)
+
+  # after the fourth quest (2026-12-26): never an empty errand line, never a drill for a weapon you do not use, a moongate for a far giver, and a choice
+  NEXT = """([skills, done, town]) => { const S = __SF, P = S.P, q = S.gqAll(); for (const k in q) delete q[k]; for (const k in P.skills) P.skills[k].v = 0; for (const [k, v] of skills) P.skills[k].v = v * 10;
+    P.greenhand = { s: 0, end: null }; P.ghost = false; P.hp = S.SF.maxHp(P); P.cx.recs = []; P.cx.recHide = false; P.cx.abAud = { n: 1 }; P.cx.track = null; S.LEAD.off = false; done.forEach((id, i) => { q[id] = { s: 'done', p: [], at: i }; });
+    const last = done[done.length - 1], g = S.GQD[last], n = S.ents.find(e => e.kind === 'npc' && e.role === g.npc && e.town === g.town && (!g.giver || e.name.startsWith(g.giver))); P.x = n.x + 1; P.y = n.y; S.gqLead(last); const o = S.questObjective(), html = S.leadCard();
+    return { next: P.cx.track, way: o && o.way && o.way.n, log: S.LOG.slice(-1)[0].t, choices: S.gqChoices(), rows: (html.match(/gqgo/g) || []).length, title: html.includes('Where next?') }; }"""
+  FIGHT = [['swordsmanship', 50], ['tactics', 30], ['healing', 20]]
+  r = J(NEXT, [FIGHT, ['RM1', 'BW1', 'CG1', 'FT1']])
+  check(r['next'] == 'BN2' and len(r['choices']) == 3 and r['title'] and r['rows'] == 3 and '40 gold' in r['log'], 'a swordsman back from the footpads: the wolves next, and three ways to choose from', r)
+  r = J(NEXT, [FIGHT, ['RM1', 'BW1', 'CG1', 'FT1', 'BN2']]); check(r['next'] and len(r['choices']) == 3, 'and after the wolves the errand line is not empty', r)
+  r = J(NEXT, [[['archery', 50], ['tactics', 30], ['anatomy', 20]], ['RM1', 'WM1']]); check(r['next'] == 'FT1', 'an archer goes to the footpads with the bow, not to the sword drills', r)
+  r = J(NEXT, [[['magery', 50], ['meditation', 20]], ['RM1', 'MG1', 'VY1']]); check(r['next'] == 'ML1' and r['way'] == 'Moongate to Moonglen' and 'moongate' in r['log'], 'a mage is sent to the college, and the arrow to the moongate, not over the sea', r)
+  r = J(NEXT, [[['animaltaming', 50], ['animallore', 30]], ['RM1', 'TM1', 'ST1']]); check(r['next'] == 'TM2', 'a tamer is sent to win a horse, not to the bank', r)
+  r = J(NEXT, [FIGHT, ['RM1', 'BW1']]); check(not r['title'], 'no choice before the third piece of work', r)
+  r = J("""() => { const S = __SF, P = S.P, q = S.gqAll(), all = Object.keys(S.GQD); for (const k in P.skills) P.skills[k].v = 1000; for (const k in q) delete q[k]; const dry = []; let id = 'RM1', n = 0; while (id && n++ < 90) { q[id] = { s: 'done', p: [], at: n }; id = S.gqNextLead(id); } return { n, left: all.filter(k => S.GQD[k].town && !q[k]).length }; }""")
+  check(r['n'] > 30, 'leads go on for more than thirty pieces of work', r)
+  J(NEXT, [FIGHT, ['RM1', 'BW1', 'CG1', 'FT1']]); J("() => { const S = __SF; S.P.created.town = 'abeerdoom'; S.P.cx.track = null; S.openPanel('journal'); }"); check(pg.locator('#panel [data-a=gqgo]').count() >= 2, 'the journal offers the same choice while nothing is tracked')
+  pg.locator('#panel [data-a=gqgo]').first.click(); r = J("() => [__SF.P.cx.track, document.querySelector('#panel').hidden, !!__SF.questObjective()]"); check(r[0] and r[1] and r[2], 'one press shuts the window and sets the arrow', r)
+  J(NEXT, [FIGHT, ['RM1', 'BW1', 'CG1', 'FT1']]); J("() => { const S = __SF, P = S.P; S.LEAD.last = 'FT1'; P.talkTo = S.ents.find(e => e.kind === 'npc' && e.name.startsWith('Sergeant-at-arms Roderic Hale')); P.x = P.talkTo.x + 1; P.y = P.talkTo.y; S.openPanel('trainer'); }"); pg.locator('#panel [data-a=tab][data-t=work]').click()
+  r = J("() => [...document.querySelectorAll('#panel .sec')].slice(0, 2).map(e => e.textContent)"); check(len(r) == 2 and 'Footpads' in r[0] and r[1] == 'Where next?', 'the work just handed in stands first at its giver, with the choice under it', r)
   check(not errs, 'no page errors', errs[:5]); b.close()
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)
