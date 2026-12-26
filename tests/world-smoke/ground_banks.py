@@ -2,6 +2,7 @@
 # Checks: the four Quay training faces share one 8 m square's bank; mining there takes from it and stops with the "worked out" line
 # when it runs dry although the face has stock; the other faces of the square refuse, the hover note says so; the square comes back
 # full after its time; fishing water has its own bank and bites take from it; survey says what the ground around still holds.
+# (the last ten lines are read: mining set to 100 at once also earns three deeds, whose lines may come after the one looked for)
 # usage: python3 tests/world-smoke/ground_banks.py Shardfall_vX.html [/path/to/chrome]
 import sys, json, os
 from playwright.sync_api import sync_playwright
@@ -28,7 +29,7 @@ with sync_playwright() as p:
     const bk = S.bankOf('mining', x, y); out.size = bk.max; bk.n = bk.max = 2;
     const ore0 = SF.count(P.pack, 'ore'); S.startGather(n); step(12);
     out.ore = SF.count(P.pack, 'ore') - ore0; out.faceLeft = S.nodeStock(x, y).n; out.faceMax = S.nodeStock(x, y).max; out.bank = bk.n; out.t = Math.round(bk.t - S.GT);
-    out.last = lines().slice(-3); out.task = !!P.task;
+    out.last = lines().slice(-10); out.task = !!P.task;
     const [x2, y2] = S.QUAY_ROCKS[1]; tp(x2 + .5, y2 + 1.5); const n2 = S.nodeAt(x2, y2); P.sel = n2; S.startGather(n2); out.task2 = !!P.task; out.other = lines().slice(-1)[0];
     S.skipGT(bk.t - S.GT + 1); S.startGather(n2); out.back = !!P.task; out.fresh = S.bankOf('mining', x2, y2).n; S.update(.01); P.task = null;
     return out; }""")
@@ -47,7 +48,7 @@ with sync_playwright() as p:
     P.pack.items.push(SF.newItem('rod', 1)); P.skills.fishing.v = 1000; tp(spot.px, spot.py);
     const n = S.nodeAt(spot.x, spot.y) || { kind: 'node', x: spot.x, y: spot.y, skill: 'fishing', name: 'water' }; out.skill = n.skill; P.sel = n;
     const bk = S.bankOf('fishing', spot.x, spot.y); out.size = bk.max; bk.n = bk.max = 1; const f0 = SF.count(P.pack, 'fish');
-    S.startGather(n); step(12); out.fish = SF.count(P.pack, 'fish') - f0; out.bank = bk.n; out.last = lines().slice(-2); out.task = !!P.task;
+    S.startGather(n); step(12); out.fish = SF.count(P.pack, 'fish') - f0; out.bank = bk.n; out.last = lines().slice(-10); out.task = !!P.task;
     return out; }""")
   check(r['spot'] and r['skill'] == 'fishing', 'fishing water by the Quay', r)
   check(8 <= r.get('size', 0) <= 16, 'a stretch of water holds 8-16 bites', r)
