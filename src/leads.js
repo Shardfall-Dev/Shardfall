@@ -3,36 +3,86 @@
    back at the man who gave it, and nothing in the game said who teaches a skill. Four small helpers, all hints: nothing is ever accepted
    for you, nothing is saved, and "Stop tracking" ends the suggestions until you track something yourself.
    - gqLead(done): a Greenhand who hands work in is pointed at one more giver
+   - gqChoices(), leadCard(): from the third piece of work on, up to three ways to go on, in the giver's window and the journal (2026-12-26)
+   - giverWay(at): the moongate, for a person who lives over the water or far off
    - haunt(types, n): where such creatures live, for a hunt's arrow
    - grounds(skill, n): the nearest wood, water or vein, for a gatherer's arrow
    - workplace(kinds, giver, n), crossing(giver, only), delve(types, x, y), lacking(id, n): a forge or fire, a moongate or ferry, the way
      down a dungeon, and whether a thing asked for is still to be found (played for a full hour, 2026-12-25)
    - teachMap() / teachObjective(): who teaches a skill, and the way there from the Skills window */
-const LEAD = { off: false, hurt: false };
+const LEAD = { off: false, hurt: false, last: null };
 /* the work that follows a skill, in order; then what is good for anybody, the nearest first. Tactics points at nothing here that kills a beginner */
-const LEAD_FIGHT = ['BW1', 'CG1', 'FT1', 'BN2', 'DB1'], LEAD_MINE = ['FI1', 'ED1', 'RP1'], LEAD_WOOD = ['TJ1', 'CR1'], LEAD_FISH = ['FS1', 'CK1'], LEAD_BEAST = ['TM1', 'ST1'], LEAD_MAGIC = ['MG1', 'VY1'], LEAD_HEAL = ['BD1', 'LS1'];
-const LEAD_BY = { swordsmanship: LEAD_FIGHT, macefighting: LEAD_FIGHT, fencing: LEAD_FIGHT, archery: ['FT1', 'DB1'], tactics: LEAD_FIGHT, wrestling: ['FT1'], mining: LEAD_MINE, blacksmithy: ['ED1', 'RP1', 'FI1'], tinkering: ['FI1', 'RP1'],
+const LEAD_FIGHT = ['BW1', 'CG1', 'FT1'], LEAD_MINE = ['FI1', 'ED1', 'RP1'], LEAD_WOOD = ['TJ1', 'CR1'], LEAD_FISH = ['FS1', 'CK1'], LEAD_BEAST = ['TM1', 'ST1'], LEAD_MAGIC = ['MG1', 'VY1'], LEAD_HEAL = ['BD1', 'LS1'];
+const LEAD_BY = { swordsmanship: LEAD_FIGHT, macefighting: LEAD_FIGHT, fencing: LEAD_FIGHT, archery: ['WM1', 'FT1'], tactics: ['FT1'], wrestling: ['FT1'], mining: LEAD_MINE, blacksmithy: ['ED1', 'RP1', 'FI1'], tinkering: ['FI1', 'RP1'],
   lumberjacking: LEAD_WOOD, carpentry: LEAD_WOOD, bowcraft: LEAD_WOOD, fishing: LEAD_FISH, cooking: LEAD_FISH, animaltaming: LEAD_BEAST, animallore: LEAD_BEAST, veterinary: LEAD_BEAST, magery: LEAD_MAGIC, healing: LEAD_HEAL, hiding: ['HD1'], camping: ['CF1'] };
-const LEAD_ANY = ['BK1', 'FP1', 'BD1', 'RP1', 'WM1', 'TJ1', 'FS1', 'CF1', 'TM1', 'VY1', 'NB1'];
-/* worth the walk to another town: a fighter had nothing between the footpads and the Sunken Bell */
-const LEAD_AFAR = new Set(['BN2']);
+const LEAD_ANY = ['BK1', 'FP1', 'BD1', 'RP1', 'TJ1', 'FS1', 'CF1', 'TM1', 'VY1'];
+/* Bigger work for a trade, most of it in other towns: what comes once the city's lessons in that trade are done. Before 2026-12-26 a mage's or a
+   tamer's fourth errand was the banker's counter, and a fighter back from the wolves was told nothing at all */
+const BIG_FIGHT = ['BN2', 'MY2', 'VS3', 'DB1'], BIG_BEAST = ['TM2', 'RD1'], BIG_WOOD = ['HS1', 'BR1'];
+const LEAD_BIG = { swordsmanship: BIG_FIGHT, macefighting: BIG_FIGHT, fencing: BIG_FIGHT, archery: BIG_FIGHT, tactics: BIG_FIGHT, wrestling: BIG_FIGHT, mining: ['MY1'], blacksmithy: ['MY1'], tinkering: ['MY1'], lumberjacking: BIG_WOOD, carpentry: BIG_WOOD, bowcraft: ['BR1', 'HS1'],
+  fishing: ['MO3'], cooking: ['MY3', 'MO3'], animaltaming: BIG_BEAST, animallore: BIG_BEAST, veterinary: BIG_BEAST, magery: ['ML1'], healing: ['BN3'], alchemy: ['BN3'], hiding: ['MO2'], stealth: ['MO2'], tailoring: ['VS2'], cartography: ['MO1'], tracking: ['BN4'], musicianship: ['BN4', 'VS1'] };
+/* a reason to see the realm, whatever your trade; and the counters' lessons, which wait until there is nothing better */
+const LEAD_WIDE = ['BN4', 'BN1', 'VS1', 'MO3'], LEAD_LATE = ['NT1', 'NB1', 'GD1', 'ES1', 'VD1', 'HL1', 'WM1', 'LS1'];
+/* what is in it for you, in a few words */
+const LEAD_WHY = { FT1: 'Your first fight outside the walls, and worn leather to win', BN2: 'Wolves on the forest road: a real hunt', MY2: 'Ratmen in the old mine', VS3: 'The drowned dead of Vespar', DB1: 'Your first dungeon: the Sunken Bell', MY1: 'Dig and smelt for the rail-gang, for double pay', TM2: 'Win a horse of your own',
+  RD1: 'Learn to ride', HS1: 'Find the ground for a house of your own', BR1: 'Arrows for the rangers, and some to keep', ML1: 'See the college of mages', BN3: 'Learn to brew a healing draught', MO2: 'Harpies: fight them, or slip past unseen', MO3: 'Feed a college', MY3: 'Feed forty miners', VS2: 'Sew for the infirmary',
+  MO1: 'Chart a tide that lies', BN4: 'Follow a stolen mule through three towns', BN1: 'Cross the strait and mend a secret', VS1: 'Sail to the college isle', VY1: 'See the moongates: any town in one step', TM1: 'Win your first animal', CF1: 'Learn to camp in the wild', ST1: 'A bed for your animal', ED1: 'Forge your first blade', RP1: 'Learn to mend your gear' };
 /* one more line with some work: a thing the giver has that nothing pointed at */
 const LEAD_TIP = { ED1: 'Tobias keeps bigger jobs too: open his Orders for a batch of work at one price.' };
 /* work that is mostly a fight, begun below the Tactics it is made for: nobody is stopped, but the giver says so and no lead points at it */
 const gqTooHard = id => !!(GQD[id] && GQD[id].fit > sv('tactics'));
 const gqHardText = d => `Hard fighting: made for Tactics ${d.fit} or more, or for company. You have ${sv('tactics').toFixed(1)}; it will wait for you.`;
 function gqOpen(id) { const d = GQD[id]; return !!d && !d.auto && gq(id).s === 'none' && !(d.after && gq(d.after).s !== 'done') && !gqShut(id) && !gqOnlineOnly(id) && !gqSeasonOff(id) && !gqTooHard(id) && (d.min || 0) <= sv(d.skill); }
+const leadSkills = () => Object.keys(P.skills).filter(k => P.skills[k] && P.skills[k].v > 0).sort((a, b) => P.skills[b].v - P.skills[a].v);
+const leadWho = id => gqOpen(id) ? jrGiver(GQD[id]) : null, leadFar = id => { const n = leadWho(id); return n ? jrFar(n.x, n.y).m : Infinity; };
+const leadBig = () => { const sk = leadSkills(); return sk.flatMap(k => LEAD_BIG[k] || []).find(leadWho); };
+const leadNear = L => L.filter(leadWho).sort((a, b) => leadFar(a) - leadFar(b))[0];
+/* the best next piece of work: the follow-up, what else is asked in the town you came to, your trade's work (the city's, then
+   the bigger; the best skill first), then what is good for anybody. Never the drill of a weapon you do not use: an archer was sent to Hale's rats with a borrowed sword */
 function gqNextLead(done) {
-  const from = GQD[done], near = id => { const n = gqOpen(id) && (GQD[id].town === from.town || LEAD_AFAR.has(id)) ? jrGiver(GQD[id]) : null; return n ? jrFar(n.x, n.y).m : Infinity; }, ok = id => near(id) < Infinity;
-  const mine = Object.keys(LEAD_BY).filter(k => P.skills[k] && P.skills[k].v > 0).sort((a, b) => P.skills[b].v - P.skills[a].v).flatMap(k => LEAD_BY[k]);
-  return Object.keys(GQD).find(id => GQD[id].after === done && ok(id)) || (P.cx.recs || []).map(r => r.q).find(ok) || mine.find(ok) || LEAD_ANY.filter(ok).sort((a, b) => near(a) - near(b))[0] || null;
+  const from = GQD[done] ? GQD[done].town : 'abeerdoom', here = id => (GQD[id].town === from || GQD[id].town === 'abeerdoom') && leadWho(id), local = from !== 'abeerdoom' && leadNear(Object.keys(GQD).filter(id => GQD[id].town === from && !LEAD_LATE.includes(id)));
+  return Object.keys(GQD).find(id => GQD[id].after === done && !LEAD_LATE.includes(id) && leadWho(id)) || (P.cx.recs || []).map(r => r.q).find(id => GQD[id] && here(id)) || local || leadSkills().flatMap(k => (LEAD_BY[k] || []).filter(here).concat(LEAD_BIG[k] || [])).find(leadWho)
+    || leadNear(LEAD_ANY) || leadNear(LEAD_LATE) || LEAD_WIDE.find(leadWho) || null;
 }
+const leadHeld = () => Object.keys(gqAll()).filter(id => GQD[id] && gq(id).s === 'active' && !gqTooHard(id)).sort((a, b) => (gq(b).at || 0) - (gq(a).at || 0));
+const leadTown = id => SF.BOARD.NAMES[GQD[id].town] || (GQD[id].town === 'skaraland' ? 'the Brackenwold ferry' : '');
 function gqLead(done) {
-  if (!GQD[done] || GQD[done].auto) return; if (LEAD_TIP[done]) log(LEAD_TIP[done], '#ffe08a');
+  if (!GQD[done] || GQD[done].auto) return; LEAD.last = done; if (LEAD_TIP[done]) log(LEAD_TIP[done], '#ffe08a');
   if (LEAD.off || P.cx.recHide || P.cx.track || !ghActive() || abObjective()) return;
-  const held = Object.keys(gqAll()).filter(id => GQD[id] && gq(id).s === 'active' && !gqTooHard(id)).sort((a, b) => (gq(b).at || 0) - (gq(a).at || 0))[0], id = held || gqNextLead(done); if (!id) return;
+  const held = leadHeld()[0], id = held || gqNextLead(done); if (!id) return;
   P.cx.track = id; if (held) return logKeep(`Still in hand: ${GQD[id].n}. The arrow shows the way.`, '#ffe08a', 20);
-  const n = jrGiver(GQD[id]); logKeep(`${n.name.split(',')[0]} has ${dist(n, P) < 5 ? 'more work' : 'work too'}: ${GQD[id].n}. ${dist(n, P) < 5 ? 'Ask, ' : 'Follow the arrow, '}or go your own way.`, '#ffe08a', 20);
+  const n = jrGiver(GQD[id]), who = n.name.split(',')[0], near = dist(n, P) < 5, why = LEAD_WHY[id];
+  if (GQD[id].town !== 'abeerdoom' && GQD[id].town !== GQD[done].town) return logKeep(`Further off now: ${why ? why + '. ' : ''}${who}${leadTown(id) ? (GQD[id].town === 'skaraland' ? ' at ' : ' in ') + leadTown(id) : ''} pays ${GQD[id].reward.gold} gold. ${giverWay(n) ? 'The arrow leads to the moongate' : 'Follow the arrow'}, or go your own way.`, '#ffe08a', 25);
+  logKeep(`${who} has ${near ? 'more work' : 'work too'}: ${GQD[id].n}. ${near ? 'Ask, ' : 'Follow the arrow, '}or go your own way.`, '#ffe08a', 20);
+}
+/* ---------- where next ----------
+   The arrow shows one way on. From the third piece of work the giver's window, and the journal while nothing is tracked, name up to three:
+   what the arrow shows (or is still in hand), the bigger work of your trade, and something close by or something quite different */
+function gqChoices() {
+  const out = [], add = id => { if (id && GQD[id] && !out.includes(id) && out.length < 3) out.push(id); }, t = P.cx.track;
+  if (t && GQD[t] && gq(t).s !== 'done') add(t); add(leadHeld()[0]); add(gqNextLead(LEAD.last)); add(leadBig());
+  add(leadNear(LEAD_ANY.filter(id => !out.includes(id)))); for (const id of LEAD_WIDE) if (leadWho(id)) add(id);
+  return out;
+}
+const leadOpen = () => !P.cx.recHide && ghActive() && !abObjective() && Object.keys(gqAll()).filter(id => GQD[id] && gq(id).s === 'done').length >= 3;
+/* the work just handed in stands first in its giver's window, with the card under it: at the foot of a long list nobody saw it */
+const leadTop = id => LEAD.last === id && leadOpen(), leadFirst = ids => ids.some(leadTop) ? [...ids.filter(leadTop), ...ids.filter(id => !leadTop(id))] : ids;
+function leadCard() {
+  const L = leadOpen() ? gqChoices() : []; if (!L.length) return '';
+  return '<div class="sec">Where next?</div>' + L.map(id => { const d = GQD[id], held = gq(id).s === 'active', n = jrGiver(d), f = n && jrFar(n.x, n.y), near = f && f.m <= 4;
+    const where = held ? 'In hand' : n ? `${esc(n.name.split(',')[0])}${d.town !== 'abeerdoom' && leadTown(id) ? ', ' + esc(leadTown(id)) : ''} · ${near ? 'right here' : giverWay(n) ? 'by moongate' : f.t}` : '';
+    return `<div class="row"><span class="nm"><b>${esc(d.n)}</b><br><small>${LEAD_WHY[id] ? esc(LEAD_WHY[id]) + '. ' : ''}${where} · ${esc(gqRewardText(d))}</small></span>${near && !held ? '' : btn('gqgo', P.cx.track === id ? 'Go' : 'Go here', { q: id }, P.cx.track === id ? 'ac' : '')}</div>`; }).join('');
+}
+function leadGo(id) { if (!GQD[id] || gq(id).s === 'done') return; P.cx.track = id; LEAD.off = false; TEACH = null; closePanel(); const o = questObjective(); if (o) log(`${o.t}. Follow the arrow.`, '#ffe08a'); refreshHud(); }
+/* a person over the water or a long walk off: the moongate nearest you, when one near them saves much of the road; else the ferry or the boat.
+   The arrow used to point straight at them, over the sea. Read every frame, so it thinks once a second */
+function giverWay(n) {
+  if (!n || P.ghost || !Number.isFinite(n.x)) return null;
+  const at = placeOf('way' + n.name, () => { if (!SHRINE_ISLES) nearestRes(); const o = surfaceOf(P.x, P.y), t = surfaceOf(n.x, n.y), same = (a, b) => SF_GREENHAND.sameSide(SHRINE_ISLES, a.x, a.y, b.x, b.y), far = (a, b) => same(a, b) ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity, walk = far(o, t); let best = null, bd = walk * .6;
+    for (const a of ANN.gates) for (const b of ANN.gates) { if (a === b) continue; const d = far(o, a) + far(b, t) + 20; if (d < bd) { bd = d; best = { x: a.x, y: a.y, n: 'Moongate to ' + b.n }; } }
+    if (!best && walk === Infinity) { const c = crossing(n); if (c && !c.role) best = { x: c.x + .5, y: c.y + .5, n: c.name }; }
+    return best; });
+  return at || null;
 }
 /* ---------- where a hunt goes ----------
    One such creature in sight, else the nearest place they live above ground. A place you stand in with none about counts as looked at for

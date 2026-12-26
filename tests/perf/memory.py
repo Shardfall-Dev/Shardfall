@@ -8,7 +8,7 @@
 #     past the budget those unused for a while are closed, and open again;
 #   · with the budget full, sheets still in use are not closed and unpacked again without end (the phone stutter of 24 December);
 #   · the pictures of mining, chopping and fishing are fetched only when somebody works, and let go afterwards;
-# usage: python3 tests/perf/memory.py Shardfall_v0.342.html [/path/to/chrome]
+# usage: python3 tests/perf/memory.py Shardfall_v0.344.html [/path/to/chrome]
 import functools, http.server, json, os, sys, threading
 from playwright.sync_api import sync_playwright
 path = os.path.abspath(sys.argv[1]); chrome = sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')

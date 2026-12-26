@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Deeds, and titles to wear for them
+## v0.344 — Deeds, and titles to wear for them
 
 - **A Deeds page in the journal** (`src/deeds.js`, `src/deeds-ui.js`, `docs/design/DEEDS.md`): 49 deeds with your progress, in six groups: first times, the deep places, named foes, masteries, work and roads, the wilds. "Within reach" shows the three nearest to done.
 - **Titles for the harder ones.** Wear one in front of your skill title ("Crowncracker, Adept Swordsman"); others see it on your paper doll at once. Beta Veteran stays until you choose another. A borrowed name or shape hides it.
@@ -14,6 +14,16 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - A skill that reaches its next rank now shows to others without a new login.
 - One migration, additive (`game.characters.deeds`).
 - Tests: `tests/server/unit/deeds.test.ts`, `tests/server/deeds.test.ts`, `tests/world-smoke/deeds.py`.
+
+## v0.343 — Something to do after the first few quests
+
+- **Where next?** (`src/leads.js`). From the third finished quest on, the giver's window and the journal offer a new player up to three ways to go on, each with a reason, the way there and the pay; one press sets the arrow. The quest just handed in stands first in the window, so the choice is seen.
+- **Every trade gets its own bigger work.** Fighters were told nothing after the wolves; mages, tamers, healers and craftsmen were sent round the bank and notice-board lessons. Now a mage is pointed at the college, a tamer at a horse of their own, a smith at Mynoc.
+- **Archers** go to the footpads with their bow, not to the sword drills: Footpads in the Outer Fields no longer waits for The Cemetery Gate.
+- **The arrow to somebody over the water** leads to the moongate, ferry or boat, not straight across the sea.
+- **Coming back** with nothing in hand names the next piece of work.
+- New players only, while they are Greenhands; Stop tracking and Hide suggestions still end it.
+- Tests: `tests/world-smoke/first_hour.py`, `tests/keys-smoke/firsthour.py`, `tests/server/unit/quests.test.ts`.
 
 ## v0.342 — Play before signing up, and what beta players keep
 

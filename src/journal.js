@@ -11,7 +11,7 @@ function jrFar(x, y) { const a = surfaceOf(P.x, P.y), b = surfaceOf(x, y), m = M
 const jrGiver = d => { const n = gqNpc(d); return n && !n.gone && Number.isFinite(n.x) ? n : null; };
 function journalNow() {
   const o = questObjective();
-  if (!o) return '<div class="jnow none"><i class="jn-seal"></i><div class="jn-main"><p class="jn-line"><b>Tracked:</b> nothing. Pick a quest below and press Track, or go where you like.</p></div></div>';
+  if (!o) return '<div class="jnow none"><i class="jn-seal"></i><div class="jn-main"><p class="jn-line"><b>Tracked:</b> nothing. Pick a quest below and press Track, or go where you like.</p></div></div>' + leadCard();
   const g = o.teach ? null : guildObjective(), d = g && GQD[g.id], q = d && gq(g.id), go = wmGoal(), far = go && !(go.deep && surfaceOf(P.x, P.y).stair) ? jrFar(go.x, go.y) : null;   // both under the ground: the arrow knows the way, a distance above it says nothing
   const kick = o.teach ? 'A lesson' : d ? d.n : abHome() && o !== beaconObjective() ? 'Abeerdoom' : 'A Light for the Quay';
   const rdy = d && gqReady(g.id);

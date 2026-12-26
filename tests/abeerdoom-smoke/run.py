@@ -575,14 +575,14 @@ with sync_playwright() as p:
     near('Brother Lune'); S.ACT.gqacc({ q: 'VS3' }); for (let i = 0; i < 4; i++) kill('skeleton'); S.ACT.gqclaim({ q: 'VS3' }); out.t.vs3 = done('VS3');
     near('Ash'); S.ACT.gqacc({ q: 'BR1' }); Q({ type: 'make', out: 'arrow', mat: null, qty: 20 }); give('arrow', 15); S.ACT.gqclaim({ q: 'BR1' }); out.t.br1 = done('BR1');
     near('Magister Orrin'); S.ACT.gqacc({ q: 'ML1' }); for (let i = 0; i < 3; i++) Q({ type: 'cast', spell: 'magery.1' }); Q({ type: 'talk', npc: 'Astronomer Iska' }); S.ACT.gqclaim({ q: 'ML1' }); out.t.ml1 = done('ML1');
-    near('Sergeant-at-arms Roderic Hale'); S.ACT.gqacc({ q: 'FT1' }); out.t.ft1a = S.gq('FT1').s; G('BW1'); G('CG1'); S.ACT.gqacc({ q: 'FT1' }); kill('bandit'); out.t.ft1n = (S.gq('FT1').p || []).slice(); for (let i = 0; i < 3; i++) kill('footpad'); S.ACT.gqclaim({ q: 'FT1' }); out.t.ft1 = done('FT1');""")
+    near('Sergeant-at-arms Roderic Hale'); S.ACT.gqacc({ q: 'FT1' }); out.t.ft1a = S.gq('FT1').s; kill('bandit'); out.t.ft1n = (S.gq('FT1').p || []).slice(); for (let i = 0; i < 3; i++) kill('footpad'); S.ACT.gqclaim({ q: 'FT1' }); out.t.ft1 = done('FT1');""")
   check(not r.get('missing'), 'the road quests\' givers all stand in their towns', r.get('missing'))
   t = r['t']
   check(t['my1a'] == 'active' and t['my1'] == 'done', 'Ore for the Forge: the bars must be handed over', t)
   check(t['my2n'] in ([], [0]) and t['my2'] == 'done', 'Ratmen in the Old Workings: a rat is not a ratman', t)
   check(t['my3'] == 'done' and t['tm2n'] in ([], [0]) and t['tm2'] == 'done', 'Supper for the Shift and A Horse of Your Own: cooked meat, a horse (not a hare)', t)
   check(all(t[k] == 'done' for k in ('rd1', 'vs1', 'vs2', 'vs3', 'br1', 'ml1')), 'Saddle Up, Word for Moonglen, Cloth for the Wounded, The Drowned Dead, Arrows for the Wardens, The Lamps of Moonglen', t)
-  check(t['ft1a'] == 'none' and t['ft1n'] in ([], [0]) and t['ft1'] == 'done', 'Footpads in the Outer Fields: after The Cemetery Gate; only footpads count', t)
+  check(t['ft1a'] == 'active' and t['ft1n'] in ([], [0]) and t['ft1'] == 'done', 'Footpads in the Outer Fields: open without the sword drills; only footpads count', t)
   # 10i. Road quests, batch 7: Brackenwold, Moonglen, Vespar, the six dungeons. Taken and paid at the giver by the page's own panel
   # actions; kills are real blows (damageMon) and talks the game's own talk(); the other steps are fed as their events (the real
   # server drives every one of them in tests/server/road-quests.test.ts)
