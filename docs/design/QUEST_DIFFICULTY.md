@@ -1,6 +1,6 @@
 # How hard the dungeon quests are for whoever they are offered to
 
-Measured 2026-12-26 on v0.346 for the bug hunt "from login to finishing all quests". Nothing was tuned: the changes at the end are proposals for the owner.
+Measured 2026-12-26 on v0.346 for the bug hunt "from login to finishing all quests". Proposals 1 and 4 at the end were made the same day (the coordinator's pick; the owner can change them). The others wait for the owner.
 
 **How.** `tools/combat/quest_walk.ts` walks swordsmen from the dungeon's stair to what the quest asks for, in the real server world: creatures at full strength, real stairs, real rules. Each has the Tactics the quest names (swords and the rest in step), 60 bandages, and rests between fights. They bandage at 85 % health and back off below half. They use no potions, magic or pets, and never lure a creature away from its fellows, so a clever player does better than this and a careless one worse. Runs stop after 30 minutes.
 
@@ -13,7 +13,8 @@ Runs that finished the quest, of all runs:
 | WL2 (Liar's Keep) | 45 | 0 of 8 | 3 of 12 | 75: 10 of 12 | 0 of 6 | 4 of 6 | 6 of 6 |
 | WL3 (Hollowdeep) | 55 | 0 of 8 | 7 of 9 | 70: 9 of 9 | 2 of 6 | 6 of 6 | 6 of 6 |
 | WL4 (Gilt Maw) | 65 | 0 of 8 | 2 of 11 | 95: 10 of 12 | 2 of 6 | 5 of 6 | 6 of 6 |
-| WL5 (Sorrowstone) | 70 | 0 of 8 | 0 of 8 | **100: 0 of 20** | 0 of 6 | **0 of 6** | 6 of 6 |
+| WL5 (Sorrowstone), asking for 4 as before | 70 | 0 of 8 | 0 of 8 | **100: 0 of 20** | 0 of 6 | **0 of 6** | 6 of 6 |
+| WL5 (Sorrowstone), asking for 2 as now | 70 | 0 of 8 | 0 of 12 | 85: 1 of 12, 100: 4 of 12 | 0 of 6 | 2 of 6 | 6 of 6 |
 | WL6K (Wyrmhold) | 80 | 0 of 8 | 0 of 12 | 100: 2 of 12 | 0 of 6 | 1 of 6 | 6 of 6 |
 | WL6T (Wyrmhold) | 80 | 0 of 8 | 7 of 12 | 100: 11 of 12 | 3 of 6 | 6 of 6 | 6 of 6 |
 
@@ -24,12 +25,13 @@ Runs that finished the quest, of all runs:
 - Shops alone never equip you for a dungeon quest. A player-made suit decides more than 15 points of Tactics do. No giver says so.
 - "Made for Tactics N or more, or for company" is right for company of three everywhere, and for one alone only in the Sunken Bell and Hollowdeep, in plate.
 - Sorrowstone (WL5) is the wall of the story. A grandmaster in iron plate dies to its skeletal knights and pale wraiths every time, and so do two at the Tactics named.
-- In company only the last blow counts, for one person. Three friends need three times the kills, and nobody is told so until the count does not move.
+- Company used to share nothing: only the last blow counted, for one person, so three friends needed three times the kills. The company columns count the company's kills together, which is what the game does now for the Winter Ledger; for DB1 each still needs their own.
+- Asking for 2 in Sorrowstone helps but does not make it a chapter for one: it is still a place for three, or for a grandmaster with luck.
 
-**Proposals for the owner (none made)**
+**Proposals**
 
-1. Company shares the kill: every party member near the creature gets the count, for the Winter Ledger's dungeon steps. The givers already say "or for company".
+1. **Made.** Company shares the kill: every living party member within 20 m of the one who struck the last blow gets the count, for the Winter Ledger's dungeon steps (`PARTY_KILL`, `server/src/world/quests.ts`; `PARTY.questNear`). The givers already say "or for company".
 2. Say what to wear: the giver's warning adds "in a smith's armour, not a shop's".
 3. Raise the Tactics the story names to what one person needs: WL2 45 to 75, WL4 65 to 95, WL6K 80 to "for company". It is a warning, never a bar.
-4. Sorrowstone: ask for 2 instead of 4 (one grave knight, or two wraiths), or thin the skeletal knights on its first floor.
+4. **Made.** Sorrowstone asks for 2 instead of 4 (one grave knight, the Lich, or two wraiths). Not made: thinning the skeletal knights on its first floor, which is what still kills one alone.
 5. A tamer's or bard's kill by pet counts for the Winter Ledger, which is offered to every trade.

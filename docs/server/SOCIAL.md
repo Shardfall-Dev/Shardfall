@@ -43,6 +43,9 @@ nobody to party with.
   invited. An invitation stands 30 s (`PARTY.inviteFor`), one per invited character (a newer one replaces it), and a character
   invites at most every 2 s. When the leader leaves, the next member leads; a party left with one member ends. An invitation
   from someone the invited player ignores (MP-08a) goes nowhere and nobody is told.
+- **Shared kills** (2026-12-26, [../design/QUEST_DIFFICULTY.md](../design/QUEST_DIFFICULTY.md)). A member's killing blow counts for every living member
+  within `PARTY.questNear` (20 m) of them, for the Winter Ledger's dungeon steps only (`PARTY_KILL`, `quests.ts`). Work that asks for your
+  own weapon, board hunts, deeds and loot are not shared.
 - **Greenhands and outlaws** (owner 2026-12-17; GP-03 of the 2026-12-17 gameplay audit). No invitation or acceptance between a
   Greenhand and a grey or red. When a member of a party turns grey or red, the party step (every 2 s) takes the party's
   Greenhands out (`greenhandsToDrop`, `World.partyLaw`; they hear `PARTY_LINES.greenhandLeft`, the others the usual leave line;

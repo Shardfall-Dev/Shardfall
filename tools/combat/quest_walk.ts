@@ -86,7 +86,7 @@ export function run(o: any) {
 const Q: any = {
   DB1: { t: 40, types: { sentinel: 1, captain: 2 }, need: 2, door: [244.5, 1165] }, WL1: { t: 40, types: { sentinel: 1, captain: 2, bellkeeper: 3 }, need: 3, door: [244.5, 1165] },
   WL2: { t: 45, types: { mummy: 1, false_king: 3 }, need: 3, door: [2348.5, 597.5] }, WL3: { t: 55, types: { earth_elemental: 1, hollow_mother: 3 }, need: 3, door: [1699.5, 260.5] },
-  WL4: { t: 65, types: { giant_serpent: 1, gilded_wyrm: 3 }, need: 3, door: [1923.5, 606.5] }, WL5: { t: 70, types: { pale_wraith: 1, grave_knight: 2, sorrow_lich: 4 }, need: 4, door: [842.5, 1428.5] },
+  WL4: { t: 65, types: { giant_serpent: 1, gilded_wyrm: 3 }, need: 3, door: [1923.5, 606.5] }, WL5: { t: 70, types: { pale_wraith: 1, grave_knight: 2, sorrow_lich: 2 }, need: 2, door: [842.5, 1428.5] },
   WL6K: { t: 80, types: { tithe_acolyte: 1, tithe_flayer: 1, tithe_priest: 2, tithe_high_priest: 4, archdaemon: 5 }, need: 5, door: [1985.5, 1206.5] }, WL6T: { t: 80, types: { tithe_acolyte: 1, tithe_flayer: 1, tithe_priest: 1, tithe_high_priest: 1, archdaemon: 1 }, need: 2, door: [1985.5, 1206.5] } };
 const [q, kit = 'plate', seeds, log, dt, pty] = process.argv.slice(2); const N = +(seeds || 1);
 if (!Q[q]) { console.log('quests: ' + Object.keys(Q).join(' ')); process.exit(2); }

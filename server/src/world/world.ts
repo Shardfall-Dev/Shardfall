@@ -9106,6 +9106,10 @@ export class World {
   private questHappened(a: Actor, e: QEvent, saved = false) {
     if (e.type === 'kill' && !e.practice && e.wskill && this.contractTaken.size) this.guard('contracts', () => this.contractKill(a, e.mon));   // SBX-4: a taken hunt counts the kill
     if (e.type !== 'kill' && a.ch) this.guard('deeds', () => this.deeds.note(a, e));   // a kill is counted where the creature falls (deeds.ts fell)
+    if (e.type === 'kill' && !e.shared && !e.practice) for (const m of this.partyBy.get(a.characterId)?.members || []) {   // the living members beside the killer
+      const o = m.id === a.characterId ? undefined : this.actors.get(m.id);
+      if (o && !o.ghost && o.realmId === a.realmId && Math.hypot(o.s.x - a.s.x, o.s.y - a.s.y) <= PARTY.questNear) this.questHappened(o, { type: 'kill', mon: e.mon, practice: null, wskill: '', ranged: e.ranged, by: e.by, shared: true });
+    }
     if (!this.quests || !a.ch || !a.ch.quests) return;
     const moved: Moved[] = questEvent(this.SF, this.quests, a.ch, e); if (!moved.length) return;
     if (!saved) a.dirty = true;
