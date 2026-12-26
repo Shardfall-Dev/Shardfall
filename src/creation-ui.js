@@ -251,7 +251,7 @@ function ccHomeHtml() {
   /* the realm's page (src/online.js onHosted, or a realm that is online only): one button into the one world. Playing alone and the
      Game Master sign-in wait behind a line at the foot, which stands open for somebody who has an offline character here */
   if (only || ONLINE.hosted()) return `<div class="cchome">${ccBrandHtml()}${only ? '' : ccRecoverHtml()}
-    <div class="ccmodes one"><section class="ccmode" aria-label="Play">${guestHomeHtml()}<div class="ccmenu">${GUEST.open ? ccBtn('online', 'Sign in or create an account', {}, '') : ccBtn('online', 'Play', {}, 'pri big')}</div>
+    <div class="ccmodes one"><section class="ccmode" aria-label="Play">${GUEST.open && onKnown() ? `<div class="ccmenu">${ccBtn('online', 'Sign in', {}, 'pri big')}</div><p class="ccnote">You have used an account here. Sign in to find your characters, or start a new one as a guest:</p>${guestHomeHtml()}` : `${guestHomeHtml()}<div class="ccmenu">${GUEST.open ? ccBtn('online', 'Sign in or create an account', {}, '') : ccBtn('online', 'Play', {}, 'pri big')}</div>`}
     <p class="ccnote">One shared world, free to play in your browser.</p></section></div>
     <div class="ccmenu cclinks">${sfDiscordHtml()}</div>
     ${only ? '' : `<details class="ccmore"${sv0 || typeof GM !== 'undefined' && GM.on ? ' open' : ''}><summary>Other ways to play</summary><section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play offline</h3>

@@ -4,7 +4,8 @@
    for you, nothing is saved, and "Stop tracking" ends the suggestions until you track something yourself.
    - gqLead(done): a Greenhand who hands work in is pointed at one more giver
    - gqChoices(), leadCard(): from the third piece of work on, up to three ways to go on, in the giver's window and the journal (2026-12-26)
-   - giverWay(at): the moongate, for a person who lives over the water or far off
+   - giverWay(at), placeWay(at): the moongate, boat or ferry, for a person or a place over the water or far off
+   - patch(item, n): the nearest ground a reagent grows on
    - haunt(types, n): where such creatures live, for a hunt's arrow
    - grounds(skill, n): the nearest wood, water or vein, for a gatherer's arrow
    - workplace(kinds, giver, n), crossing(giver, only), delve(types, x, y), lacking(id, n): a forge or fire, a moongate or ferry, the way
@@ -56,7 +57,7 @@ function gqLead(done) {
   const held = leadHeld()[0], id = held || gqNextLead(done); if (!id) return;
   P.cx.track = id; if (held) return logKeep(`${gqReady(id) ? 'Ready to hand in' : 'Still in hand'}: ${GQD[id].n}. The arrow shows the way.`, '#ffe08a', 20);
   const n = jrGiver(GQD[id]), who = n.name.split(',')[0], near = dist(n, P) < 5, why = LEAD_WHY[id];
-  if (GQD[id].town !== 'abeerdoom' && GQD[id].town !== GQD[done].town) return logKeep(`Further off now: ${why ? why + '. ' : ''}${who}${leadTown(id) ? (GQD[id].town === 'skaraland' ? ' at ' : ' in ') + leadTown(id) : ''} pays ${GQD[id].reward.gold} gold. ${giverWay(n) ? 'The arrow leads to the moongate' : 'Follow the arrow'}, or go your own way.`, '#ffe08a', 25);
+  if (GQD[id].town !== 'abeerdoom' && GQD[id].town !== GQD[done].town) return logKeep(`Further off now: ${why ? why + '. ' : ''}${who}${leadTown(id) ? (GQD[id].town === 'skaraland' ? ' at ' : ' in ') + leadTown(id) : ''} pays ${GQD[id].reward.gold} gold. ${giverWay(n) ? (giverWay(n).n.startsWith('Moongate') ? 'The arrow leads to the moongate' : 'The arrow leads to the boat') : 'Follow the arrow'}, or go your own way.`, '#ffe08a', 25);
   logKeep(`${who} has ${near ? 'more work' : 'work too'}: ${GQD[id].n}. ${near ? 'Ask, ' : 'Follow the arrow, '}or go your own way.`, '#ffe08a', 20);
 }
 /* ---------- where next ----------
@@ -74,19 +75,34 @@ const leadTop = id => LEAD.last === id && leadOpen(), leadFirst = ids => ids.som
 function leadCard() {
   const L = leadOpen() ? gqChoices() : []; if (!L.length) return '';
   return '<div class="sec">Where next?</div>' + L.map(id => { const d = GQD[id], held = gq(id).s === 'active', n = jrGiver(d), f = n && jrFar(n.x, n.y), near = f && f.m <= 4;
-    const where = held ? 'In hand' : n ? `${esc(n.name.split(',')[0])}${d.town !== 'abeerdoom' && leadTown(id) ? ', ' + esc(leadTown(id)) : ''} · ${near ? 'right here' : giverWay(n) ? 'by moongate' : f.t}` : '';
+    const where = held ? 'In hand' : n ? `${esc(n.name.split(',')[0])}${d.town !== 'abeerdoom' && leadTown(id) ? ', ' + esc(leadTown(id)) : ''} · ${near ? 'right here' : giverWay(n) ? (giverWay(n).n.startsWith('Moongate') ? 'by moongate' : 'by boat') : f.t}` : '';
     return `<div class="row"><span class="nm"><b>${esc(d.n)}</b><br><small>${LEAD_WHY[id] ? esc(LEAD_WHY[id]) + '. ' : ''}${where} · ${esc(gqRewardText(d))}</small></span>${near && !held ? '' : btn('gqgo', P.cx.track === id ? 'Go' : 'Go here', { q: id }, P.cx.track === id ? 'ac' : '')}</div>`; }).join('');
 }
 function leadGo(id) { if (!GQD[id] || gq(id).s === 'done') return; P.cx.track = id; LEAD.off = false; TEACH = null; closePanel(); const o = questObjective(); if (o) log(`${o.t}. Follow the arrow.`, '#ffe08a'); refreshHud(); }
-/* a person over the water or a long walk off: the moongate nearest you, when one near them saves much of the road; else the ferry or the boat.
-   The arrow used to point straight at them, over the sea. Read every frame, so it thinks once a second */
+/* the way there: somebody or some place over the water or a long walk off. The moongate, boat or ferry nearest you, when one that lands near
+   them saves much of the road. The arrow used to point straight over the sea, and it sent a traveller standing at the Brackenwold ferry to a
+   moongate in Abeerdoom. Read every frame, so it thinks once a second */
+const CREW = { ferry: 'ferry', moon: 'boat', packet: 'packet', royal: 'royalboat' };   // whose hand each route is in (src/online.js ON_BOAT_ROUTE)
+function wayHops() {
+  const out = [], crew = [...(typeof ONW !== 'undefined' && ONW ? ONW.givers : []), ...ents.filter(e => e.kind === 'npc' && !e.gone)];
+  for (const a of ANN.gates) for (const b of ANN.gates) if (a !== b) out.push({ a, b, to: b, n: 'Moongate to ' + b.n });
+  for (const r of ANN.routes) for (const [a, b] of [[r.a, r.b], [r.b, r.a]]) {
+    const who = crew.find(c => c.role === CREW[r.id] && Math.hypot(c.x - a.x, c.y - a.y) < 25), at = who || a;
+    out.push({ a: { x: at.x, y: at.y }, b, to: b, n: `${who ? who.name.split(',')[0] + ', ' : ''}${r.kind} to ${b.n}` }); }
+  return out;
+}
 function giverWay(n) {
   if (!n || P.ghost || !Number.isFinite(n.x)) return null;
-  const at = placeOf('way' + n.name, () => { if (!SHRINE_ISLES) nearestRes(); const o = surfaceOf(P.x, P.y), t = surfaceOf(n.x, n.y), same = (a, b) => SF_GREENHAND.sameSide(SHRINE_ISLES, a.x, a.y, b.x, b.y), far = (a, b) => same(a, b) ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity, walk = far(o, t); let best = null, bd = walk * .6;
-    for (const a of ANN.gates) for (const b of ANN.gates) { if (a === b) continue; const d = far(o, a) + far(b, t) + 20; if (d < bd) { bd = d; best = { x: a.x, y: a.y, n: 'Moongate to ' + b.n }; } }
-    if (!best && walk === Infinity) { const c = crossing(n); if (c && !c.role) best = { x: c.x + .5, y: c.y + .5, n: c.name }; }
+  const at = placeOf('way' + n.name + (n.role ? '' : Math.round(n.x / 8) + ',' + Math.round(n.y / 8)), () => { if (!SHRINE_ISLES) nearestRes(); const t = surfaceOf(n.x, n.y), o = surfaceOf(P.x, P.y, t), same = (a, b) => SF_GREENHAND.sameSide(SHRINE_ISLES, a.x, a.y, b.x, b.y), far = (a, b) => same(a, b) ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity, walk = far(o, t); let best = null, bd = walk * .6;
+    for (const h of wayHops()) { const d = far(o, h.a) + far(h.b, t) + 20; if (d < bd) { bd = d; best = { x: h.a.x, y: h.a.y, n: h.n }; } }
     return best; });
   return at || null;
+}
+/* the same for a place the work sends you to: only when it is a real journey, so a wood or a shore close by keeps its plain arrow.
+   led: escortBank has chosen the way already, since no moongate carries a traveller in your care */
+function placeWay(at) {
+  if (!at || at.led || at.kind === 'mon' || !Number.isFinite(at.x)) return null; const t = surfaceOf(at.x, at.y), o = surfaceOf(P.x, P.y, t), d = Math.hypot(o.x - t.x, o.y - t.y); if (d < 12) return null;
+  if (!SHRINE_ISLES) nearestRes(); return d > 250 || (tAt(Math.floor(t.x), Math.floor(t.y)) !== T.WA && !SF_GREENHAND.sameSide(SHRINE_ISLES, o.x, o.y, t.x, t.y)) ? giverWay(at) : null;
 }
 /* ---------- where a hunt goes ----------
    One such creature in sight, else the nearest place they live above ground. A place you stand in with none about counts as looked at for
@@ -109,10 +125,12 @@ const DELVE = {};
 function delve(types, x, y) {
   const door = STAIRS.find(s => Math.hypot(s.x + .5 - x, s.y + .5 - y) < 4), out = door ? { x: door.x, y: door.y, name: 'The stair down' } : { x, y }, L = levelOf(P.x, P.y);
   if (!L || !door || (levelOf(door.to.x, door.to.y) || {}).dg !== L.dg) return out;
-  const key = types.join(), h = DELVE[key] || (DELVE[key] = { t: -9, at: out, L: null }); if (h.L === L && GT - h.t < 1 && GT >= h.t) return h.at; h.t = GT; h.L = L;
+  const key = types.join(), h = DELVE[key] || (DELVE[key] = { t: -9, at: out, L: null, seen: new Map() }); if (h.L === L && GT - h.t < 1 && GT >= h.t) return h.at; h.t = GT; h.L = L;
   const to = (o, n) => ({ x: o.x - .5, y: o.y - .5, name: n }), near = list => list.sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y))[0];
   const e = near(ents.filter(e => e.kind === 'mon' && types.includes(e.type) && !e.gone && !e.dead && !e.owner && levelOf(e.x, e.y) === L && Math.hypot(e.x - P.x, e.y - P.y) < 30)); if (e) return h.at = to(e, e.name);
-  const homes = SPAWNS.filter(s => types.includes(s.type) && (levelOf(s.x, s.y) || {}).dg === L.dg), here = near(homes.filter(s => levelOf(s.x, s.y) === L)); if (here) return h.at = to(here, cap1(MON[here.type].n));
+  /* a room you stand in with none about counts as looked at for three minutes, as on a hunt above ground: the arrow used to stay on the room you had just emptied */
+  const all = SPAWNS.filter(s => types.includes(s.type) && (levelOf(s.x, s.y) || {}).dg === L.dg); for (const s of all) if (levelOf(s.x, s.y) === L && Math.hypot(s.x - P.x, s.y - P.y) < 8) h.seen.set(s, GT);
+  const left = all.filter(s => !(GT - (h.seen.has(s) ? h.seen.get(s) : -999) < 180)), homes = left.length ? left : all, here = near(homes.filter(s => levelOf(s.x, s.y) === L)); if (here) return h.at = to(here, cap1(MON[here.type].n));
   const want = new Set(homes.map(s => levelOf(s.x, s.y))), seen = new Set([L]), open = [[L, null]];   // the fewest stairs first
   while (open.length) { const [l, first] = open.shift(); if (want.has(l)) return h.at = { x: first.x, y: first.y, name: levelDepth(l) > levelDepth(L) ? 'The stair down' : 'The stair up' };
     for (const s of STAIRS) { const b = levelOf(s.x + .5, s.y + .5) === l && levelOf(s.to.x, s.to.y); if (b && !seen.has(b)) { seen.add(b); open.push([b, first || s]); } } }
@@ -120,7 +138,8 @@ function delve(types, x, y) {
 }
 const levelDepth = l => LEVELS.filter(o => o.dg === l.dg && o.id <= l.id).length;
 /* ---------- where work is done ----------
-   workplace: the nearest forge, fire, bench or still above ground, near you or else near the giver. crossing: the nearest moongate or ferry
+   workplace: the nearest forge, fire, bench or still above ground, near you, else near the giver, else in Abeerdoom (Vespar and Brackenwold
+   have no bench and no still: the arrow led back to the giver, who could not help). crossing: the nearest moongate or ferry
    crew (only: 'ferry' for the ferry alone). Neither across water from where you stand. Read every frame, so they look once a second. */
 const PLACES = {};
 function placeOf(key, look) { const c = PLACES[key] || (PLACES[key] = { t: -9, at: undefined }); if (GT - c.t < 1 && GT >= c.t) return c.at; c.t = GT; return c.at = look(); }
@@ -130,7 +149,7 @@ function placeNear(list, o, far = Infinity) {
   return b && { x: b.x - .5, y: b.y - .5, name: b.name };
 }
 function workplace(kinds, giver, n) {
-  const at = placeOf(kinds.join() + giver.id, () => { const g = gqNpc(giver), all = STATIONS.filter(s => kinds.includes(s.k) && !s.home && !s.camp && !surfaceOf(s.x, s.y).stair).map(s => ({ x: s.x + .5, y: s.y + .5, name: n })); return placeNear(all, surfaceOf(P.x, P.y), 60) || (g && placeNear(all, g, 200)); });
+  const at = placeOf(kinds.join() + giver.id, () => { const g = gqNpc(giver), all = STATIONS.filter(s => kinds.includes(s.k) && !s.home && !s.camp && !surfaceOf(s.x, s.y).stair).map(s => ({ x: s.x + .5, y: s.y + .5, name: n })); return placeNear(all, surfaceOf(P.x, P.y), 60) || (g && placeNear(all, g, 200)) || (kinds[0] !== 'fire' && placeNear(all, ANN.gates.find(m => m.id === 'abeerdoom') || surfaceOf(P.x, P.y))); });   // a fire you light yourself
   return at || gqNpc(giver);
 }
 function crossing(giver, only) {
@@ -139,19 +158,41 @@ function crossing(giver, only) {
     return placeNear(all, surfaceOf(P.x, P.y)); });
   return at || gqNpc(giver);
 }
+/* the nearest ground off town land. grounds() only knows trees you may fell, and round Moonglen a beginner may fell none */
+function openGround(n) {
+  return placeOf('open', () => { const o = surfaceOf(P.x, P.y), cx = Math.floor(o.x), cy = Math.floor(o.y), fits = (x, y) => tAt(x, y) === T.G && !protAt(x, y) && canStand(P, x + .5, y + .5);
+    for (let r = 2; r <= 240; r += 2) { let b = null, bd = Infinity; for (let k = -r; k <= r; k += 2) for (const [x, y] of [[cx + k, cy - r], [cx + k, cy + r], [cx - r, cy + k], [cx + r, cy + k]]) { const d = Math.hypot(x - cx, y - cy); if (d < bd && fits(x, y)) { bd = d; b = { x, y, name: n }; } } if (b) return b; } });
+}
+/* the bank a traveller in your care asked for (src/boards-ui.js; online the server says which town, BDS.to). A moongate does not carry them, so over
+   the water it is the ferry or the boat that saves most of the road */
+function escortBank(giver) {
+  const to = SF.ESCORT.TOWNS[BDS.esc ? BDS.esc.st.to : BDS.to]; if (!to) return gqNpc(giver);
+  return placeOf('escort' + to.n, () => {
+    if (!SHRINE_ISLES) nearestRes(); const o = surfaceOf(P.x, P.y), far = (a, b) => SF_GREENHAND.sameSide(SHRINE_ISLES, a.x, a.y, b.x, b.y) ? Math.hypot(a.x - b.x, a.y - b.y) : 5000;   // 5000: another crossing still to come
+    if (far(o, to) < 5000) return { x: to.x - .5, y: to.y - .5, name: 'The bank in ' + to.n, led: true };
+    let best = null, bd = Infinity; for (const r of ANN.routes) for (const [a, b] of [[r.a, r.b], [r.b, r.a]]) { const w = far(o, a); if (w >= 5000) continue; const d = w + far(b, to); if (d < bd) { bd = d; best = { x: a.x, y: a.y, name: (r.kind === 'ferry' ? 'The ferry to ' : 'The boat to ') + b.n, led: true }; } }
+    return best; }) || gqNpc(giver);
+}
 /* work for outside the walls: in a town, the nearest trees out there; once you are out, no arrow, since anywhere will do */
-const openCountry = giver => !protAt(P.x, P.y) ? undefined : grounds('lumberjacking', 'Outside the walls') || gqNpc(giver);
+const openCountry = giver => !protAt(P.x, P.y) ? undefined : grounds('lumberjacking', 'Outside the walls') || openGround('Outside the walls') || gqNpc(giver);
 /* work that says "bring me": true while your pack holds fewer than asked, so the arrow goes where they come from first */
 const lacking = (id, n) => SF.count(P.pack, id) < n;
 /* ---------- where gathering goes ---------- the nearest tree or vein you may work, or water with a bank to stand on */
 const GROUNDS = {};
 function grounds(skill, n, far = 240) {   // 240: from the middle of Abeerdoom the nearest trees are 175 tiles off, and at 170 the arrow turned back to the giver
-  const h = GROUNDS[skill] || (GROUNDS[skill] = { t: -99, at: undefined }); if (GT >= h.t && GT - h.t < (h.at && Math.hypot(h.at.x - P.x, h.at.y - P.y) < 60 ? 4 : 15)) return h.at; h.t = GT; h.at = undefined;
+  const h = GROUNDS[skill] || (GROUNDS[skill] = { t: -99, at: undefined }); const hd = h.at ? Math.hypot(h.at.x - P.x, h.at.y - P.y) : 0; if (GT >= h.t && GT - h.t < (hd < 60 ? 4 : 15) && hd < far * 1.5) return h.at; h.t = GT; h.at = undefined;
   const o = surfaceOf(P.x, P.y), cx = Math.floor(o.x), cy = Math.floor(o.y), stand = { kind: 'npc' };
   const fits = (x, y) => { const q = nodeAt(x, y); if (skill === 'fishing' ? tAt(x, y) !== T.WA : !q || q.skill !== skill || (sv(skill) < SF.NODE_TIER_MIN[nodeTier(x, y)] || (RES.get(y * W + x) || { n: 1 }).n <= 0)) return false; return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => canStand(stand, x + a + .5, y + b + .5)); };
   for (let r = 1; r <= far; r++) { let best = null, bd = Infinity; const see = (x, y) => { const d = Math.hypot(x - cx, y - cy); if (d < bd && fits(x, y)) { bd = d; best = { x, y, name: n }; } };
     for (let k = -r; k <= r; k++) { see(cx + k, cy - r); see(cx + k, cy + r); if (k > -r && k < r) { see(cx - r, cy + k); see(cx + r, cy + k); } }
     if (best) return h.at = best; }
+}
+/* the nearest patch that gives a reagent (marshroot grows by Moonglen and by the capital, nowhere else), on your side of the water or else anywhere */
+const PATCHES = {};
+function patch(item, n) {
+  return placeOf('patch' + item, () => { if (!PATCHES[item]) { const L = PATCHES[item] = [], stand = { kind: 'npc' }; for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const t = tAt(x, y); if (NODE[t] === 'forage' && NODE_OUT[t] === item && !surfaceOf(x, y).stair && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => canStand(stand, x + a + .5, y + b + .5))) L.push({ x: x + .5, y: y + .5, name: n }); } }
+    const o = surfaceOf(P.x, P.y), full = PATCHES[item].filter(q => (RES.get(Math.floor(q.y) * W + Math.floor(q.x)) || { n: 1 }).n > 0); let b = null, bd = Infinity; for (const q of full) { const d = Math.hypot(q.x - o.x, q.y - o.y); if (d < bd) { bd = d; b = q; } }
+    return placeNear(full, o) || (b && { x: b.x - .5, y: b.y - .5, name: b.name }) || undefined; });
 }
 /* ---------- who teaches what ----------
    Everyone who gives lessons (SF.SK.TRAINERS), bar outlaws and the watch: online the posts named in the welcome, offline the people
@@ -177,6 +218,14 @@ function errandPerson() {
   if (P.ghost) return null; const o = questObjective(), n = o && o.at, sel = P.sel; if (!n || n.kind !== 'npc' || n.gone || n.downed || dist(n, P) > 2.5 || !/^(Speak|Return|Give|Learn|Visit|Ask|Present|Bring)/.test(o.t)) return null;
   return (sel && sel !== n && (sel.kind === 'npc' || sel.kind === 'corpse') && dist(sel, P) <= 2.5) || stationFirst(n) ? null : n;
 }
+/* the vein, tree or patch the errand's arrow points at, once you stand beside it. Interact takes that one and not whatever is nearest: by
+   Moonglen's fields it cut flax while the work asked for the marshroot beside it. errandHere: and it comes before a keeper you have already
+   dealt with, whose window opened again at every stroke beside Dena's marked vein */
+function errandNode() {
+  const o = P.ghost ? null : questObjective(), a = o && !o.way && o.at; if (!a || a.kind || a.role || !Number.isFinite(a.x) || Math.hypot(a.x + .5 - P.x, a.y + .5 - P.y) > 2) return null;
+  const n = nodeAt(Math.floor(a.x), Math.floor(a.y)); return n && n.skill !== 'fishing' ? n : null;
+}
+const errandHere = n => !!n && SERVED === n && !!errandNode();
 /* badly hurt for the first time: which button helps. Once a session, only while a Greenhand */
 function leadHurt() {
   if (LEAD.hurt || P.ghost || !(P.hp > 0) || P.hp > SF.maxHp(P) * .45 || !ghActive() || !SF.count(P.pack, 'bandage')) return; LEAD.hurt = true;

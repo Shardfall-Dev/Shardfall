@@ -88,6 +88,13 @@ test('hiding: 0.7 s standing still, then Hiding across 0-100; the character vani
   assert.ok(w.stats.hidden >= 1 && w.stats.hideTries >= 1);
 });
 
+test('Nell’s errand (HD1): the first try works at no skill, once; afterwards it can fail again', () => {
+  const { w, out, a } = scene(); setSkill(a, 'hiding', 0); fixRng(w, .99); a.ch.quests = { HD1: { s: 'active', p: {} } };
+  assert.equal(w.hide('Nim', 'hide'), null); ticks(w, HIDE.wind + .1); assert.ok(a.hidden, 'a beginner’s chance would be about 1 in 100');
+  a.ch.quests = { HD1: { s: 'active', p: { 0: 1 } } }; walk(w, a, 2); assert.ok(!a.hidden); ticks(w, HIDE.cd);
+  assert.equal(w.hide('Nim', 'hide'), null); ticks(w, HIDE.wind + .1); assert.ok(!a.hidden); assert.equal(hides(out, a).at(-1).ph, 'fail');
+});
+
 test('hiding: a failed check, the 10 s wait, movement ending the attempt, ghosts', () => {
   const { w, out, a } = scene(); setSkill(a, 'hiding', 30); fixRng(w, .99);
   assert.equal(w.hide('Nim', 'hide'), null); ticks(w, HIDE.wind + .1);

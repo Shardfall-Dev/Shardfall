@@ -180,17 +180,20 @@
    "routes": [
     "craftable",
     "gatherable",
+    "quest",
     "player-trade"
    ],
    "soldBy": [],
    "mentions": [
-    "gather"
+    "gather",
+    "quest"
    ],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
     "craftable",
-    "gatherable"
+    "gatherable",
+    "quest"
    ]
   },
   {

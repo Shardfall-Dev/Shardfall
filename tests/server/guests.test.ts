@@ -99,6 +99,10 @@ test('keeping it with the e-mail opened on the phone, then signing in there', as
   const r = await phone.post('/api/auth/login', { email, password: PASSWORD }); assert.equal(r.status, 200, r.text); assert.equal(r.json.kept, true);
   assert.equal((await phone.get(RT)).json.characters[0].id, g.id);
   assert.equal((await w.waitClose()).code, 4010, 'the guest\'s own page is signed out');
+  /* back at the first computer: it is told that an account was used there, so the title offers the sign-in and not a second guest */
+  assert.deepEqual(await g.c.session(), { authenticated: false, known: true });
+  const other = await guest(s); other.c.cookies.delete('sf_session'); assert.deepEqual(await other.c.session(), { authenticated: false }, 'a guest has no sign-in to offer');
+  assert.deepEqual(await new Browser(s).session(), { authenticated: false });
 });
 
 test('an address typed by somebody else gives nobody the other\'s character', async () => {

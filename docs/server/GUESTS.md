@@ -64,3 +64,7 @@ An hourly sweep (`Guests.purge`) deletes, as an account deletion does, never whi
 
 A guest is not on the list of who gets something at launch ([BETA_KEEPSAKE.md](BETA_KEEPSAKE.md)), however long they played: it takes a
 confirmed email. Once the character is kept, playing it as a guest counts. The title, the banner and the Keep form say so.
+
+**Coming back** (2026-12-26). `/api/session` answers `known: true` to a browser that is signed out but was last signed in to an account with an
+email (`Guests.returning`, read from the `sf_known` cookie). The title then puts Sign in above the guest start. Without it, a player who
+had signed out, or had kept the character from their phone, was offered a second, empty guest.

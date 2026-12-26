@@ -38,6 +38,10 @@ async def guest(b, base, check, shot, email_link, phone):
     check(await q.locator('.gkeep').count() == 0, f'{tag}: no guest any more')
     await p.wait_for_function("!document.querySelector('#owbar [data-ow=keep]')", timeout=10000)
     check(await p.evaluate("__ONLINE.world && __ONLINE.state.lobby.status === 'connected'"), f'{tag}: the game went on'); await shot(p, tag + '_8_still_playing')
+    if not phone:   # signed out, this browser is offered the sign-in before a second, empty guest
+        await p.click('[data-ow=leave]'); await p.click('[data-c=on-logout]'); await p.wait_for_selector('form[data-f=signin]')
+        await p.goto(base + '/'); await p.wait_for_selector('.gstart'); check(await p.inner_text('.ccmode .ccb >> nth=0') == 'Sign in', f'{tag}: coming back, Sign in stands first'); await shot(p, tag + '_9_back')
+        await p.click('.ccmode [data-c=online]'); await p.wait_for_selector('form[data-f=signin]'); check(True, f'{tag}: and opens the sign-in form')
     check(not errors, f'{tag}: no page errors {errors[:2]}'); await c.close()
 
 async def run(b, base, check, shot, email_link):

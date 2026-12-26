@@ -85,7 +85,8 @@ test('First Iron: accept at Greta Delve, ore from the King’s Mine face only, a
   const g0 = SF.count(a.ch.pack, 'gold');
   assert.match(ask(w, a, k, 'BW1', 'accept')!, /no such work/, 'Hale\'s work is not Greta\'s to give');
   assert.match(ask(w, a, k, 'FI1', 'claim')!, /not taken/);
-  assert.equal(ask(w, a, k, 'FI1', 'accept'), null); assert.equal(q(a, 'FI1').s, 'active');
+  a.ch.pack.items = a.ch.pack.items.filter((i: any) => i.id !== 'pickaxe');
+  assert.equal(ask(w, a, k, 'FI1', 'accept'), null); assert.equal(q(a, 'FI1').s, 'active'); assert.equal(SF.count(a.ch.pack, 'pickaxe'), 1, 'a pickaxe is lent to who has none');
   assert.match(ask(w, a, k, 'FI1', 'accept')!, /already taken/);
   assert.equal(quests(out, a).at(-1).ph, 'accepted'); assert.ok(quests(out, a).at(-1).quests.FI1);
   const view = [...out].reverse().find(m => m[0] === a && m[1] === 'counter')![2]; assert.equal(view.quests.FI1.s, 'active', 'the giver\'s counter carries the quests');
@@ -425,7 +426,7 @@ test('starter lessons, batch 3: logs felled, fish landed, a fire lit and a camp 
   /* Stage 7 starter lessons, batch 4: a crook at the bench, a fish on the fire, a bank note, the stable, a mended piece */
   { const { a, k } = beside(w, 'Wren12', 'Edwin Hartwood'); a.ch.pack.items.length = 0;
     assert.match(ask(w, a, k, 'CR1', 'accept')!, /Finish/, 'after Timber for the Hearth'); (a.ch as any).quests.TJ1 = { s: 'done', p: [0] };
-    assert.equal(ask(w, a, k, 'CR1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'pine'), 3, 'logs to work'); assert.ok(SF.count(a.ch.pack, 'knife') >= 1 || a.ch.equip?.weapon?.id === 'knife');
+    assert.equal(ask(w, a, k, 'CR1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'pine'), 6, 'logs to work, enough for a failed try or two'); assert.ok(SF.count(a.ch.pack, 'knife') >= 1 || a.ch.equip?.weapon?.id === 'knife');
     assert.deepEqual(questEvent(SF, B, a.ch, { type: 'make', out: 'buckler', mat: null, qty: 1, anvil: false }), [], 'another piece is not a crook');
     questEvent(SF, B, a.ch, { type: 'make', out: 'crook', mat: null, qty: 1, anvil: false }); assert.equal(ask(w, a, k, 'CR1', 'claim'), null); assert.equal(q(a, 'CR1').s, 'done'); }
   { const { a, k } = beside(w, 'Wren13', 'Dunstan Reel'); a.ch.pack.items.length = 0; (a.ch as any).quests.FS1 = { s: 'done', p: [2] };
@@ -483,8 +484,9 @@ test('starter lessons, batch 3: logs felled, fish landed, a fire lit and a camp 
     assert.equal(ask(w, v.a, v.k, 'RD1', 'accept'), null); questEvent(SF, B, v.a.ch, { type: 'stable', op: 'in' }); assert.match(ask(w, v.a, v.k, 'RD1', 'claim')!, /not finished/, 'mounted and boarded');
     questEvent(SF, B, v.a.ch, { type: 'ride', op: 'up' }); assert.equal(ask(w, v.a, v.k, 'RD1', 'claim'), null); assert.equal(q(v.a, 'RD1').s, 'done'); }
   { const { a, k } = beside(w, 'Wren35', 'Adda, supplies', rec('swordsmanship', 'vespar')); a.ch.pack.items.length = 0;
-    assert.equal(ask(w, a, k, 'VS1', 'accept'), null); questEvent(SF, B, a.ch, { type: 'talk', npc: 'Sela, college bank' }); assert.match(ask(w, a, k, 'VS1', 'claim')!, /not finished/, 'there by water or gate as well');
-    questEvent(SF, B, a.ch, { type: 'voyage', kind: 'boat' }); assert.equal(ask(w, a, k, 'VS1', 'claim'), null); assert.equal(q(a, 'VS1').s, 'done'); }
+    assert.equal(ask(w, a, k, 'VS1', 'accept'), null); questEvent(SF, B, a.ch, { type: 'voyage', kind: 'boat', to: 'the Royal Docks' }); assert.equal(q(a, 'VS1').p[0] || 0, 0, 'the wrong boat is not the way to Moonglen');
+    questEvent(SF, B, a.ch, { type: 'voyage', kind: 'boat', to: 'Moonglen' }); assert.equal(q(a, 'VS1').p[0], 1); assert.match(ask(w, a, k, 'VS1', 'claim')!, /not finished/, 'and a word with Sela');
+    questEvent(SF, B, a.ch, { type: 'talk', npc: 'Sela, college bank' }); assert.equal(ask(w, a, k, 'VS1', 'claim'), null); assert.equal(q(a, 'VS1').s, 'done'); }
   { const { a, k } = beside(w, 'Wren36', 'Merrin, tailor', rec('tailoring', 'vespar')); a.ch.pack.items.length = 0;
     assert.equal(ask(w, a, k, 'VS2', 'accept'), null); assert.ok(SF.count(a.ch.pack, 'sewkit') >= 1, 'a sewing kit to cut with');
     questEvent(SF, B, a.ch, { type: 'make', out: 'bandage', mat: null, qty: 10, anvil: false }); a.ch.pack.items.push(SF.newItem('bandage', 10));

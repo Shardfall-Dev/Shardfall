@@ -74,6 +74,7 @@ function* wildsGenerate() {   // in steps (genWorldSteps, src/game.js)
   yield; wildsBalance();
   yield;   wildsBand();
   wildsFirst();
+  wildsOldWorkings();
 }
 
 /* ================= STARTER GROUNDS (owner, 2026-12-03): the fields outside the capital's gates are for new characters =================
@@ -329,4 +330,22 @@ function wildsFirst() {
     if (near(x, y) < F.min || !ground(x, y) || dead.some(s => Math.hypot(s.x - x, s.y - y) < F.cem) || mine.some(s => Math.hypot(s.x - x, s.y - y) < F.apart) || roadBy(x, y) || !dry(g, x, y)) continue;
     const reg = regionAt(x, y); if (!reg) continue;
     const s = { type: 'footpad', x: x + .5, y: y + .5, r: 8, max: 2, pack: 1, n: 0, next: 0, region: reg.id, eco: 1, biome: reg.kind, wilds: 'near', first: 1 }; SPAWNS.push(s); mine.push(s); made++; WILDS.added++; F.placed++; }
+}
+
+/* ================= THE OLD WORKINGS (2026-12-26): Tollin's ratmen (quest MY2) were nowhere near Mynoc =================
+   He sends you after ratmen "in the old workings", but the nearest above ground lived 900 m off in Mirefen. Two posts of ratmen now keep the
+   ground outside the King's Mine, one at a time each, nobody nearer than OLD_WORKINGS.min m to its mouth or OLD_WORKINGS.road m to a road.
+   Own seeded stream, last of all, so nothing else moves. `?wilds=off` leaves it out. */
+const OLD_WORKINGS = { posts: 2, min: 45, max: 190, road: 12, apart: 30, placed: [] };
+function wildsOldWorkings() {
+  const O = OLD_WORKINGS, m = ANN.mine, C = ECO_CELL; WILDS.workings = O; O.placed.length = 0; if (!m || !MON.ratman) return;
+  const cx = (m.x0 + m.x1) / 2, cy = m.front, rng = SIM.stream(2098, 'workings');
+  const roadBy = (x, y) => { for (let b = -O.road; b <= O.road; b += 2) for (let a = -O.road; a <= O.road; a += 2) if (tAt(x + a, y + b) === T.RD || tAt(x + a, y + b) === T.SBR) return true; return false; };
+  const regionAt = (x, y) => { const rx = Math.floor(x / C), ry = Math.floor(y / C); return ECOS.regions.get('wild:crown' + rx + ',' + ry) || ECOS.regions.get('wild:' + rx + ',' + ry); };
+  const spots = []; for (let k = 0; k < 4000; k++) { const a = rng() * 6.283, r = O.min + rng() * (O.max - O.min), x = Math.floor(cx + Math.cos(a) * r), y = Math.floor(cy + Math.sin(a) * r);
+    if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || levelAt(x, y) || VOID[y * W + x] || protAt(x, y) || zoneAt(x, y) === 'camp') continue; const t = tAt(x, y); if (t !== T.G && t !== T.DI) continue;
+    if (!canStand({ kind: 'mon' }, x + .5, y + .5) || !ecoFarFromProt(x, y, ECO_EDGE_GAP) || roadBy(x, y) || !regionAt(x, y)) continue; spots.push([x, y, r]); }
+  spots.sort((a, b) => a[2] - b[2]);
+  for (const [x, y] of spots) { if (O.placed.length >= O.posts) break; if (O.placed.some(s => Math.hypot(s.x - x, s.y - y) < O.apart)) continue; const reg = regionAt(x, y);
+    const s = { type: 'ratman', x: x + .5, y: y + .5, r: 8, max: 2, pack: 1, n: 0, next: 0, region: reg.id, eco: 1, biome: reg.kind, wilds: 'near', workings: 1 }; SPAWNS.push(s); O.placed.push(s); WILDS.added++; }
 }

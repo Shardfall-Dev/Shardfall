@@ -147,7 +147,7 @@ New hooks (small): `questEvent` `camp { op: 'lit' | 'made' }` (`lightKindling` /
 
 Five more errands from keepers already in the capital, offline and online (`GQD` CR1, CK1, NT1, ST1, RP1 in `src/game.js`; `STEP_RULES` in `server/src/world/quests.ts`). Each one follows an earlier lesson with the same keeper or trade:
 
-- **A Shepherd's Crook** (`CR1`, Edwin Hartwood, after Timber for the Hearth): 3 logs and a knife if you hold none; make a crook at a workbench; 12 gold. Teaches the crafting window and that a failed try eats the wood.
+- **A Shepherd's Crook** (`CR1`, Edwin Hartwood, after Timber for the Hearth): 6 logs and a knife if you hold none; make a crook at a workbench; 12 gold. Teaches the crafting window and that a failed try eats the wood.
 - **Fish on the Fire** (`CK1`, Dunstan Reel, after A Line in the Water): 2 fish and 2 kindling; cook a fish at any cooking fire; 10 gold.
 - **A Note for the Road** (`NT1`, Aldous Penwright, after A Safe Place for Gold): write a bank note, then cash one; 10 gold. Teaches that notes are carried value.
 - **A Stall for a Friend** (`ST1`, Rolf Tanager, after A Gentle Hand): board a tamed pet in the stable (30 gold fee), then collect it; 30 gold, which refunds the fee.

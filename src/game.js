@@ -363,7 +363,7 @@ function walkBy(e, dx, dy) { return SF_MOVEMENT.walk((x, y) => canStand(e, x, y)
 /* Interact found nothing: say who is only a step or two out of reach, so a newcomer knows to walk up to them */
 function nothingHere() {
   const n = ents.filter(e => !e.gone && !e.far && e.kind === 'npc' && e.name && dist(e, P) <= 6).sort((a, b) => (b === P.sel) - (a === P.sel) || dist(a, P) - dist(b, P))[0];
-  return n ? 'Step closer to ' + n.name.split(',')[0] + ' to talk.' : 'Nothing to interact with here.';
+  return n ? 'Step closer to ' + n.name.split(',')[0] + ' to talk.' : STAIRS.some(o => Math.hypot(o.x + .5 - P.x, o.y + .5 - P.y) < 4) ? 'Walk onto the stairs to take them.' : 'Nothing to interact with here.';
 }
 /* one step straight on, or to the side when blocked; never to and fro on the spot (SF_MOVEMENT.SIDE). Returns the ground covered, the
    sidestep's too, so a body sliding along a wall is drawn walking */
@@ -493,9 +493,9 @@ function ghostBody() {
 function diedTo(n) { return !n ? '' : n === 'poison' ? ' of poison' : ' to ' + (/^(the|an?) /i.test(n) || /^[A-Z]/.test(n) ? n : (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n); }
 /* above ground: where this place lies in the world outside a dungeon or an upper floor, and the stair that leads there (SF_COLLISION.surface) */
 let SURF_ST = null, SURF_BOX = null;
-function surfaceOf(x, y) {
+function surfaceOf(x, y, to) {
   if (!SURF_ST || SURF_ST.n !== STAIRS.length) { SURF_ST = STAIRS.map(s => [s.x, s.y, s.to.x, s.to.y]); SURF_ST.n = STAIRS.length; SURF_BOX = LEVELS.map(L => [L.x0, L.y0, L.x0 + LV, L.y0 + LV]); if (typeof STOREY_SEA !== 'undefined') SURF_BOX.push([STOREY_SEA.x0, STOREY_SEA.y0, STOREY_SEA.x1, STOREY_SEA.y1]); }
-  return SF_COLLISION.surface(SURF_ST, SURF_BOX, x, y);
+  return SF_COLLISION.surface(SURF_ST, SURF_BOX, x, y, to);
 }
 /* nearestRes(o): the nearest shrine or healer to o, a place above ground */
 let SHRINE_ISLES = null;
@@ -1223,7 +1223,7 @@ function hide() {
   P.task = { kind: 'hide', label: 'Hiding', t0: GT, t1: GT + .7, still: true, x0: P.x, y0: P.y };
 }
 function finishHide() {
-  skillDelay('hide', 10); const ok = skillCheck('hiding', 0, 100);       // Hiding: a check across 0–100 (classic), 10 s between attempts
+  skillDelay('hide', 10); const ok = skillCheck('hiding', 0, 100) || gq('HD1').s === 'active' && gqStep('HD1') < 1;   // Hiding: a check across 0–100 (classic), 10 s between attempts; Nell's first lesson (HD1) works, as Wendel's kindling catches
   if (!ok) return log('You can\'t seem to hide here.', '#a8a8a8');
   P.hidden = true; VFX.hide(P); questEvent({ type: 'hide' }); P.stepBudget = 0; P.stepAcc = 0; P.stealthUsed = false; log('You have hidden yourself well. Moving reveals you unless you use Stealth; attacking, casting and most skills reveal you.', '#9fd0ff');
   for (const m of ents) if (m.target === P) { m.target = null; m.state = 'return'; }
@@ -1280,6 +1280,8 @@ function nearestStation(kinds) { let best = null, bd = 9; for (const s of STATIO
 /* a keeper you have dealt with stays your selection, so a smith who bought iron and stepped to the anvil got the shop again at every
    Interact. Once their window has been open, a station nearer than they are comes first; a tap on them makes them the choice again */
 let SERVED = null;   // whom you dealt with last
+/* beside a fire, a forge or a bench: it comes before water nobody chose, so a catch can be cooked at the campfire you lit on the shore */
+const atStation = () => !!nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']);
 function stationFirst(n) {
   if (!SERVED || SERVED !== n) return false;
   const s = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); return !!s && Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) < dist(n, P);
@@ -1294,17 +1296,18 @@ function interact() {
   if (interactExtra()) return;
   const sel = P.sel;
   if (sel && sel.kind === 'corpse' && dist(sel, P) <= 2) return openCorpse(sel);
-  if (sel && sel.kind === 'npc' && dist(sel, P) <= 2.5 && !stationFirst(sel)) return talk(sel);
-  if (sel && sel.kind === 'node' && !(sel.auto && ents.some(e => !e.gone && (e.kind === 'npc' || e.kind === 'corpse') && dist(e, P) <= 2))) { const d = Math.hypot(sel.x + .5 - P.x, sel.y + .5 - P.y); if (d <= (sel.skill === 'fishing' ? 8 : 2)) return startGather(sel); }   // out of reach: fall through to what is next to you
+  if (sel && sel.kind === 'npc' && dist(sel, P) <= 2.5 && !stationFirst(sel) && !errandHere(sel)) return talk(sel);
+  if (sel && sel.kind === 'node' && !(sel.auto && atStation()) && !(sel.auto && ents.some(e => !e.gone && (e.kind === 'npc' || e.kind === 'corpse') && dist(e, P) <= 2))) { const d = Math.hypot(sel.x + .5 - P.x, sel.y + .5 - P.y); if (d <= (sel.skill === 'fishing' ? 8 : 2)) return startGather(sel); }   // out of reach: fall through to what is next to you
   /* the errand's own person, in reach, before whoever stands nearer: beside Hale the watch answered instead, beside Tobias his forge opened */
   { const n = errandPerson(); if (n) { P.sel = n; return talk(n); } }
   // nearest thing in reach
   const near = ents.filter(e => !e.gone && ((e.kind === 'corpse' && dist(e, P) <= 2) || (e.kind === 'npc' && dist(e, P) <= 2.5))).sort((a, b) => dist(a, P) - dist(b, P))[0];
   const stn0 = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']);
-  if (near && !(stn0 && near.kind === 'npc' && Math.hypot(stn0.x + .5 - P.x, stn0.y + .5 - P.y) < dist(near, P))) { P.sel = near; return near.kind === 'corpse' ? openCorpse(near) : talk(near); }
+  if (near && !errandHere(near) && !(stn0 && near.kind === 'npc' && Math.hypot(stn0.x + .5 - P.x, stn0.y + .5 - P.y) < dist(near, P))) { P.sel = near; return near.kind === 'corpse' ? openCorpse(near) : talk(near); }
   for (const s of SHRINES) if (Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) <= 2.2) { P.bound = s.id; log('Your soul is bound to the ' + s.n + '.', '#ffe08a'); return; }
   const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); if (st) return openCraft(st.k, !!st.home);
   if (typeof fnStationRefused === 'function' && fnStationRefused()) return;   // SBX-1b: someone else's house station
+  { const n = errandNode(); if (n) { P.sel = n; return startGather(n); } }   // what the errand asks for, before a nearer tree or crop
   for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const n = nodeAt(Math.floor(P.x) + dx, Math.floor(P.y) + dy); if (n && n.skill !== 'fishing' && Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y) <= 2) { P.sel = n; return startGather(n); } }
   for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (tAt(x, y) === T.WA && SF.count(P.pack, 'rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water', auto: true }; P.sel = n; return startGather(n); } }   // auto: water nobody chose, so a ferryman beside you comes before it next time
   if (sel && sel.kind === 'node') return log('Move closer to the ' + (sel.skill === 'mining' || sel.skill === 'lumberjacking' ? nodeLabel(sel) : sel.name) + '.');
@@ -1339,8 +1342,10 @@ function targetAction(t) {
 }
 /* is something other than the door the more likely intent? explicit selection in reach, or anything usable nearer.
    An open door waits for whoever and whatever is in reach on your side of it (E beside a shopkeeper kept swinging their door shut);
-   from the doorstep, or within a metre of the doorway, only what is nearer than the door comes first, so it still closes and opens */
-function doorYields(d, dd, x, y) { return d.open && dd > 1 && (d.axis === 'z' ? (x - d.x) * (P.x - d.x) > 0 : (y - d.y) * (P.y - d.y) > 0) ? 9 : dd; }
+   from the doorstep, or within a metre of the doorway, only what is nearer than the door comes first, so it still closes and opens. In the
+   doorway itself you cannot shut it (Interact beside a keeper by their door only said that something stood in the doorway), so it waits */
+const inDoorway = d => !!d.col && P.x + .3 > d.col[0] && P.x - .3 < d.col[2] && P.y + .3 > d.col[1] && P.y - .3 < d.col[3];
+function doorYields(d, dd, x, y) { return d.open && (inDoorway(d) || (dd > 1 && (d.axis === 'z' ? (x - d.x) * (P.x - d.x) > 0 : (y - d.y) * (P.y - d.y) > 0))) ? 9 : dd; }
 function nearerThanDoor(dr, dd) {
   const sel = P.sel; if (sel && ((sel.kind === 'corpse' && dist(sel, P) <= 2) || (sel.kind === 'npc' && dist(sel, P) <= 2.5) || (sel.kind === 'node' && Math.hypot(sel.x + .5 - P.x, sel.y + .5 - P.y) <= 2))) return true;
   for (const e of ents) if (!e.gone && ((e.kind === 'corpse' && dist(e, P) <= 2) || (e.kind === 'npc' && dist(e, P) <= 2.5)) && dist(e, P) <= doorYields(dr, dd, e.x, e.y)) return true;   // ties go to the person or object
@@ -3003,7 +3008,7 @@ function questMarkers(g, S) {
       ok = at.filter(q => !hit(q[0] - hw, q[1] - 11, q[0] + hw, q[1] + 4)), [lx, ly] = ok.find(q => !own(q)) || ok[0] || at[0];
     g.strokeStyle = '#000'; g.strokeText(t, lx, ly); g.fillStyle = '#ffd23a'; g.fillText(t, lx, ly); ARW.last = { head: [cx, cy], text: [lx - hw, ly - 11, lx + hw, ly + 4], t }; };
   /* underground or upstairs, with the errand out in the open: the stairs that lead there. The straight line pointed at a dungeon's wall */
-  const T1 = o.way || (o.at.kind ? o.at : { x: o.at.x + .5, y: o.at.y + .5 }), up = surfaceOf(P.x, P.y).stair; if (up && !surfaceOf(T1.x, T1.y).stair) { mk(up[0] + .5, up[1] + .5, '!', 54); arrow(up[0] + .5, up[1] + .5, 'the way out'); return; }
+  const T1 = o.way || (o.at.kind ? o.at : { x: o.at.x + .5, y: o.at.y + .5 }), up = surfaceOf(P.x, P.y, T1).stair; if (up && !surfaceOf(T1.x, T1.y).stair) { mk(up[0] + .5, up[1] + .5, '!', 54); arrow(up[0] + .5, up[1] + .5, 'the way out'); return; }
   if (o.way) { mk(o.way.x, o.way.y, '!', 54); arrow(o.way.x, o.way.y, o.way.n); }   // a way in to find first (the castle gate, then the hall's door): the straight line ended at a wall
   else { const via = arrowVia(o.at.kind ? o.at.x : o.at.x + .5, o.at.kind ? o.at.y : o.at.y + .5);
     if (via) { mk(via.x, via.y, '!', 54); arrow(via.x, via.y, via.n); }
@@ -4497,18 +4502,18 @@ document.addEventListener('input', e => { const t = e.target; if (!t || !t.class
 /* what a new Abeerdoom character is pointed to by the skills it chose; suggestions only: nothing is accepted until you speak to the giver.
    k: { skill: points }; quiet: the journal's list without the lines (a later login online) */
 function startRecs(k, quiet) {
-  const recs = [], say = quiet ? () => { } : t => log(t, '#ffe08a');
-  if (k.mining > 0) { recs.push({ q: 'FI1', skills: ['Mining'] }); say('You chose Mining. Greta Delve, the mine foreman, offers First Iron at the King’s Mine, north-east of the city. Open the journal to track her, or ignore it: the court and the whole realm stay open.'); }
-  const fight = TUT_MELEE.filter(s => k[s] > 0); if (fight.length) { recs.push({ q: 'BW1', skills: fight.map(s => SF.SKILL[s].n) }); say(`You chose ${fight.map(s => SF.SKILL[s].n).join(' and ')}. Sergeant-at-arms Roderic Hale drills recruits at the Royal Barracks in the castle courtyard: A Blade for the Watch. Open the journal to track him.`); }
-  if (k.blacksmithy > 0) { recs.push({ q: 'ED1', skills: ['Blacksmithy'] }); say('You chose Blacksmithy. Tobias Ironhand at the mine forge offers An Edge for Hammer & Mail. Open the journal to track him.'); }
-  if (k.magery > 0) { recs.push({ q: 'MG1', skills: ['Magery'] }); say('You chose Magery. Magister Vell Arrant at the Azure Spire offers A First Spell. Open the journal to track him.'); }
+  const recs = [], say = (t, q) => { if (!quiet && (!q || gq(q).s === 'none')) log(t, '#ffe08a'); };   // q: a lesson already taken or done is not offered again (its line came after the reward)
+  if (k.mining > 0) { recs.push({ q: 'FI1', skills: ['Mining'] }); say('You chose Mining. Greta Delve, the mine foreman, offers First Iron at the King’s Mine, north-east of the city. Open the journal to track her, or ignore it: the court and the whole realm stay open.', 'FI1'); }
+  const fight = TUT_MELEE.filter(s => k[s] > 0); if (fight.length) { recs.push({ q: 'BW1', skills: fight.map(s => SF.SKILL[s].n) }); say(`You chose ${fight.map(s => SF.SKILL[s].n).join(' and ')}. Sergeant-at-arms Roderic Hale drills recruits at the Royal Barracks in the castle courtyard: A Blade for the Watch. Open the journal to track him.`, 'BW1'); }
+  if (k.blacksmithy > 0) { recs.push({ q: 'ED1', skills: ['Blacksmithy'] }); say('You chose Blacksmithy. Tobias Ironhand at the mine forge offers An Edge for Hammer & Mail. Open the journal to track him.', 'ED1'); }
+  if (k.magery > 0) { recs.push({ q: 'MG1', skills: ['Magery'] }); say('You chose Magery. Magister Vell Arrant at the Azure Spire offers A First Spell. Open the journal to track him.', 'MG1'); }
   /* everyone else is sent to one person too (2026-12-23): the giver for their strongest skill that has starter work, else the banker,
      whose lesson every newcomer in a full-loot land needs. Before, an archer, a tamer, a rogue or a bard left the court with no one to go to. */
   if (!recs.length) { const more = { animaltaming: 'TM1', archery: 'WM1', healing: 'BD1', hiding: 'HD1', stealing: 'HD1', lockpicking: 'HD1', lumberjacking: 'TJ1', carpentry: 'TJ1', fishing: 'FS1', camping: 'CF1', cooking: 'FS1', bowcraft: 'TJ1', veterinary: 'TM1', animallore: 'TM1' };
     const T = Object.keys(k).filter(s => k[s] > 0).sort((a, b) => k[b] - k[a])[0], tm = T && !more[T] && teachMap()[T]; if (tm) say(`You chose ${SF.SKILL[T].n}. ${tm.n.name.split(',')[0]} teaches it; the Skills window shows the way, and to a teacher of any other skill.`);   // a trade with no starter errand: its own teacher at least (a visitor asked where the tinker was)
     const top = Object.keys(more).filter(s => k[s] > 0 && GQD[more[s]]).sort((a, b) => k[b] - k[a])[0], q = top ? more[top] : (GQD.BK1 ? 'BK1' : null);
     if (q) { const d = GQD[q], G = GUILDS.find(g => g.k === d.guild) || {}, who = (G.giver || G.who || 'A keeper').split(',')[0];
-      recs.push({ q, skills: top ? [SF.SKILL[top].n] : [] }); say(`${top ? 'You chose ' + SF.SKILL[top].n + '. ' : ''}${who} ${G.where || 'in the city'} offers ${d.n}. Open the journal to track ${top ? 'them' : 'the bank'}, or ignore it: the whole realm stays open.`); } }
+      recs.push({ q, skills: top ? [SF.SKILL[top].n] : [] }); say(`${top ? 'You chose ' + SF.SKILL[top].n + '. ' : ''}${who} ${G.where || 'in the city'} offers ${d.n}. Open the journal to track ${top ? 'them' : 'the bank'}, or ignore it: the whole realm stays open.`, q); } }
   if (recs.length) P.cx.recs = recs;
   return recs;
 }
@@ -4929,7 +4934,8 @@ const GQD = {
   /* Abeerdoom skill tutorial 1 (docs/design/ABEERDOOM_TUTORIAL_QUEUE.md): any character may take it, a pure miner included. Smelting rolls Blacksmithy, not Mining, so the step
      shows the real chance and a failed try (which costs 1 ore) is answered by pointing back to the same mine face. Same state dictionary as the Quay guild quests: no save change. */
   FI1: { id: 'FI1', guild: 'abmine', npc: 'miner', town: 'abeerdoom', skill: 'mining', min: 0, n: 'First Iron',
-    say: '“Everyone who swings a pick here starts the same way: ore, then a bar. Work the mountain face by the mine mouth until you have three iron ore, smelt a bar at the mine forge, and show it to me. I will give you a fresh pick and a purse for it. Keep the bar.”',
+    say: '“Everyone who swings a pick here starts the same way: ore, then a bar. Here is a pick, if you have none. Work the mountain face by the mine mouth until you have three iron ore, smelt a bar at the mine forge, and show it to me. I will give you a fresh pick and a purse for it. Keep the bar.”',
+    grant: [{ id: 'pickaxe', qty: 1, starter: true, ifNone: true }],   // as Edwin lends a hatchet: a fighter had to buy one first
     steps: [
       { t: 'Mine 3 iron ore with a pickaxe at the mountain face by the King’s Mine mouth', short: 'Mine iron ore at the King’s Mine face', need: 3, ev: e => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' && e.mine ? e.qty : 0, at: () => abMineFace() },
       { t: () => `Smelt 1 iron bar at the mine forge, west of the mine mouth (${abSmeltPct()}% per try for you; a failed try uses up 1 ore, so mine more at the same face if you run short)`, short: () => `Smelt an iron bar at the mine forge (${abSmeltPct()}% a try)`, need: 1, ev: e => e.type === 'smelt' && e.mat === 'iron' ? e.qty : 0, at: () => SF.countMat(P.pack, 'ore', 'iron') >= 3 ? abMineForge() : abMineFace() },
@@ -4982,29 +4988,29 @@ const GQD = {
     say: '“A bandage is the cheapest healer there is. Use it on yourself, or on a friend, standing close and in sight; it takes a few heartbeats and a blow will spoil it. Cure poison and raise the fallen come with skill, later. Here are three bandages. Hurt yourself in an honest fight first: the dock rats in the fields outside the city walls will oblige, once you strike one. Then bind two wounds and come back.”',
     grant: [{ id: 'bandage', qty: 3 }],
     steps: [
-      { t: 'Bind 2 wounds with a bandage: use it from your pack on yourself or a hurt friend, and stay still while it works', short: 'Bind two wounds', need: 2, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => gqNpc(GQD.BD1) }],
+      { t: 'Bind 2 wounds with a bandage: use it from your pack on yourself or a hurt friend, and stay still while it works', short: 'Bind two wounds', need: 2, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => P.hp < SF.maxHp(P) ? null : haunt(['rat'], 'Rats to fight') || gqNpc(GQD.BD1) }],
     reward: { gold: 10, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Steady hands. Healing grows with every wound you bind, and Anatomy makes each bandage count for more. Sister Ilse at Mercy House will tell you about the dead.”',
     next: 'Sister Ilse at Mercy House offers A Lesson Paid For and speaks of death.' },
   LS1: { id: 'LS1', guild: 'abmercy', npc: 'healer', town: 'abeerdoom', giver: 'Sister Ilse', skill: 'healing', min: 0, plain: true, n: 'A Lesson Paid For',
     say: '“Skill is learned by doing, and by being taught. Any teacher in the city will sell you a lesson: you choose how far it goes, and see the price before you pay. A teacher takes you only to 33 points, no further. Here are twenty gold: buy a lesson from me or any teacher. And if you ever die, you walk on as a ghost: go to a healer such as Brother Cael or myself, and ask to be restored. Your belongings wait on your body.”',
     grant: [{ id: 'gold', qty: 20 }],
     steps: [
-      { t: 'Buy a lesson from any teacher (open Learn, pick a skill, choose how many points)', short: 'Buy a lesson from a teacher', need: 1, ev: e => e.type === 'trade' && e.op === 'train' ? 1 : 0, at: () => gqNpc(GQD.LS1) }],
+      { t: 'Buy a lesson from any teacher (open Lessons, pick a skill, choose how many points)', short: 'Buy a lesson from a teacher', need: 1, ev: e => e.type === 'trade' && e.op === 'train' ? 1 : 0, at: () => gqNpc(GQD.LS1) }],
     reward: { gold: 10 }, done: '“Good. Practise what you were taught. And remember the way back if the dead take you: the nearest healer will restore you.”',
     next: 'Sister Ilse has a longer story to tell (The Winter Ledger).' },
   /* Starter lessons, batch 2 (Stage 5): magic, taming, the war stance and the law. Steps count questEvent 'cast', 'tame', 'war' and 'talk' (server/src/world/quests.ts too). */
-  MG1: { id: 'MG1', guild: 'abspire', npc: 'mage', town: 'abeerdoom', giver: 'Magister Vell Arrant', skill: 'magery', min: 1.1, under: 'Buy a lesson from a teacher first (Learn, then Magery).', n: 'A First Spell',
+  MG1: { id: 'MG1', guild: 'abspire', npc: 'mage', town: 'abeerdoom', giver: 'Magister Vell Arrant', skill: 'magery', min: 1.1, under: 'Buy a lesson from a teacher first (Lessons, then Magery).', n: 'A First Spell',
     say: '“A spell wants three things: mana, a page in your spellbook, and one of each reagent it names. Cast it and the reagents are spent; a spell that is cut short gives them back, but not all the mana. You prepare it, hold it for about half a minute, and release it at a target; blows do not spoil it, but moving does. Here are reagents for Lesser Mend and Arcane Arrow, the two spells in a mage’s first book. Open your spellbook, choose one and cast it. Nim Halloway sells reagents on the square, and meditation brings the mana back.”',
     grant: [{ id: 'garlic', qty: 2, ifNone: true }, { id: 'ginseng', qty: 2, ifNone: true }, { id: 'spider_silk', qty: 2, ifNone: true }, { id: 'black_pearl', qty: 2, ifNone: true }, { id: 'nightshade', qty: 2, ifNone: true }],
     steps: [
-      { t: 'Cast any spell from your spellbook (prepare it, then tap a target; Lesser Mend works on yourself)', short: 'Cast a spell', need: 1, ev: e => e.type === 'cast' ? 1 : 0, at: () => gqNpc(GQD.MG1) }],
+      { t: 'Cast any spell from your spellbook (prepare it, then tap a target; Lesser Mend works on yourself). Is the book empty? The Magister sells scrolls: open one from your pack and press Learn. A spell can fizzle; Nim Halloway sells more reagents', short: 'Cast a spell', need: 1, ev: e => e.type === 'cast' ? 1 : 0, at: () => gqNpc(GQD.MG1) }],
     reward: { gold: 15 }, done: '“There is the first of many. Keep reagents in your pack, and read scrolls to learn the spells your book lacks. Later circles bring the Mark Rune and Rune Recall that carry you home.”',
     next: 'Rolf Tanager at the King’s Mews teaches taming (A Gentle Hand).' },
   TM1: { id: 'TM1', guild: 'abmews', npc: 'stable', town: 'abeerdoom', giver: 'Rolf Tanager', skill: 'animaltaming', min: 0, plain: true, n: 'A Gentle Hand',
     say: '“A beast will follow one who has won it. Start small: a hare, or a rat, which need no skill at all. Stand still beside it, say nothing foolish and let the taming run its few seconds; a wild creature that bites may turn on you if you fail. A tamed beast keeps its own hunger and loyalty: feed it, or it drifts back to the wild. You may keep a few. The fields outside the city gates are full of hares.”',
     grant: [],
     steps: [
-      { t: 'Tame a hare or a rat (use Taming on it and stand still beside it until it accepts you)', short: 'Tame a hare or rat', need: 1, ev: e => e.type === 'tame' && (e.mon === 'hare' || e.mon === 'rat') ? 1 : 0, at: () => gqNpc(GQD.TM1) }],
+      { t: 'Tame a hare or a rat (a hare bolts, but tires in a few seconds: run after it, press Tame within 3 m and stand still until it accepts you)', short: 'Tame a hare or rat', need: 1, ev: e => e.type === 'tame' && (e.mon === 'hare' || e.mon === 'rat') ? 1 : 0, at: () => haunt(['hare', 'rat'], 'Hares') || gqNpc(GQD.TM1) }],
     reward: { gold: 15 }, done: '“It follows you. Good. Larger beasts need more skill, and more patience. Ask me about lore, if you wish to know what a creature eats.”',
     next: 'Rolf also teaches the stable (A Stall for a Friend).' },
   WM1: { id: 'WM1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', skill: 'swordsmanship', min: 0, plain: true, n: 'Stand and Stand Down',
@@ -5046,19 +5052,19 @@ const GQD = {
     reward: { gold: 15 }, done: '“Now you can cross the wilds and sleep without fear of the road. Never camp on a dungeon stair, and never leave your pack unwatched.”',
     next: 'Nell Cutter on the Silver Net quay teaches keeping out of sight (Out of Sight).' },
   HD1: { id: 'HD1', guild: 'abdock', npc: 'rogue', town: 'abeerdoom', giver: 'Nell Cutter', skill: 'hiding', min: 0, plain: true, n: 'Out of Sight',
-    say: '“Folk look where they expect to look. Stand still, use Hiding, and for a few heartbeats you are not there; it may fail, and you wait ten seconds before the next try. Hidden, you slip past creatures that have not yet marked you, but moving, fighting, casting and most skills show you again, and a creature already on your heels will not be fooled. Stealth, later, lets you walk a few paces unseen. Try it right here, in the shade of the quay.”',
+    say: '“Folk look where they expect to look. Stand still, use Hiding, and for a few heartbeats you are not there; later it may fail, and you wait ten seconds before the next try. Hidden, you slip past creatures that have not yet marked you, but moving, fighting, casting and most skills show you again, and a creature already on your heels will not be fooled. Stealth, later, lets you walk a few paces unseen. Try it right here, in the shade of the quay.”',
     grant: [],
     steps: [
-      { t: 'Hide yourself (use Hiding from the abilities list and stay still until it works)', short: 'Hide successfully', need: 1, ev: e => e.type === 'hide' ? 1 : 0, at: () => gqNpc(GQD.HD1) }],
+      { t: 'Hide yourself (open Skills, press Use beside Hiding and stay still; Nell’s shade hides you the first time, later on it can fail)', short: 'Hide successfully', need: 1, ev: e => e.type === 'hide' ? 1 : 0, at: () => gqNpc(GQD.HD1) }],
     reward: { gold: 10 }, done: '“There, and gone. Keep that for the day you need to be somewhere else. Mind the watch: I never saw you.”',
     next: 'Salt Hanna by the royal docks has work for a seasoned blade (The Bell Under the Boats).' },
   /* Starter lessons, batch 4 (Stage 7): the crafting bench, the cooking fire, the banker's notes, the stable and worn gear. Steps count questEvent
      'make' (crook, cooked fish), 'trade' {op: note | cash}, 'stable' {op: in | out} and 'repair' (server/src/world/quests.ts too). */
   CR1: { id: 'CR1', guild: 'abjoinery', npc: 'carpenter', town: 'abeerdoom', giver: 'Edwin Hartwood', after: 'TJ1', skill: 'carpentry', min: 0, plain: true, n: 'A Shepherd’s Crook',
-    say: '“Logs are only the start. A joiner’s work is done at a workbench: stand beside one, open crafting, pick Carpentry and choose what to make. Each try may fail and eat the wood, so go slow. Here are three logs and a knife (if you have none). Make a shepherd’s crook at the bench in my shop; a tamer will thank you for it.”',
-    grant: [{ id: 'pine', qty: 3 }, { id: 'knife', qty: 1, ifNone: true }],
+    say: '“Logs are only the start. A joiner’s work is done at a workbench: stand beside one, open crafting, pick Carpentry and choose what to make. A try takes three logs, and a failed one spoils one of them. Here are six logs and a knife (if you have none). Make a shepherd’s crook at the bench in my shop; a tamer will thank you for it.”',
+    grant: [{ id: 'pine', qty: 6 }, { id: 'knife', qty: 1, ifNone: true }],
     steps: [
-      { t: 'Make a shepherd’s crook at a workbench (crafting, Carpentry, Shepherd’s crook; a failed try uses up the logs)', short: 'Make a crook at a bench', need: 1, ev: e => e.type === 'make' && e.out === 'crook' ? e.qty : 0, at: () => workplace(['bench'], GQD.CR1, 'Workbench') }],
+      { t: 'Make a shepherd’s crook at a workbench (crafting, Carpentry, Shepherd’s crook; a failed try spoils one log)', short: 'Make a crook at a bench', need: 1, ev: e => e.type === 'make' && e.out === 'crook' ? e.qty : 0, at: () => workplace(['bench'], GQD.CR1, 'Workbench') }],
     reward: { gold: 12 }, done: '“A fair crook. Keep it, sell it, or hand it to a tamer. Better pieces take more skill and better wood.”',
     next: 'Dunstan Reel at the Fish Hall shows what a cooking fire is for (Fish on the Fire).' },
   CK1: { id: 'CK1', guild: 'abfishhall', npc: 'fishmonger', town: 'abeerdoom', giver: 'Dunstan Reel', after: 'FS1', skill: 'cooking', min: 0, plain: true, n: 'Fish on the Fire',
@@ -5114,7 +5120,7 @@ const GQD = {
     grant: [],
     steps: [
       { t: 'Take on a traveller at a bank’s notice board (Notice board, Escort)', short: 'Take on a traveller', need: 1, ev: e => e.type === 'escort' && e.op === 'take' ? 1 : 0, at: () => gqNpc(GQD.ES1) },
-      { t: 'Bring a traveller safely to the bank of the town they asked for, then claim the fee there (ferries and boats carry them, a moongate does not)', short: 'Bring a traveller safely', need: 1, ev: e => e.type === 'escort' && e.op === 'done' ? 1 : 0, at: () => gqNpc(GQD.ES1) }],
+      { t: 'Bring a traveller safely to the bank of the town they asked for, then claim the fee there (ferries and boats carry them, a moongate does not)', short: 'Bring a traveller safely', need: 1, ev: e => e.type === 'escort' && e.op === 'done' ? 1 : 0, at: () => escortBank(GQD.ES1) }],
     reward: { gold: 20 }, done: '“Delivered whole, and paid at the far end. Honest work, and the roads are safer for it.”',
     next: 'The notice board at every bank has more travellers.' },
   PT1: { id: 'PT1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', skill: 'tactics', min: 0, plain: true, online: true, n: 'Shoulder to Shoulder',
@@ -5171,14 +5177,14 @@ const GQD = {
     say: '“Something moved into the old workings after the lower gallery fell in: ratmen, a dozen of them, and they steal timber and lamp oil by the barrel. They will not leave on asking. Put three of them down with your own blade or spear and I will stand you a purse. Go armed, go with food, and do not fight in the dark more than you must.”',
     grant: [],
     steps: [
-      { t: 'Defeat 3 ratmen with your own weapon (they nest in swamps and ruins, and in the old workings)', short: 'Defeat 3 ratmen', need: 3, ev: e => e.type === 'kill' && e.mon === 'ratman' ? 1 : 0, at: () => haunt(['ratman'], 'Ratmen') || gqNpc(GQD.MY2) }],
+      { t: 'Defeat 3 ratmen with your own weapon (they live round the old workings outside Mynoc)', short: 'Defeat 3 ratmen', need: 3, ev: e => e.type === 'kill' && e.mon === 'ratman' ? 1 : 0, at: () => haunt(['ratman'], 'Ratmen') || gqNpc(GQD.MY2) }],
     reward: { gold: 35, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Quieter already. Here: bandages, for the next gallery. The deeper you go, the better the ore, and the worse the neighbours.”',
     next: 'Bess Kettleby at the inn wants supper for the shift (Supper for the Shift).' },
   MY3: { id: 'MY3', guild: 'mytable', npc: 'innkeeper', town: 'mynoc', giver: 'Bess Kettleby', skill: 'cooking', min: 10, n: 'Supper for the Shift',
     say: '“Forty miners come off the shift hungry and I have one spit. Cook me four helpings of roast at a fire, and bring them in while they are hot. Meat you hunt yourself: hares, deer, boar, anything that has not got teeth for you first. I pay in coin.”',
     grant: [],
     steps: [
-      { t: 'Cook 4 slices of meat at a fire', short: 'Cook 4 slices of meat', need: 4, ev: e => e.type === 'make' && e.out === 'cookedmeat' ? e.qty : 0, at: () => workplace(['fire'], GQD.MY3, 'Cooking fire') },
+      { t: 'Cook 4 slices of meat at a fire', short: 'Cook 4 slices of meat', need: 4, ev: e => e.type === 'make' && e.out === 'cookedmeat' ? e.qty : 0, at: () => { if (lacking('meat', 1)) return haunt(['hare', 'deer', 'boar'], 'Game to hunt') || gqNpc(GQD.MY3); const f = workplace(['fire'], GQD.MY3, 'Cooking fire'); return f && f.role ? openCountry(GQD.MY3) : f; } },   // Mynoc has no public fire: a campfire outside the walls
       { t: 'Give Bess 4 cooked slices', short: 'Give Bess 4 slices', deliver: { id: 'cookedmeat', n: 4 }, at: () => gqNpc(GQD.MY3) }],
     reward: { gold: 30 }, done: '“Hot and plain, the way they like it. Sit down, you have earned a bench.”',
     next: 'Wat at the stable yard knows horses (A Horse of Your Own).' },
@@ -5198,18 +5204,18 @@ const GQD = {
     reward: { gold: 45 }, done: '“Good seat. That fee is refunded once; after that a stable is a bed like any other. Every stablemaster in the realm will hand your horse back.”',
     next: 'Adda in Vespar has word to send to Moonglen (Word for Moonglen).' },
   VS1: { id: 'VS1', guild: 'vssupply', npc: 'provisioner', town: 'vespar', giver: 'Adda', skill: 'itemidentification', min: 0, plain: true, n: 'Word for Moonglen',
-    say: '“The college at Moonglen has not paid its last order, and my carter is down with fever. Go yourself: a boat from the Vespar landing, the Moonglen ferry, or any moongate you know will do. Find Sela at the college bank and tell her Adda’s account is open. Come back with her word.”',
+    say: '“The college at Moonglen has not paid its last order, and my carter is down with fever. Go yourself: Captain Rhea’s boat from the Vespar landing will take you, or any moongate. Find Sela at the college bank and tell her Adda’s account is open. Come back with her word.”',
     grant: [],
     steps: [
-      { t: 'Travel to Moonglen by boat, ferry or moongate', short: 'Travel to Moonglen', need: 1, ev: e => e.type === 'voyage' ? 1 : 0, at: () => crossing(GQD.VS1) },
+      { t: 'Travel to Moonglen by boat or moongate', short: 'Travel to Moonglen', need: 1, ev: e => (e.type === 'voyage' && e.to === 'Moonglen') || (e.type === 'talk' && e.npc.startsWith('Sela')) ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'moonglen', giver: 'Sela' }) },
       { t: 'Speak to Sela at the Moonglen college bank', short: 'Speak to Sela', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Sela') ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'moonglen', giver: 'Sela' }) }],
     reward: { gold: 30 }, done: '“Paid and settled, you say? Then you have saved me a week. Here, for the boat fare.”',
     next: 'Magister Orrin at the college wants the lamps lit (The Lamps of Moonglen).' },
   VS2: { id: 'VS2', guild: 'vstailor', npc: 'tailor', town: 'vespar', giver: 'Merrin', skill: 'tailoring', min: 10, n: 'Cloth for the Wounded',
-    say: '“Brother Lune is out of bandages again, and I am out of patience. Cut and roll ten of them at a bench: two cloth makes five, and a try can fail. Bring me five for his shelf and keep the rest for yourself.”',
+    say: '“Brother Lune is out of bandages again, and I am out of patience. Cut and roll ten of them at a bench, in Abeerdoom if you have none nearer: two cloth makes five, and a try can fail. Bring me five for his shelf and keep the rest for yourself.”',
     grant: [{ id: 'sewkit', qty: 1, ifNone: true }],
     steps: [
-      { t: 'Make 10 bandages at a workbench (2 cloth makes 5; a sewing kit is lent if you have none)', short: 'Make 10 bandages', need: 10, ev: e => e.type === 'make' && e.out === 'bandage' ? e.qty : 0, at: () => workplace(['bench'], GQD.VS2, 'Workbench') },
+      { t: 'Make 10 bandages at a workbench (2 cloth makes 5; a sewing kit is lent if you have none; Vespar has no bench, but Abeerdoom’s workshops do, one moongate away)', short: 'Make 10 bandages', need: 10, ev: e => e.type === 'make' && e.out === 'bandage' ? e.qty : 0, at: () => workplace(['bench'], GQD.VS2, 'Workbench') },
       { t: 'Give Merrin 5 bandages (keep the rest)', short: 'Give Merrin 5 bandages', deliver: { id: 'bandage', n: 5 }, at: () => gqNpc(GQD.VS2) }],
     reward: { gold: 35 }, done: '“Neat work. Lune will pass them round the infirmary by supper.”',
     next: 'Brother Lune at the Vespar healing house needs a fighter (The Drowned Dead).' },
@@ -5221,10 +5227,10 @@ const GQD = {
     reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Rest well, poor souls. Take these; you will bleed more than you think.”',
     next: 'Quill at the Vespar bank has work for a veteran (Count What You Take).' },
   BR1: { id: 'BR1', guild: 'brfletch', npc: 'fletcher', town: 'skara', giver: 'Ash', skill: 'bowcraft', min: 10, n: 'Arrows for the Wardens',
-    say: '“The wardens of the Brackenwold road shoot faster than I fletch. Forty arrows to the batch at a workbench: a knife, a bundle of shafts cut from a log, ten feathers and a shard for the heads, and fifteen of them come to me. The rest are yours to loose at whatever deserves it.”',
-    grant: [{ id: 'knife', qty: 1, ifNone: true }, { id: 'feather', qty: 10, ifNone: true }],
+    say: '“The wardens of the Brackenwold road shoot faster than I fletch. Forty arrows to the batch at a workbench: a knife, a bundle of shafts cut from a log, ten feathers and a shard for the heads, and fifteen of them come to me. My own bench is firewood since the frost; Abeerdoom has plenty. The rest are yours to loose at whatever deserves it.”',
+    grant: [{ id: 'knife', qty: 1, ifNone: true }, { id: 'feather', qty: 10, ifNone: true }, { id: 'ironshard', qty: 1, ifNone: true }],
     steps: [
-      { t: 'Make 20 arrows at a workbench (cut a bundle of shafts from a pine log, then 10 feathers and an iron shard; a knife and feathers are lent if you have none)', short: 'Make 20 arrows', need: 20, ev: e => e.type === 'make' && e.out === 'arrow' ? e.qty : 0, at: () => workplace(['bench'], GQD.BR1, 'Workbench') },
+      { t: 'Make 20 arrows at a workbench (cut a bundle of shafts from a pine log, then 10 feathers and an iron shard, which is cut from an iron bar at an anvil; a knife, feathers and one shard are lent if you have none; the nearest benches are in Abeerdoom)', short: 'Make 20 arrows', need: 20, ev: e => e.type === 'make' && e.out === 'arrow' ? e.qty : 0, at: () => workplace(['bench'], GQD.BR1, 'Workbench') },
       { t: 'Give Ash 15 arrows (keep the rest)', short: 'Give Ash 15 arrows', deliver: { id: 'arrow', n: 15 }, at: () => gqNpc(GQD.BR1) }],
     reward: { gold: 40 }, done: '“Straight, and well fletched. The wardens will be glad of them.”',
     next: 'Maeve at the inn needs a rope mended (The Rope Across the Strait).' },
@@ -5260,11 +5266,11 @@ const GQD = {
     reward: { gold: 40, items: [{ id: 'arrow', qty: 20, n: '20 arrows' }] }, done: '“The girl has gone back for her basket. I told her to take her father. Here, something for the road.”',
     next: 'The rangers will remember who helped.' },
   BN3: { id: 'BN3', guild: 'brheal', npc: 'healer', town: 'skara', giver: 'Old Rowan', skill: 'alchemy', min: 0, plain: true, n: 'Rowan’s Winter Shelf',
-    say: '“The shelf is bare and the rangers will not stop falling out of trees. I had a better draught than mine once, from Sister Moira at Moonglen. Go and ask how she brews it, then brew two for me. A marshroot and a vial each, at a still; there are stills in Abeerdoom. Spoil one and you try again. I did, for years.”',
+    say: '“The shelf is bare and the rangers will not stop falling out of trees. I had a better draught than mine once, from Sister Moira at Moonglen. Go and ask how she brews it, then brew two for me. A marshroot and a vial each, at a still. The root grows in the wet ground by Moonglen, and there are stills in Abeerdoom. Spoil one and you try again. I did, for years.”',
     grant: [{ id: 'vial', qty: 2, ifNone: true }],
     steps: [
       { t: 'Ask Sister Moira at Moonglen how she brews it', short: 'Speak to Sister Moira', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Sister Moira') ? 1 : 0, at: () => gqNpc({ npc: 'healer', town: 'moonglen', giver: 'Sister Moira' }) },
-      { t: 'Brew 2 lesser healing draughts at a still (1 marshroot and 1 vial each)', short: 'Brew 2 lesser draughts', need: 2, ev: e => e.type === 'make' && e.out === 'draught_lesser' ? e.qty : 0, at: () => workplace(['still'], GQD.BN3, 'Still') },
+      { t: 'Brew 2 lesser healing draughts at a still (1 marshroot and 1 vial each; marshroot is picked near Moonglen and Abeerdoom, and the nearest stills are in Abeerdoom)', short: 'Brew 2 lesser draughts', need: 2, ev: e => e.type === 'make' && e.out === 'draught_lesser' ? e.qty : 0, at: () => (lacking('marshroot', Math.max(1, 2 - (gq('BN3').p[1] || 0))) && patch('marshroot', 'Marshroot')) || workplace(['still'], GQD.BN3, 'Still') },
       { t: 'Give Old Rowan 2 lesser healing draughts', short: 'Give Rowan 2 draughts', deliver: { id: 'draught_lesser', n: 2 }, at: () => gqNpc(GQD.BN3) }],
     reward: { gold: 35, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Moira always did stir it widdershins. Take these linens; I have more cloth than sense.”',
     next: 'The shelf will last till the thaw.' },
@@ -5281,7 +5287,7 @@ const GQD = {
     grant: [{ id: 'mappen', qty: 1, ifNone: true }, { id: 'blankmap', qty: 1, ifNone: true }],
     steps: [
       { t: 'Draw a local map (Cartography; a mapping pen and a blank map are lent if you have none)', short: 'Draw a local map', need: 1, ev: e => e.type === 'make' && e.out === 'map_local' ? 1 : 0, at: () => gqNpc(GQD.MO1) },
-      { t: 'Light a campfire and make camp with a bedroll while you watch the water', short: 'Make camp', need: 1, ev: e => e.type === 'camp' && e.op === 'made' ? 1 : 0, at: () => gqNpc(GQD.MO1) },
+      { t: 'Light a campfire and make camp with a bedroll while you watch the water', short: 'Make camp', need: 1, ev: e => e.type === 'camp' && e.op === 'made' ? 1 : 0, at: () => openCountry(GQD.MO1) },
       { t: 'Compare your chart with her tables: speak to Archivist Venn', short: 'Speak to Venn', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Archivist Venn') ? 1 : 0, at: () => gqNpc({ npc: 'scholar', town: 'moonglen', giver: 'Archivist Venn' }) }],
     reward: { gold: 35 }, done: '“It is out by the same hour hers was. Forty years apart. I shall sleep badly, and thank you for it.”',
     next: 'The college will keep your reading beside hers.' },
@@ -5290,15 +5296,15 @@ const GQD = {
     grant: [],
     steps: [
       { t: 'Defeat 3 harpies with your own weapon, or hide successfully 3 times instead', short: 'Defeat 3 harpies or hide 3 times', need: 3, ev: e => e.type === 'hide' || (e.type === 'kill' && (e.mon === 'harpy' || e.mon === 'stone_harpy')) ? 1 : 0, at: () => haunt(['harpy', 'stone_harpy'], 'Harpies') || gqNpc(GQD.MO2) },
-      { t: 'Bring Nettle 4 marshroot (gathered in the fens, or bought from an apothecary)', short: 'Bring Nettle 4 marshroot', deliver: { id: 'marshroot', n: 4 }, at: () => gqNpc(GQD.MO2) }],
+      { t: 'Bring Nettle 4 marshroot (picked in the wet ground near Moonglen, or bought from Sorrel at Saltmarsh Quay)', short: 'Bring Nettle 4 marshroot', deliver: { id: 'marshroot', n: 4 }, at: () => (lacking('marshroot', 4) && patch('marshroot', 'Marshroot')) || gqNpc(GQD.MO2) }],
     reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Muddy, whole, and nobody carried off. That is better than he ever managed.”',
     next: 'The stall is stocked again.' },
   MO3: { id: 'MO3', guild: 'mginn', npc: 'innkeeper', town: 'moonglen', giver: 'Pell', skill: 'fishing', min: 0, plain: true, n: 'Fish Night at the College',
-    say: '“Once a week the students eat something that is not bread and argument. The boat has not brought fish, so it falls to whoever will stand on the shore. Land four, cook them at a fire, and bring them hot. The observatory eats last and complains first.”',
-    grant: [{ id: 'rod', qty: 1, ifNone: true }],
+    say: '“Once a week the students eat something that is not bread and argument. The boat has not brought fish, so it falls to whoever will stand on the shore. Land four, cook them over a campfire outside the town, and bring them hot. Here is kindling. The observatory eats last and complains first.”',
+    grant: [{ id: 'rod', qty: 1, ifNone: true }, { id: 'kindling', qty: 3, ifNone: true }],
     steps: [
       { t: 'Land 4 fish (select open water with a rod in your pack; a rod is lent if you have none)', short: 'Land 4 fish', need: 4, ev: e => e.type === 'harvest' && e.skill === 'fishing' ? e.qty : 0, at: () => grounds('fishing', 'Fishing water') || gqNpc(GQD.MO3) },
-      { t: 'Give Pell 4 cooked fish (cook them at any fire)', short: 'Give Pell 4 cooked fish', deliver: { id: 'cookedfish', n: 4 }, at: () => gqNpc(GQD.MO3) }],
+      { t: 'Give Pell 4 cooked fish (cook them at any fire: light the kindling outside the town for your own)', short: 'Give Pell 4 cooked fish', deliver: { id: 'cookedfish', n: 4 }, at: () => lacking('cookedfish', 4) ? openCountry(GQD.MO3) : gqNpc(GQD.MO3) }],
     reward: { gold: 35 }, done: '“Listen to that: nobody is disputing anything. Sit, there is a plate for you.”',
     next: 'Come by on fish night.' },
   VS4: { id: 'VS4', guild: 'vssupply', npc: 'provisioner', town: 'vespar', giver: 'Adda', skill: 'tactics', min: 0, plain: true, n: 'Nobody Walks Alone',
@@ -5307,7 +5313,7 @@ const GQD = {
     steps: [
       { t: 'Join a party, or pin a notice on a bank’s notice board', short: 'Join a party or pin a notice', need: 1, ev: e => (e.type === 'party' && e.op === 'join') || (e.type === 'board' && e.op === 'pin') ? 1 : 0, at: () => gqNpc(GQD.VS4) },
       { t: 'Take on a traveller at a bank’s notice board (Notice board, Escort)', short: 'Take on a traveller', need: 1, ev: e => e.type === 'escort' && e.op === 'take' ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'vespar', giver: 'Quill' }) },
-      { t: 'Bring the traveller safely to the bank of the town they asked for, then claim the fee there', short: 'Bring the traveller safely', need: 1, ev: e => e.type === 'escort' && e.op === 'done' ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'vespar', giver: 'Quill' }) }],
+      { t: 'Bring the traveller safely to the bank of the town they asked for, then claim the fee there', short: 'Bring the traveller safely', need: 1, ev: e => e.type === 'escort' && e.op === 'done' ? 1 : 0, at: () => escortBank({ npc: 'banker', town: 'vespar', giver: 'Quill' }) }],
     reward: { gold: 35 }, done: '“Arrived with both boots. You would be surprised how seldom I hear that. Here, on top of their fee.”',
     next: 'Adda will ask for you by name.' },
   DB1: { id: 'DB1', guild: 'abdocktavern', npc: 'innkeeper', town: 'abeerdoom', giver: 'Salt Hanna', skill: 'tactics', min: 40, n: 'The Bell Under the Boats',
@@ -5422,7 +5428,7 @@ const GQD = {
     say: '“He named himself. That is a confession, and a confession is made to be forgiven, not filed. Put this before the crown and it is a line in a ledger again. Read it in the towns and they will hate a dead man, and doubt a winter’s kindness that was real: the sledges did come. I would burn the leaf at a mourning candle and let the keeper have his name with the rest. The forgery dies with the forger; nobody will collect a second weighing now. But the cages are still full. Go to Wyrmhold and spill nothing more on that floor: pass unseen, and bind whoever you find. If you choose this, you choose it for good, and nobody living will ever thank you.”',
     grant: [],
     steps: [
-      { t: 'In Wyrmhold, in Greyspine, pass unseen: hide successfully 3 times', short: 'Hide 3 times', need: 3, ev: e => e.type === 'hide' ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) },
+      { t: 'In Wyrmhold, in Greyspine, pass unseen: hide successfully 3 times (the Hiding skill; Nell Cutter by the royal docks teaches it)', short: 'Hide 3 times', need: 3, ev: e => e.type === 'hide' ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) },
       { t: 'Bind 4 wounds with bandages, the captives’ or your own', short: 'Bind 4 wounds', need: 4, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) }],
     reward: { gold: 20, items: [{ id: 'bandage', qty: 15, n: '15 bandages' }] }, done: '“The leaf is ash, and I lit the candle from it. Penwright’s book is a page short, as it has been since the thaw, and he will go on not asking. The towns will keep their song. Eustace Hewett has a candle in the Hall of Lanterns with his mother’s and his sister’s on either side, and that is all the judgment he gets. I have nothing to pay you with but linen. Take it. You will use it on someone.”',
     next: 'Nobody living knows. The dead do.' },
@@ -5565,7 +5571,7 @@ function payPending(id, quiet) { const q = gq(id); if (!gqOwed(id)) return; let 
 const PIN_AT = { abmine: () => Object.assign({ n: 'King’s Mine face' }, abMineFace()), abforge: () => Object.assign({ n: 'Mine forge' }, abMineForge()), quarry: () => ({ n: 'Quay quarry', x: 75.5, y: 282.5 }), forge: () => ({ n: 'Public forge', x: QUAY_FORGE().x, y: QUAY_FORGE().y }), anvil: () => ({ n: 'Mara\'s anvil', x: QUAY_ANVIL().x, y: QUAY_ANVIL().y }) };
 function addPin(k) { P.cx.pins = P.cx.pins || []; if (!P.cx.pins.some(p => p.k === k)) { const o = PIN_AT[k](); P.cx.pins.push({ k, n: o.n, x: o.x, y: o.y }); } }
 /* the tracked objective drives the HUD chip, map marker and the guide arrow */
-function guildObjective() { const o = guildGoal(), w = o && o.at && o.at.role ? giverWay(o.at) : null; return w ? Object.assign(o, { way: w }) : o; }   // a person far off or over the water: the moongate first (src/leads.js)
+function guildObjective() { const o = guildGoal(), w = o && o.at ? (o.at.role ? giverWay(o.at) : placeWay(o.at)) : null; return w ? Object.assign(o, { way: w }) : o; }   // a person or a place far off or over the water: the moongate, boat or ferry first (src/leads.js)
 function guildGoal() {
   const id = P.cx && P.cx.track; if (!id || !GQD[id]) return null; const d = GQD[id], q = gq(id);
   if (q.s === 'none') { const n = gqNpc(d); return { t: `Speak to ${n ? n.name.split(',')[0] : 'the mentor'}`, at: n, id }; }
@@ -6270,7 +6276,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { gqLead, gqNextLead, gqChoices, leadCard, giverWay, haunt, grounds, delve, workplace, crossing, gqTooHard, gqAll, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { BDS, gqLead, gqNextLead, placeWay, patch, errandNode, errandHere, doorYields, gqChoices, leadCard, giverWay, haunt, grounds, delve, workplace, crossing, gqTooHard, gqAll, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, surfaceOf, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)

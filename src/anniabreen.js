@@ -430,7 +430,7 @@ function annTravel(dest, msg, kind) {
   if (typeof moveWithFollowers === 'function') moveWithFollowers({ x: dest.x, y: dest.y }); else { P.x = dest.x; P.y = dest.y; }
   if (al) { al.x = P.x + .6; al.y = P.y + .6; }
   if (typeof bdCarry === 'function') bdCarry();   // UOR-1d: an escorted traveller sails with you
-  P.task = null; P.batch = null; resetInput(); log(msg, '#ffe08a'); sndAt('world.surf', P); questEvent({ type: 'voyage', kind: kind || 'boat' }); save(); return true;   // batch 5: Roads of Light and Water
+  P.task = null; P.batch = null; resetInput(); log(msg, '#ffe08a'); sndAt('world.surf', P); questEvent({ type: 'voyage', kind: kind || 'boat', to: dest.n }); save(); return true;   // batch 5: Roads of Light and Water
 }
 /* ---------------- public moongates ---------------- */
 let MGPICK = null;
@@ -449,7 +449,7 @@ function annGateTo(i) {
   if (P.ghost) return log('Ghosts cannot travel this way.', '#ffb070');
   const dest = annArrival(g); if (typeof moveWithFollowers === 'function') moveWithFollowers(dest); else { P.x = dest.x; P.y = dest.y; }
   const al = ents.find(e => e.kind === 'ally' && !e.gone && !e.dead && e.order === 'follow' && from && Math.hypot(e.x - from.x, e.y - from.y) <= 8); if (al) { al.x = P.x + .6; al.y = P.y + .4; }
-  P.mgDeb = { out: false }; FX.push({ k: 'ring', x: P.x, y: P.y, c: '#7aa8ff', t0: GT, dur: .9 }); log('You step out of the moongate at ' + g.n + '.', '#9fc4ff'); snd('magic.blink'); questEvent({ type: 'voyage', kind: 'gate' }); save();
+  P.mgDeb = { out: false }; FX.push({ k: 'ring', x: P.x, y: P.y, c: '#7aa8ff', t0: GT, dur: .9 }); log('You step out of the moongate at ' + g.n + '.', '#9fc4ff'); snd('magic.blink'); questEvent({ type: 'voyage', kind: 'gate', to: g.n }); save();
 }
 /* clear ground beside the gate, outside the radius that opens the picker */
 function annArrival(g) { for (const [dx, dy] of [[0, 2.7], [2.7, 0], [-2.7, 0], [0, -2.7], [2, 2], [-2, 2]]) { const x = g.x + dx, y = g.y + dy; if (canStand(P, x, y) && !BLK[tAt(Math.floor(x), Math.floor(y))]) return { x, y }; } return { x: g.x, y: g.y + 2.7 }; }

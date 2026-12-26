@@ -4,7 +4,7 @@
    Offline the board is yours alone (kept in the save's cx bag) and the traveller is a townsperson-looking body that follows your trail;
    online src/online.js intercepts the same buttons (owBoardAct) and sends board / counter { op: 'escort' } messages, so the server
    decides every notice and every fee. Both are ordinary side panels: the HUD stays, WASD still walks while no field is focused. */
-const BDS = { off: null, offFor: null, v: null, at: 0, comp: { title: '', text: '' }, wrapped: false, esc: null, rest: 0, msg: '', ck: 'deliver', cf: { reward: '', item: 'ore', qty: '', to: '', mon: 'orc', n: '', target: '', note: '' } };   // SBX-4: ck, the kind of contract being written; cf, its fields
+const BDS = { off: null, offFor: null, v: null, to: null, at: 0, comp: { title: '', text: '' }, wrapped: false, esc: null, rest: 0, msg: '', ck: 'deliver', cf: { reward: '', item: 'ore', qty: '', to: '', mon: 'orc', n: '', target: '', note: '' } };   // SBX-4: ck, the kind of contract being written; cf, its fields
 /* the board of the banker you are talking to (null: not a banker with a town) */
 function bdTown(n) { return n ? SF.BOARD.townOf({ role: n.role, town: n.town, name: n.name }) : null; }
 const bdOnline = () => typeof ONW !== 'undefined' && !!ONW && !!ONW.boardOn;
@@ -27,7 +27,7 @@ function bdPanel() {
   if (M.esc) {
     const x = M.esc, k = E.KINDS[x.kind];
     h += `<div class="sec">Your traveller</div><div class="row"><span class="nm"><b>${esc(x.name)}</b>, ${esc(k ? k.n : 'traveller')}, bound for ${esc(x.toName)}<br><small>Fee ${x.pay} gold · nerve ${'♥'.repeat(Math.max(0, x.nerve))}${'♡'.repeat(Math.max(0, E.NERVE - x.nerve))}${x.max ? ' · health ' + Math.max(0, Math.round(x.hp)) + '/' + x.max : ''} · ${Math.max(0, Math.round(x.left / 60))} min left</small></span>${btn('bdclaim', 'Claim the fee', {}, 'ac')}${btn('bddrop', 'Send them away', {})}</div>`;
-    h += `<p class="note">They follow your steps. Keep them close and out of harm's way; claim the fee at the bank in ${esc(x.toName)} with ${esc(x.name.split(' ')[0])} beside you.</p>`;
+    h += `<p class="note">They follow your steps. Keep them close and out of harm's way; claim the fee at the bank in ${esc(x.toName)} with ${esc(x.name)} beside you.</p>`;
   } else if (M.trips && M.trips.length) {
     h += '<div class="sec">Travellers wanting an escort</div>' + (M.rest > 0 ? `<p class="note">The clerks have no one for you just now. Try again in ${Math.ceil(M.rest / 60)} min.</p>` : '');
     for (const t of M.trips) { const k = E.KINDS[t.kind]; h += `<div class="row"><span class="nm"><b>${esc(t.name)}</b>, ${esc(k ? k.n : 'traveller')}<br><small>to ${esc(t.toName)} · ${t.pay} gold · ${Math.round(t.secs / 60)} min allowed${t.isle ? ' · over the water' : ''}</small></span>${M.rest > 0 ? '' : btn('bdtake', 'Escort', { o: t.id }, 'ac')}</div>`; }
