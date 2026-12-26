@@ -11,7 +11,7 @@ import { findRepoRoot } from '../../server/src/config';
 let srv: TestServer, hook: http.Server, status = 204;
 const posts: any[] = [];
 before(async () => {
-  hook = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d).on('end', () => { posts.push(JSON.parse(b)); res.statusCode = status; res.end(); }); });
+  hook = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d).on('end', () => { const m = JSON.parse(b); if (!m.content.includes('Who is playing, live')) posts.push(m);   /* the live page's address: tests/server/live-page.test.ts */ res.statusCode = status; res.end(); }); });
   await new Promise<void>(r => hook.listen(0, '127.0.0.1', r));
   srv = await startServer({ PLAYER_ALERT_WEBHOOK: `http://127.0.0.1:${(hook.address() as any).port}/x`, PLAYER_ALERT_MENTION: '123456789012345678',
     PLAYER_ALERT_SKIP: 'Ownerson', LOGOUT_LINGER_SECONDS: '0' });

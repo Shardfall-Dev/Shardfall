@@ -516,6 +516,13 @@ tick, e-mail confirmation and the account and online limits stay. This replaces 
 
 - No player counter (owner, 2026-12-25: "We should delete this online player counter Ingame. Makes people run away."): players are never shown how many people are online or nearby, Greenhand guides included. Game Master tools and server monitoring keep the number.
 
+## The owner's live page (owner, 2026-12-26)
+
+"Can we check who is playing on what and make live webpage with simple password for me to check? Who where when from where etc." One page
+on the realm, `/players`, for the owner alone: who is in the world, where, since when, playing or idle, quests, site, country and device,
+and the day totals. Never an email or an address, never open without the password, never the password in the repository. Players still see
+no numbers. `docs/server/LIVE_PAGE.md`.
+
 ## Guests may play before signing up (owner, 2026-12-25)
 
 "Yes, guests can play first." One press puts a stranger in the online world; the guest character is deleted after 7 days unless they add

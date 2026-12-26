@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — A live page of who is playing, for the owner
+
+- **`/players` on the realm, behind a password, made for a phone:** who is in the world, where, since when, playing or idle, time played, quests, guest or signed up, and the site, country and device they came by; below it the new players of 30 days and 14 days of totals. It keeps itself up to date.
+- The owner's own characters and our tests are marked and not counted. No email, address or account id is sent to the page, and search engines are told to stay away.
+- Nothing to set up: the server makes the password and sends it with the address to the private Discord channel of the player alerts. `PLAYERS_PAGE_PASSWORD` sets another. `docs/server/LIVE_PAGE.md`.
+- Tests: `tests/server/live-page.test.ts`, `tests/server/unit/whereabouts.test.ts`.
+
 ## v0.350 — Where new players come from, and pets that come with you
 
 - **The first alert about a new player says where they came from:** the site or app whose link brought them (YouTube, Discord, Reddit, our website and so on), the country, and phone, tablet or computer. The morning post has the day's totals.

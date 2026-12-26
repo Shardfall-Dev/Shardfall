@@ -82,6 +82,7 @@ export class Steps {
   private day = ''; private key: Buffer = Buffer.alloc(0); private seen = new Set<string>(); private sites = new Set<string>(); private from = new Map<string, number>();
   private timer: NodeJS.Timeout | null = null; private busy: Promise<void> | null = null;
   private told = ''; private tellAfter = 0;
+  footer = '';   // the last line of the morning post: where the live page is (ops/live-page.ts)
   constructor(private cfg: Pick<Config, 'gm' | 'playerAlerts' | 'originSecret'>, private db: Db, private alerts: PlayerAlerts | null,
     private log: { warn(o: object, m: string): void }, private now: () => number = Date.now) {}
 
@@ -114,7 +115,7 @@ export class Steps {
   }
 
   /* is this account the owner's, a Game Master's or a test's? Unknown counts as a player */
-  private async ours(accountId: string): Promise<boolean> {
+  async ours(accountId: string): Promise<boolean> {
     const skip = this.cfg.playerAlerts?.skip; if (skip?.has(accountId) || this.cfg.gm.accounts?.has(accountId)) return true;
     const r = (await this.db.query(`select a.auth_subject as subject, array(select lower(c.name) from game.characters c where c.account_id = a.id) as names from game.accounts a where a.id = $1`, [accountId])).rows[0];
     return !r || String(r.subject).startsWith('loadbot:') || (r.names as string[]).some(n => skip?.has(n)) || await testAccount(this.db, String(r.subject));
@@ -200,14 +201,15 @@ export class Steps {
   /* the new players of the last 30 days who came into the world, newest first: the Game Master's list. What is known about them,
      which for a guest is not who they are. Accounts from before this was recorded have no site */
   private async people() {
-    const rows = (await this.db.query(`select a.id, a.auth_subject as subject, a.created_at, a.guest_until is not null as guest, a.came_from, a.came_country, a.came_device, a.greenhand_s,
-        max(c.last_played_at) as played, array_agg(c.name order by c.created_at) as names
+    const rows = (await this.db.query(`select a.id, a.auth_subject as subject, a.created_at, a.guest_until is not null as guest, a.came_from, a.came_country, a.came_device, a.greenhand_s, a.greenhand_end,
+        max(c.last_played_at) as played, array_agg(c.name order by c.created_at) as names,
+        (array_agg(c.quests order by c.last_played_at desc nulls last))[1] as quests, (array_agg(c.position order by c.last_played_at desc nulls last))[1] as position
       from game.accounts a join game.characters c on c.account_id = a.id
       where a.status = 'active' and a.created_at > now() - make_interval(days => $1) and a.auth_subject not like 'loadbot:%'
       group by a.id having max(c.last_played_at) is not null order by a.created_at desc limit $2`, [FROM_DAYS, PEOPLE])).rows, out = [];
     for (const r of rows) {
       if (await this.ours(r.id)) continue;
-      out.push({ names: r.names, guest: r.guest, since: r.created_at, played: r.played, minutes: Math.floor(r.greenhand_s / 60), from: r.came_from && sourceName(r.came_from), country: r.came_country && countryName(r.came_country), device: r.came_device });
+      out.push({ names: r.names, guest: r.guest, since: r.created_at, played: r.played, minutes: Math.floor(r.greenhand_s / 60), more: r.greenhand_end !== null, quests: r.quests, x: r.position?.x ?? null, y: r.position?.y ?? null, from: r.came_from && sourceName(r.came_from), country: r.came_country && countryName(r.came_country), device: r.came_device });
     }
     return out;
   }
@@ -219,7 +221,7 @@ export class Steps {
       if (!this.alerts || hour < TELL_HOUR || this.told === y || now < this.tellAfter) return;
       const r = (await this.report(2)).days[1]; if (!Object.keys(r.steps).length && !r.errors.n) { this.told = y; return; }
       const mine = await this.db.query(`insert into game.step_counts (day, step, n) values ($1, 'told', 1) on conflict do nothing`, [y]);   // said once, also across restarts
-      if (mine.rowCount && !await this.alerts.say(summary(r))) { await this.db.query(`delete from game.step_counts where day = $1 and step = 'told'`, [y]); this.tellAfter = now + 3600_000; return; }
+      if (mine.rowCount && !await this.alerts.say(summary(r) + (this.footer && '\n' + this.footer))) { await this.db.query(`delete from game.step_counts where day = $1 and step = 'told'`, [y]); this.tellAfter = now + 3600_000; return; }
       this.told = y;
     } catch (e) { this.tellAfter = this.now() + 3600_000; this.log.warn({ err: (e as Error).message }, 'newcomer steps: the daily summary was not sent'); }
   }
