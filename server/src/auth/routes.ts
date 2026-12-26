@@ -51,7 +51,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       return { ok: true };
     });
   /* play first (auth/guests.ts): a guest's account and session in one press. The page then makes the character as for anybody */
-  app.post<{ Body: { accept: boolean; captchaToken?: string } }>('/api/auth/guest', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['accept'], properties: { accept: { type: 'boolean' }, captchaToken: CAPTCHA_TOKEN } } } },
+  app.post<{ Body: { accept: boolean; captchaToken?: string; ad?: string } }>('/api/auth/guest', { config: authLimit, schema: { body: { type: 'object', additionalProperties: false, required: ['accept'], properties: { accept: { type: 'boolean' }, captchaToken: CAPTCHA_TOKEN, ad: { type: 'string', maxLength: 40 } } } } },
     async (req, reply) => {
       checkMutationOrigin(cfg, req);
       if (!guests || !guests.on) throw fail(404, 'guest_off', 'There is no guest play here. Make an account with your email.');
@@ -62,7 +62,7 @@ export function registerAuthRoutes(app: FastifyInstance, cfg: Config, db: Db, se
       await captcha.check(req.body.captchaToken, req.ip, 'guest');
       const g = await guests.start(req);
       setSessionCookie(cfg, reply, g.token, g.until.getTime() - Date.now() + 86400_000); guests.remember(reply, g.accountId);
-      if (steps) void steps.account('guest', g.accountId);
+      if (steps) await steps.guest(g.accountId, req.body.ad);   // waited for, so that the ad is noted before the world is entered
       return { ok: true, csrfToken: g.csrf, until: g.until };
     });
   /* the guest playing in this browser, if any */

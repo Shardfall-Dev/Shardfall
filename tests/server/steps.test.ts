@@ -1,8 +1,9 @@
 /* Where newcomers stop (server/src/ops/steps.ts): a real server, a real sign-up, a stand-in for the Discord channel. */
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto = require('node:crypto');
 import http = require('node:http');
-import { startServer, signUp, uniqueEmail, creation, WsClient, sleep, type TestServer } from './helpers';
+import { startServer, Client, signUp, uniqueEmail, creation, WsClient, sleep, type TestServer } from './helpers';
 import { Steps, dayHour, dayBefore } from '../../server/src/ops/steps';
 
 let srv: TestServer, hook: http.Server, status = 204;
@@ -10,7 +11,7 @@ const posts: any[] = [];
 before(async () => {
   hook = http.createServer((req, res) => { let b = ''; req.on('data', d => b += d).on('end', () => { posts.push(JSON.parse(b)); res.statusCode = status; res.end(); }); });
   await new Promise<void>(r => hook.listen(0, '127.0.0.1', r));
-  srv = await startServer({ PLAYER_ALERT_WEBHOOK: `http://127.0.0.1:${(hook.address() as any).port}/x`, PLAYER_ALERT_MENTION: '123456789012345678', PLAYER_ALERT_SKIP: 'Ownerson', LOGOUT_LINGER_SECONDS: '0' });
+  srv = await startServer({ PLAYER_ALERT_WEBHOOK: `http://127.0.0.1:${(hook.address() as any).port}/x`, PLAYER_ALERT_MENTION: '123456789012345678', PLAYER_ALERT_SKIP: 'Ownerson', LOGOUT_LINGER_SECONDS: '0', GUEST_PLAY: 'true' });
 });
 after(async () => { await srv?.close(); hook?.close(); });
 
@@ -45,6 +46,26 @@ test('sign-up, account, first character, first visit and the minutes, each once'
   const all = JSON.stringify((await srv.db.query('select * from game.step_counts')).rows); assert.ok(!all.includes(email) && !all.includes(acc), 'day totals only');
 });
 
+test('an ad\'s visitors are counted for the ad too, from the page to five minutes, and then the ad is forgotten', async () => {
+  const ads = async () => (await steps().report(1)).days[0].ads, ua = CHROME.replace('131', '140'), before = await today();
+  for (const body of [{ step: 'open', ad: 'a' }, { step: 'open', ad: 'a' }, { step: 'open', ad: 'zzz' }, { step: 'open', ad: 'b' }, { step: 'loaded', ad: 'a' }, { step: 'play', ad: 'a' }]) assert.equal((await send('/api/steps', body, { 'user-agent': ua })).status, 204);
+  assert.deepEqual(await ads(), { a: { open: 1, play: 1 }, b: { open: 1 } }); assert.equal((await today()).open, before.open! + 1, 'one visitor in the total');
+  const enter = async (ad: unknown) => {
+    const c = new Client(srv.base), g = await c.post('/api/auth/guest', { accept: true, ad }); assert.equal(g.status, 200, g.text);
+    const r = await c.post('/api/realms/anniabreen/characters', creation('Ad' + crypto.randomBytes(4).toString('hex').replace(/\d/g, d => 'abcdefghij'[+d]))); assert.equal(r.status, 201, r.text);
+    const id = r.json.character.id as string, ws = (await WsClient.open(srv, c)).w!; ws.send('hello', { characterId: id }); await ws.wait(m => m.type === 'welcome');
+    return { c, id, ws, by: async () => (await srv.db.query('select a.came_by from game.accounts a join game.characters c on c.account_id = a.id where c.id = $1', [id])).rows[0].came_by };
+  };
+  const g = await enter('b'), other = await enter('somewhere'); await sleep(200);
+  assert.deepEqual((await ads()).b, { open: 1, guest: 1, world: 1 }); assert.equal((await today()).guest, 2); assert.equal(await other.by(), null, 'an unknown ad is no ad');
+  assert.equal(await g.by(), 'b'); assert.equal((await g.c.get('/api/account/export')).json.account.came_by, 'b');
+  const a = srv.app.world.actors.get(g.id)!; a.gh!.s = 59; await sleep(2600); assert.equal(await g.by(), 'b'); a.gh!.s = 299; await sleep(2600);
+  assert.deepEqual((await ads()).b, { open: 1, guest: 1, world: 1, min1: 1, min5: 1 }); assert.equal(await g.by(), null);
+  const old = async (days: number) => { await srv.db.query(`update game.accounts set came_by = 'a', created_at = now() - make_interval(days => $2) where id = (select account_id from game.characters where id = $1)`, [other.id, days]); await steps().purge(); return other.by(); };
+  assert.equal(await old(5), 'a'); assert.equal(await old(7), null, 'gone with the days, played or not');
+  g.ws.close(); other.ws.close();
+});
+
 test('the owner is left out', async () => {
   const c = (await signUp(srv)).c; await sleep(200); const before = await today();
   await c.post('/api/realms/anniabreen/characters', creation('Ownerson')); await sleep(200);
@@ -67,14 +88,14 @@ test('only a Game Master reads the counts', async () => {
 });
 
 test('yesterday is told once, in the morning, pings nobody, and is tried again when Discord refuses', async () => {
-  const day = dayHour(Date.now()).day, y = dayBefore(day); await srv.db.query(`insert into game.step_counts (day, step, n) values ($1, 'open', 7)`, [y]);
+  const day = dayHour(Date.now()).day, y = dayBefore(day); await srv.db.query(`insert into game.step_counts (day, step, n) values ($1, 'open', 7)`, [y]); await srv.db.query(`insert into game.step_counts (day, step, n) values ($1, 'open:a', 3)`, [y]);
   let now = Date.parse(day + 'T05:00:00Z'); const alerts = srv.app.gateway.alerts, mk = () => new Steps(srv.app.cfg, srv.app.db, alerts, { warn() {} }, () => now), s = mk();
   const mine = () => posts.filter(p => /Newcomers on/.test(p.content)).length, n = mine();
   await s.tell(); assert.equal(mine(), n, 'not before nine');
   now = Date.parse(day + 'T10:00:00Z'); status = 500; await s.tell(); assert.equal(mine(), n + 1);
   status = 204; await s.tell(); assert.equal(mine(), n + 1, 'waits an hour'); now += 3601_000; await s.tell(); assert.equal(mine(), n + 2);
   await s.tell(); await mk().tell(); assert.equal(mine(), n + 2, 'once, also after a restart');
-  const p = posts.filter(x => /Newcomers on/.test(x.content)).pop(); assert.match(p.content, /Opened the page: \*\*7\*\*/); assert.ok(!p.content.includes('<@')); assert.deepEqual(p.allowed_mentions, { parse: [], users: [] });
+  const p = posts.filter(x => /Newcomers on/.test(x.content)).pop(); assert.match(p.content, /Opened the page: \*\*7\*\*/); assert.match(p.content, /From ad a: opened \*\*3\*\*/); assert.ok(!p.content.includes('<@')); assert.deepEqual(p.allowed_mentions, { parse: [], users: [] });
 });
 
 test('counts that cannot be written are kept for the next time', async () => {

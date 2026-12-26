@@ -39,6 +39,26 @@ sign up today and confirm tomorrow are on two days, so read a week rather than a
 an account still counts as `signup` (the page answers the same, and so does this). The minutes are the account's Greenhand time:
 somebody who renounces it early stops counting there.
 
+## Which ad brought them
+
+The link of an ad ends in `utm_content=a` or `utm_content=b`:
+
+```
+https://test.anniabreen.com/?utm_source=reddit&utm_medium=ad&utm_campaign=beta1&utm_content=a
+```
+
+A visitor who opened the page by such a link counts as always, and once more under that ad for `open`, `play`, `guest`, `world`,
+`min1` and `min5`. The morning post then has a line "From ad a", the Game Master page a second table, and `game.step_counts` rows
+such as `open:a` (the query above shows them too). Any other `utm_content` is ignored; the other `utm_` parts are not read, so do
+not use `a` or `b` in links that are not ads. A new ad needs its letter in three places: `tools/web/steps.js`, `ADS` in `steps.ts`,
+and the check on `game.accounts.came_by`.
+
+- `guest` to `min5` go by the guest's account, which carries the letter (`came_by`). Somebody from an ad who makes an account with an
+  email instead of playing as a guest counts for the ad only in `open` and `play`: the link in the email opens a page without it.
+- The letter stays in the page's address, nowhere in the browser. Opening the game later by another link counts for no ad, but a
+  guest the ad brought still does.
+- One person who opens both ads counts under both, and once in the day's total.
+
 ## What is left out
 
 Headless browsers and robots, load bots, sign-ups on the game mailbox's plus-addresses, Game Masters and `PLAYER_ALERT_SKIP`.
@@ -47,7 +67,9 @@ The page's own steps cannot know an account, so the owner opening the page count
 ## Privacy
 
 - Only day totals are written: no account, name, address or browser. The player notice says so (`site/content/pages/privacy.md`).
-- To count a visitor once a day the server keeps a keyed hash of step, address prefix and browser in memory. The key is random,
+- A guest an ad brought has the ad's letter on the account until five minutes of play are counted, else for six days (then the hourly
+  sweep takes it off); it goes with the account's deletion, and the account export shows it. The notice says so.
+- To count a visitor once a day the server keeps a keyed hash of step (and ad), address prefix and browser in memory. The key is random,
   made anew each day and never written. A restart forgets it, so a visitor may count twice on a day with a deploy.
 - Error texts are cleaned on the server (`scrub`): email addresses, IP addresses, link queries, long codes and long quotations go.
   They are deleted after 30 days. The browser is kept only as "Safari 18, iPhone".
@@ -55,6 +77,6 @@ The page's own steps cannot know an account, so the owner opening the page count
 
 ## Limits
 
-`POST /api/steps` takes only the page's five step names, 30 a minute from one address and 200 a day. `POST /api/browser-error`
+`POST /api/steps` takes only the page's five step names (and an ad's letter), 30 a minute from one address and 200 a day. `POST /api/browser-error`
 takes 10 a minute from one address, 200 kinds a day, and a page sends five at most. Both need the page's own origin. Counts sit
 in memory for up to a minute; a crash loses that minute. Nothing in the game waits for any of it.

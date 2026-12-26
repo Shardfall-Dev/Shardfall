@@ -4,6 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Which ad brought which players
+
+- An ad's link to the online game ends in `utm_content=a` or `b`. The day's totals now also say, for each ad, how many opened the game, pressed Play, started as a guest, entered the world and played one and five minutes (`server/src/ops/steps.ts`, `tools/web/steps.js`). Any other value is ignored.
+- The morning post in `#player-alerts` has a line for each ad, and the Game Master page a table. Players see no numbers.
+- Totals only. A guest's account carries the ad's letter until five minutes of play, six days at most; the privacy notice says so.
+- One migration, additive (`game.accounts.came_by`).
+- Tests: `tests/server/steps.test.ts`, `tests/server/unit/steps.test.ts`. Design and limits: `docs/server/NEWCOMER_STEPS.md`.
+
 ## v0.344 — Deeds, and titles to wear for them
 
 - **A Deeds page in the journal** (`src/deeds.js`, `src/deeds-ui.js`, `docs/design/DEEDS.md`): 49 deeds with your progress, in six groups: first times, the deep places, named foes, masteries, work and roads, the wilds. "Within reach" shows the three nearest to done.
