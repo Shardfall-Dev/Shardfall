@@ -7,7 +7,7 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 ## vNEXT — The story quests say what they take
 
 - **A smith's armour.** The givers and the journal say to wear armour a smith has made for the Winter Ledger's fights and the six dungeon stories. In shop armour nobody finished one alone in the measured runs.
-- **Honest numbers.** "A Seal Seen in a Glass" names Tactics 75 (was 45), "By the Maw" 95 (was 65), and "The Crown’s Leaf" says it is for company of three or more. It is a warning: anybody may still take them.
+- **Honest numbers.** "A Seal Seen in a Glass" names Tactics 75 (was 45), "By the Maw" 95 (was 65), and "The Name She Wrote" and "The Crown’s Leaf" say they are for company of three or more. It is a warning: anybody may still take them.
 - **Your pet's kill counts** for the Winter Ledger's dungeon steps, when you are alive and within 20 m, and so does a summon's. Tamers could not play the story.
 - Measured in `docs/design/QUEST_DIFFICULTY.md`. Tests: `tests/server/unit/quests.test.ts`, `tests/world-smoke/quest_ways.py`.
 

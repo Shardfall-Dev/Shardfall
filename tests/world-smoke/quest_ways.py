@@ -32,8 +32,8 @@ with sync_playwright() as p:
   check(r and not r['at'] and v == 'Wenna, vendor', 'Another’s Stall: no arrow back to Hal, and to a hired vendor once one is in sight', [r, v])
   r = pg.evaluate("""() => { const S = __SF, G = S.gqAll(); G.WL1 = { s: 'active', p: [1] }; G.DB1 = { s: 'active', p: [] }; const kill = by => { S.questEvent({ type: 'kill', mon: 'sentinel', practice: null, wskill: '', ranged: true, by }); return [G.WL1.p[1] || 0, G.DB1.p[0] || 0]; }; return [kill('spell'), kill('wound'), kill('pet')]; }""")
   check(r == [[1, 0], [2, 1], [3, 1]], 'a kill by spell counts for the Winter Ledger, a bleed or venom also where your own weapon is asked for', r)
-  r = pg.evaluate("""() => { const S = __SF, T = S.P.skills.tactics, v0 = T.v, w = (id, v) => { T.v = v * 10; return S.gqWarnText(id); }; const o = { low: w('WL2', 50), high: w('WL2', 80), band: w('WL6K', 100), own: w('DB1', 50), none: w('FT1', 10), }; T.v = v0; return o; }""")
-  check('Tactics 75' in r['low'] and 'smith' in r['low'] and 'Tactics' not in r['high'] and 'smith' in r['high'] and 'company of three' in r['band'] and 'smith' in r['own'] and not r['none'], 'dungeon work says what it takes: the Tactics one alone needs, company, and a smith’s armour', r)
+  r = pg.evaluate("""() => { const S = __SF, T = S.P.skills.tactics, v0 = T.v, w = (id, v) => { T.v = v * 10; return S.gqWarnText(id); }; const o = { low: w('WL2', 50), high: w('WL2', 80), band: w('WL6K', 100), five: w('WL5', 100), own: w('DB1', 50), none: w('FT1', 10), }; T.v = v0; return o; }""")
+  check('Tactics 75' in r['low'] and 'smith' in r['low'] and 'Tactics' not in r['high'] and 'smith' in r['high'] and 'company of three' in r['band'] and 'company of three' in r['five'] and 'smith' in r['own'] and not r['none'], 'dungeon work says what it takes: the Tactics one alone needs, company, and a smith’s armour', r)
   r = at('BN1', 872, 866, [1])
   check(r and r['way'] and 'ferry to' in r['way']['n'], 'The Rope Across the Strait: Dorn, over the water, is a ferry ride away', r)
   r = [at('VS2', *who('Merrin'), []), at('BR1', *who('Ash,'), [])]
