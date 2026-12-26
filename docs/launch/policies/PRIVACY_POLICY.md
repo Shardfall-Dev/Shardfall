@@ -46,6 +46,10 @@ minutes of play, at most 7 days.
 Cloudflare states it, and phone, tablet or computer: as daily totals, and on a new account for 30 days, shown to the team beside the
 character's name, also in a private Discord channel. No IP address is kept with them.
 
+**Who is playing now.** The team can see on a private page behind a password who is in the world: character name, guest or not, place in
+the world, since when, active or idle, time played, quests, and the site, country and kind of device above. No e-mail or IP address is
+shown, and the page keeps nothing of its own.
+
 ## Why, and on what legal basis
 
 | Purpose | Basis (GDPR art. 6) |
