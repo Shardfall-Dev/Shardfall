@@ -126,6 +126,9 @@ jobs:
           select 'F audit3 (name, quests done, quests total, top skill, skill total, hp):', c.name, (select count(*) from jsonb_each(c.quests) q where q.value->>'s'='done'), (select count(*) from jsonb_each(c.quests)), (select k||'='||round((v->>'v')::numeric/10,1) from jsonb_each(c.skills) t(k,v) order by (v->>'v')::numeric desc nulls last limit 1), (select round(sum((v->>'v')::numeric)/10,1) from jsonb_each(c.skills) t(k,v)), c.hp from game.characters c where c.name in ('Kim Dzong Un','ACRITADEX','Altair','Smyth','KORMITO');
           select 'F audit3 deaths (audit kinds with death):', kind, count(*) from game.audit_events where created_at >= '2026-12-24 11:56+00' and kind ilike '%death%' or kind ilike '%died%' group by 2;
           select 'F audit3 journal columns:', string_agg(column_name, ',') from information_schema.columns where table_schema='game' and table_name='econ_journal';
+          select 'F steps tables exist:', to_regclass('game.step_counts') is not null, to_regclass('game.browser_errors') is not null;
+          select 'F steps written today (step: yes/no only):', string_agg(step || ':' || case when n > 0 then 'yes' else 'no' end, ' ' order by step) from game.step_counts where day = (now() at time zone 'Europe/Warsaw')::date;
+          select 'F browser error kinds today (yes/no):', count(*) > 0 from game.browser_errors where day = (now() at time zone 'Europe/Warsaw')::date;
           select 'F character columns:', string_agg(column_name, ',') from information_schema.columns where table_schema='game' and table_name='characters';
           select 'F audit kinds since 11:00:', kind, count(*) from game.audit_events where created_at >= '2026-12-25 08:33+00' group by 2 order by 3 desc limit 25;
           select 'F auth audit actions since 11:00:', payload->>'action', count(*) from auth.audit_log_entries where created_at >= '2026-12-25 08:33+00' group by 2 order by 3 desc;
