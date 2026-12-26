@@ -18,7 +18,7 @@ const guestName = () => GUEST_NAMES.map(l => l[Math.floor(Math.random() * l.leng
 /* the title asks once whether guests may come in; until the answer is there (or when it is no) it looks as it always did */
 async function guestAsk() {
   if (GUEST.asked || !onHosted()) return; GUEST.asked = true;
-  try { const [cfg, s] = await Promise.all([onApi('GET', '/api/config'), onApi('GET', '/api/session')]); ON.cfg = cfg; ON.session = s.authenticated ? s : null; } catch (e) { return; }
+  try { const [cfg, s] = await Promise.all([onApi('GET', '/api/config'), onApi('GET', '/api/session')]); ON.cfg = cfg; ON.known = !!s.known; ON.session = s.authenticated ? s : null; } catch (e) { return; }
   GUEST.open = !!(ON.cfg.guest && ON.cfg.guest.open) && !ON.session;
   if (GUEST.open && CCD.screen === 'home') { GUEST.name = GUEST.name || guestName(); ccRender(); }
 }

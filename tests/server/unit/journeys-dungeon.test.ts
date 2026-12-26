@@ -202,7 +202,8 @@ test('journey: a party delves Liar’s Keep to the False King, loots him, climbs
     const spot = COL.nearestStand(W, boss.s.x + 1.2, boss.s.y, 4)!; party.forEach((a, i) => { const s = COL.nearestStand(W, spot.x + i * .5, spot.y, 3) || spot; moveTo(w, a, s.x, s.y); full(a); });
     totalBefore = sorted(poolUnits());
     for (const a of [ann, bo]) { assert.equal(w.setWar(a.characterId, true), null); assert.equal(w.target(a.characterId, boss.nid), null); }
-    let st = 0; while (!boss.dead && st++ < 20 * 120) { w.step(); if (st % 20 === 0) for (const a of party) if (!a.ghost && a.hp < SF.maxHp(a.ch) * .6) full(a); }
+    let st = 0; while (!boss.dead && st++ < 20 * 120) { w.step(); if (st % 20 === 0) for (const a of party) if (!a.ghost && a.hp < SF.maxHp(a.ch) * .6) full(a);
+      if (st % 20 === 0) for (const a of [ann, bo]) if (!boss.dead && Math.hypot(a.s.x - boss.s.x, a.s.y - boss.s.y) > 1.4) { const s = COL.nearestStand(W, boss.s.x + 1, boss.s.y, 2)!; moveTo(w, a, s.x, s.y); } }   // he shifts his feet before the first blow: step in again, as a player does
     for (const a of [ann, bo]) w.setWar(a.characterId, false);
     assert.ok(boss.dead, 'the False King falls'); assert.ok(party.every(a => !a.ghost), 'no member fell');
     bossRemains = [...w.remains.values()].find(r => r.mon === 'false_king'); assert.ok(bossRemains, 'his remains'); assert.ok(bossRemains.cont.items.length > 0, 'a boss holds loot');

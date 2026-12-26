@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.340",
+ "build": "0.347",
  "world": "e856847b",
  "groundSha256": "34b711395f8ade86168d0bac4f6323c412fc84f4c198faa8e27e3d264e18171e",
  "sightBlock": [
@@ -21531,6 +21531,24 @@
    "r": 8,
    "max": 2,
    "region": "wild:crown1,5"
+  },
+  {
+   "key": "ratman@1451,248",
+   "type": "ratman",
+   "x": 1450.5,
+   "y": 247.5,
+   "r": 8,
+   "max": 2,
+   "region": "wild:9,1"
+  },
+  {
+   "key": "ratman@1485,248",
+   "type": "ratman",
+   "x": 1484.5,
+   "y": 247.5,
+   "r": 8,
+   "max": 2,
+   "region": "wild:9,1"
   },
   {
    "key": "np_brask@1372,720",

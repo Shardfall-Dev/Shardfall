@@ -2595,7 +2595,7 @@ export class World {
     const fol = this.followers(a, PETS_ALONG);
     a.s.x = dest.x; a.s.y = dest.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.voyages++; this.petsAlong(a, fol);
     if (p.at !== undefined) this.escortCarry(a);   // UOR-1d: a ferry or a boat carries the traveller along (a moongate does not)
-    this.questHappened(a, { type: 'voyage', kind });   // Stage 8: Roads of Light and Water
+    this.questHappened(a, { type: 'voyage', kind, to: name });   // Stage 8: Roads of Light and Water
     this.sink(a, 'combat', { k: 'voyage', kind, to: name, msg });
     return null;
   }
@@ -4792,7 +4792,7 @@ export class World {
     const p = this.populations.get(a.realmId), c = p && p.byNid.get(nid); if (!p || !c || c.dead) return 'No valid target.';
     if (this.tames.has(a.characterId)) return 'You are already taming.';
     const SF = this.SF, k = c.sp.key, called = k.startsWith('sm:') || k.startsWith('fx:') || k.startsWith('mimic:') || !!c.practice || (k.startsWith('gm:') && !(c.gm && c.hue));   // SBX-8: an event creature is never a pet, except (owner 12-19) a Game Master's rare-coated animal, the event's prize
-    const why = tameRefusal(SF, { type: c.type, d: c.d, owned: !!c.pet, called, dist: Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y), los: p.los(a.s.x, a.s.y, c.s.x, c.s.y),
+    const why = tameRefusal(SF, { type: c.type, d: c.d, owned: !!c.pet, called, dist: Math.max(0, Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) - CARE.reachLag), los: p.los(a.s.x, a.s.y, c.s.x, c.s.y),
       skill: SF.SK.value(a.ch, 'animaltaming'), angry: c.target === a.nid && c.state !== 'idle' && c.state !== 'return', pets: followerSlots(SF, a.pets), cdLeft: (this.tameCd.get(a.characterId) ?? -1e9) - this.now });
     if (why) return why;
     if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.pick) this.endPick(a, null); if (this.vets.has(a.characterId)) this.endVet(a, null);   // one task at a time (game.js P.task)
@@ -6957,7 +6957,7 @@ export class World {
         const SF = this.SF, ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
         const r = SF.SK.check(ch, 'hiding', 0, 100, { rng: this.rng, now: this.now, target: 'hide', locks: ch.statLocks }); note(SF, ch, before, 'hiding', r.learn, learned);
         if (learned.length) this.learned(a, learned);
-        ok = !!r.success; return null;
+        ok = !!r.success || !!(this.quests && ch.quests?.HD1?.s === 'active' && currentStep(SF, this.quests, ch, 'HD1') < 1); return null;   // game.js finishHide: Nell's first lesson works (a beginner's chance is about 1 in 100, one try in ten seconds)
       });
       if (why) return this.sink(a, 'combat', { k: 'hide', ph: 'stop', msg: why });
     } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
@@ -8901,7 +8901,7 @@ export class World {
   }
   /* PL-09-01: where the quest givers stand, for the welcome (their actors reach a page only in view), and the people a step sends
      you to who give no work themselves (Sela, Old Cray, the Chamberlain): without them such a step had no arrow */
-  givers() { const B = this.quests; return B && this.eco ? this.eco.posts.filter(p => questsAt(B, p).length || spokenTo(p.name)).map(p => ({ role: p.role, name: p.name, town: p.town, x: p.x, y: p.y })) : []; }
+  givers() { const B = this.quests; return B && this.eco ? this.eco.posts.filter(p => questsAt(B, p).length || spokenTo(p.name) || p.kind === 'boat').map(p => ({ role: p.role, name: p.name, town: p.town, x: p.x, y: p.y })) : []; }
   /* who gives lessons and where, for the Skills window (src/leads.js teachMap): the watch and outlaws are left out */
   teachers() { return this.eco ? this.eco.posts.filter(p => this.eco!.trainers[p.role] && p.role !== 'guard' && p.role !== 'outlaw').map(p => ({ role: p.role, name: p.name, town: p.town, x: p.x, y: p.y })) : []; }
   private counterOp(characterId: string, cmd: CounterCmd): string | null {
@@ -9723,7 +9723,7 @@ export class World {
     const st = E.resume({ st: pk.st, at: pk.at }, this.wall()); if (!st) return;
     const j = this.escorts.begin(a.characterId, st, this.nextNid++, a.realmId, a.s.x, a.s.y, E.KINDS[st.kind].n, this.worldOf(a.realmId));
     this.place(j.f); this.folkSay(j.f, E.LINES.back);
-    this.sink(a, 'combat', { k: 'escort', ph: 'back', msg: `${st.name} is waiting for you, bound for ${E.TOWNS[st.to].n}.` });
+    this.sink(a, 'combat', { k: 'escort', ph: 'back', to: st.to, msg: `${st.name} is waiting for you, bound for ${E.TOWNS[st.to].n}.` });
   }
   /* a ferry or a boat carried the character: the traveller sails with them */
   private escortCarry(a: Actor) {
