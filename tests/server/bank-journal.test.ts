@@ -93,6 +93,21 @@ test('the probe\'s 16 bank operations: each row records what the saved rows move
   w.close(); await sleep(300);
 });
 
+test('restock (docs/design/GEAR_SETS.md): each kind taken is journaled with what moved, and a press that moves nothing leaves no row', async () => {
+  const p = await player(srv, 'Stock'); const w = await join(srv, p.c, p.ch.id); const at = (await keeperOf(w, ODILE)).p.nid;
+  const ch = srv.app.world.actors.get(p.ch.id)!.ch, item = ch.pack.items.find((i: any) => i.id === 'bandage'), all = item.qty; assert.ok(all > 4);
+  await answer(w, w.send('counter', { op: 'deposit', at, item: item.sid }), 'saved'); await settle(srv);
+  const before = await saved(srv.db, p.ch.id, 'bandage'), n0 = (await rowsOf(srv.db, p.ch.id)).length;
+  await answer(w, w.send('counter', { op: 'restock', at, stock: [['bandage', 4], ['arrow', 10]] }), 'saved'); await settle(srv);
+  const now = await saved(srv.db, p.ch.id, 'bandage'), rows = await rowsOf(srv.db, p.ch.id), row = rows[rows.length - 1];
+  assert.deepEqual([before.by, now.by], [{ bank: all }, { bank: all - 4, pack: 4 }]); assert.equal(rows.length, n0 + 1); assert.equal(row.op, 'counter.restock');
+  assert.deepEqual((row.items as any[]).map(i => [i.def, i.qty, i.from, i.to]), [['bandage', 4, 'bank', 'pack']]); assert.equal(now.sids.get(row.items[0].into)?.container, 'pack');
+  await answer(w, w.send('counter', { op: 'restock', at, stock: [['bandage', 4]] }), 'saved'); await settle(srv);
+  assert.equal((await rowsOf(srv.db, p.ch.id)).length, n0 + 1, 'already stocked: no row');
+  await srv.app.living!.save(); await settle(srv); const a = await auditSupply(srv.app.db, REALM); assert.equal(a.drift, 0); assert.equal(a.holdersOffCount, 0);
+  w.close(); await sleep(300);
+});
+
 test('deposit all gold and deposit a worn item are journaled with what moved; refused moves leave no row and no change', async () => {
   const p = await player(srv, 'Wren'); const w = await join(srv, p.c, p.ch.id); const at = (await keeperOf(w, ODILE)).p.nid;
   const ch = srv.app.world.actors.get(p.ch.id)!.ch;

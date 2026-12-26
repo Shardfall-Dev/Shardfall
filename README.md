@@ -4,6 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Gear sets, and restocking from the bank
+
+- **Gear sets.** Save what you wear as one of five sets, name it, and put it all back on with one press. A set remembers the exact pieces, never "a sword like that one". What is in the bank, broken or gone is left out and named; the rest goes on. Not within 10 seconds of a fight.
+- **Restock from the bank.** Make a list of what you want to carry (100 bandages, 50 ginseng). Beside a banker one press tops the backpack up from the bank, as far as the bank and the weight limit allow, and says what was short.
+- **One window, any button.** Gear sets and restock opens from the backpack and the bank. Sets, restocking and the window can go on a key, a mouse button, the action bar, a controller position or a phone's bar like any other action.
+- Online the server checks every piece and every unit, journals a restock as a bank move and keeps the lists with the character (`game.characters.kit`, a new migration). Old saves load with empty lists.
+- Design `docs/design/GEAR_SETS.md`. Tests: `tests/server/unit/loadout.test.ts`, `tests/server/bank-journal.test.ts`, `tests/server/movement.test.ts`, `tests/keys-smoke/loadout.py`.
+
 ## v0.349 — A horse keeps its colour, and the Winter Ledger in company
 
 - **A horse (any tamed animal) keeps its colour** when you ride it, get down, stable it, claim it, trade it, turn it into a deed, or leave the game in the saddle. The ordinary coat came from the number an animal has while it stands in the world, and it gets a new one every time it steps back in. The coat is now the animal's own (`coat` on the pet's row, `SF_RAREHUES.coatOf`; rows without one keep the coat they are first seen in). Onlookers see the same coat under the rider, and a creature's body lies in the coat it lived in.

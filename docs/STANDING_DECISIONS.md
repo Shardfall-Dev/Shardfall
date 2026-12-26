@@ -528,3 +528,11 @@ On "what should players keep after the wipe before launch?" the owner chose "Nam
 keeps the names of the characters they played and gets a beta cape and a title at launch. No gold, no other items, no power. Who counts:
 a confirmed e-mail address and a character that has been in the world; no minimum time. The list travels to the launch realm before its
 doors open. The names were not limited further: an account has five character slots. `docs/server/BETA_KEEPSAKE.md`.
+
+## Gear sets and restocking (owner, 2026-12-23 and 2026-12-26)
+
+From the audit against the classic assistants the owner chose the helpers: gear sets and restocking from the bank ("All yes",
+2026-12-23), and gave the go to build them on 2026-12-26 ("Ok"). One press puts on a saved set of your own exact pieces, or tops the
+backpack up from the bank to the amounts on a list. Both are ordinary actions for keys, mouse, controller and phone. A set never works
+within 10 seconds of a fight, never takes another item of the same kind, and online every piece and unit is checked by the server.
+`docs/design/GEAR_SETS.md`.

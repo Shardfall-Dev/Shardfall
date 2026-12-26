@@ -143,6 +143,7 @@ function actionAvail(id) {
   if (a.item) { if (!SF.count(P.pack, a.item)) return 'You have none.'; if (ONW && !ONW.items) return 'Not available on this server.'; return ''; }
   if (a.kind === 'station') { if (ONW && !ONW.craft) return 'Not available on this server.'; return nearestStation(actStations(a.skill)) ? '' : 'Needs ' + actStations(a.skill).map(k => ACT_STN_N[k] || k).join(' or ') + ' beside you.'; }
   if (a.kind === 'gather') { if (ONW && !ONW.gather) return 'Not available on this server.'; const g = ACT_GATHER.find(x => x[0] === a.skill); if (g[2] && !actHas(g[2])) return 'Needs a ' + SF.ITEMS[g[2]].n.toLowerCase() + '.'; return ''; }
+  if (a.avail) return a.avail();   // an action that knows its own reason (gear sets and restocking, src/loadout.js)
   if (/^act:pet_/.test(id)) return actPetsHere() ? '' : 'You have no pets here.';
   if (id === 'act:firstaid' || id === 'act:bandother') return SF.count(P.pack, 'bandage') ? '' : 'You have no bandages.';
   if (a.abil && a.cd && P.cdA && P.cdA[a.abil] > GT) return 'Ready in ' + Math.ceil(P.cdA[a.abil] - GT) + ' s.';

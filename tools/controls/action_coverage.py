@@ -36,7 +36,7 @@ with sync_playwright() as p:
     cov = ev("() => __SF.actSkillCover()")
     off = ev(RUN, {})
     ev("""() => { const S = __SF; window.__sent = []; const ws = { readyState: 1, send: m => window.__sent.push(JSON.parse(m)) };
-      S.owStdOnw({ L: { ws, status: 'connected' }, combat: true, items: true, magic: true, pets: true, gather: true, craft: true, chests: true, stealth: true, lore: true, track: true, bard: true, theft: true, remotes: new Map(), ctx: {}, ps: {}, pending: [], batch: [], uidOf: new Map(), pstat: new Map() }); }""")
+      S.owStdOnw({ L: { ws, status: 'connected' }, combat: true, items: true, kit: true, magic: true, pets: true, gather: true, craft: true, chests: true, stealth: true, lore: true, track: true, bard: true, theft: true, remotes: new Map(), ctx: {}, ps: {}, pending: [], batch: [], uidOf: new Map(), pstat: new Map() }); }""")
     on = ev(RUN, {})
     ev("() => __SF.owStdOnw(null)"); b.close()
 cell = lambda s: str(s).replace('|', '/').replace('\n', ' ')

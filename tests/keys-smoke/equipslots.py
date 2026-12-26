@@ -76,7 +76,7 @@ with sync_playwright() as p:
     check('missing' in cls(0) and ev("() => /no longer with you/.test(__SF.eqInfo(__SF.P.hotbar[0]).why)"), 'the slot stays, marked, and says how to link it again')
     ev("() => { __SF.P.ghost = true; }"); clear(); press('5'); check(last() == 'refused', 'a ghost cannot switch gear'); ev("() => { __SF.P.ghost = false; }")
     # --- the picker offers every owned piece by itself ---
-    ch = ev("() => __SF.abChoices().filter(c => c.g === 'Equipment').map(c => c.ref)")
+    ch = ev("() => __SF.abChoices().filter(c => c.k === 'eq').map(c => c.ref)")
     check(str(U['c']) in ch and str(U['b']) in ch and len(set(ch)) == len(ch), 'the slot picker lists each piece of gear by itself', ch)
     # --- exports never carry which item it was ---
     port = ev("() => __SF.eqPortable(__SF.P.hotbar[1])")
