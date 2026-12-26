@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The Winter Ledger in company
+
+- **A party shares the kill.** In the Winter Ledger's dungeons, a last blow by a party member within 20 m counts for you too. Three friends used to need three times the kills. Quests that ask for your own weapon, board hunts, deeds and loot are not shared.
+- **Sorrowstone asks for less:** two pale wraiths, or one grave knight, instead of twice that. It is still a place for company (`docs/design/QUEST_DIFFICULTY.md`).
+- Tests: `tests/server/unit/quests.test.ts`, `tests/server/winter-ledger.test.ts`.
+
 ## v0.348 — The quests played on foot, with monsters at full strength
 
 - **A mage can play the Winter Ledger.** The story is offered to every trade, but only a weapon's own blow counted, so nothing a mage killed for it did. A last blow by spell now counts for its dungeon steps and for the footpads, and the steps say whose blow counts. Quests that ask for your own weapon still do.
