@@ -11725,13 +11725,16 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
   const REF = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[1-9]\d{0,15})$/;
   const L = {
-    SETS: 5, STOCK_MAX: 24, QTY_MAX: 5000, NAME_MAX: 20, FIGHT: 10,
+    SETS: 5, MACROS: 8, STEPS: 12, STOCK_MAX: 24, QTY_MAX: 5000, NAME_MAX: 20, FIGHT: 10,
     LINES: { fight: 'Not so soon after a fight: gear sets need 10 seconds of peace.', bank: 'Stand by a banker to restock.', none: 'Your restock list is empty.' },
-    empty: () => ({ sets: [null, null, null, null, null], stock: [] }),
+    empty: () => ({ sets: [null, null, null, null, null], stock: [], macros: [null, null, null, null, null, null, null, null] }),
     refOk: r => typeof r === 'string' && REF.test(r),
     /* what a restock list may name: things that stack and can be traded (reagents, bandages, arrows, food, potions, gold, materials) */
     canStock: (SF, id) => typeof id === 'string' && own(SF.ITEMS, id) && !!SF.ITEMS[id].stack && !!SF.ITEMS[id].trade && !SF.ITEMS[id].nosell,
     name: n => String(n === undefined || n === null ? '' : n).replace(/[^\p{L}\p{N} .,'+&-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, L.NAME_MAX).trim(),
+    /* what a macro's step may be (src/macros.js, docs/design/MACROS.md): one ordinary action by its id. Never another macro (one press is one
+       step), a bar slot (it could hold a macro), walking, a window, or letting a pet go for good */
+    canStep: id => typeof id === 'string' && /^(act|spell|tgt|eq):[\w.-]{1,40}$/.test(id) && !/^act:(macro_|ui_|pet_dismiss$)/.test(id),
     /* any saved or received value → a well-formed one; whatever is not understood is dropped. Never throws */
     clean(SF, v) {
       const out = L.empty(); if (!isObj(v)) return out;
@@ -11745,6 +11748,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
         if (out.stock.length >= L.STOCK_MAX) break;
         if (!Array.isArray(r) || !L.canStock(SF, r[0]) || seen.has(r[0]) || !Number.isSafeInteger(r[1]) || r[1] < 1) continue;
         seen.add(r[0]); out.stock.push([r[0], Math.min(L.QTY_MAX, r[1])]); } }
+      if (Array.isArray(v.macros)) for (let i = 0; i < L.MACROS; i++) { const m = v.macros[i]; if (!isObj(m) || !Array.isArray(m.s)) continue; const s = m.s.slice(0, L.STEPS).filter(L.canStep); if (s.length) out.macros[i] = { n: L.name(m.n), s }; }
       return out;
     },
     fighting: (lastCombat, now) => now - lastCombat < L.FIGHT,
@@ -38874,7 +38878,7 @@ if (window.__SF) Object.assign(window.__SF, { PW, pwOpen, pwClose, pwToggle, pwR
 const KITUI = { sure: null, last: null, holdT: 0, quiet: 0, asked: null };
 const KIT_CATS = ['medic', 'ammo', 'reagent', 'potion', 'food'];   // what "add what I carry" takes: what a fight or a trip uses up
 const KIT_BASICS = ['bandage', 'arrow', 'bolt'];   // always on offer, even with none in the backpack or the bank
-function kitOf() { if (!P) return SF_LOADOUT.empty(); if (!P.kit || !Array.isArray(P.kit.sets) || !Array.isArray(P.kit.stock)) P.kit = SF_LOADOUT.clean(SF, P.kit); return P.kit; }
+function kitOf() { if (!P) return SF_LOADOUT.empty(); if (!P.kit || !Array.isArray(P.kit.sets) || !Array.isArray(P.kit.stock) || !Array.isArray(P.kit.macros)) P.kit = SF_LOADOUT.clean(SF, P.kit); return P.kit; }
 const kitName = i => { const s = kitOf().sets[i]; return s && s.n ? s.n : 'Gear set ' + (i + 1); };
 const kitLess = () => !!(typeof ONW !== 'undefined' && ONW && !ONW.kit);   // online on a server without the helpers
 /* a list changed: the catalogue's names and the bar's pictures follow, and it is kept (offline the save, online kitSync within a second) */
@@ -38945,8 +38949,9 @@ document.addEventListener('change', e => {
   if (t.dataset.kitname !== undefined) { const s = kitOf().sets[+t.dataset.kitname]; if (!s) return; s.n = SF_LOADOUT.name(t.value); t.value = s.n; }
   else if (t.dataset.kitamt !== undefined) { const r = kitOf().stock.find(x => x[0] === t.dataset.kitamt); if (!r) return; r[1] = kitQty(t.value); t.value = r[1]; }
   else return;
-  KITUI.holdT = performance.now() + 400; kitChanged(); setTimeout(() => { if (PANEL === 'kit' && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#panel') && document.activeElement.matches('input,select'))) renderPanel(); }, 450);
+  kitHold();
 });
+function kitHold() { KITUI.holdT = performance.now() + 400; kitChanged(); setTimeout(() => { if ((PANEL === 'kit' || PANEL === 'macros') && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#panel') && document.activeElement.matches('input,select'))) renderPanel(); }, 450); }
 function kitCss() {
   if (document.getElementById('kitcss')) return; const st = document.createElement('style'); st.id = 'kitcss';
   st.textContent = `.kitset{border:1px solid rgba(142,112,64,.55);border-radius:6px;padding:7px;margin:6px 0;background:rgba(0,0,0,.14)}
@@ -38954,9 +38959,13 @@ function kitCss() {
 .kitset .ktp{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0}.kitset .ktp span{position:relative;display:inline-flex;width:32px;height:32px;border:1px solid rgba(142,112,64,.4);border-radius:4px;align-items:center;justify-content:center;overflow:hidden}
 .kitset .ktp span.on{border-color:#a8d06a}.kitset .ktp span.off{opacity:.38;border-style:dashed}.kitset .ktb{display:flex;flex-wrap:wrap;gap:5px}.kitset .ktb .btn{flex:1 1 auto;min-height:38px}
 .kitrow{display:flex;align-items:center;gap:5px;min-height:40px}.kitrow .nm{flex:1;min-width:0;line-height:1.15}.kitrow .nm .note{display:block}.kitrow input{width:4.6em;text-align:right;min-height:34px}.kitrow .btn{min-width:34px;min-height:34px}
-.kitadd{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.kitadd select{flex:1 1 140px;min-width:0;min-height:36px}.kitadd input{width:5em;min-height:36px}`;
+.kitadd{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.kitadd select{flex:1 1 140px;min-width:0;min-height:36px}.kitadd input{width:5em;min-height:36px}
+.mactabs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.mactabs .btn{min-height:36px;min-width:36px}.mactabs .none{opacity:.6}.kitrow.next{background:rgba(168,208,106,.16);border-radius:4px}.kitrow>b{min-width:18px;text-align:center}
+#macrec{position:fixed;z-index:30;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 16px);padding:5px 8px;color:#efe2c4;background:rgba(43,16,12,.95);border:1px solid #c0644c;border-radius:7px;font:13px var(--wsans,sans-serif)}#macrec[hidden]{display:none}#macrec b{color:#ff9a7a;white-space:nowrap}#macrec span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#macrec .btn{min-height:36px}`;
   document.head.appendChild(st);
 }
+/* the two windows of saved things, one press apart */
+const kitTabs = on => `<div class="tabs">${btn('open', 'Gear sets and restock', { p: 'kit' }, on === 'kit' ? 'ac' : '')}${btn('open', 'Macros', { p: 'macros' }, on === 'macros' ? 'ac' : '')}</div>`;
 function kitSetHtml(i) {
   const s = kitOf().sets[i]; if (!s) return `<div class="kitset"><div class="kth"><b>${i + 1}</b><span class="note" style="flex:1">Empty</span>${btn('kitstore', 'Save what I wear', { i })}</div></div>`;
   const ps = kitPieces(s), off = ps.filter(p => p.where !== 'pack' && p.where !== 'equip').length, key = pwKey('act:set_' + (i + 1));
@@ -38973,7 +38982,7 @@ PANELS.kit = () => {
   kitCss(); if (kitLess()) return ['Gear sets and restock', '<p class="note">Gear sets and restocking are not available on this server yet.</p>'];
   if (KITUI.last && performance.now() < KITUI.holdT) return KITUI.last;
   const st = kitOf().stock, offers = kitOffers(), key = pwKey('act:restock');
-  let h = '<p class="note">A gear set remembers the exact pieces you wear. Put them on again with one press; they have to be in your backpack. Sets do not work within 10 seconds of a fight.</p>' + kitOf().sets.map((_, i) => kitSetHtml(i)).join('');
+  let h = kitTabs('kit') + '<p class="note">A gear set remembers the exact pieces you wear. Put them on again with one press; they have to be in your backpack. Sets do not work within 10 seconds of a fight.</p>' + kitOf().sets.map((_, i) => kitSetHtml(i)).join('');
   h += `<div class="sec">Restock from the bank</div><p class="note">How much of each thing you want to carry. Beside a banker, one press tops your backpack up from your bank, as far as you can carry it.</p>`;
   h += st.map(kitStockRow).join('') || '<p class="note">Nothing on the list yet.</p>';
   if (offers.length) h += `<div class="kitadd"><select id="kitpick" aria-label="What to add">${offers.map(id => `<option value="${id}">${esc(SF.ITEMS[id].n)}</option>`).join('')}</select><input id="kitqty" type="number" inputmode="numeric" min="1" max="${SF_LOADOUT.QTY_MAX}" step="1" value="50" aria-label="How many">${btn('kitadd', 'Add')}</div>`;
@@ -39002,7 +39011,7 @@ for (let i = 1; i <= SF_LOADOUT.SETS; i++) AB_ACT_MARK['set_' + i] = `<span clas
 AB_ACT_MARK.restock = '<span class="abbd">+</span>';
 /* ---- online ---- */
 /* the lists go to the server when they changed (beside the hotbar, once a second); it cleans them and keeps them with the character */
-const kitWire = () => ({ sets: kitOf().sets, stock: kitOf().stock });
+const kitWire = () => ({ sets: kitOf().sets, stock: kitOf().stock, macros: kitOf().macros });
 function kitSync() { if (!ONW || !ONW.kit) return; const j = JSON.stringify(kitWire()); if (j !== ONW.kitSent && owSend('kit', kitWire())) ONW.kitSent = j; }
 { const base = owHotbarSync; owHotbarSync = function () { base.apply(this, arguments); kitSync(); }; }   // eslint-disable-line no-func-assign
 /* combat { k: 'kit' }: what the server did with a press */
@@ -39020,6 +39029,114 @@ function kitNews(p) {
 /* the bank's contents after a restock pressed away from the bank window: taken in, the window stays shut */
 const kitQuiet = () => { const q = performance.now() < KITUI.quiet && PANEL !== 'bank'; KITUI.quiet = 0; return q; };
 if (window.__SF) Object.assign(window.__SF, { KITUI, kitOf, kitWear, kitRestock, kitBanker, kitSync, kitNews, kitPieces, kitChanged });   // tests/keys-smoke/loadout.py
+/* ---------- macros (Asmax 2026-12-26, "Do macros"; docs/design/MACROS.md) ----------
+   A macro is a named list of ordinary actions (spells, skills, items, targets, pet orders, gear) that a player records while playing or
+   builds from a list, and puts on one key. THE RULE: one press runs one step; the next press runs the next. Nothing here has a timer,
+   a loop, a pause or a condition, and no step starts another: without a press nothing happens. A step is an action id run through
+   src/keys.js inputRun, exactly what its own key would do, so every check of the game and, online, of the server applies to it. The
+   server never runs a macro: it only keeps the list (P.kit.macros, the kit message), and gets the same single commands as from a hand.
+   A press meant for a spell still being prepared (Target self and its like) says so and stays on that step, so a press is not lost.
+   After MACRO_IDLE seconds without a press a macro starts at its first step again. */
+const MACRO_IDLE = 30;
+const MAC = { at: [], t: [], open: 0, rec: null, depth: 0, el: null, ran: null };   // at / t: each macro's next step and its last press; rec: { i, s } while recording; ran: the last step run (tests)
+const macOf = i => kitOf().macros[i] || null;
+const macName = i => { const m = macOf(i); return m && m.n ? m.n : 'Macro ' + (i + 1); };
+/* the step the next press runs */
+function macAt(i) { const m = macOf(i); if (!m || GT - (MAC.t[i] === undefined ? -1e9 : MAC.t[i]) > MACRO_IDLE || GT < MAC.t[i]) return 0; return (MAC.at[i] || 0) % m.s.length; }
+/* what a step is called: { n, why } (why: it cannot be found any more) */
+function macStep(id) {
+  if (id.startsWith('eq:')) { const f = eqFind(id.slice(3)); return f.it ? { n: 'Equip ' + eqName(f.it) } : { n: 'Equip a missing item', why: 'That item is no longer with you.' }; }
+  const a = actionOf(id); return a ? { n: a.n } : { n: 'Unknown step', why: 'This action is no longer in the game.' };
+}
+const macWaits = id => /^tgt:(current|last|self)$/.test(id) && !!P.prep && !P.held;   // a release pressed while the spell is still being prepared
+function macRun(i) {
+  if (kitLess()) return actNoOnline('Macros'); if (MAC.rec) return log('Stop recording first.', '#ffb070');
+  const m = macOf(i); if (!m) return log('Macro ' + (i + 1) + ' is empty. Open Macros to record or build one.', '#ffb070');
+  const k = macAt(i), id = m.s[k], st = macStep(id), wait = macWaits(id);
+  MAC.t[i] = GT; MAC.at[i] = wait ? k : (k + 1) % m.s.length; MAC.ran = { i, k, id };
+  if (st.why) log(macName(i) + ', step ' + (k + 1) + ': ' + st.why, '#ffb070'); else inputRun(id, 'macro');   // the one step of this press
+  if (PANEL === 'macros') renderPanel();
+}
+/* ---- recording: what you do goes into the list as you do it; it all still happens ---- */
+/* the action id of a bar entry, or null when it cannot be a step */
+function macIdOf(s) { if (!s) return null; if (s.k === 'eq') return 'eq:' + s.ref; const a = actionOfBar(s); return a ? a.id : null; }
+function macNote(id) {
+  const r = MAC.rec; if (!r) return; if (/^(slot|vis):/.test(id || '')) { const n = +id.slice(id.indexOf(':') + 1); id = macIdOf(P.hotbar[id[0] === 'v' ? inputVis(n) : n - 1]); }
+  if (!id || !SF_LOADOUT.canStep(id) || macStep(id).why) return; r.s.push(id); if (r.s.length >= SF_LOADOUT.STEPS) { log('That is ' + SF_LOADOUT.STEPS + ' steps, the most a macro holds.', '#ffe08a'); return macStop(); } macStrip();
+}
+/* keys, mouse buttons, the controller and the windows come through inputRun; a tap on a bar slot or a spell sign does not. depth: only the
+   outermost counts (a key for a slot ends in useEntry too), so one press is one step */
+const macWrap = (fn, idOf) => function () { if (MAC.rec && !MAC.depth) macNote(idOf.apply(null, arguments)); MAC.depth++; try { return fn.apply(this, arguments); } finally { MAC.depth--; } };
+inputRun = macWrap(inputRun, id => id);   // eslint-disable-line no-func-assign
+useEntry = macWrap(useEntry, macIdOf);   // eslint-disable-line no-func-assign
+owRunEntry = macWrap(owRunEntry, macIdOf);   // eslint-disable-line no-func-assign
+castSlot = macWrap(castSlot, id => 'spell:' + id);   // eslint-disable-line no-func-assign
+function macRecord(i) {
+  if (macOf(i) && !kitSure('rec' + i, 'Press again to record over ' + macName(i) + '.')) return;
+  MAC.rec = { i, s: [] }; closePanel(); macStrip(); log('Recording. Do what the macro should do, in order; use the target keys (Target self, Last target) for targets. Then press Stop.', '#ffe08a');
+}
+function macStop(drop) {
+  const r = MAC.rec; if (!r) return; MAC.rec = null; macStrip(); MAC.open = r.i;
+  if (drop || !r.s.length) { if (!drop) log('Nothing was recorded.', '#ffb070'); } else { const old = macOf(r.i); kitOf().macros[r.i] = { n: old ? old.n : '', s: r.s }; MAC.t[r.i] = undefined; log(macName(r.i) + ' saved: ' + r.s.length + (r.s.length === 1 ? ' step.' : ' steps.'), '#ffe08a'); kitChanged(); }
+  uiOpen('macros');
+}
+function macStrip() {   // the small bar at the top while recording
+  kitCss(); let el = MAC.el; if (!el) { el = MAC.el = document.createElement('div'); el.id = 'macrec'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  const r = MAC.rec; el.hidden = !r; if (!r) return;
+  el.innerHTML = `<b>● Recording</b><span>${r.s.length ? r.s.length + ': ' + esc(macStep(r.s[r.s.length - 1]).n) : 'press what the macro should do'}</span>${btn('macstop', 'Stop', {}, 'ac')}${btn('macdrop', 'Cancel')}`;
+}
+/* ---- the window ---- */
+function macChanged(i) { MAC.t[i] = undefined; kitChanged(); }   // an edited macro starts at its first step
+function macPick() {   // every action that can be a step, by category
+  const g = new Map(), add = (c, id, n) => { if (!g.has(c)) g.set(c, []); g.get(c).push([id, n]); }; let known = null; try { known = knownSpells(); } catch (_) { }
+  for (const a of actionList()) if (SF_LOADOUT.canStep(a.id) && !(a.spell && known && !known.has(a.spell))) add(a.cat, a.id, a.n);
+  for (const d of eqDefs()) if (!/^Missing item/.test(d[1])) add('Equip one item', d[0], d[1]);
+  const cats = [...g.keys()].sort((x, y) => (ACT_CATS.indexOf(x) + 1 || 99) - (ACT_CATS.indexOf(y) + 1 || 99));
+  return `<select id="macpick" aria-label="Step to add">${cats.map(c => `<optgroup label="${esc(c)}">${g.get(c).sort((x, y) => x[1].localeCompare(y[1])).map(([id, n]) => `<option value="${esc(id)}"${id === MAC.last ? ' selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select>`;
+}
+PANELS.macros = () => {
+  kitCss(); if (kitLess()) return ['Macros', '<p class="note">Macros are not available on this server yet.</p>'];
+  if (KITUI.lastMac && performance.now() < KITUI.holdT) return KITUI.lastMac;
+  const i = MAC.open, m = macOf(i), at = macAt(i), key = pwKey('act:macro_' + (i + 1));
+  let h = kitTabs('macros') + '<p class="note">A macro is a list of actions on one key. Each press does the next step; nothing runs by itself.</p><div class="mactabs" role="group" aria-label="Macros">'
+    + kitOf().macros.map((x, k) => btn('macopen', (k + 1) + (x && x.n ? ' ' + esc(x.n) : ''), { i: k }, (k === i ? 'ac' : '') + (x ? '' : ' none'))).join('') + '</div><div class="kitset">';
+  if (m) {
+    h += `<div class="kth"><b>${i + 1}</b><input data-macname="${i}" maxlength="${SF_LOADOUT.NAME_MAX}" value="${esc(m.n)}" placeholder="Macro ${i + 1}" autocomplete="off" aria-label="Name of macro ${i + 1}"></div>`;
+    h += m.s.map((id, k) => { const s = macStep(id); return `<div class="kitrow${k === at ? ' next' : ''}"><b>${k + 1}</b><span class="nm">${esc(s.n)}${s.why ? `<span class="note">${esc(s.why)}</span>` : k === at ? '<span class="note">next press</span>' : ''}</span>${btn('macup', '▲', { k })}${btn('macdown', '▼', { k })}${btn('macdel', '×', { k })}</div>`; }).join('');
+    h += `<div class="ktb"><button class="btn sm ac" data-a="macgo" data-qbid="act:macro_${i + 1}">Next step${key ? ' (' + esc(key) + ')' : ''}</button>${btn('assign', 'Slot', { k: 'act', id: 'macro_' + (i + 1) })}${btn('macrec', kitAsked('rec' + i) ? 'Sure?' : 'Record again')}${btn('macclear', kitAsked('mac' + i) ? 'Sure?' : 'Clear')}</div>`;
+  } else h += `<div class="kth"><b>${i + 1}</b><span class="note" style="flex:1">Empty. Record what you do, or add steps one by one.</span>${btn('macrec', 'Record', {}, 'ac')}</div>`;
+  h += '</div>' + (m && m.s.length >= SF_LOADOUT.STEPS ? `<p class="note">${SF_LOADOUT.STEPS} steps, the most a macro holds.</p>` : `<div class="kitadd">${macPick()}${btn('macadd', 'Add step')}</div>`);
+  h += '<p class="note">Example: Lesser Mend, then Target self: one press prepares the spell, the next heals you. Give a macro a key with Bind keys: hover Next step and press the key.</p>';
+  return KITUI.lastMac = ['Macros', h];
+};
+const macMove = (k, d) => { const m = macOf(MAC.open), j = k + d; if (!m || j < 0 || j >= m.s.length) return; [m.s[k], m.s[j]] = [m.s[j], m.s[k]]; macChanged(MAC.open); };
+Object.assign(ACT, {
+  macopen: d => { MAC.open = Math.max(0, Math.min(SF_LOADOUT.MACROS - 1, +d.i || 0)); KITUI.holdT = 0; renderPanel(); }, macgo: () => inputRun('act:macro_' + (MAC.open + 1), 'window'),
+  macrec: () => macRecord(MAC.open), macstop: () => macStop(), macdrop: () => macStop(true), macup: d => macMove(+d.k, -1), macdown: d => macMove(+d.k, 1),
+  macdel: d => { const m = macOf(MAC.open); if (!m) return; m.s.splice(+d.k, 1); if (!m.s.length) kitOf().macros[MAC.open] = null; macChanged(MAC.open); },
+  macclear: () => { const i = MAC.open; if (!macOf(i) || !kitSure('mac' + i, 'Press again to clear ' + macName(i) + '.')) return; const n = macName(i); kitOf().macros[i] = null; log(n + ' cleared.'); macChanged(i); },
+  macadd: () => { const s = document.getElementById('macpick'), i = MAC.open; if (!s || !SF_LOADOUT.canStep(s.value)) return; const m = macOf(i) || (kitOf().macros[i] = { n: '', s: [] }); if (m.s.length >= SF_LOADOUT.STEPS) return; MAC.last = s.value; m.s.push(s.value); macChanged(i); },
+});
+document.addEventListener('change', e => { const t = e.target; if (!P || PANEL !== 'macros' || !t || !t.dataset || t.dataset.macname === undefined) return; const m = macOf(+t.dataset.macname); if (!m) return; m.n = SF_LOADOUT.name(t.value); t.value = m.n; kitHold(); });
+/* ---- the catalogue, the bar and the window's place ---- */
+ACT_CATS.splice(ACT_CATS.indexOf('Equipment'), 0, 'Macros'); KB_CATS.splice(KB_CATS.indexOf('Equipment'), 0, 'Macros');
+ACT_WIN.push(['macros', 'Macros', 'Macros']); KB_WIN.push(['ui:macros', 'Macros window', null]); KB_CAT_OF['ui:macros'] = 'Macros'; KB_UIOPEN['ui:macros'] = 'macros';
+{ const base = actBuild; actBuild = function () {   // eslint-disable-line no-func-assign
+  base();
+  for (let i = 0; i < SF_LOADOUT.MACROS; i++) { const m = macOf(i); actAdd({ id: 'act:macro_' + (i + 1), n: 'Macro ' + (i + 1) + (m && m.n ? ': ' + m.n : ''), cat: 'Macros', tgt: 'as its steps', kind: 'direct', desc: 'Runs the next step of this macro: one press, one step.', icon: { item: 'blankscroll' }, bar: { k: 'act', id: 'macro_' + (i + 1) }, own: true,
+    avail: () => kitLess() ? 'Not available on this server.' : macOf(i) ? '' : 'Empty: record or build it in Macros.', run: () => macRun(i) }); }
+  return ACTC.list;
+}; }
+for (let i = 1; i <= SF_LOADOUT.MACROS; i++) AB_ACT_MARK['macro_' + i] = `<span class="abbd">M${i}</span>`;
+/* a macro's slot shows its next step: that step's picture, what is left of it, and why it cannot run now */
+{ const base = abInfo; abInfo = function (s) {   // eslint-disable-line no-func-assign
+  const o = base.apply(this, arguments), g = s && s.k === 'act' && /^macro_(\d+)$/.exec(s.id); if (!g || !o) return o; const i = +g[1] - 1, m = macOf(i); if (!m) return o;
+  const k = macAt(i), id = m.s[k], a = actionOf(id), f = id.startsWith('eq:') ? eqFind(id.slice(3)) : null, x = a && a.bar ? abInfo(a.bar) : null;
+  o.name = macName(i) + ', step ' + (k + 1) + ' of ' + m.s.length + ': ' + macStep(id).n; o.sub = 'one press, one step';
+  if (f && f.it) o.iconItem = f.it.id; if (x) { o.qty = x.qty; o.cd = x.cd; o.cdMax = x.cdMax; o.flags = x.flags.slice(); if (x.url) { o.url = x.url; o.badge = 'M' + (i + 1); } else o.iconItem = a.bar.k === 'item' ? a.bar.id : x.iconItem || o.iconItem; }
+  return o;
+}; }
+if (window.__SF) Object.assign(window.__SF, { MAC, macRun, macAt, macRecord, macStop, macStep });   // tests/keys-smoke/macros.py
 /* ---------- Touch and phone helpers (controls overhaul stage C12, docs/controls/MOBILE.md) ----------
    Everything C1 to C11 added has to work with touch alone. The bar's own phone layout, its touch drag and the target strip live in
    src/actionbar.js; this file adds what reaches across windows:
@@ -39299,7 +39416,7 @@ const ACT_ICON = {
   'act:armslore': 'armslore', 'act:itemid': 'itemid', 'act:taste': 'taste',
 };
 const ACT_ICON_ITEM = {
-  'act:dig': 'tmap', 'ui:journal': 'journal', 'ui:map': 'map_world', 'ui:spells': 'spellbook', 'ui:help': 'book', 'ui:log': 'blankscroll', 'ui:kit': 'buckler',
+  'act:dig': 'tmap', 'ui:journal': 'journal', 'ui:map': 'map_world', 'ui:spells': 'spellbook', 'ui:help': 'book', 'ui:log': 'blankscroll', 'ui:kit': 'buckler', 'ui:macros': 'blankscroll',
   'act:feed': 'meat', 'act:vet': 'bandage', 'act:herd': 'crook', 'act:play': 'lute', 'act:poison': 'venom', 'act:picklock': 'lockpick',
   'act:trap': 'trapkit', 'act:camp': 'bedroll', 'act:draw': 'blankmap', 'act:scribe': 'scribepen', 'act:gather_forage': 'ginseng',
   'act:firstaid': 'bandage', 'act:bandother': 'bandage',
@@ -40254,7 +40371,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    Since build vNEXT (gear sets and restocking, docs/design/GEAR_SETS.md; no version change; the welcome's authoritative.kit says
    the server does it): kit { sets, stock } replaces the character's saved helpers (sets: at most P.KIT_SETS, each null or { n, it:
    { slot: [item kind, item id] } }; stock: at most P.KIT_STOCK rows [item kind, amount]), kept with the character and given back as
-   character.kit. It is only a list: nothing happens until a press. item { op: 'dress', items } puts those pieces (ids) on from the
+   character.kit. It is only a list: nothing happens until a press. It may carry macros (at most P.KIT_MACROS, each null or { n, s:
+   [action id] }, docs/design/MACROS.md): kept and given back, never run here; a press of one sends its one step's ordinary command. item { op: 'dress', items } puts those pieces (ids) on from the
    backpack, each by the ordinary equip rules, refused within 10 s of a fight; the answer is combat { k: 'kit', op: 'dress', on: [ids],
    worn, gone, refused: [[id, why]] } and inv. counter { op: 'restock', at, stock } at a bank tops the backpack up from the bank box:
    combat { k: 'kit', op: 'restock', got: [[kind, n]], short: [[kind, n, 'bank' | 'heavy']], full }, then counter and inv.
@@ -40701,7 +40819,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.BOOK_PAGES = 12; P.BOOK_TEXT_MAX = 2000;   // UOR-9b: SF.BOOK.PAGES, and the longest text one write may send (the server cuts it to SF.BOOK.PAGE_CHARS)
-  P.KIT_SETS = 5; P.KIT_PIECES = 32; P.KIT_STOCK = 24; P.KIT_QTY = 5000;   // gear sets and the restock list (shared/loadout.js SETS, STOCK_MAX, QTY_MAX)
+  P.KIT_SETS = 5; P.KIT_MACROS = 8; P.KIT_STEPS = 12; P.KIT_PIECES = 32; P.KIT_STOCK = 24; P.KIT_QTY = 5000;   // gear sets and the restock list (shared/loadout.js SETS, STOCK_MAX, QTY_MAX)
   P.ITEM_OPS = ['equip', 'dress', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'bless', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign', 'stow', 'disguise', 'undisguise', 'kegfill', 'kegdraw'];   // kegfill / kegdraw (CRAFT-09): a potion stack poured into a keg (item: the stack, into: the keg), potions drawn out (item: the keg, qty?)   // disguise / undisguise (SBX-6): a use of a disguise kit (item: the kit), taking the disguise off (no fields)   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk', 'trade'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
@@ -41037,7 +41155,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     },
     fixture: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a fixture index' : null,   // MP-05-09d
     kit: p => {   // gear sets and the restock list, saved with the character
-      if (!onlyKeys(p, ['sets', 'stock']) || !Array.isArray(p.sets) || p.sets.length > P.KIT_SETS) return 'kit takes sets (at most ' + P.KIT_SETS + ') and stock';
+      if (!onlyKeys(p, ['sets', 'stock', 'macros']) || !Array.isArray(p.sets) || p.sets.length > P.KIT_SETS) return 'kit takes sets (at most ' + P.KIT_SETS + ') and stock';
+      if (p.macros !== undefined && (!Array.isArray(p.macros) || p.macros.length > P.KIT_MACROS || !p.macros.every(m => m === null || isObj(m) && onlyKeys(m, ['n', 's']) && typeof m.n === 'string' && m.n.length <= 40 && Array.isArray(m.s) && m.s.length >= 1 && m.s.length <= P.KIT_STEPS && m.s.every(s => typeof s === 'string' && /^(act|spell|tgt|eq):[\w.-]{1,40}$/.test(s))))) return 'macros are at most ' + P.KIT_MACROS + ', each { n, s: [action id] } of at most ' + P.KIT_STEPS + ' steps';
       for (const s of p.sets) if (s !== null) {
         if (!isObj(s) || !onlyKeys(s, ['n', 'it']) || typeof s.n !== 'string' || s.n.length > 80 || !isObj(s.it) || Object.keys(s.it).length > P.KIT_PIECES) return 'each set is null or { n, it }';
         for (const k of Object.keys(s.it)) { const x = s.it[k]; if (!/^[a-z_]{1,20}$/.test(k) || !Array.isArray(x) || x.length !== 2 || typeof x[0] !== 'string' || !/^[a-z0-9_.]{1,40}$/.test(x[0]) || !P.isUuid(x[1])) return 'a set names, for each slot, an item kind and an item id'; }
@@ -41722,7 +41841,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.351","protocol":8,"rules":"7c573a173a8127762bd5f6dc5615e068ab3926d45c2ee4f8318165fa58baab47"};
+const SF_RELEASE = {"build":"0.351","protocol":8,"rules":"1ac26af16f601ccf428800ddf1ac7d4ae31e51a3181dee5e32531effd29756fe"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -43281,7 +43400,8 @@ const OW_PAGE_ACTS = new Set(['padl', 'abbars', 'tusq', 'pf', 'speak', 'ctkind',
   'dwear', 'deedpage',   // the title worn, and the way to the deeds (src/deeds-ui.js sends deed { op })
   'mcharm',   // UOR-7: a charged wand or charm (castSlot sends cast { op: 'prep', wand })
   'ride', 'dismount',
-  'kitopen', 'kitwear', 'kitstore', 'kitclear', 'kitrestock', 'kitstep', 'kitdrop', 'kitadd', 'kitcarry']);   // gear sets and restocking: src/loadout.js keeps the lists and asks the server itself   // UOR-5c: src/mounts.js sends pet { op: 'ride' | 'dismount' } itself
+  'kitopen', 'kitwear', 'kitstore', 'kitclear', 'kitrestock', 'kitstep', 'kitdrop', 'kitadd', 'kitcarry',
+  'macopen', 'macgo', 'macrec', 'macstop', 'macdrop', 'macup', 'macdown', 'macdel', 'macclear', 'macadd']);   // gear sets and restocking: src/loadout.js keeps the lists and asks the server itself   // UOR-5c: src/mounts.js sends pet { op: 'ride' | 'dismount' } itself
 const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay', 'hsdemolish', 'hsgive', 'hllook', 'hllookopen', 'hllookback', 'hluse', 'hlundo']);   // hl*: how the house looks (src/houselooks.js)   // MP-08h-06: demolish, give away   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
 const OW_OPTIONS = new Set(['optgore', 'optfx', 'optdetail', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'optbag', 'optmove', 'optremember', 'optsnow', 'close']);

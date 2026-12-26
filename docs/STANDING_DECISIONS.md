@@ -543,3 +543,10 @@ From the audit against the classic assistants the owner chose the helpers: gear 
 backpack up from the bank to the amounts on a list. Both are ordinary actions for keys, mouse, controller and phone. A set never works
 within 10 seconds of a fight, never takes another item of the same kind, and online every piece and unit is checked by the server.
 `docs/design/GEAR_SETS.md`.
+
+## Macros (owner, 2026-12-26)
+
+"Do macros." The owner was offered macros in the style of the classic assistants with one limit and took them: each key press runs one
+step, the next press the next. No loops, no timers, no runs that go on by themselves, and the server must not be a way round it. A step
+goes through the same checks as pressing its own button. `docs/design/MACROS.md`. This stands beside the ruling of 2026-12-18 that
+macroing is allowed: it says what the game itself offers.

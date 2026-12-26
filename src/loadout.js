@@ -10,7 +10,7 @@
 const KITUI = { sure: null, last: null, holdT: 0, quiet: 0, asked: null };
 const KIT_CATS = ['medic', 'ammo', 'reagent', 'potion', 'food'];   // what "add what I carry" takes: what a fight or a trip uses up
 const KIT_BASICS = ['bandage', 'arrow', 'bolt'];   // always on offer, even with none in the backpack or the bank
-function kitOf() { if (!P) return SF_LOADOUT.empty(); if (!P.kit || !Array.isArray(P.kit.sets) || !Array.isArray(P.kit.stock)) P.kit = SF_LOADOUT.clean(SF, P.kit); return P.kit; }
+function kitOf() { if (!P) return SF_LOADOUT.empty(); if (!P.kit || !Array.isArray(P.kit.sets) || !Array.isArray(P.kit.stock) || !Array.isArray(P.kit.macros)) P.kit = SF_LOADOUT.clean(SF, P.kit); return P.kit; }
 const kitName = i => { const s = kitOf().sets[i]; return s && s.n ? s.n : 'Gear set ' + (i + 1); };
 const kitLess = () => !!(typeof ONW !== 'undefined' && ONW && !ONW.kit);   // online on a server without the helpers
 /* a list changed: the catalogue's names and the bar's pictures follow, and it is kept (offline the save, online kitSync within a second) */
@@ -81,8 +81,9 @@ document.addEventListener('change', e => {
   if (t.dataset.kitname !== undefined) { const s = kitOf().sets[+t.dataset.kitname]; if (!s) return; s.n = SF_LOADOUT.name(t.value); t.value = s.n; }
   else if (t.dataset.kitamt !== undefined) { const r = kitOf().stock.find(x => x[0] === t.dataset.kitamt); if (!r) return; r[1] = kitQty(t.value); t.value = r[1]; }
   else return;
-  KITUI.holdT = performance.now() + 400; kitChanged(); setTimeout(() => { if (PANEL === 'kit' && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#panel') && document.activeElement.matches('input,select'))) renderPanel(); }, 450);
+  kitHold();
 });
+function kitHold() { KITUI.holdT = performance.now() + 400; kitChanged(); setTimeout(() => { if ((PANEL === 'kit' || PANEL === 'macros') && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#panel') && document.activeElement.matches('input,select'))) renderPanel(); }, 450); }
 function kitCss() {
   if (document.getElementById('kitcss')) return; const st = document.createElement('style'); st.id = 'kitcss';
   st.textContent = `.kitset{border:1px solid rgba(142,112,64,.55);border-radius:6px;padding:7px;margin:6px 0;background:rgba(0,0,0,.14)}
@@ -90,9 +91,13 @@ function kitCss() {
 .kitset .ktp{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0}.kitset .ktp span{position:relative;display:inline-flex;width:32px;height:32px;border:1px solid rgba(142,112,64,.4);border-radius:4px;align-items:center;justify-content:center;overflow:hidden}
 .kitset .ktp span.on{border-color:#a8d06a}.kitset .ktp span.off{opacity:.38;border-style:dashed}.kitset .ktb{display:flex;flex-wrap:wrap;gap:5px}.kitset .ktb .btn{flex:1 1 auto;min-height:38px}
 .kitrow{display:flex;align-items:center;gap:5px;min-height:40px}.kitrow .nm{flex:1;min-width:0;line-height:1.15}.kitrow .nm .note{display:block}.kitrow input{width:4.6em;text-align:right;min-height:34px}.kitrow .btn{min-width:34px;min-height:34px}
-.kitadd{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.kitadd select{flex:1 1 140px;min-width:0;min-height:36px}.kitadd input{width:5em;min-height:36px}`;
+.kitadd{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.kitadd select{flex:1 1 140px;min-width:0;min-height:36px}.kitadd input{width:5em;min-height:36px}
+.mactabs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.mactabs .btn{min-height:36px;min-width:36px}.mactabs .none{opacity:.6}.kitrow.next{background:rgba(168,208,106,.16);border-radius:4px}.kitrow>b{min-width:18px;text-align:center}
+#macrec{position:fixed;z-index:30;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 16px);padding:5px 8px;color:#efe2c4;background:rgba(43,16,12,.95);border:1px solid #c0644c;border-radius:7px;font:13px var(--wsans,sans-serif)}#macrec[hidden]{display:none}#macrec b{color:#ff9a7a;white-space:nowrap}#macrec span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#macrec .btn{min-height:36px}`;
   document.head.appendChild(st);
 }
+/* the two windows of saved things, one press apart */
+const kitTabs = on => `<div class="tabs">${btn('open', 'Gear sets and restock', { p: 'kit' }, on === 'kit' ? 'ac' : '')}${btn('open', 'Macros', { p: 'macros' }, on === 'macros' ? 'ac' : '')}</div>`;
 function kitSetHtml(i) {
   const s = kitOf().sets[i]; if (!s) return `<div class="kitset"><div class="kth"><b>${i + 1}</b><span class="note" style="flex:1">Empty</span>${btn('kitstore', 'Save what I wear', { i })}</div></div>`;
   const ps = kitPieces(s), off = ps.filter(p => p.where !== 'pack' && p.where !== 'equip').length, key = pwKey('act:set_' + (i + 1));
@@ -109,7 +114,7 @@ PANELS.kit = () => {
   kitCss(); if (kitLess()) return ['Gear sets and restock', '<p class="note">Gear sets and restocking are not available on this server yet.</p>'];
   if (KITUI.last && performance.now() < KITUI.holdT) return KITUI.last;
   const st = kitOf().stock, offers = kitOffers(), key = pwKey('act:restock');
-  let h = '<p class="note">A gear set remembers the exact pieces you wear. Put them on again with one press; they have to be in your backpack. Sets do not work within 10 seconds of a fight.</p>' + kitOf().sets.map((_, i) => kitSetHtml(i)).join('');
+  let h = kitTabs('kit') + '<p class="note">A gear set remembers the exact pieces you wear. Put them on again with one press; they have to be in your backpack. Sets do not work within 10 seconds of a fight.</p>' + kitOf().sets.map((_, i) => kitSetHtml(i)).join('');
   h += `<div class="sec">Restock from the bank</div><p class="note">How much of each thing you want to carry. Beside a banker, one press tops your backpack up from your bank, as far as you can carry it.</p>`;
   h += st.map(kitStockRow).join('') || '<p class="note">Nothing on the list yet.</p>';
   if (offers.length) h += `<div class="kitadd"><select id="kitpick" aria-label="What to add">${offers.map(id => `<option value="${id}">${esc(SF.ITEMS[id].n)}</option>`).join('')}</select><input id="kitqty" type="number" inputmode="numeric" min="1" max="${SF_LOADOUT.QTY_MAX}" step="1" value="50" aria-label="How many">${btn('kitadd', 'Add')}</div>`;
@@ -138,7 +143,7 @@ for (let i = 1; i <= SF_LOADOUT.SETS; i++) AB_ACT_MARK['set_' + i] = `<span clas
 AB_ACT_MARK.restock = '<span class="abbd">+</span>';
 /* ---- online ---- */
 /* the lists go to the server when they changed (beside the hotbar, once a second); it cleans them and keeps them with the character */
-const kitWire = () => ({ sets: kitOf().sets, stock: kitOf().stock });
+const kitWire = () => ({ sets: kitOf().sets, stock: kitOf().stock, macros: kitOf().macros });
 function kitSync() { if (!ONW || !ONW.kit) return; const j = JSON.stringify(kitWire()); if (j !== ONW.kitSent && owSend('kit', kitWire())) ONW.kitSent = j; }
 { const base = owHotbarSync; owHotbarSync = function () { base.apply(this, arguments); kitSync(); }; }   // eslint-disable-line no-func-assign
 /* combat { k: 'kit' }: what the server did with a press */

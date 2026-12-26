@@ -4,6 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Macros, one step per press
+
+- **Macros.** Eight per character, up to twelve steps each: spells, skills, items, targets, pet orders, gear sets, one exact weapon. Press Record and play, or pick the steps from a list; name them, move them, take one out.
+- **One press, one step.** The next press does the next step, then it starts over. No loops, timers, pauses or conditions, and a macro cannot hold another macro. A target step pressed while the spell is still being prepared waits for the next press.
+- **Any button.** A macro goes on a key, a mouse button, the action bar, a controller position or a phone's bar. Its slot shows the picture of the next step.
+- Online nothing new can be done with it: each step is the same single command as its own button, checked by the server, which only keeps the lists (`kit { macros }`).
+- Design `docs/design/MACROS.md`. Tests: `tests/keys-smoke/macros.py`, `tests/server/unit/loadout.test.ts`, `tests/server/movement.test.ts`.
+
 ## v0.351 — Gear sets, the bank restock, and a live page of who is playing
 
 - **Gear sets.** Save what you wear as one of five sets, name it, and put it all back on with one press. A set remembers the exact pieces, never "a sword like that one". What is in the bank, broken or gone is left out and named; the rest goes on. Not within 10 seconds of a fight.

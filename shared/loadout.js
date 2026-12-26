@@ -18,13 +18,16 @@
   const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
   const REF = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[1-9]\d{0,15})$/;
   const L = {
-    SETS: 5, STOCK_MAX: 24, QTY_MAX: 5000, NAME_MAX: 20, FIGHT: 10,
+    SETS: 5, MACROS: 8, STEPS: 12, STOCK_MAX: 24, QTY_MAX: 5000, NAME_MAX: 20, FIGHT: 10,
     LINES: { fight: 'Not so soon after a fight: gear sets need 10 seconds of peace.', bank: 'Stand by a banker to restock.', none: 'Your restock list is empty.' },
-    empty: () => ({ sets: [null, null, null, null, null], stock: [] }),
+    empty: () => ({ sets: [null, null, null, null, null], stock: [], macros: [null, null, null, null, null, null, null, null] }),
     refOk: r => typeof r === 'string' && REF.test(r),
     /* what a restock list may name: things that stack and can be traded (reagents, bandages, arrows, food, potions, gold, materials) */
     canStock: (SF, id) => typeof id === 'string' && own(SF.ITEMS, id) && !!SF.ITEMS[id].stack && !!SF.ITEMS[id].trade && !SF.ITEMS[id].nosell,
     name: n => String(n === undefined || n === null ? '' : n).replace(/[^\p{L}\p{N} .,'+&-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, L.NAME_MAX).trim(),
+    /* what a macro's step may be (src/macros.js, docs/design/MACROS.md): one ordinary action by its id. Never another macro (one press is one
+       step), a bar slot (it could hold a macro), walking, a window, or letting a pet go for good */
+    canStep: id => typeof id === 'string' && /^(act|spell|tgt|eq):[\w.-]{1,40}$/.test(id) && !/^act:(macro_|ui_|pet_dismiss$)/.test(id),
     /* any saved or received value → a well-formed one; whatever is not understood is dropped. Never throws */
     clean(SF, v) {
       const out = L.empty(); if (!isObj(v)) return out;
@@ -38,6 +41,7 @@
         if (out.stock.length >= L.STOCK_MAX) break;
         if (!Array.isArray(r) || !L.canStock(SF, r[0]) || seen.has(r[0]) || !Number.isSafeInteger(r[1]) || r[1] < 1) continue;
         seen.add(r[0]); out.stock.push([r[0], Math.min(L.QTY_MAX, r[1])]); } }
+      if (Array.isArray(v.macros)) for (let i = 0; i < L.MACROS; i++) { const m = v.macros[i]; if (!isObj(m) || !Array.isArray(m.s)) continue; const s = m.s.slice(0, L.STEPS).filter(L.canStep); if (s.length) out.macros[i] = { n: L.name(m.n), s }; }
       return out;
     },
     fighting: (lastCombat, now) => now - lastCombat < L.FIGHT,

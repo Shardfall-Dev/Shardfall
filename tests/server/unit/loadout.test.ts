@@ -89,8 +89,19 @@ test('restock: the carrying limit holds; only at a bank and within reach; only t
 test('kit: kept clean on the actor for the next save, and never acted on', () => {
   const { w, a, ch } = setup(), s = put(ch.pack, 'sword'), before = JSON.stringify(units(ch));
   assert.equal(w.setKit('Tess', { sets: [{ n: '<b>Duel</b>', it: { weapon: ['sword', s.sid], chest: ['sword', s.sid] } }, null, null, null, null], stock: [['bandage', 5], ['nosuch', 5], ['sword', 1]] }), null);
-  assert.deepEqual(a.kit, { sets: [{ n: 'bDuelb', it: { weapon: ['sword', s.sid] } }, null, null, null, null], stock: [['bandage', 5]] }); assert.equal(a.dirty, true);
+  assert.deepEqual(a.kit, { sets: [{ n: 'bDuelb', it: { weapon: ['sword', s.sid] } }, null, null, null, null], stock: [['bandage', 5]], macros: Array(8).fill(null) }); assert.equal(a.dirty, true);
   assert.equal(ch.equip.weapon, null); assert.equal(JSON.stringify(units(ch)), before); assert.ok(w.setKit('Nobody', LO.empty()));
+});
+
+test('macros: a short list of ordinary action ids, kept and never run; a macro cannot hold a macro, a bar slot or a window', () => {
+  const ok = (macros: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'kit', p: { sets: [], stock: [], macros } })).ok;
+  assert.ok(ok([{ n: 'Heal', s: ['spell:magery.29', 'tgt:self'] }, null])); assert.ok(ok(Array(8).fill({ n: 'x'.repeat(20), s: Array(12).fill('eq:11111111-1111-4111-8111-111111111111') })), 'the largest one fits a message');
+  for (const m of ['x', Array(9).fill(null), [{ n: 'a', s: [] }], [{ n: 'a', s: Array(13).fill('tgt:self') }], [{ n: 'a', s: ['slot:1'] }], [{ n: 'a', s: ['mv:u'] }], [{ n: 'a', s: ['tgt:self'], every: 5 }], [{ n: 5, s: ['tgt:self'] }]]) assert.equal(ok(m), false, JSON.stringify(m).slice(0, 80));
+  for (const id of ['act:macro_1', 'act:ui_bag', 'ui:bag', 'slot:1', 'vis:1', 'mv:u', 'act:pet_dismiss', 'act:', 5, null]) assert.equal(LO.canStep(id), false, String(id));
+  for (const id of ['act:firstaid', 'act:set_1', 'act:restock', 'act:pet_guard', 'spell:magery.29', 'tgt:self', 'eq:12']) assert.ok(LO.canStep(id), id);
+  const { w, a, ch, out } = setup(), before = JSON.stringify(units(ch)); put(ch.pack, 'bandage', 3); const u = JSON.stringify(units(ch)); assert.notEqual(before, u);
+  assert.equal(w.setKit('Tess', { sets: [], stock: [], macros: [{ n: 'M', s: ['act:firstaid', 'act:macro_2', 'tgt:self'] }] }), null); assert.deepEqual(a.kit!.macros[0], { n: 'M', s: ['act:firstaid', 'tgt:self'] });
+  out.length = 0; for (let i = 0; i < 100; i++) w.step(); assert.equal(JSON.stringify(units(ch)), u, 'the server only keeps it'); assert.ok(!out.some(m => m[1] === 'combat' && m[2].k === 'kit'));
 });
 
 test('clean never throws and always gives a small, well-formed value', () => {

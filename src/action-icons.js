@@ -16,7 +16,7 @@ const ACT_ICON = {
   'act:armslore': 'armslore', 'act:itemid': 'itemid', 'act:taste': 'taste',
 };
 const ACT_ICON_ITEM = {
-  'act:dig': 'tmap', 'ui:journal': 'journal', 'ui:map': 'map_world', 'ui:spells': 'spellbook', 'ui:help': 'book', 'ui:log': 'blankscroll', 'ui:kit': 'buckler',
+  'act:dig': 'tmap', 'ui:journal': 'journal', 'ui:map': 'map_world', 'ui:spells': 'spellbook', 'ui:help': 'book', 'ui:log': 'blankscroll', 'ui:kit': 'buckler', 'ui:macros': 'blankscroll',
   'act:feed': 'meat', 'act:vet': 'bandage', 'act:herd': 'crook', 'act:play': 'lute', 'act:poison': 'venom', 'act:picklock': 'lockpick',
   'act:trap': 'trapkit', 'act:camp': 'bedroll', 'act:draw': 'blankmap', 'act:scribe': 'scribepen', 'act:gather_forage': 'ginseng',
   'act:firstaid': 'bandage', 'act:bandother': 'bandage',

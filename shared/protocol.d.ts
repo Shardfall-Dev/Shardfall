@@ -12,7 +12,7 @@ export declare const SERVER: string[];
 export declare const GATHER_OPS: string[];
 export declare const CRAFT_OPS: string[];
 export declare const HOTBAR_SLOTS: number;
-export declare const KIT_SETS: number, KIT_PIECES: number, KIT_STOCK: number, KIT_QTY: number;   // gear sets and restocking
+export declare const KIT_SETS: number, KIT_PIECES: number, KIT_STOCK: number, KIT_QTY: number, KIT_MACROS: number, KIT_STEPS: number;   // gear sets and restocking
 export declare const ITEM_OPS: string[];
 export declare const COUNTER_OPS: string[];
 export declare const CAST_OPS: string[];
