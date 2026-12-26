@@ -116,12 +116,15 @@ async def ready(page, timeout=15000):
     await page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r())))")
     return ok
 
-async def walk(page, key, ms):
-    """hold the key until the character has really started to move (the game loop took the key), then ms more"""
+async def walk(page, key, ms, far=0):
+    """hold the key until the character has really started to move (the game loop took the key), then ms more, and on until it is
+    `far` metres on: a slow machine draws few frames in a fixed time (WebKit on CI, 2026-12-26: 0.8 m in 800 ms)"""
     p0 = await page.evaluate("[__ONLINE.world.ps.x, __ONLINE.world.ps.y]")
     await page.keyboard.down(key)
     await wait_js(page, f"Math.hypot(__ONLINE.world.ps.x - {p0[0]}, __ONLINE.world.ps.y - {p0[1]}) > .05", 3000)
-    await page.wait_for_timeout(ms); await page.keyboard.up(key)
+    await page.wait_for_timeout(ms)
+    if far: await wait_js(page, f"Math.hypot(__ONLINE.world.ps.x - {p0[0]}, __ONLINE.world.ps.y - {p0[1]}) > {far}", 5000)
+    await page.keyboard.up(key)
 
 async def settled(page, timeout=8000):   # every intent acknowledged by the server
     return await wait_js(page, "__ONLINE.world && __ONLINE.world.pending.length === 0 && __ONLINE.state.lobby.status === 'connected'", timeout)
@@ -141,7 +144,7 @@ async def walk_clean(pb, key, tag, ms=800):
     """B walks; the server acknowledges every step and B's prediction needs no correction"""
     await ready(pb)
     s0 = await pb.evaluate(STATE)
-    await walk(pb, key, ms); ok = await settled(pb)
+    await walk(pb, key, ms, 1.2); ok = await settled(pb)
     s1 = await pb.evaluate(STATE)
     moved = ((s1['p'][0] - s0['p'][0]) ** 2 + (s1['p'][1] - s0['p'][1]) ** 2) ** .5
     check(ok and moved > 1 and s1['corrections'] == s0['corrections'], f'{tag}: B walks {moved:.1f} m, every step acknowledged, no corrections ({s0["corrections"]} -> {s1["corrections"]})')
