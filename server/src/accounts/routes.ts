@@ -29,7 +29,7 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
 
   app.get('/api/session', async (req, reply) => {
     const s = await guards.loadSession(req, reply);
-    if (!s) return { authenticated: false };
+    if (!s) return { authenticated: false, known: (await guests?.returning(req)) || undefined };
     return { authenticated: true, kind: s.kind, csrfToken: s.csrf_token, account: { displayName: s.display_name, characterSlots: s.character_slots, guest: s.guest_until ? { until: s.guest_until } : undefined }, recentAuth: sessions.recentlyAuthenticated(s), gm: sessions.isGm(s), serverAuthoritative: false, notice };
   });
 

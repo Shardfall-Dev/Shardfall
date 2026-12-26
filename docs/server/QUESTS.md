@@ -13,7 +13,7 @@ gateway and PostgreSQL).
 | Id | Giver | Needs | Steps | Reward |
 | --- | --- | --- | --- | --- |
 | RM1 Rats at the Market | nobody (`auto`): the page of a new character asks for it on arrival and for its pay when it is done | a Greenhand with no work yet, in Abeerdoom | put down 3 market rats, by any blow or spell of yours | 15 gold and a leather cap |
-| FI1 First Iron | Greta Delve, mine foreman | Mining 0 | 3 iron ore from the King's Mine face; smelt 1 iron bar; show a bar (you keep it) | 20 gold and a pickaxe |
+| FI1 First Iron | Greta Delve, mine foreman | Mining 0 | (a pickaxe if none) 3 iron ore from the King's Mine face; smelt 1 iron bar; show a bar (you keep it) | 20 gold and a pickaxe |
 | BW1 A Blade for the Watch | Sergeant-at-arms Roderic Hale | Swordsmanship 0 | a melee weapon in hand (Hale lends a practice sword to a recruit with none); 2 barracks rats in the yard by your own blade | 15 gold and 5 bandages |
 | CG1 The Cemetery Gate | Hale, after BW1 | Swordsmanship 0 | the restless skeleton at the cemetery gate, by your own blade | 10 gold |
 | ED1 An Edge for Hammer & Mail | Tobias Ironhand | Blacksmithy 10 | forge an iron dagger at an Abeerdoom anvil (3 bars, 3 straps and tongs if you have none are handed over); give Tobias that dagger | 20 gold and tongs |
@@ -32,8 +32,8 @@ gateway and PostgreSQL).
 | TJ1 Timber for the Hearth | Edwin Hartwood, joiner | none | fell 3 logs (a hatchet on Accept if you hold none) | 12 gold |
 | FS1 A Line in the Water | Dunstan Reel, fishmonger | none | land 2 fish (a rod on Accept if you hold none) | 12 gold |
 | CF1 A Fire in the Wild | Wendel Crane, outfitter | none | light a campfire; make camp by it (4 kindling, a bedroll if none); until the fire is lit the kindling always catches | 15 gold |
-| HD1 Out of Sight | Nell Cutter, dock fixer | none | hide successfully | 10 gold |
-| CR1 A Shepherd's Crook | Edwin Hartwood, joiner | after TJ1 | make a shepherd's crook at a bench (3 logs, a knife if none) | 12 gold |
+| HD1 Out of Sight | Nell Cutter, dock fixer | none | hide successfully (the first try works, whatever the skill: `World.hideStep`) | 10 gold |
+| CR1 A Shepherd's Crook | Edwin Hartwood, joiner | after TJ1 | make a shepherd's crook at a bench (6 logs, a knife if none) | 12 gold |
 | CK1 Fish on the Fire | Dunstan Reel, fishmonger | after FS1 | cook a fish at a fire (2 fish, 2 kindling) | 10 gold |
 | NT1 A Note for the Road | Aldous Penwright, banker | after BK1 | write a bank note, cash a bank note | 10 gold |
 | ST1 A Stall for a Friend | Rolf Tanager, stablemaster | after TM1 | board a pet in the stable, collect it again (30 gold fee) | 30 gold |
@@ -90,7 +90,8 @@ A new quest for a trade goes into `LEAD_BIG` or `LEAD_BY`, with a few words in `
 fall back to the giver. A new hunting or gathering step should use them instead of pointing at its giver. `teachMap()`: the nearest
 teacher of each skill.
 Also for a step's `at` (a full hour played, 2026-12-25): `crossing(giver, only)` for travel, `workplace(kinds, giver, n)` for making something,
-`delve(types, x, y)` for a dungeon ((x, y) is its stair in the open; inside, the nearest such creature or the stair toward them),
+`delve(types, x, y)` for a dungeon ((x, y) is its stair in the open; inside, the nearest such creature or the stair toward them; a room found empty is passed over for three minutes),
+`escortBank(giver)` for a traveller in your care (the bank they asked for, by ferry or boat over the water; online the server says which town),
 `openCountry(giver)` for outside the walls, `lacking(id, n)` for a `deliver` step whose goods are still to be found. `fit: n` on a quest is
 the Tactics it is made for: nobody is refused, but below it the giver and the journal warn and `gqLead` does not point at it.
 **Ways** (every road quest played online, 2026-12-26): `giverWay(at)` weighs every moongate, boat and ferry (`wayHops`, from `ANN.gates` and

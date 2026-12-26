@@ -2079,7 +2079,7 @@
     "grant": [
      {
       "id": "pine",
-      "qty": 3
+      "qty": 6
      },
      {
       "id": "knife",
@@ -2362,7 +2362,14 @@
     "after": null,
     "season": null,
     "not": [],
-    "grant": [],
+    "grant": [
+     {
+      "id": "pickaxe",
+      "qty": 1,
+      "starter": true,
+      "ifNone": true
+     }
+    ],
     "reward": {
      "gold": 20,
      "items": [

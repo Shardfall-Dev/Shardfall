@@ -49,7 +49,7 @@ outside the European Economic Area and rely on their data processing terms.
 ## Cookies
 
 The online game sets only the cookies needed to sign you in and keep your session safe, and one that remembers for up to 180 days
-which account this browser was signed in to, so that a ban holds. Neither is used to follow you elsewhere.
+which account this browser was signed in to, so that a ban holds and you are offered the sign-in first when you come back. Neither is used to follow you elsewhere.
 
 ## How long
 

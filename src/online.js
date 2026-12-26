@@ -50,13 +50,13 @@ async function onOpen(view, note) {
   await onRefreshSession();
   if (typeof GUEST === 'object') GUEST.open = false;
   if (view && (view !== 'roster' && view !== 'account' || ON.session)) ON.view = view;
-  else ON.view = ON.session ? (ON.session.kind === 'recovery' ? 'reset' : 'roster') : onHosted() ? 'register' : 'signin';
+  else ON.view = ON.session ? (ON.session.kind === 'recovery' ? 'reset' : 'roster') : onHosted() && !onKnown() ? 'register' : 'signin';
   if (!view && ON.session) sfStep('back'); if (ON.view === 'register') sfStep('form');
   if (ON.view === 'roster') return onLoadRoster();
   if (ON.view === 'account') return onLoadAccount();
   ccRender(onFocusFor());
 }
-async function onRefreshSession() { try { const s = await onApi('GET', '/api/session'); ON.session = s.authenticated ? s : null; } catch (e) { ON.session = null; } }
+async function onRefreshSession() { try { const s = await onApi('GET', '/api/session'); ON.known = !!s.known; ON.session = s.authenticated ? s : null; } catch (e) { ON.session = null; } }
 /* no field takes the focus on a touch screen: the keyboard would open over the form and hide its button (phone test 12-23) */
 const onFocusFor = () => window.matchMedia && matchMedia('(pointer: coarse)').matches ? null : ({ signin: '#on-email', register: '#on-email', forgot: '#on-email', reset: '#on-pw' })[ON.view] || null;
 /* links back from email and provider sign-in land on /?online=… — open the matching screen, then clean the address bar */
@@ -71,6 +71,10 @@ function onBootFromUrl() {
 }
 
 const ON_KEPT = 'Your character is yours to keep, with everything on it. Sign in the same way next time.';
+/* the server knows this browser from an account with an email (its sf_known cookie, server/src/auth/guests.ts): signed out, or with
+   the guest character kept from another device, its player meets the sign-in first, not "Play now" and a second, empty character
+   (bug hunt 2026-12-26). Nothing is stored by the page */
+const onKnown = () => !!ON.known;
 async function onLoadRoster() {
   ON.view = 'roster'; ON.busy = true; ccRender();
   try { const r = await onApi('GET', '/api/realms'); ON.realms = r.realms; if (!ON.realms.some(x => x.id === ON.realm) && ON.realms[0]) ON.realm = ON.realms[0].id;
@@ -108,7 +112,8 @@ async function onCreateFromWizard(payload) {
   } catch (e) {
     CCD.creating = false;
     if (e.status === 401) { CCD.online = false; CCD.screen = 'online'; ON.session = null; ON.view = 'signin'; ON.err = 'Your session ended. Sign in again; your choices were not saved.'; ccRender(); return false; }
-    CCD.err = e.message; if (e.code === 'name_taken') { CCD.step = 0; ccRender('#ccn'); const n = $('#ccn-err'); if (n) n.textContent = e.message; } else ccRenderStep(); return false;
+    CCD.err = e.message; if (/^name_/.test(e.code || '') || /^That name /.test(e.message || '')) { CCD.step = 0;   /* taken, kept or reserved: back to the name, not left on the last page */
+      ccRender('#ccn'); const n = $('#ccn-err'); if (n) n.textContent = e.message; } else ccRenderStep(); return false;
   }
 }
 function onLeaveWizard() { CCD.online = false; CCD.screen = 'online'; onLoadRoster(); }
@@ -2958,6 +2963,7 @@ function owHeraldAct(a, d) {
 const OW_BOARD_ACTS = new Set(['bdopen', 'bdpin', 'bdrm', 'bdtake', 'bdclaim', 'bddrop', 'ctpost', 'ctcancel', 'cttake', 'ctdrop', 'ctclaim', 'ctdeliver', 'ctcollect']);   // ct*: SBX-4 contracts
 function owBoardNews(p) {
   const W = ONW; if (!W) return;
+  if (p.k === 'escort' ? p.to || p.ph === 'ended' : p.town) BDS.to = p.k === 'escort' ? p.to || null : p.esc ? p.esc.to : null;   // where the traveller wants to go: the errand's arrow (escortBank, src/leads.js)
   if (p.k === 'escort') { if (p.msg) log(p.msg, p.ph === 'nerve' || p.ph === 'ended' ? '#ffb070' : '#ffe08a'); if (PANEL === 'board' && BDS.at) owSend('board', { op: 'read', at: BDS.at }); return; }
   if (!p.town || !Array.isArray(p.posts)) return; BDS.v = p; if (p.msg) log(p.msg, '#ffe08a');
   if (p.msg && /contract is posted/.test(p.msg)) Object.assign(BDS.cf, { reward: '', qty: '', n: '', target: '', note: '' });   // SBX-4: the form is cleared once the clerk has it

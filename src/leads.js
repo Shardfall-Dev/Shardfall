@@ -98,9 +98,10 @@ function giverWay(n) {
     return best; });
   return at || null;
 }
-/* the same for a place the work sends you to: only when it is a real journey, so a wood or a shore close by keeps its plain arrow */
+/* the same for a place the work sends you to: only when it is a real journey, so a wood or a shore close by keeps its plain arrow.
+   led: escortBank has chosen the way already, since no moongate carries a traveller in your care */
 function placeWay(at) {
-  if (!at || at.kind === 'mon' || !Number.isFinite(at.x)) return null; const t = surfaceOf(at.x, at.y), o = surfaceOf(P.x, P.y, t), d = Math.hypot(o.x - t.x, o.y - t.y); if (d < 12) return null;
+  if (!at || at.led || at.kind === 'mon' || !Number.isFinite(at.x)) return null; const t = surfaceOf(at.x, at.y), o = surfaceOf(P.x, P.y, t), d = Math.hypot(o.x - t.x, o.y - t.y); if (d < 12) return null;
   if (!SHRINE_ISLES) nearestRes(); return d > 250 || (tAt(Math.floor(t.x), Math.floor(t.y)) !== T.WA && !SF_GREENHAND.sameSide(SHRINE_ISLES, o.x, o.y, t.x, t.y)) ? giverWay(at) : null;
 }
 /* ---------- where a hunt goes ----------
@@ -124,10 +125,12 @@ const DELVE = {};
 function delve(types, x, y) {
   const door = STAIRS.find(s => Math.hypot(s.x + .5 - x, s.y + .5 - y) < 4), out = door ? { x: door.x, y: door.y, name: 'The stair down' } : { x, y }, L = levelOf(P.x, P.y);
   if (!L || !door || (levelOf(door.to.x, door.to.y) || {}).dg !== L.dg) return out;
-  const key = types.join(), h = DELVE[key] || (DELVE[key] = { t: -9, at: out, L: null }); if (h.L === L && GT - h.t < 1 && GT >= h.t) return h.at; h.t = GT; h.L = L;
+  const key = types.join(), h = DELVE[key] || (DELVE[key] = { t: -9, at: out, L: null, seen: new Map() }); if (h.L === L && GT - h.t < 1 && GT >= h.t) return h.at; h.t = GT; h.L = L;
   const to = (o, n) => ({ x: o.x - .5, y: o.y - .5, name: n }), near = list => list.sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y))[0];
   const e = near(ents.filter(e => e.kind === 'mon' && types.includes(e.type) && !e.gone && !e.dead && !e.owner && levelOf(e.x, e.y) === L && Math.hypot(e.x - P.x, e.y - P.y) < 30)); if (e) return h.at = to(e, e.name);
-  const homes = SPAWNS.filter(s => types.includes(s.type) && (levelOf(s.x, s.y) || {}).dg === L.dg), here = near(homes.filter(s => levelOf(s.x, s.y) === L)); if (here) return h.at = to(here, cap1(MON[here.type].n));
+  /* a room you stand in with none about counts as looked at for three minutes, as on a hunt above ground: the arrow used to stay on the room you had just emptied */
+  const all = SPAWNS.filter(s => types.includes(s.type) && (levelOf(s.x, s.y) || {}).dg === L.dg); for (const s of all) if (levelOf(s.x, s.y) === L && Math.hypot(s.x - P.x, s.y - P.y) < 8) h.seen.set(s, GT);
+  const left = all.filter(s => !(GT - (h.seen.has(s) ? h.seen.get(s) : -999) < 180)), homes = left.length ? left : all, here = near(homes.filter(s => levelOf(s.x, s.y) === L)); if (here) return h.at = to(here, cap1(MON[here.type].n));
   const want = new Set(homes.map(s => levelOf(s.x, s.y))), seen = new Set([L]), open = [[L, null]];   // the fewest stairs first
   while (open.length) { const [l, first] = open.shift(); if (want.has(l)) return h.at = { x: first.x, y: first.y, name: levelDepth(l) > levelDepth(L) ? 'The stair down' : 'The stair up' };
     for (const s of STAIRS) { const b = levelOf(s.x + .5, s.y + .5) === l && levelOf(s.to.x, s.to.y); if (b && !seen.has(b)) { seen.add(b); open.push([b, first || s]); } } }
@@ -159,6 +162,16 @@ function crossing(giver, only) {
 function openGround(n) {
   return placeOf('open', () => { const o = surfaceOf(P.x, P.y), cx = Math.floor(o.x), cy = Math.floor(o.y), fits = (x, y) => tAt(x, y) === T.G && !protAt(x, y) && canStand(P, x + .5, y + .5);
     for (let r = 2; r <= 240; r += 2) { let b = null, bd = Infinity; for (let k = -r; k <= r; k += 2) for (const [x, y] of [[cx + k, cy - r], [cx + k, cy + r], [cx - r, cy + k], [cx + r, cy + k]]) { const d = Math.hypot(x - cx, y - cy); if (d < bd && fits(x, y)) { bd = d; b = { x, y, name: n }; } } if (b) return b; } });
+}
+/* the bank a traveller in your care asked for (src/boards-ui.js; online the server says which town, BDS.to). A moongate does not carry them, so over
+   the water it is the ferry or the boat that saves most of the road */
+function escortBank(giver) {
+  const to = SF.ESCORT.TOWNS[BDS.esc ? BDS.esc.st.to : BDS.to]; if (!to) return gqNpc(giver);
+  return placeOf('escort' + to.n, () => {
+    if (!SHRINE_ISLES) nearestRes(); const o = surfaceOf(P.x, P.y), far = (a, b) => SF_GREENHAND.sameSide(SHRINE_ISLES, a.x, a.y, b.x, b.y) ? Math.hypot(a.x - b.x, a.y - b.y) : 5000;   // 5000: another crossing still to come
+    if (far(o, to) < 5000) return { x: to.x - .5, y: to.y - .5, name: 'The bank in ' + to.n, led: true };
+    let best = null, bd = Infinity; for (const r of ANN.routes) for (const [a, b] of [[r.a, r.b], [r.b, r.a]]) { const w = far(o, a); if (w >= 5000) continue; const d = w + far(b, to); if (d < bd) { bd = d; best = { x: a.x, y: a.y, name: (r.kind === 'ferry' ? 'The ferry to ' : 'The boat to ') + b.n, led: true }; } }
+    return best; }) || gqNpc(giver);
 }
 /* work for outside the walls: in a town, the nearest trees out there; once you are out, no arrow, since anywhere will do */
 const openCountry = giver => !protAt(P.x, P.y) ? undefined : grounds('lumberjacking', 'Outside the walls') || openGround('Outside the walls') || gqNpc(giver);

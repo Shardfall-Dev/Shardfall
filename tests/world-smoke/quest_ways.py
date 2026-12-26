@@ -25,6 +25,8 @@ with sync_playwright() as p:
   check(boat(r) and r['at']['n'].startswith('Sela'), 'Word for Moonglen: from Vespar the arrow leads to the boat that sails to Moonglen', r)
   r = pg.evaluate("""() => { const S = __SF, q = S.gqAll().VS1; S.questEvent({ type: 'voyage', kind: 'boat', to: 'the Royal Docks' }); const wrong = q.p[0] || 0; S.questEvent({ type: 'voyage', kind: 'boat', to: 'Moonglen' }); return [wrong, q.p[0]]; }""")
   check(r == [0, 1], 'and only a passage to Moonglen counts', r)
+  pg.evaluate("__SF.BDS.to = 'mynoc'"); r = at('VS4', *who('Adda'), [1, 1]); pg.evaluate("__SF.BDS.to = null")
+  check(r and not r['way'] and 'Mynoc' in r['at']['n'], 'with a traveller in your care the arrow keeps to roads and water: no moongate carries them', r)
   r = at('BN1', 872, 866, [1])
   check(r and r['way'] and 'ferry to' in r['way']['n'], 'The Rope Across the Strait: Dorn, over the water, is a ferry ride away', r)
   r = [at('VS2', *who('Merrin'), []), at('BR1', *who('Ash,'), [])]
