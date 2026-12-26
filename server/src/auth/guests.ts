@@ -121,6 +121,11 @@ export class Guests {
     const raw = req.cookies[this.cookie]; if (!raw || raw.length > 512) return null;
     try { const id = decrypt(this.cfg.sessionKey, Buffer.from(raw, 'base64url'), KNOWN_AAD); return /^[0-9a-f-]{36}$/.test(id) ? id : null; } catch { return null; }
   }
+  /* somebody with an account of their own (not a guest's) was signed in here: the title offers the sign-in before a new guest. Says only yes or no */
+  async returning(req: FastifyRequest): Promise<boolean> {
+    const id = this.knownAccount(req); if (!id) return false;
+    try { return !!(await this.db.query(`select 1 from game.accounts where id = $1 and guest_until is null and status = 'active'`, [id])).rowCount; } catch { return false; }
+  }
   /* an account plays from this address (or tried to, under a ban). Never fails its caller */
   async saw(accountId: string, ip: string) {
     try { await this.db.query(`insert into game.account_addresses (account_id, addr) values ($1, $2) on conflict (account_id, addr) do update set seen_at = now()`, [accountId, this.key(addrPrefix(ip))]); }

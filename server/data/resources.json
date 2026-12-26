@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.340",
+ "build": "0.346",
  "world": "e856847b",
  "W": 2620,
  "H": 1520,
@@ -2074,7 +2074,7 @@
     "grant": [
      {
       "id": "pine",
-      "qty": 3
+      "qty": 6
      },
      {
       "id": "knife",
@@ -2357,7 +2357,14 @@
     "after": null,
     "season": null,
     "not": [],
-    "grant": [],
+    "grant": [
+     {
+      "id": "pickaxe",
+      "qty": 1,
+      "starter": true,
+      "ifNone": true
+     }
+    ],
     "reward": {
      "gold": 20,
      "items": [

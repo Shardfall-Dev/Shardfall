@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — From login to the last quest in Abeerdoom
+
+- **Coming back.** A browser that was signed in to an account shows Sign in first, above the guest start. Before, a player who had signed out, or had kept their guest character from another device, was offered a new, empty guest. The server tells the page so from the cookie it already keeps (`Guests.returning`); nothing new is stored in the browser.
+- A name that is reserved or kept for somebody leads back to the name field, like one that is taken.
+- **"Out of Sight" can be finished.** The first try at hiding works while the quest is open; it was one chance in a hundred every ten seconds.
+- **The golden arrow** points at hares for the first taming, at rats for the first bandage when you are unhurt, at game for the camp fire meal, and at the bank a traveller in your care asked for, by ferry over the water. In every dungeon it leaves a room that is empty for the next one.
+- Taming reaches as far as the game shows while an animal moves.
+- Greta lends a pickaxe for "First Iron" to who has none, and Edwin gives six logs for the crook, enough for a failed try or two. Pressing E beside dungeon stairs says to walk onto them. The lines about your starting trade no longer offer a lesson you have done.
+- Clearer steps for the first spell, the first taming, hiding, lessons and the crook. A traveller is named in full.
+- Tests: `tests/world-smoke/first_hour.py`, `tests/e2e/guest_flow.py`, `tests/server/guests.test.ts`, `tests/server/unit/stealth.test.ts`, `tests/server/unit/quests.test.ts`.
+
 ## v0.346 — Bugs found by playing the first quests online
 
 - **The golden arrow was missing online** for steps that send you to someone who gives no work: "Speak to Sela", "Ask in Vespar" (a bard's first suggestion), "Speak to Old Cray", "Speak to the Chamberlain", "Show Dena your bar" and "Give Mara 4 rivets".

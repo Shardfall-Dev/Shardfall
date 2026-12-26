@@ -539,7 +539,7 @@ with sync_playwright() as p:
     near('Aldous Penwright'); G('BK1'); S.ACT.gqacc({ q: 'NT1' }); S.questEvent({ type: 'trade', op: 'note' }); out.nt1c = S.gq('NT1').p.slice(); S.questEvent({ type: 'trade', op: 'cash' }); S.ACT.gqclaim({ q: 'NT1' }); out.nt1d = S.gq('NT1').s;
     near('Rolf Tanager'); G('TM1'); S.ACT.gqacc({ q: 'ST1' }); S.questEvent({ type: 'stable', op: 'in' }); out.st1c = S.gq('ST1').p.slice(); S.questEvent({ type: 'stable', op: 'out' }); S.ACT.gqclaim({ q: 'ST1' }); out.st1d = S.gq('ST1').s;
     near('Tobias Ironhand'); S.ACT.gqacc({ q: 'RP1' }); out.rp1g = SF.count(P.pack, 'repairkit'); { const d = P.pack.items.find(x => x.id === 'dagger'); out.rp1w = !!d && !!d.starter && d.cond < d.maxc; } S.questEvent({ type: 'repair' }); S.ACT.gqclaim({ q: 'RP1' }); out.rp1d = S.gq('RP1').s;""")
-  check(r['cr1g'] == 3 and r['cr1c'] == [] and r['cr1d'] == 'done', 'A Shepherd\'s Crook: logs on Accept, only a crook counts', r)
+  check(r['cr1g'] == 6 and r['cr1c'] == [] and r['cr1d'] == 'done', 'A Shepherd\'s Crook: logs on Accept, only a crook counts', r)
   check(r['ck1g'] == 2 and r['ck1d'] == 'done', 'Fish on the Fire: two fish on Accept, a cooked fish pays', r)
   check(r['nt1c'] == [1] and r['nt1d'] == 'done', 'A Note for the Road: write then cash a note', r)
   check(r['st1c'] == [1] and r['st1d'] == 'done', 'A Stall for a Friend: board then collect a pet', r)
