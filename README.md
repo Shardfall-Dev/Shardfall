@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Something to do after the first few quests
+## v0.343 — Something to do after the first few quests
 
 - **Where next?** (`src/leads.js`). From the third finished quest on, the giver's window and the journal offer a new player up to three ways to go on, each with a reason, the way there and the pay; one press sets the arrow. The quest just handed in stands first in the window, so the choice is seen.
 - **Every trade gets its own bigger work.** Fighters were told nothing after the wolves; mages, tamers, healers and craftsmen were sent round the bank and notice-board lessons. Now a mage is pointed at the college, a tamer at a horse of their own, a smith at Mynoc.
