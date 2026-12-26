@@ -79,6 +79,7 @@ export class SupabaseAuth {
   }
   unlinkIdentity(accessToken: string, identityId: string) { return this.call<unknown>('/user/identities/' + encodeURIComponent(identityId), { method: 'DELETE', bearer: accessToken }); }
   adminDeleteUser(userId: string) { return this.call<unknown>('/admin/users/' + encodeURIComponent(userId), { method: 'DELETE', service: true }); }
+  adminGetUser(userId: string) { return this.call<AuthUser>('/admin/users/' + encodeURIComponent(userId), { service: true }); }
   get hasServiceKey() { return !!this.serviceKey; }
   adminUpdateUser(userId: string, attrs: { password?: string; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> }) { return this.call<AuthUser>('/admin/users/' + encodeURIComponent(userId), { method: 'PUT', service: true, body: attrs }); }
   /* the filter is a "contains" search that also looks at names, newest first: the exact address is picked out here, page by page */

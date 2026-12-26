@@ -270,7 +270,10 @@ CR.TITLE_NOUN = { swordsmanship: 'Swordsman', macefighting: 'Armsman', fencing: 
   removetrap: 'Trap Specialist', animaltaming: 'Tamer', animallore: 'Naturalist', veterinary: 'Veterinarian', musicianship: 'Bard', peacemaking: 'Pacifier',
   enticement: 'Demoralizer', provocation: 'Rouser', lumberjacking: 'Lumberjack', mining: 'Miner', fishing: 'Fisherman',
   blacksmithy: 'Blacksmith', carpentry: 'Carpenter', tailoring: 'Tailor', bowcraft: 'Bowyer', tinkering: 'Tinker', cooking: 'Chef', itemidentification: 'Merchant' };
-CR.title = ch => { let best = null; for (const k in ch.skills || {}) if (!best || ch.skills[k].v > ch.skills[best].v) best = k; const v = best ? ch.skills[best].v / 10 : 0;
+/* what a character is honoured for, before its craft: only the server gives one (characters.honour), and it does nothing but show */
+CR.HONOURS = { beta: 'Beta Veteran' };
+CR.title = ch => { const h = Object.prototype.hasOwnProperty.call(CR.HONOURS, ch.honour) ? CR.HONOURS[ch.honour] : null, t = CR.craftTitle(ch); return h ? h + ', ' + t : t; };
+CR.craftTitle = ch => { let best = null; for (const k in ch.skills || {}) if (!best || ch.skills[k].v > ch.skills[best].v) best = k; const v = best ? ch.skills[best].v / 10 : 0;
   const r = CR.RANKS.find(([min]) => v >= min); return r ? r[1] + ' ' + (CR.TITLE_NOUN[best] || SF.SKILL[best].n) : 'Neophyte'; };
 
 /* preview(v): derived numbers for the creator, from the shared rules (no formula of its own) */

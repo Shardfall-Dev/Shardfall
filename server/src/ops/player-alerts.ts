@@ -52,7 +52,8 @@ export class PlayerAlerts {
       this.sent = this.sent.filter(t => now - t < 3600_000);
       if (this.sent.length >= HOURLY) return;
       this.sent.push(now);
-      void this.post(fresh ? `New player: **${plain(name)}** just entered the world.` : `**${plain(name)}** is playing.`);
+      const guest = String(r.subject).startsWith('guest:');
+      void this.post(fresh ? guest ? `New guest: **${plain(name)}** just entered the world, without an email so far.` : `New player: **${plain(name)}** just entered the world.` : `**${plain(name)}**${guest ? ' (guest)' : ''} is playing.`);
     } catch (e) { this.log.warn({ err: (e as Error).message }, 'player ping: could not look the player up'); }
   }
 

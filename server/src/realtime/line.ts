@@ -10,7 +10,7 @@ const ticket = { body: { type: 'object', required: ['ticket'], additionalPropert
 const quiet = { logLevel: 'warn' as const };   // a line of thousands asks some 60 times a second: no log rows for that
 
 export function registerLineRoutes(app: FastifyInstance, cfg: Config, guards: ReturnType<typeof makeGuards>, gateway: Gateway) {
-  app.post('/api/line/join', { ...quiet, preHandler: guards.requireSession() }, async req => gateway.lineJoin(req.sess!, req.ip));
+  app.post('/api/line/join', { ...quiet, preHandler: guards.requireSession({ guest: true }) }, async req => gateway.lineJoin(req.sess!, req.ip));
   app.post('/api/line/poll', { ...quiet, schema: ticket }, async (req: FastifyRequest) => {
     checkMutationOrigin(cfg, req);
     const t = gateway.lineAsk((req.body as { ticket: string }).ticket, req.ip); if (!t) throw fail(404, 'no_place', 'That place in the line is gone.');

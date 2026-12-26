@@ -5,7 +5,8 @@
    the cloak colour the creator picked (SF.GEAR.cloakHex), keeping the painted folds. drawPlayer3D draws it over the figure and under
    the neck, belt, hair, shield, weapon and helmet overlays; the paper doll draws the same render behind the body (paperdoll-v2.js). */
 const CAPE = { strips: new Map(), px: 0, MAXPX: 2e6 };
-const capeJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.capes && HERO3D.capes[id]; return m ? 'cape_' + m : null; };
+const capeArt = id => (id && SF.ITEMS[id] && SF.ITEMS[id].capeArt) || id;   // a cape of its own name that wears another's sheets (the beta cape)
+const capeJob = id0 => { const id = capeArt(id0), m = id && typeof HERO3D !== 'undefined' && HERO3D.capes && HERO3D.capes[id]; return m ? 'cape_' + m : null; };
 const capeHex = (it, look) => { const d = it && typeof it.dye === 'string' && /^#[0-9a-f]{6}$/i.test(it.dye) ? it.dye : null; return d || (SF.GEAR && SF.GEAR.cloakHex ? SF.GEAR.cloakHex(look) : '#2f6766'); };
 /* recolour an RGBA buffer in place: each pixel's brightness against the sheet's mean, times the dye (soft shoulder on the highlights) */
 function capeTintPixels(a, hex, hem, mask) {   // mask: the pixels that take the hem's colour (capeHem)

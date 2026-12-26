@@ -9,25 +9,34 @@ import { AuthError } from '../auth/supabase';
 import { fail, clearSessionCookie, makeGuards } from '../auth/guard';
 import { providerStatus, PROVIDERS, EMAIL } from '../auth/routes';
 import P = require('../../../shared/protocol');
-import { journalGone } from '../world/ledger';
+import { eraseAccount, heldInWorld, type Guests } from '../auth/guests';
 
-export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, onSessionsEnded: (ids: string[]) => void, onAccountGone: (accountId: string) => void, release?: { build: string | null; commit: string | null }) {
+const HELD = {
+  owns_house: 'A character of this account owns or co-owns a house. Pass the house on, turn it back into its deed or leave its co-owners first. Nothing was deleted.',
+  hires_vendor: 'A character of this account has a hired vendor. Dismiss the vendor first (its goods and gold come back to you). Nothing was deleted.',
+  holds_contract: 'A character of this account has a contract on a board, or gold or goods waiting at a bank. Take the contract down or collect first. Nothing was deleted.',
+};
+
+export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, onSessionsEnded: (ids: string[]) => void, onAccountGone: (accountId: string) => void, release?: { build: string | null; commit: string | null }, guests: Guests | null = null) {
   const notice = 'Online play is an open beta. Everyone shares one living world on the server: walking, fighting, items, trade and every coin. Things may still break or change.';
 
   /* public: what this server offers (the client decides which buttons to show) */
   app.get('/api/config', async req => ({ online: true, protocol: P.PROTOCOL_VERSION, providers: await providerStatus(cfg, sessions.from(req.ip)), serverAuthoritative: false, onlineOnly: cfg.onlineOnly, notice,
     release: release ? { build: release.build, commit: release.commit } : undefined,   // FMR-010: which build and git commit this realm runs
     beta: await sessions.beta.public(),   // closed beta: the sign-up form asks for the code; open: false when no more accounts can be made
+    guest: guests ? await guests.public() : null,   // play before signing up: null when there is none here; open: false when no more may come now
     captcha: cfg.captcha ? { provider: 'turnstile', siteKey: cfg.captcha.siteKey } : null }));   // anticheat audit 2026-12-18: the browser draws the Turnstile widget when set
 
   app.get('/api/session', async (req, reply) => {
     const s = await guards.loadSession(req, reply);
     if (!s) return { authenticated: false };
-    return { authenticated: true, kind: s.kind, csrfToken: s.csrf_token, account: { displayName: s.display_name, characterSlots: s.character_slots }, recentAuth: sessions.recentlyAuthenticated(s), gm: sessions.isGm(s), serverAuthoritative: false, notice };
+    return { authenticated: true, kind: s.kind, csrfToken: s.csrf_token, account: { displayName: s.display_name, characterSlots: s.character_slots, guest: s.guest_until ? { until: s.guest_until } : undefined }, recentAuth: sessions.recentlyAuthenticated(s), gm: sessions.isGm(s), serverAuthoritative: false, notice };
   });
 
-  app.get('/api/account', { preHandler: guards.requireSession() }, async req => {
+  app.get('/api/account', { preHandler: guards.requireSession({ guest: true }) }, async req => {
     const s = req.sess!;
+    if (s.guest_until) return { guest: { until: s.guest_until }, displayName: s.display_name, email: null, emailVerified: false, emailIsRelay: false, identities: [], canUnlink: false, characterSlots: s.character_slots, createdAt: (await db.query('select created_at from game.accounts where id = $1', [s.account_id])).rows[0].created_at,
+      recentAuth: true, providers: await providerStatus(cfg, sessions.from(req.ip)), canDelete: true };
     let user;
     try { user = await sessions.from(req.ip).auth.getUser(await sessions.from(req.ip).accessToken(s.id)); } catch (e) { if ((e as AuthError).unavailable) throw fail(503, 'auth_unavailable', 'The sign-in service is unreachable.'); throw fail(401, 'not_signed_in', 'Please sign in again.'); }
     const a = (await db.query('select display_name, character_slots, created_at from game.accounts where id = $1', [s.account_id])).rows[0];
@@ -37,7 +46,7 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
       recentAuth: sessions.recentlyAuthenticated(s), providers: await providerStatus(cfg, sessions.from(req.ip)), canDelete: !!cfg.authServiceKey };
   });
 
-  app.patch<{ Body: { displayName: string | null } }>('/api/account', { preHandler: guards.requireSession(), schema: { body: { type: 'object', additionalProperties: false, required: ['displayName'], properties: { displayName: { type: ['string', 'null'], maxLength: 32 } } } } },
+  app.patch<{ Body: { displayName: string | null } }>('/api/account', { preHandler: guards.requireSession({ guest: true }), schema: { body: { type: 'object', additionalProperties: false, required: ['displayName'], properties: { displayName: { type: ['string', 'null'], maxLength: 32 } } } } },
     async (req) => {
       const raw = req.body.displayName; const v = raw === null ? null : raw.replace(/[\u0000-\u001f\u007f-\u009f<>]/g, '').replace(/\s+/g, ' ').trim();
       if (v !== null && [...v].length < 2) throw fail(400, 'bad_display_name', 'A display name needs 2 to 32 characters.');
@@ -67,9 +76,9 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
   });
 
   /* export: everything the game stores about this account (online data only; offline browser saves are not on the server) */
-  app.get('/api/account/export', { preHandler: guards.requireSession() }, async (req, reply) => {
+  app.get('/api/account/export', { preHandler: guards.requireSession({ guest: true }) }, async (req, reply) => {
     const id = req.sess!.account_id;
-    const account = (await db.query('select id, display_name, status, character_slots, created_at, updated_at, guide_since, beta_accepted_at from game.accounts where id = $1', [id])).rows[0];
+    const account = (await db.query('select id, display_name, status, character_slots, created_at, updated_at, guide_since, beta_accepted_at, first_played_at, beta_email_key, guest_until from game.accounts where id = $1', [id])).rows[0];
     const characters = (await db.query('select * from game.characters where account_id = $1 order by created_at', [id])).rows;
     const items = (await db.query('select i.* from game.items i join game.characters c on c.id = i.character_id where c.account_id = $1 order by i.character_id, i.container, i.position', [id])).rows;
     const events = (await db.query('select kind, detail, created_at from game.audit_events where account_id = $1 order by created_at desc limit 500', [id])).rows;
@@ -79,33 +88,20 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
   });
 
   /* delete: recent sign-in + the exact phrase. Characters and items go with the account; the Supabase Auth user is deleted. */
-  app.delete<{ Body: { confirm: string } }>('/api/account', { preHandler: [guards.requireSession(), guards.requireRecentAuth], schema: { body: { type: 'object', additionalProperties: false, required: ['confirm'], properties: { confirm: { type: 'string', maxLength: 40 } } } } },
+  app.delete<{ Body: { confirm: string } }>('/api/account', { preHandler: [guards.requireSession({ guest: true }), async (req: FastifyRequest) => { if (!req.sess!.guest_until) await guards.requireRecentAuth(req); }], schema: { body: { type: 'object', additionalProperties: false, required: ['confirm'], properties: { confirm: { type: 'string', maxLength: 40 } } } } },
     async (req, reply) => {
       if (req.body.confirm !== 'DELETE MY ACCOUNT') throw fail(400, 'confirm_phrase', 'Type DELETE MY ACCOUNT to confirm.');
-      if (!cfg.authServiceKey) throw fail(503, 'deletion_unavailable', 'Account deletion is not configured on this server yet. Nothing was deleted.');
-      const s = req.sess!;
+      const s = req.sess!, guest = !!s.guest_until;   // a guest is nobody at Supabase and has no password to ask for
+      if (!guest && !cfg.authServiceKey) throw fail(503, 'deletion_unavailable', 'Account deletion is not configured on this server yet. Nothing was deleted.');
       /* MP-08h-03 (security review M5): an account whose character owns or co-owns a house is not deleted until the house is passed on or
-         turned back into its deed (MP-08h-06), or the co-owner leaves the list at the sign: no standing house is left to a deleted account */
-      const hs = await db.query(`select 1 from game.houses h where h.account_id = $1 or exists (select 1 from game.characters c where c.account_id = $1 and (h.lists -> 'coowners') ? c.id::text) limit 1`, [s.account_id]);
-      if (hs.rowCount) throw fail(409, 'owns_house', 'A character of this account owns or co-owns a house. Pass the house on, turn it back into its deed or leave its co-owners first. Nothing was deleted.');
-      /* UOR-4a: nor while one of its characters has a hired vendor (its goods and gold would be left with nobody): dismiss it first */
-      const vs = await db.query(`select 1 from game.world_state ws, jsonb_array_elements(case when jsonb_typeof(ws.data -> 'v') = 'array' then ws.data -> 'v' else '[]'::jsonb end) e where ws.key = 'vendors' and e ->> 'a' = $1::text limit 1`, [s.account_id]);
-      if (vs.rowCount) throw fail(409, 'hires_vendor', 'A character of this account has a hired vendor. Dismiss the vendor first (its goods and gold come back to you). Nothing was deleted.');
-      /* SBX-4: nor while one of its characters has a contract on a board or something waiting at the bank */
-      const cs = await db.query(`select 1 from game.world_state ws, jsonb_array_elements(case when jsonb_typeof(ws.data -> 'r') = 'array' then ws.data -> 'r' else '[]'::jsonb end) e where ws.key = 'contracts' and e ->> 'a' = $1::text limit 1`, [s.account_id]);
-      if (cs.rowCount) throw fail(409, 'holds_contract', 'A character of this account has a contract on a board, or gold or goods waiting at a bank. Take the contract down or collect first. Nothing was deleted.');
+         turned back into its deed (MP-08h-06), or the co-owner leaves the list at the sign: no standing house is left to a deleted account.
+         UOR-4a: nor while a character has a hired vendor (its goods and gold would be left with nobody). SBX-4: nor while one has a
+         contract on a board or something waiting at the bank */
+      const held = await heldInWorld(db, s.account_id); if (held) throw fail(409, held, HELD[held]);
       // the identity goes first: if Supabase Auth refuses, nothing in the game is touched
-      try { await sessions.from(req.ip).auth.adminDeleteUser(s.auth_subject); }
+      if (!guest) try { await sessions.from(req.ip).auth.adminDeleteUser(s.auth_subject); }
       catch (e) { if ((e as AuthError).status !== 404) throw fail(502, 'deletion_failed', 'The account could not be deleted. Nothing was changed; try again later.'); }
-      const ended = await tx(db, async c => {
-        await c.query(`update game.accounts set status = 'deleted', deleted_at = now(), display_name = null, guide_since = null, guide_by = null, auth_subject = 'deleted:' || id::text, updated_at = now() where id = $1`, [s.account_id]);
-        await journalGone(c, 'ch.account_id = $1', [s.account_id]);   // MP-02-04: their gold is a sink
-        await c.query('delete from game.characters where account_id = $1', [s.account_id]);   // items cascade
-        await c.query('delete from game.help_pages where account_id = $1', [s.account_id]);   // MP-08d: the pages it filed
-        const r = await c.query(`update game.sessions set revoked_at = now(), revoked_reason = 'account_deleted' where account_id = $1 and revoked_at is null returning id`, [s.account_id]);
-        await audit(c, s.account_id, 'account.deleted', {});
-        return r.rows.map((x: any) => x.id as string);
-      });
+      const ended = await tx(db, c => eraseAccount(c, s.account_id));
       clearSessionCookie(cfg, reply); onSessionsEnded(ended); onAccountGone(s.account_id);
       return { ok: true };
     });

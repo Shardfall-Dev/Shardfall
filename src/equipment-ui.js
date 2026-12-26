@@ -103,7 +103,7 @@ function itemTip(it, o) {
   let h = `<div class="baghead">${bagIcon(it, o.icon || 48)}<span class="tiptitle ${cls}">${esc(title)}</span></div>${rg ? `<div class="note tier">${esc(SF.RARES.DROPS.gradeName(it))}</div>` : ''}<div class="tipkv">`;
   for (const [k, v, c] of tipLines(it)) h += `<span>${esc(k)}</span><span class="${c || ''}">${esc(v)}</span>`;
   h += '</div>'; if (d && d.flavor) h += `<div class="note" style="margin-top:4px;font-style:italic">${esc(d.flavor)}</div>`;   // a keepsake's line (Hearthwake)
-  if (it.rhue) h += '<div class="note" style="margin-top:4px;font-style:italic">A colour no dyer can make. It never wears out. (A rare: never made, never sold by a keeper.)</div>';
+  if (it.rhue && rg) h += '<div class="note" style="margin-top:4px;font-style:italic">A colour no dyer can make. It never wears out. (A rare: never made, never sold by a keeper.)</div>';
   if (it.blessed === true) h += `<div class="note blessed" style="margin-top:4px">${esc(SF.BLESS.LINE)}</div>`;
   { const f = SF.RARES.DROPS.foundLine(it); if (f) h += `<div class="note foundby" style="margin-top:4px">${esc(f)}</div>`; }
   if (o.compare !== false) h += compareLines(it);

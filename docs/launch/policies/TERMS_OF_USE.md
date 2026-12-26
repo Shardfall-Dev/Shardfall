@@ -13,8 +13,9 @@ A browser game with an online realm and an offline build. To play online you nee
 connection. **[OWNER: free to play? If anything is ever sold, terms on payment, withdrawal and refunds must be added first.]**
 
 The game is in **[OWNER: early access / beta]**. Features, balance and rules change. The realm may be unavailable, rolled back
-to a backup after a serious fault, or reset. **[OWNER: will the test realm be wiped before launch? Say it here and on the
-sign-up screen.]**
+to a backup after a serious fault, or reset. All characters and everything they own
+are wiped before launch. Everyone who played the beta with a confirmed e-mail address keeps the names of the characters they played and
+gets a beta cape and a title at launch; these have no use in play and no money value.
 
 ## 3. Your account
 

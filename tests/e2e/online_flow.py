@@ -22,7 +22,7 @@ def start_server():
     env = dict(os.environ); env.update(dict(l.split('=', 1) for l in keys.strip().splitlines()))
     env.update({'NODE_ENV': 'development', 'PUBLIC_URL': BASE, 'PORT': str(PORT), 'DATABASE_URL': os.environ.get('DATABASE_URL', 'postgres://postgres:postgres@localhost:54329/postgres'),
                 'DATABASE_SSL': 'off', 'SUPABASE_AUTH_URL': os.environ.get('TEST_SUPABASE_AUTH_URL', 'http://localhost:9999'), 'SESSION_ENCRYPTION_KEY': base64.b64encode(secrets.token_bytes(32)).decode(),
-                'OAUTH_GOOGLE_ENABLED': 'true', 'AUTH_RATE_LIMIT_PER_MINUTE': '200', 'LOG_LEVEL': 'warn',
+                'GUEST_PLAY': 'true', 'OAUTH_GOOGLE_ENABLED': 'true', 'AUTH_RATE_LIMIT_PER_MINUTE': '200', 'LOG_LEVEL': 'warn',
                 'LOGOUT_LINGER_SECONDS': '0'})   # D-05 off: this flow leaves and re-enters at once (tests/server/logout.test.ts covers the rule)
     log = open(os.path.join(SHOTS, 'server.log'), 'w')   # its own file: a shared pipe can be left non-blocking by node
     p = subprocess.Popen(['node', '--import', 'tsx', 'server/src/index.ts'], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
@@ -361,6 +361,8 @@ async def main():
             check(await pa.evaluate("localStorage.getItem('shardfall.save.v1')") == offline, 'offline save byte-identical after online play')
             check(not any('shardfall' in k and k != 'shardfall.save.v1' and 'online' in k for k in await pa.evaluate('Object.keys(localStorage)')), 'online play stores nothing in localStorage')
             check(not errors, 'no page errors' + (f': {errors[:3]}' if errors else ''))
+            import guest_flow   # guest_flow.py: playing before signing up, on the realm's own title
+            await guest_flow.run(b, BASE, check, shot, email_link)
             await b.close()
             if wk: await wk.close()
     finally:

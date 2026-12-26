@@ -26,12 +26,12 @@ export function registerCharacterRoutes(app: FastifyInstance, chars: Characters,
   deleteRefusal: (id: string) => string | null = () => null, onCreated: (accountId: string) => void = () => {}) {
   app.get('/api/creation-options', async () => rules.creationOptions());
 
-  app.get('/api/realms', { preHandler: guards.requireSession() }, async req => ({ realms: await chars.realms(req.sess!.account_id) }));
+  app.get('/api/realms', { preHandler: guards.requireSession({ guest: true }) }, async req => ({ realms: await chars.realms(req.sess!.account_id) }));
 
-  app.get<{ Params: { realmId: string } }>('/api/realms/:realmId/characters', { preHandler: guards.requireSession(), schema: { params: { type: 'object', properties: { realmId: REALM } } } },
+  app.get<{ Params: { realmId: string } }>('/api/realms/:realmId/characters', { preHandler: guards.requireSession({ guest: true }), schema: { params: { type: 'object', properties: { realmId: REALM } } } },
     async (req) => chars.roster(req.sess!.account_id, req.params.realmId));
 
-  app.post<{ Params: { realmId: string }; Body: unknown }>('/api/realms/:realmId/characters', { preHandler: guards.requireSession(), config: { rateLimit: { max: 60, timeWindow: '1 minute', keyGenerator: perAddress } },
+  app.post<{ Params: { realmId: string }; Body: unknown }>('/api/realms/:realmId/characters', { preHandler: guards.requireSession({ guest: true }), config: { rateLimit: { max: 60, timeWindow: '1 minute', keyGenerator: perAddress } },
     schema: { params: { type: 'object', properties: { realmId: REALM } }, body: CREATE, headers: { type: 'object', properties: { 'idempotency-key': UUID } } } },
     async (req, reply) => {
       const key = req.headers['idempotency-key']; const creationKey = typeof key === 'string' && P.isUuid(key) ? key : null;
@@ -41,13 +41,13 @@ export function registerCharacterRoutes(app: FastifyInstance, chars: Characters,
       return { character: r.character, replayed: r.replayed, notes: (r as any).notes || [] };
     });
 
-  app.get<{ Params: { id: string } }>('/api/characters/:id', { preHandler: guards.requireSession(), schema: { params: { type: 'object', properties: { id: UUID } } } },
+  app.get<{ Params: { id: string } }>('/api/characters/:id', { preHandler: guards.requireSession({ guest: true }), schema: { params: { type: 'object', properties: { id: UUID } } } },
     async (req) => {
       const c = await chars.snapshot(req.sess!.account_id, req.params.id); if (!c) throw fail(404, 'not_found', 'Character not found.');
       return { character: c };
     });
 
-  app.post<{ Params: { id: string }; Body: { confirmName: string } }>('/api/characters/:id/delete', { preHandler: guards.requireSession(), schema: { params: { type: 'object', properties: { id: UUID } }, body: { type: 'object', additionalProperties: false, required: ['confirmName'], properties: { confirmName: { type: 'string', maxLength: 64 } } } } },
+  app.post<{ Params: { id: string }; Body: { confirmName: string } }>('/api/characters/:id/delete', { preHandler: guards.requireSession({ guest: true }), schema: { params: { type: 'object', properties: { id: UUID } }, body: { type: 'object', additionalProperties: false, required: ['confirmName'], properties: { confirmName: { type: 'string', maxLength: 64 } } } } },
     async (req) => {
       /* PL-05-02: not while the character is in the world (playing or lingering after a logout, D-05) or still being saved */
       const why = deleteRefusal(req.params.id);
@@ -56,6 +56,6 @@ export function registerCharacterRoutes(app: FastifyInstance, chars: Characters,
       const r = await chars.remove(req.sess!.account_id, req.params.id, req.body.confirmName); onCharacterGone(req.params.id); return r;
     });
 
-  app.post<{ Params: { id: string } }>('/api/characters/:id/restore', { preHandler: guards.requireSession(), schema: { params: { type: 'object', properties: { id: UUID } } } },
+  app.post<{ Params: { id: string } }>('/api/characters/:id/restore', { preHandler: guards.requireSession({ guest: true }), schema: { params: { type: 'object', properties: { id: UUID } } } },
     async (req) => chars.restore(req.sess!.account_id, req.params.id));
 }

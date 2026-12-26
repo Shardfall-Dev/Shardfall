@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.341</title>
+<title>Anniabreen Online v0.342</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -243,6 +243,10 @@ a.ccb{display:flex;align-items:center;justify-content:center;text-decoration:non
 .onleft{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:12px}.onleft p{margin:0;flex:1 1 220px}
 .onsteps{border-collapse:collapse;font-size:13px;white-space:nowrap}.onsteps th,.onsteps td{padding:3px 8px;text-align:right;border-bottom:1px solid rgba(74,46,18,.25)}.onstack{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;margin:4px 0 0}
 .ccmode,.onpage,.ccprev,.ccmain{box-shadow:0 10px 34px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,230,170,.14)}
+.gstart{display:flex;flex-direction:column;gap:12px;margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid rgba(176,141,74,.4)}.gstart .ccfield{margin:0}#cc .gstart .cclab{color:#e6d2a4}#cc .gstart .ccnote{margin:0;color:#cdb98f}#cc .gstart .ccnote a{color:#e0c27a}.gstart .ccchk{color:#eadcbc}.gstart .onerr{margin:0}
+.gown{align-self:center;min-height:44px;padding:0 8px;border:0;background:none;font:600 14px var(--px);color:#cdb98f;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+@media (max-width:620px) and (orientation:portrait){#owbar:has([data-ow=keep]) .ccb.sm{min-width:0;padding-left:5px;padding-right:5px}#owbar:has([data-ow=keep]){gap:2px;padding-left:4px;padding-right:4px}}   /* one button more: Leave stays in sight */
+.gkeep{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:14px;padding:10px 14px;border:2px solid #8a5a1a;border-radius:8px;background:#f3e2b4;color:#3a2410}.gkeep p{margin:0;flex:1 1 240px}
 .ccmode{padding:14px 16px 16px;border:2px solid var(--brass);border-radius:10px;background:linear-gradient(rgba(46,30,17,.93),rgba(20,11,5,.95))}
 .ccmode h3{margin:0 0 10px;font:700 19px var(--gothic);color:var(--brass2);letter-spacing:.05em;display:flex;align-items:center;gap:8px}
 #cc .ccmode .ccnote{color:#cdb98f;margin-top:10px}
@@ -315,7 +319,9 @@ body.online #panel{top:calc(50% + 26px);max-height:min(calc(88*var(--vh)),calc(c
 body:has(#mapScr:not([hidden])) #owbar{display:none}   /* the online bar lay over the map's own bar */
 #ownet{position:fixed;left:50%;top:max(26%,calc(env(safe-area-inset-top) + 210px));transform:translateX(-50%);z-index:42;display:none;padding:6px 14px;border:1px solid var(--brass);border-radius:16px;background:rgba(23,13,7,.92);color:#ffd27a;font:14px var(--px);pointer-events:none;white-space:nowrap}#ownet.on{display:block}@media (max-height:500px){#ownet{top:auto;bottom:calc(env(safe-area-inset-bottom) + 92px)}}   /* a bad line, in words (src/online.js owNet) */
 .owask{position:fixed;z-index:70;display:none;gap:5px;padding:7px 10px;border-radius:12px;background:rgba(23,13,7,.85);pointer-events:none;transform:translate(-50%,calc(-100% - 26px))}.owask.on{display:flex}.owask i{width:6px;height:6px;border-radius:50%;background:#f0c94a;animation:owask .9s infinite}.owask i:nth-child(2){animation-delay:.15s}.owask i:nth-child(3){animation-delay:.3s}@keyframes owask{0%,60%,100%{opacity:.3}30%{opacity:1}}   /* a tap the server has not answered yet */
-#owend h2,#owline h2{margin:0 0 8px;font:700 22px var(--gothic);color:#4a2e12}
+#gkeepw{--brass:#b08d4a;--brass2:#e0c27a;--px:"Alegreya Sans",system-ui,sans-serif;--parch:#eadcbc;--parch2:#d6c296;--inkp:#2b1f14;--gothic:"Cinzel","Trajan Pro",Georgia,serif;position:fixed;inset:0;z-index:61;display:flex;overflow:auto;background:rgba(5,4,2,.6)}
+#gkeepw .owendbox{box-sizing:border-box;width:min(420px,calc(100vw - 24px));margin:auto;padding:16px 18px;border:2px solid #6a4a26;border-radius:8px;color:var(--inkp);background:linear-gradient(var(--parch),var(--parch2))}#gkeepw input{font:16px "Alegreya Sans",system-ui,sans-serif;width:100%;padding:8px 10px;border-radius:5px;border:1px solid #8a6a3a;background:#f7efdc;color:var(--inkp);min-height:44px;box-sizing:border-box}#gkeepw .ccnote{font-size:13px;color:#6a5638}
+#owend h2,#owline h2,#gkeepw h2{margin:0 0 8px;font:700 22px var(--gothic);color:#4a2e12}
 @media (max-height:500px) and (min-width:621px){#owbar{left:calc(50% + 40px);gap:4px;font-size:11px;padding:3px 5px 3px 7px;max-width:calc(100vw - 330px)}#owbar .ccb.sm{padding:3px 6px;font-size:11px;min-height:0}}   /* landscape phones: clear the status panel (left) and the minimap (right) - playtest 2026-12-11 */
 @media (max-height:500px) and (min-width:621px) and (max-width:760px){#owbar>b,#owbar>span:not(.ondot):not(.owghost),#owbar .owlw{display:none}}   /* the smallest phones on their side: the buttons need the room */
 @media (min-width:621px) and (max-width:900px) and (orientation:portrait){#owbar{top:max(136px,calc(env(safe-area-inset-top) + 136px))}body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 184px)}}   /* QA-434 W4: on a tablet held upright the bar was as wide as the screen and covered the player frame; it sits under it */

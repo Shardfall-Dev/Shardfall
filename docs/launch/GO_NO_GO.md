@@ -16,7 +16,8 @@ Filled in for each checkpoint. Launch never proceeds automatically: every row ne
 | G9 Cross-platform (minimum) | — | | |
 | G10 Moderation | — | | |
 | G11 Community | — | | |
-| Wipe policy for beta progress | owner's call | | |
+| Wipe policy for beta progress | wiped before launch; names, beta cape and title kept (owner, 2026-12-25) | `docs/server/BETA_KEEPSAKE.md` | Asmax |
+| Beta list brought over to the launch realm **before its doors open** (`npm run beta:list -- status` shows it) | — | | |
 | **Owner decision** | GO / NO-GO | | Asmax, date |
 
 ## Checkpoint: public stress weekend

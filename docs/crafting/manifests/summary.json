@@ -3,7 +3,7 @@
  "summary": {
   "recipes": 337,
   "baseRecipes": 332,
-  "items": 543,
+  "items": 544,
   "bySkill": {
    "blacksmithy": 76,
    "tailoring": 45,
@@ -141,6 +141,7 @@
    "rare_skull_candle",
    "rare_dried_flowers",
    "bless_deed",
+   "beta_cape",
    "vendor_contract",
    "shipdeed_sloop",
    "shipdeed_caravel"

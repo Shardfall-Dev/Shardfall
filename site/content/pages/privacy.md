@@ -15,14 +15,20 @@ The Anniabreen team, [support@anniabreen.com](mailto:support@anniabreen.com).
 ## What we keep
 
 - Your e-mail address and password, held by our sign-in provider, Supabase. The password is stored only as a hash.
+- If you play as a guest, no email address: only the guest character, when you ticked that you are 16 or older, and a cookie that
+  tells the game it is you.
 - A display name, if you set one on the account screen.
 - Your characters and what they do, including items, gold and text that others can see.
 - Sign-in and security records, help requests and reports. A report about a player includes the lines you saw shortly before.
   Speech is not otherwise saved as a chat log.
-- Your IP address, which we and our providers receive, used to limit abuse.
+- Your IP address, which we and our providers receive, used to limit abuse. The game keeps a scrambled mark of the addresses an account
+  played from for 30 days, so that a banned player cannot simply come back as a guest.
 - How many people a day take each step from opening the game to half an hour of play. Only the day's totals are saved, not who
   took them. To count a visitor once, the server keeps a scrambled mark made from the address and browser in its memory until
   the day ends; it is never saved.
+- For the thank-you at launch: when you first played, and a one-way code made from your confirmed e-mail address. The code, with the
+  names of the characters you played, lets us know you again after the wipe. It does not contain your address. A guest has no such
+  code until they confirm an email.
 - Errors the game meets in your browser: the error text, the version of the game, and the kind of browser and device. E-mail
   addresses, link details and long codes are removed first, and the report is not tied to your account.
 
@@ -39,12 +45,16 @@ outside the European Economic Area and rely on their data processing terms.
 
 ## Cookies
 
-The online game sets only the cookies needed to sign you in and keep your session safe.
+The online game sets only the cookies needed to sign you in and keep your session safe, and one that remembers for up to 180 days
+which account this browser was signed in to, so that a ban holds. Neither is used to follow you elsewhere.
 
 ## How long
 
-While your account exists, and backups up to five weeks more. Security records, gold and item records and sanctions are kept
-longer. Error reports from browsers are deleted after 30 days. All characters and their belongings are wiped before launch.
+A guest and everything it owns is deleted 7 days after it was made, sooner if it was hardly played, and up to 30 days later if you
+confirmed an email address but have not signed in. Otherwise: while your account exists, and backups up to five weeks more. Security records, gold and item records and sanctions are kept
+longer. Error reports from browsers are deleted after 30 days. All characters and their belongings are wiped before launch. Only the beta list
+(the one-way code, when you first played and your character names) is carried over to the launch server, to keep your names and give
+you your beta cape and title. Deleting your account takes you off it.
 
 ## Your choices
 
