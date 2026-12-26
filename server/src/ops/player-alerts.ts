@@ -1,8 +1,9 @@
 /* A ping on the owner's phone when somebody starts playing (owner, 2026-12-24; docs/server/PLAYER_ALERTS.md): the server
    posts one short message to a Discord webhook, into a private channel. It says the character's name and whether the player
-   is new, never an address or an account. Nothing in the game waits for Discord: the post is sent and forgotten, and every
+   is new; for a new one also the site that led here, the country and the kind of device (ops/arrival.ts). Never an address or an account. Nothing in the game waits for Discord: the post is sent and forgotten, and every
    failure is swallowed here. The webhook address is a password (PLAYER_ALERT_WEBHOOK, a secret) and is never logged. */
 import type { Db } from '../db/pool';
+import { arrivalLine } from './arrival';
 
 export interface PlayerAlertConfig {
   webhook: string;
@@ -41,7 +42,7 @@ export class PlayerAlerts {
       const seenHere = this.last.get(accountId), now = this.now(); this.last.set(accountId, now);
       if (this.cfg.skip.has(accountId) || this.gms?.has(accountId)) return;
       /* the database remembers across restarts: updated_at moves with every save */
-      const r = (await this.db.query(`select a.auth_subject as subject, max(c.last_played_at) as played,
+      const r = (await this.db.query(`select a.auth_subject as subject, a.came_from, a.came_country, a.came_device, max(c.last_played_at) as played,
           max(c.updated_at) filter (where c.last_played_at is not null) as saved, array_agg(lower(c.name)) as names
         from game.accounts a join game.characters c on c.account_id = a.id where a.id = $1 group by a.id`, [accountId])).rows[0];
       if (!r || String(r.subject).startsWith('loadbot:') || (r.names as string[]).some(n => this.cfg.skip.has(n))) return;
@@ -52,8 +53,8 @@ export class PlayerAlerts {
       this.sent = this.sent.filter(t => now - t < 3600_000);
       if (this.sent.length >= HOURLY) return;
       this.sent.push(now);
-      const guest = String(r.subject).startsWith('guest:');
-      void this.post(fresh ? guest ? `New guest: **${plain(name)}** just entered the world, without an email so far.` : `New player: **${plain(name)}** just entered the world.` : `**${plain(name)}**${guest ? ' (guest)' : ''} is playing.`);
+      const guest = String(r.subject).startsWith('guest:'), whence = arrivalLine({ from: r.came_from, country: r.came_country, device: r.came_device }), more = whence && ' ' + whence;
+      void this.post(fresh ? guest ? `New guest: **${plain(name)}** just entered the world, without an email so far.${more}` : `New player: **${plain(name)}** just entered the world.${more}` : `**${plain(name)}**${guest ? ' (guest)' : ''} is playing.`);
     } catch (e) { this.log.warn({ err: (e as Error).message }, 'player ping: could not look the player up'); }
   }
 

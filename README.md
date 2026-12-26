@@ -4,6 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Where new players come from
+
+- **The first alert about a new player says where they came from:** the site or app whose link brought them (YouTube, Discord, Reddit, our website and so on), the country, and phone, tablet or computer. The morning post has the day's totals.
+- **Game Master page:** "New players" lists everybody who joined in the last 30 days with the same facts, guest or email, and the time played; the newcomer counts can be read by site, country and device.
+- A visitor who comes to the website from elsewhere and then presses Play counts for the site that sent them. Nothing is stored in the browser.
+- Only the site's name and the country are kept, for 30 days on a new account, never an address; the privacy notice says so. How to read it: `docs/server/NEWCOMER_STEPS.md`.
+- Tests: `tests/server/unit/steps.test.ts`, `tests/server/steps.test.ts`, `tests/site-smoke/pages.py`.
+
 ## v0.348 — The quests played on foot, with monsters at full strength
 
 - **A mage can play the Winter Ledger.** The story is offered to every trade, but only a weapon's own blow counted, so nothing a mage killed for it did. A last blow by spell now counts for its dungeon steps and for the footpads, and the steps say whose blow counts. Quests that ask for your own weapon still do.

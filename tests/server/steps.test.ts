@@ -3,7 +3,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto = require('node:crypto');
 import http = require('node:http');
-import { startServer, Client, signUp, uniqueEmail, creation, WsClient, sleep, type TestServer } from './helpers';
+import { startServer, Client, signUp, waitForEmail, PASSWORD, uniqueEmail, creation, WsClient, sleep, type TestServer } from './helpers';
 import { Steps, dayHour, dayBefore } from '../../server/src/ops/steps';
 
 let srv: TestServer, hook: http.Server, status = 204;
@@ -64,6 +64,27 @@ test('an ad\'s visitors are counted for the ad too, from the page to five minute
   const old = async (days: number) => { await srv.db.query(`update game.accounts set came_by = 'a', created_at = now() - make_interval(days => $2) where id = (select account_id from game.characters where id = $1)`, [other.id, days]); await steps().purge(); return other.by(); };
   assert.equal(await old(5), 'a'); assert.equal(await old(7), null, 'gone with the days, played or not');
   g.ws.close(); other.ws.close();
+});
+
+test('a new player carries where they came from for 30 days; the totals, the alert and the Game Master see it', async () => {
+  const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Version/18.2 Mobile/15E148 Safari/604.1', before = (await steps().report(1)).days[0].from.from.youtube;
+  assert.equal(before, undefined); await send('/api/steps', { step: 'open', from: 'www.youtube.com' }, { 'user-agent': ua }); await send('/api/steps', { step: 'open', from: 'discord.com' }, { 'user-agent': ua });
+  assert.equal((await send('/api/steps', { step: 'open', from: 'x'.repeat(81) }, { 'user-agent': ua })).status, 400);
+  const from = async () => (await steps().report(1)).days[0].from; assert.deepEqual((await from()).from.youtube, { open: 1 }); assert.equal((await from()).from.discord, undefined, 'one visitor, one source');
+  const c = new Client(srv.base), g = await c.post('/api/auth/guest', { accept: true, from: 'youtube' }); assert.equal(g.status, 200, g.text);
+  const r = await c.post('/api/realms/anniabreen/characters', creation('Tubeling')), id = r.json.character.id as string, ws = (await WsClient.open(srv, c)).w!; ws.send('hello', { characterId: id }); await ws.wait(m => m.type === 'welcome'); await sleep(300);
+  assert.deepEqual((await from()).from.youtube, { open: 1, world: 1 }); assert.match(posts.filter(p => /Tubeling/.test(p.content))[0].content, /New guest: \*\*Tubeling\*\* just entered the world, without an email so far\. Came from YouTube\. On a computer\./);
+  const p = (await steps().report(1)).people.find(x => x.names[0] === 'Tubeling'); assert.deepEqual([p.guest, p.from, p.country, p.device, p.minutes], [true, 'YouTube', null, 'computer', 0]);
+  assert.equal((await c.get('/api/account/export')).json.account.came_from, 'youtube');
+  const col = async () => (await srv.db.query('select a.came_from, a.came_device from game.accounts a join game.characters c on c.account_id = a.id where c.id = $1', [id])).rows[0];
+  const age = async (d: number) => { await srv.db.query('update game.accounts set created_at = now() - make_interval(days => $2) where id = (select account_id from game.characters where id = $1)', [id, d]); await steps().purge(); return col(); };
+  assert.deepEqual(await age(29), { came_from: 'youtube', came_device: 'computer' }); assert.deepEqual(await age(31), { came_from: null, came_device: null }); ws.close();
+});
+
+test('a sign-up by e-mail keeps the site until the e-mail is opened', async () => {
+  const c = new Client(srv.base), email = uniqueEmail(); assert.equal((await c.post('/api/auth/register', { email, password: PASSWORD, from: 'discord.com' })).status, 200);
+  assert.match((await c.follow((await waitForEmail(email)).link)).url, /online=verified/);
+  assert.equal((await srv.db.query(`select a.came_from from game.accounts a where a.came_from = 'discord'`)).rowCount, 1);
 });
 
 test('the owner is left out', async () => {

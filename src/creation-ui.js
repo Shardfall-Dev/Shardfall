@@ -244,6 +244,7 @@ const ccBrandHtml = () => '<div class="ccbrand"><h1>Anniabreen <small>Online</sm
 /* the invite the website uses (site/, marketing/). Always a new tab: the game stays where it is */
 const SF_DISCORD = 'https://discord.gg/g5gNRxPzNM', sfDiscordHtml = (label, cls) => `<a class="ccb ondiscord${cls ? ' ' + cls : ''}" href="${SF_DISCORD}" target="_blank" rel="noopener noreferrer">${label || 'Join us on Discord'}</a>`;
 const sfStep = s => { if (window.SF_STEPS) window.SF_STEPS.step(s); };   // where newcomers stop (tools/web/steps.js): only the realm's own page has it, the offline build tells nobody anything
+const sfFrom = () => window.SF_STEPS && window.SF_STEPS.from ? { from: window.SF_STEPS.from } : {};   // which site led to this page, by name (the same file)
 function ccHomeHtml() {
   const sv0 = CC.bootErr ? null : ccSaved(), only = ONLINE.only();
   const offline = first => `<div class="ccmenu">${sv0 ? ccBtn('cont', `Continue as ${esc(sv0.char.name)}${sv0.char.ghost ? ' (ghost)' : ''}`, {}, first + 'big') : ''}${ccBtn('new', 'New character', {}, sv0 ? first && 'big' : first + 'big')}</div>`;
