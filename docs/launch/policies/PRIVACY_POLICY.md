@@ -38,6 +38,10 @@ character heard in memory. If you report a player, those lines are saved with yo
 **Technical data.** Your IP address and browser details reach us and our providers with every request. We use the address to
 limit abuse, and it appears in short-lived server logs.
 
+**Visitor counts.** Daily totals of how many people take each step from opening the game to half an hour of play, and of those how
+many came from each of our own ads. The ad's link carries only a letter for the ad. A guest account carries that letter until five
+minutes of play, at most 7 days.
+
 ## Why, and on what legal basis
 
 | Purpose | Basis (GDPR art. 6) |

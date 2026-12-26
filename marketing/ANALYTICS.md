@@ -33,6 +33,9 @@ e.g. ?utm_source=youtube&utm_medium=video&utm_campaign=b-craft-ore-to-blade
 Platforms: `youtube`, `shorts`, `tiktok`, `instagram`, `reddit`, `discord`, `facebook`, `x`, `email`, `forum`. Phases: `a`–`e`.
 The video factory writes the tagged link into each approval sheet.
 
+A paid ad links straight to the game with `utm_content=a` or `b`; the server counts those visitors step by step for each ad
+(`docs/server/NEWCOMER_STEPS.md`, "Which ad brought them"). Use those two values for ads only.
+
 ## Server-side counts (after launch)
 
 A small read-only report script (to be written when the realm opens; not in this PR) reads aggregate counts from the realm's

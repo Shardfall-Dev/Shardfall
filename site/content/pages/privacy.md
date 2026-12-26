@@ -26,6 +26,9 @@ The Anniabreen team, [support@anniabreen.com](mailto:support@anniabreen.com).
 - How many people a day take each step from opening the game to half an hour of play. Only the day's totals are saved, not who
   took them. To count a visitor once, the server keeps a scrambled mark made from the address and browser in its memory until
   the day ends; it is never saved.
+- If you opened the game from one of our own ads, its link says which ad it was ("a" or "b", nothing about you), and we keep the
+  same kind of daily totals for each ad. If you then play as a guest, your guest account carries that letter until you have played
+  five minutes, at most 7 days.
 - For the thank-you at launch: when you first played, and a one-way code made from your confirmed e-mail address. The code, with the
   names of the characters you played, lets us know you again after the wipe. It does not contain your address. A guest has no such
   code until they confirm an email.
@@ -34,12 +37,12 @@ The Anniabreen team, [support@anniabreen.com](mailto:support@anniabreen.com).
 
 ## Why
 
-To run the beta you asked to join (contract), and to keep it secure, fair and working (legitimate interest). We do not sell your data or
-show advertising.
+To run the beta you asked to join (contract), and to keep it secure, fair and working and to see where newcomers stop and which of our ads helps (legitimate interest). We do not sell your data or
+show advertising in the game.
 
 ## Who processes it for us
 
-Supabase (sign-in and database), Discord (daily totals of the counts above, for the team), Fly.io (game server), Cloudflare (traffic protection, backup storage, counting website visits
+Supabase (sign-in and database), Discord (daily totals of the counts above, also per ad, for the team), Fly.io (game server), Cloudflare (traffic protection, backup storage, counting website visits
 without cookies), Brevo (e-mail), GitHub Pages (this website) and Google Fonts (the fonts the game loads). Some are companies
 outside the European Economic Area and rely on their data processing terms.
 

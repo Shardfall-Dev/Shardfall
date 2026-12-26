@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.344</title>
+<title>Anniabreen Online v0.345</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -41320,7 +41320,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.344","protocol":8,"rules":"d7c6853516816e80427a3c5d3a930e9c5489c91b631b32197bc152b8442b8b02"};
+const SF_RELEASE = {"build":"0.345","protocol":8,"rules":"d7c6853516816e80427a3c5d3a930e9c5489c91b631b32197bc152b8442b8b02"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -41845,10 +41845,13 @@ function onGmSanctionsHtml(G) {
    moderator reads the flag, marks it reviewed with a note, and may fill the character into the mute/suspend form below. */
 /* how far newcomers got, day by day, and what broke in their browsers (server/src/ops/steps.ts, docs/server/NEWCOMER_STEPS.md) */
 const ON_STEPS = [['open', 'Opened'], ['loaded', 'Loaded'], ['play', 'Play'], ['guest', 'Guest'], ['form', 'Form'], ['signup', 'Sent'], ['account', 'Confirmed'], ['character', 'Character'], ['world', 'World'], ['min1', '1 min'], ['min5', '5 min'], ['min10', '10 min'], ['min30', '30 min']];
+const ON_AD_STEPS = ON_STEPS.filter(s => ['open', 'play', 'guest', 'world', 'min1', 'min5'].includes(s[0]));   // AD_STEPS in steps.ts
 function onGmStepsHtml(G) {
-  const R = G.steps; if (!R) return '';
+  const R = G.steps; if (!R) return ''; const ads = R.days.flatMap(d => Object.entries(d.ads || {}).sort().map(([ad, n]) => ({ day: d.day, ad, n })));
   return `<div class="ccsec"><div class="cchd"><span>Newcomers, step by step</span></div><div style="overflow-x:auto"><table class="onsteps"><thead><tr><th scope="col">Day</th>${ON_STEPS.map(s => `<th scope="col">${s[1]}</th>`).join('')}<th scope="col">Errors</th></tr></thead>
     <tbody>${R.days.map(d => `<tr><th scope="row">${onEsc(d.day.slice(5))}</th>${ON_STEPS.map(s => `<td>${+d.steps[s[0]] || 0}</td>`).join('')}<td>${+d.errors.n || 0}</td></tr>`).join('')}</tbody></table></div>
+    ${ads.length ? `<p class="ccnote">Of these, brought by our ads:</p><div style="overflow-x:auto"><table class="onsteps onads"><thead><tr><th scope="col">Day</th><th scope="col">Ad</th>${ON_AD_STEPS.map(s => `<th scope="col">${s[1]}</th>`).join('')}</tr></thead>
+    <tbody>${ads.map(x => `<tr><th scope="row">${onEsc(x.day.slice(5))}</th><td>${onEsc(x.ad)}</td>${ON_AD_STEPS.map(s => `<td>${+x.n[s[0]] || 0}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
     ${R.errors.length ? `<details class="ccguide"><summary>Errors in players' browsers (${R.errors.length} kinds)</summary>${R.errors.map(e => `<div class="ccgi"><b>${+e.n} × ${onEsc(e.message)}</b><br><span class="ccnote">${onEsc(e.day)} · ${onEsc(e.build)} · ${onEsc(e.browser)} · ${onEsc(e.place)}</span><pre class="onstack">${onEsc(e.stack)}</pre></div>`).join('')}</details>` : ''}</div>`;
 }
 function onGmSuspicionsHtml(G) {
@@ -45530,7 +45533,7 @@ async function guestStart(own) {
   if (GUEST.busy) return; guestRead(); const typed = GUEST.name && GUEST.name !== GUEST.given; GUEST.err = '';
   const bad = own ? '' : CR.checkName(GUEST.name); if (bad) return guestFail(bad, 'gu-name');
   if (!GUEST.ok) return guestFail('Tick the box to go on: guests must be 16 or older too.', 'gu-ok');
-  let body; try { body = ON.session ? null : onCaptchaBody({ accept: true }); } catch (e) { return guestFail(e.message); }
+  let body; try { body = ON.session ? null : onCaptchaBody(Object.assign({ accept: true }, window.SF_STEPS && window.SF_STEPS.ad ? { ad: window.SF_STEPS.ad } : {})); } catch (e) { return guestFail(e.message); }
   GUEST.busy = 'Opening the gates…'; ccRender(); sfStep('play');
   try {
     if (body) { await onApi('POST', '/api/auth/guest', body); await onRefreshSession(); if (!ON.session) throw { message: 'Your browser did not keep the sign-in. Allow cookies for this page and try again.' }; }

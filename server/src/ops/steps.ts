@@ -6,6 +6,9 @@
    key that is thrown away with the day, in memory only. Our own tests are left out: headless browsers, load bots, the game
    mailbox's plus-addresses, Game Masters and PLAYER_ALERT_SKIP.
 
+   Our ads (2026-12-26): a visitor who opened the page by an ad's link (utm_content=a or b) also counts under that ad, as the step
+   "open:a" beside "open". A guest's account carries the ad (accounts.came_by) until five minutes of play, six days at most.
+
    Nothing in the game waits for any of this and every failure is swallowed here. */
 import crypto = require('node:crypto');
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -19,6 +22,11 @@ export const PAGE_STEPS = ['open', 'loaded', 'play', 'back', 'form'] as const;
 export const STEPS = [...PAGE_STEPS, 'guest', 'signup', 'account', 'character', 'world', 'min1', 'min5', 'min10', 'min30'] as const;
 export type Step = (typeof STEPS)[number];
 export const MARKS: [number, Step][] = [[60, 'min1'], [300, 'min5'], [600, 'min10'], [1800, 'min30']];   // seconds of play as a Greenhand, which every new account is
+export const ADS = ['a', 'b'] as const;   // the same list as in tools/web/steps.js and the check on accounts.came_by
+export type Ad = (typeof ADS)[number];
+export const AD_STEPS = ['open', 'play', 'guest', 'world', 'min1', 'min5'] as const;   // what is counted for each ad; the last one ends it
+export const adOf = (x: unknown): Ad | null => ADS.find(a => a === x) ?? null;   // anything else is no ad
+const AD_DAYS = 6;   // then the ad goes off an account that never played five minutes; the privacy notice says at most 7
 const FLUSH_MS = 60_000, KEEP_DAYS = 30, TELL_HOUR = 9;
 const SEEN_MAX = 50_000, PER_ADDRESS = 200;   // visitors remembered in a day; steps one address may add in a day
 const KINDS_A_DAY = 200;   // different errors written in a day
@@ -52,7 +60,7 @@ export const ourAddress = (email: string) => /^anniabreen\+/i.test(email.trim())
 
 export interface BrowserError { place: string; message: string; stack?: string; build?: string }
 interface ErrRow { day: string; kind: string; build: string; browser: string; place: string; message: string; stack: string; n: number }
-export interface DayReport { day: string; steps: Partial<Record<Step, number>>; errors: { kinds: number; n: number; top: string | null } }
+export interface DayReport { day: string; steps: Partial<Record<Step, number>>; ads: Partial<Record<Ad, Partial<Record<Step, number>>>>; errors: { kinds: number; n: number; top: string | null } }
 
 export class Steps {
   private counts = new Map<string, number>();   // "day step" → not yet written
@@ -72,14 +80,17 @@ export class Steps {
     if (day !== this.day) { this.day = day; this.key = crypto.randomBytes(32); this.seen.clear(); this.from.clear(); this.kinds.clear(); }
     return day;
   }
-  private add(step: Step) { const k = this.today() + ' ' + step; this.counts.set(k, (this.counts.get(k) || 0) + 1); }
+  private add(step: Step) { this.bump(step); }
+  private bump(step: string) { const k = this.today() + ' ' + step; this.counts.set(k, (this.counts.get(k) || 0) + 1); }
+  private addAd(step: Step, ad: Ad | null) { if (ad && (AD_STEPS as readonly string[]).includes(step)) this.bump(step + ':' + ad); }
 
-  /* a step of somebody not signed in: one visitor counts once a day */
-  visit(step: Step, req: Pick<FastifyRequest, 'ip' | 'headers'>) {
+  /* a step of somebody not signed in: one visitor counts once a day, and once a day for each ad that brought them */
+  visit(step: Step, req: Pick<FastifyRequest, 'ip' | 'headers'>, ad: Ad | null = null) {
     const ua = String(req.headers['user-agent'] || ''); if (!ua || ROBOT.test(ua)) return; this.today();
-    const from = addrPrefix(req.ip), id = crypto.createHmac('sha256', this.key).update(`${step}\n${from}\n${ua}`).digest('base64');
-    const n = this.from.get(from) || 0; if (this.seen.has(id) || n >= PER_ADDRESS || this.seen.size >= SEEN_MAX) return;
-    this.seen.add(id); this.from.set(from, n + 1); this.add(step);
+    const from = addrPrefix(req.ip), mark = (s: string) => crypto.createHmac('sha256', this.key).update(`${s}\n${from}\n${ua}`).digest('base64');
+    const id = mark(step), adId = ad && (AD_STEPS as readonly string[]).includes(step) ? mark(step + ':' + ad) : null, fresh = !this.seen.has(id), freshAd = !!adId && !this.seen.has(adId);
+    const n = this.from.get(from) || 0; if (!fresh && !freshAd || n >= PER_ADDRESS || this.seen.size >= SEEN_MAX) return;
+    this.from.set(from, n + 1); if (fresh) { this.seen.add(id); this.add(step); } if (freshAd) { this.seen.add(adId!); this.addAd(step, ad); }
   }
 
   /* is this account the owner's, a Game Master's or a test's? Unknown counts as a player */
@@ -89,15 +100,28 @@ export class Steps {
     return !r || String(r.subject).startsWith('loadbot:') || (r.names as string[]).some(n => skip?.has(n)) || await testAccount(this.db, String(r.subject));
   }
   private async quietly(f: () => Promise<void>) { try { await f(); } catch (e) { this.log.warn({ err: (e as Error).message }, 'newcomer steps: not counted'); } }
+  private async adBy(accountId: string): Promise<Ad | null> { return adOf((await this.db.query('select came_by from game.accounts where id = $1', [accountId])).rows[0]?.came_by); }
   /* a step of an account; the caller says it once */
-  account(step: Step, accountId: string) { return this.quietly(async () => { if (!await this.ours(accountId)) this.add(step); }); }
+  account(step: Step, accountId: string) {
+    return this.quietly(async () => {
+      if (await this.ours(accountId)) return; this.add(step);
+      if (!(AD_STEPS as readonly string[]).includes(step)) return;
+      const ad = await this.adBy(accountId); this.addAd(step, ad);
+      if (ad && step === 'min5') await this.db.query('update game.accounts set came_by = null where id = $1', [accountId]);   // nothing more is counted by it
+    });
+  }
+  /* a guest was made, perhaps by somebody an ad brought */
+  async guest(accountId: string, ad: unknown) {
+    const by = adOf(ad); if (by) await this.quietly(async () => { await this.db.query('update game.accounts set came_by = $2 where id = $1', [accountId, by]); });
+    await this.account('guest', accountId);
+  }
   /* a character was made: counts when it is the account's first */
   character(accountId: string) {
     return this.quietly(async () => { const n = (await this.db.query('select count(*)::int as n from game.characters where account_id = $1', [accountId])).rows[0].n; if (n === 1 && !await this.ours(accountId)) this.add('character'); });
   }
   /* a character came into the world: counts when nobody of the account ever did. Call it before the character is marked as played */
   entered(accountId: string) {
-    return this.quietly(async () => { const r = await this.db.query('select 1 from game.characters where account_id = $1 and last_played_at is not null limit 1', [accountId]); if (!r.rowCount && !await this.ours(accountId)) this.add('world'); });
+    return this.quietly(async () => { const r = await this.db.query('select 1 from game.characters where account_id = $1 and last_played_at is not null limit 1', [accountId]); if (!r.rowCount) await this.account('world', accountId); });
   }
   /* seconds of play went from a to b */
   played(accountId: string, a: number, b: number) { for (const [s, step] of MARKS) if (a < s && b >= s) void this.account(step, accountId); }
@@ -126,7 +150,10 @@ export class Steps {
       this.log.warn({ err: (err as Error).message }, 'newcomer steps: not written, kept for later');
     }
   }
-  async purge() { await this.db.query(`delete from game.browser_errors where day < current_date - $1::int`, [KEEP_DAYS]); }
+  async purge() {
+    await this.db.query('update game.accounts set came_by = null where came_by is not null and created_at < now() - make_interval(days => $1)', [AD_DAYS]);
+    await this.db.query(`delete from game.browser_errors where day < current_date - $1::int`, [KEEP_DAYS]);
+  }
 
   /* the last days, newest first */
   async report(days: number): Promise<{ days: DayReport[]; errors: any[] }> {
@@ -135,8 +162,9 @@ export class Steps {
     const e = (await this.db.query(`select day::text as day, build, browser, place, message, stack, n, last_at from game.browser_errors where day > $1::date - $2::int order by day desc, n desc`, [today, days])).rows;
     const out: DayReport[] = [];
     for (let d = today, i = 0; i < days; i++, d = dayBefore(d)) {
-      const es = e.filter((x: any) => x.day === d);
-      out.push({ day: d, steps: Object.fromEntries(s.filter((x: any) => x.day === d).map((x: any) => [x.step, x.n])), errors: { kinds: es.length, n: es.reduce((a: number, x: any) => a + x.n, 0), top: es.length ? es[0].message : null } });
+      const es = e.filter((x: any) => x.day === d), steps: DayReport['steps'] = {}, ads: DayReport['ads'] = {};
+      for (const x of s) { if (x.day !== d) continue; const [step, by] = x.step.split(':') as [Step, string?], ad = adOf(by); if (!by) steps[step] = x.n; else if (ad) (ads[ad] ||= {})[step] = x.n; }
+      out.push({ day: d, steps, ads, errors: { kinds: es.length, n: es.reduce((a: number, x: any) => a + x.n, 0), top: es.length ? es[0].message : null } });
     }
     return { days: out, errors: e.slice(0, 50) };
   }
@@ -160,14 +188,15 @@ export function summary(r: DayReport): string {
     `Opened the page: **${n('open')}**`, `Game loaded: **${n('loaded')}**`, `Pressed Play: **${n('play')}**${n('back') ? ` (${n('back')} already signed in)` : ''}`, `Saw the sign-up form: **${n('form')}**`,
     ...(n('guest') ? [`Started as a guest: **${n('guest')}**`] : []), `Sent it: **${n('signup')}**`, `Confirmed the email: **${n('account')}**`, `Made a character: **${n('character')}**`, `Entered the world: **${n('world')}**`,
     `New players who reached 1 / 5 / 10 / 30 minutes: **${n('min1')} / ${n('min5')} / ${n('min10')} / ${n('min30')}**`,
+    ...ADS.flatMap(ad => { const x = r.ads[ad]; if (!x) return []; const m = (s: Step) => x[s] || 0; return [`From ad ${ad}: opened **${m('open')}**, pressed Play **${m('play')}**, guest **${m('guest')}**, in the world **${m('world')}**, 1 / 5 minutes **${m('min1')} / ${m('min5')}**`]; }),
     r.errors.n ? `Errors in browsers: **${r.errors.n}** of ${r.errors.kinds} kind${r.errors.kinds === 1 ? '' : 's'}, most often \`${(r.errors.top || '').replace(/[`\n]/g, ' ').slice(0, 150)}\`` : 'Errors in browsers: none'].join('\n');
 }
 
 export function registerStepRoutes(app: FastifyInstance, cfg: Config, steps: Steps) {
   /* open to anyone, so small, from our own page only, and few a minute from one address */
-  app.post<{ Body: { step: Step } }>('/api/steps', { bodyLimit: 256, config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
-    schema: { body: { type: 'object', additionalProperties: false, required: ['step'], properties: { step: { type: 'string', enum: [...PAGE_STEPS] } } } } },
-  async (req, reply) => { checkMutationOrigin(cfg, req); steps.visit(req.body.step, req); return reply.code(204).send(); });
+  app.post<{ Body: { step: Step; ad?: string } }>('/api/steps', { bodyLimit: 256, config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    schema: { body: { type: 'object', additionalProperties: false, required: ['step'], properties: { step: { type: 'string', enum: [...PAGE_STEPS] }, ad: { type: 'string', maxLength: 40 } } } } },
+  async (req, reply) => { checkMutationOrigin(cfg, req); steps.visit(req.body.step, req, adOf(req.body.ad)); return reply.code(204).send(); });
   app.post<{ Body: BrowserError }>('/api/browser-error', { bodyLimit: 8192, config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
     schema: { body: { type: 'object', additionalProperties: false, required: ['place', 'message'], properties: { place: { type: 'string', maxLength: 20 }, message: { type: 'string', minLength: 1, maxLength: 600 }, stack: { type: 'string', maxLength: 3000 }, build: { type: 'string', maxLength: 20 } } } } },
   async (req, reply) => { checkMutationOrigin(cfg, req); steps.error(req.body, String(req.headers['user-agent'] || '')); return reply.code(204).send(); });

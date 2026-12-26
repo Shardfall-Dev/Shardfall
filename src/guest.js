@@ -42,7 +42,7 @@ async function guestStart(own) {
   if (GUEST.busy) return; guestRead(); const typed = GUEST.name && GUEST.name !== GUEST.given; GUEST.err = '';
   const bad = own ? '' : CR.checkName(GUEST.name); if (bad) return guestFail(bad, 'gu-name');
   if (!GUEST.ok) return guestFail('Tick the box to go on: guests must be 16 or older too.', 'gu-ok');
-  let body; try { body = ON.session ? null : onCaptchaBody({ accept: true }); } catch (e) { return guestFail(e.message); }
+  let body; try { body = ON.session ? null : onCaptchaBody(Object.assign({ accept: true }, window.SF_STEPS && window.SF_STEPS.ad ? { ad: window.SF_STEPS.ad } : {})); } catch (e) { return guestFail(e.message); }
   GUEST.busy = 'Opening the gates…'; ccRender(); sfStep('play');
   try {
     if (body) { await onApi('POST', '/api/auth/guest', body); await onRefreshSession(); if (!ON.session) throw { message: 'Your browser did not keep the sign-in. Allow cookies for this page and try again.' }; }

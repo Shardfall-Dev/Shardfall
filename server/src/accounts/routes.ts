@@ -78,7 +78,7 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
   /* export: everything the game stores about this account (online data only; offline browser saves are not on the server) */
   app.get('/api/account/export', { preHandler: guards.requireSession({ guest: true }) }, async (req, reply) => {
     const id = req.sess!.account_id;
-    const account = (await db.query('select id, display_name, status, character_slots, created_at, updated_at, guide_since, beta_accepted_at, first_played_at, beta_email_key, guest_until from game.accounts where id = $1', [id])).rows[0];
+    const account = (await db.query('select id, display_name, status, character_slots, created_at, updated_at, guide_since, beta_accepted_at, first_played_at, beta_email_key, guest_until, came_by from game.accounts where id = $1', [id])).rows[0];
     const characters = (await db.query('select * from game.characters where account_id = $1 order by created_at', [id])).rows;
     const items = (await db.query('select i.* from game.items i join game.characters c on c.id = i.character_id where c.account_id = $1 order by i.character_id, i.container, i.position', [id])).rows;
     const events = (await db.query('select kind, detail, created_at from game.audit_events where account_id = $1 order by created_at desc limit 500', [id])).rows;
