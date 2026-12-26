@@ -51,6 +51,7 @@ function drgLift(m) { if (m.flyT === undefined) return m.aloft ? 1 : 0; const k 
 function drgFight(m) { drgAsk(m); if (GT - (m.fightAt === undefined ? -99 : m.fightAt) > 2) m.r2At = Math.max(m.r2At || 0, GT + DRR.BREATH.first); m.fightAt = GT; }
 /* a wild one starts to draw breath at you, your pet or your hireling: the cone is fixed from here on. true: it did */
 function drgDraws(m, t) {
+  drgFight(m);   // the clock starts here too: ecoThink may have begun this fight a moment ago, in this same tick (src/game.js aiMon)
   if (!(t === P || t.kind === 'pet' || isAlly(t)) || GT < (m.r2At || 0) || dist(m, t) > DRR.BREATH.len * .85 || !los(m, t)) return false;
   m.state = 'tele'; m.st = GT; m.mode = 'breath'; m.aim = dist(m, t) > .1 ? { x: t.x, y: t.y } : { x: m.x + 1, y: m.y }; faceToward(m, m.aim.x, m.aim.y); return true;
 }

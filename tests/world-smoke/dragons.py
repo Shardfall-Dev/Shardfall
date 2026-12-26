@@ -43,6 +43,10 @@ with sync_playwright() as p:
   r = pg.evaluate("""() => { const S = __SF, P = S.P, m = M, o = {}; put(14); S.update(.05); o.down = !m.aloft; o.lift0 = S.drgLift(m); o.st = m.state; __step(2.2); o.lift1 = S.drgLift(m); return o; }""")
   check(r['down'] and r['lift0'] > .9 and r['lift1'] == 0, 'it comes down when someone comes within 16 m, in two seconds', r)
   # 4. breath
+  # a fight that starts by the creature's own decision (ecoThink, in the same tick) has the same clock: once in a while it used to breathe at once
+  r = pg.evaluate("""() => { const S = __SF, P = S.P, m = M, out = []; for (let k = 0; k < 60 && out.length < 6; k++) { put(6); P.hp = S.SF.maxHp(P); m.state = 'idle'; m.target = null; m.nav = null; m.fightAt = undefined; m.r2At = 0; m.thinkAt = 0;
+    for (let i = 0; i < 20 && m.state === 'idle'; i++) S.update(.05); if (m.state !== 'idle') out.push([m.state, m.mode]); } m.state = 'idle'; m.target = null; m.fightAt = undefined; m.r2At = 0; return out; }""")
+  check(len(r) == 6 and not any(s == 'tele' and k == 'breath' for s, k in r), 'and it never opens a fight with it, whichever way the fight starts', r)
   r = pg.evaluate("""() => { const S = __SF, P = S.P, m = M, o = { first: null }; const full = () => { P.hp = S.SF.maxHp(P); }; for (let k = 0; k < 40 && !m.target; k++) { put(6); full(); __step(.5, () => m.state !== 'idle'); } o.met = !!m.target; const t0 = S.GT;
     // out of the cone, to the nearest ground beside or behind it that can be stood on: rock on one side, or both, must not leave the player standing in the fire
     const out = aim => { const a0 = Math.atan2(aim.y - m.y, aim.x - m.x); for (const d of [5, 4, 3, 6, 2, 7]) for (const t of [1.57, -1.57, 1.2, -1.2, 2, -2, 2.6, -2.6, 3.14]) { const x = m.x + Math.cos(a0 + t) * d, y = m.y + Math.sin(a0 + t) * d; if (S.canStand(P, x, y) && !S.DRR.inCone(m.x, m.y, aim.x - m.x, aim.y - m.y, x, y)) { P.x = x; P.y = y; return true; } } return false; };

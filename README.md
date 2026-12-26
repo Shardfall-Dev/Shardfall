@@ -14,6 +14,7 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **The list exists before any wipe.** The realm notes when an account first plays and keeps a one-way code of its confirmed address, never the address. `npm run beta:list` carries the list to the launch realm, which refuses the kept names to everyone else.
 - The promise stands on the website, in the FAQ, on Create an account and above your characters.
 - **Leaving the world** says what is still in hand, or what could come next.
+- Offline, a dragon no longer breathes in the first moment of a fight it starts by itself (`src/dragons.js`).
 - Two migrations, additive.
 - Tests: `tests/server/guests.test.ts`, `tests/e2e/guest_flow.py`, `tests/server/beta-keepsake.test.ts`, `tests/server/unit/beta-keepsake.test.ts`.
 
