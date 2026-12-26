@@ -27,6 +27,7 @@ jobs:
           psql --version
           case "$DATABASE_URL" in *sslmode=*) echo "PGURL=$DATABASE_URL" ;; *\?*) echo "PGURL=$DATABASE_URL&sslmode=require" ;; *) echo "PGURL=$DATABASE_URL?sslmode=require" ;; esac >> "$GITHUB_ENV"
       - name: inspect
+        if: contains(github.event.head_commit.message, '[inspect]')
         run: |
           set -euo pipefail
           psql "$PGURL" -v ON_ERROR_STOP=1 -At -F ' ' <<'SQL'
@@ -49,7 +50,7 @@ jobs:
           select 'database size MB:', pg_database_size(current_database())/1048576;
           SQL
           flyctl logs -a "$APP" --no-tail 2>/dev/null | grep -iE "signup|sign-up|auth service|smtp|mail|register" | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/<address>/g' | tail -15 || true
-          psql "$PGURL" -At -F ' ' -c "select relname, n_live_tup from pg_stat_user_tables where schemaname='game' order by n_live_tup desc" | head -60
+          echo "table row counts left out of the public log"
       - name: backup (machine running; game schema and auth.users copied to backup_<day> in one snapshot)
         if: contains(github.event.head_commit.message, '[backup]')
         run: |
@@ -68,7 +69,7 @@ jobs:
           end $$;
           commit;
           SQL
-          psql "$PGURL" -At -F ' ' -c "select 'backup $b tables:', count(*) from information_schema.tables where table_schema='$b'" -c "select 'backup accounts / characters / items / auth users:', (select count(*) from $b.accounts), (select count(*) from $b.characters), (select count(*) from $b.items), (select count(*) from $b.auth_users)"
+          psql "$PGURL" -At -F ' ' -c "select 'backup $b tables:', count(*) from information_schema.tables where table_schema='$b'"
       - name: selftest (throwaway sign-up accounts only, address anniabreen+beta-selftest-*)
         if: contains(github.event.head_commit.message, '[selftest]')
         run: |
@@ -94,6 +95,25 @@ jobs:
           select 'game accounts (status, has code, deleted):', status, beta_code is not null, deleted_at is not null from game.accounts order by created_at;
           SQL
           flyctl logs -a "$APP" --no-tail 2>/dev/null | grep -E '"level":(4|5|6)0|level=(warn|error)|ERROR|WARN' | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/<address>/g; s/([0-9]{1,3}\.){3}[0-9]{1,3}/<ip>/g' | cut -c1-260 | tail -25 || true
+      - name: private report (encrypted, nothing readable in the log)
+        if: contains(github.event.head_commit.message, '[private]')
+        run: |
+          set -euo pipefail
+          psql "$PGURL" -At -F ' | ' > /tmp/r.txt 2>&1 <<'SQL' || true
+          select 'told rows:', day, step, n from game.step_counts where step = 'told';
+          select 'steps:', day, step, n from game.step_counts where day >= '2026-12-25' order by day, step;
+          select 'errors:', day, n, build, browser, place, left(message,200), first_at::timestamp(0), last_at::timestamp(0) from game.browser_errors order by day, n desc;
+          select 'accounts since 00:50:', a.created_at::timestamp(0), left(a.auth_subject, 8), a.guest_until is not null, a.status, a.deleted_at is not null, (select string_agg(c.name, ',') from game.characters c where c.account_id = a.id), (to_jsonb(a) - 'auth_subject' - 'id' - 'beta_email_key')::text from game.accounts a where a.created_at >= '2026-12-26 00:50+00' order by a.created_at;
+          select 'chars active since 00:50:', c.name, a.created_at::timestamp(0), a.guest_until is not null, c.created_at::timestamp(0), c.last_played_at::timestamp(0), c.updated_at::timestamp(0), (select count(*) from jsonb_each(case when jsonb_typeof(c.quests)='object' then c.quests else '{}'::jsonb end) q where q.value->>'s'='done'), (select k||'='||round((v->>'v')::numeric/10,1) from jsonb_each(case when jsonb_typeof(c.skills)='object' then c.skills else '{}'::jsonb end) t(k,v) order by (v->>'v')::numeric desc nulls last limit 1), a.id = 'f8e26829-d85d-42db-97b3-83e61a8cbc0a' from game.characters c join game.accounts a on a.id = c.account_id where c.updated_at >= '2026-12-26 00:50+00' or c.created_at >= '2026-12-26 00:50+00' order by c.updated_at;
+          select 'sessions since 00:50:', s.created_at::timestamp(0), s.revoked_at::timestamp(0), (select string_agg(c.name, ',') from game.characters c where c.account_id = s.account_id), a.guest_until is not null from game.sessions s join game.accounts a on a.id = s.account_id where s.created_at >= '2026-12-26 00:50+00' order by s.created_at;
+          select 'guest starts:', created_at::timestamp(0) from game.guest_starts order by 1;
+          select 'auth users since 00:50 (made, confirmed, plus-address):', created_at::timestamp(0), email_confirmed_at is not null, email like 'anniabreen+%' from auth.users where created_at >= '2026-12-26 00:50+00' order by 1;
+          SQL
+          k=$(openssl rand -hex 32)
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass pass:"$k" -in /tmp/r.txt | base64 -w0 > /tmp/r.b64
+          printf '%s' "$k" | openssl pkeyutl -encrypt -pubin -inkey tmp-private-pub.pem -pkeyopt rsa_padding_mode:oaep | base64 -w0 > /tmp/k.b64
+          echo "PRIVKEY:$(cat /tmp/k.b64)"
+          echo "PRIVDATA:$(cat /tmp/r.b64)"
       - name: funnel (counts only, since the beta opened)
         if: contains(github.event.head_commit.message, '[funnel]')
         run: |
