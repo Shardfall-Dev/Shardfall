@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## v0.350 — Where new players come from
+## v0.350 — Where new players come from, and pets that come with you
 
 - **The first alert about a new player says where they came from:** the site or app whose link brought them (YouTube, Discord, Reddit, our website and so on), the country, and phone, tablet or computer. The morning post has the day's totals.
 - **Game Master page:** "New players" lists everybody who joined in the last 30 days with the same facts, guest or email, and the time played; the newcomer counts can be read by site, country and device.
