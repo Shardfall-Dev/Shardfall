@@ -35,7 +35,9 @@ const LEAD_WHY = { FT1: 'Your first fight outside the walls, and worn leather to
 const LEAD_TIP = { ED1: 'Tobias keeps bigger jobs too: open his Orders for a batch of work at one price.' };
 /* work that is mostly a fight, begun below the Tactics it is made for: nobody is stopped, but the giver says so and no lead points at it */
 const gqTooHard = id => !!(GQD[id] && GQD[id].fit > sv('tactics'));
-const gqHardText = d => `Hard fighting: made for Tactics ${d.fit} or more, or for company. You have ${sv('tactics').toFixed(1)}; it will wait for you.`;
+/* band: made for company at any skill; arms: a dungeon fight with a bar of its own. The numbers are measured: docs/design/QUEST_DIFFICULTY.md */
+const gqHardText = d => d.band ? 'Hard fighting: made for company of three or more, whatever your Tactics.' : `Hard fighting: made for Tactics ${d.fit} or more, or for company. You have ${sv('tactics').toFixed(1)}; it will wait for you.`;
+const gqWarnText = id => { const d = GQD[id]; return d && (d.fit || d.arms) ? (gqTooHard(id) || d.band ? gqHardText(d) + ' ' : '') + 'Go in armour a smith has made: what the shops sell will not hold down there.' : ''; };
 function gqOpen(id) { const d = GQD[id]; return !!d && !d.auto && gq(id).s === 'none' && !(d.after && gq(d.after).s !== 'done') && !gqShut(id) && !gqOnlineOnly(id) && !gqSeasonOff(id) && !gqTooHard(id) && (d.min || 0) <= sv(d.skill); }
 const leadSkills = () => Object.keys(P.skills).filter(k => P.skills[k] && P.skills[k].v > 0).sort((a, b) => P.skills[b].v - P.skills[a].v);
 const leadWho = id => gqOpen(id) ? jrGiver(GQD[id]) : null, leadFar = id => { const n = leadWho(id); return n ? jrFar(n.x, n.y).m : Infinity; };

@@ -11,7 +11,7 @@ These are **online only** features: each needs other players. The offline game s
 
 Online you can form a **party** of up to ten players. Choose another player, press ⋯ and **Invite to party**; they have 30 seconds to accept. Only the leader invites or removes members, and when the leader leaves the next member leads. Party members see each other's health in the Party window and as green dots on the minimap. Each member may switch on **Let my party loot my body**: then the others may take from it without becoming criminals. Otherwise a party changes nothing in a fight: attacking a member is judged like any other attack, and there is no party chat, so speak aloud as always. A party lasts until its members leave the world.
 
-In the dungeons of the Winter Ledger story, a last blow by a party member within 20 metres of you counts for you too. Other quests count only what you kill yourself.
+In the dungeons of the Winter Ledger story, a last blow by a party member within 20 metres of you counts for you too, and so does your own pet's or theirs. Other quests count only what you kill yourself.
 
 ## Guilds and guild wars
 
