@@ -56,12 +56,12 @@ test('a stabled pet becomes a deed; the deed is an item that names it; the stabl
   const { a, k } = atStable(w, out, 'Ann', [{ id: 'mon:boar:91', type: 'boar', hp: 9, order: 'follow', x: -1, y: -1, loyal: 10, fedAgo: 0, hue: 'ember', bd: 1, gr: { a: 3, h: 1 } }]);
   const pet = w.livePets(a)[0];
   assert.equal(w.counter('Ann', { op: 'stable', at: k.nid, pet: pet.nid }), null);
-  const row = a.stabled![0].id; assert.equal(a.stabled![0].bd, 1);
+  const row = a.stabled![0].id, coat = a.stabled![0].coat; assert.equal(a.stabled![0].bd, 1); assert.ok(RH.coatOk(coat));
   assert.equal(w.counter('Ann', { op: 'petdeed', at: k.nid, row }), null);
   assert.equal(a.stabled!.length, 0);
   const deed = a.ch.pack.items.find((i: any) => i.id === 'pet_deed');
   assert.ok(deed && deed.sid, 'the deed is in the pack with an id');
-  assert.deepEqual(JSON.parse(JSON.stringify(deed.pet)), { type: 'boar', hp: 9, n: 'ember red reed boar', hue: 'ember', gr: { a: 3, h: 1 } }, 'kind, health, coat and training; never the bond');
+  assert.deepEqual(JSON.parse(JSON.stringify(deed.pet)), { type: 'boar', hp: 9, n: 'ember red reed boar', hue: 'ember', coat, gr: { a: 3, h: 1 } }, 'kind, health, coat and training; never the bond');
   assert.equal(SF.itemName(deed), 'Pet deed · ember red reed boar');
   assert.match(last(out, a, 'counter').say, /deed for thy ember red reed boar/);
   assert.equal(w.counter('Ann', { op: 'petdeed', at: k.nid, row }), SF.SK.PET_DEED_LINES.none, 'twice: nothing left to deed');

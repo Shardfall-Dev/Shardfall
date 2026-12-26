@@ -158,6 +158,8 @@
    Rare coats (owner 12-19, shared/rarehues.js; no version change): a creature's actor.enter may carry hue (its rare coat; its name already
    says it), the pets' rows and stable/trade views carry it, a rider's player payload and combat { k: 'ride' } carry rh (the ridden horse's
    coat), combat { k: 'pet', ph: 'tamed' } carries hue; an older client ignores them and draws the ordinary coat.
+   The ordinary coat (12-26; no version change): a pet's actor.enter carries coat (a number kept for its life), a rider's payload and
+   combat { k: 'ride' } carry rc (the ridden horse's), a creature's remains carry coat and hue; without it the coat comes from the nid.
    pet { op: 'guard' | 'halt', nid? } (controls C14, shared/petorders.js; no version change): guard, follow you and go for whoever
    attacks you; halt (the window's Stop), drop the target and stand passive until the next order. pet { op: 'release', nid } lets one go. The owner hears combat { k: 'pet', ph: 'taming' | 'stop' | 'failed' | 'tamed' | 'order'
    | 'unseen' | 'balked' | 'released' | 'died', t?, dur?, type?, order?, at?, angry?, msg? }. A pet is a creature (actor.enter kind

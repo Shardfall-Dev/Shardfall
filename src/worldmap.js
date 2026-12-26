@@ -172,7 +172,7 @@ function wmLive(g, c) {
   let line = 'You are ' + (you.below ? 'below ground, in ' + you.below : (zn[0] ? 'at ' + zn[0] : 'in the wilds') + (zn[1] ? ' (' + zn[1] + ')' : '')) + '.';
   g.save(); g.lineJoin = g.lineCap = 'round';
   if (goal && !you.below) { const [gx, gy] = mapPt(goal.x, goal.y), m = Math.round(Math.hypot(goal.x - P.x, goal.y - P.y)), dir = wmDir(goal.x - you.x, goal.y - you.y), inside = gx > 16 * D && gy > 16 * D && gx < cw - 16 * D && gy < ch - 16 * D;
-    line += ' Your goal: ' + goal.t + (m > 4 ? ', ' + m + ' m ' + WM_DIRS[dir] : ', right here') + '.';
+    line += ' Your goal: ' + goal.t + (m > 2 ? ', ' + m + ' m ' + WM_DIRS[dir] : ', right here') + '.';
     if (has && m > 4) { g.strokeStyle = 'rgba(154,42,28,.9)'; g.lineWidth = 2.2 * D; g.setLineDash([7 * D, 6 * D]); g.lineDashOffset = -GT * 14 * D; g.beginPath(); g.moveTo(px[0], px[1]); g.lineTo(gx, gy); g.stroke(); g.setLineDash([]); }
     if (inside) { const k = 7 * D, b = Math.sin(GT * 4) * 2 * D;   // the spot: a red cross in ink, a gold seal bobbing over it
       g.strokeStyle = WM_HALO; g.lineWidth = 5 * D; g.beginPath(); g.moveTo(gx - k, gy - k); g.lineTo(gx + k, gy + k); g.moveTo(gx + k, gy - k); g.lineTo(gx - k, gy + k); g.stroke(); g.strokeStyle = WM_RED; g.lineWidth = 2.6 * D; g.stroke();

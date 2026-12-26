@@ -7,7 +7,7 @@
    it reads GUILDS, GQD and gq() as the old list did, and lists exactly the same work. */
 const JR = { fold: { later: true, done: true, offer: true } };
 /* metres and compass point from where you stand above ground to a place above ground */
-function jrFar(x, y) { const a = surfaceOf(P.x, P.y), b = surfaceOf(x, y), m = Math.round(Math.hypot(b.x - a.x, b.y - a.y)); return { m, t: m <= 4 ? 'right here' : m + ' m ' + WM_DIRS[wmDir(b.x - a.x, b.y - a.y)] }; }
+function jrFar(x, y) { const a = surfaceOf(P.x, P.y), b = surfaceOf(x, y), m = Math.round(Math.hypot(b.x - a.x, b.y - a.y)); return { m, t: m <= 2 ? 'right here' : m + ' m ' + WM_DIRS[wmDir(b.x - a.x, b.y - a.y)] }; }
 const jrGiver = d => { const n = gqNpc(d); return n && !n.gone && Number.isFinite(n.x) ? n : null; };
 function journalNow() {
   const o = questObjective();

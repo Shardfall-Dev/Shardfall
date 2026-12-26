@@ -74,7 +74,7 @@ const leadOpen = () => !P.cx.recHide && ghActive() && !abObjective() && Object.k
 const leadTop = id => LEAD.last === id && leadOpen(), leadFirst = ids => ids.some(leadTop) ? [...ids.filter(leadTop), ...ids.filter(id => !leadTop(id))] : ids;
 function leadCard() {
   const L = leadOpen() ? gqChoices() : []; if (!L.length) return '';
-  return '<div class="sec">Where next?</div>' + L.map(id => { const d = GQD[id], held = gq(id).s === 'active', n = jrGiver(d), f = n && jrFar(n.x, n.y), near = f && f.m <= 4;
+  return '<div class="sec">Where next?</div>' + L.map(id => { const d = GQD[id], held = gq(id).s === 'active', n = jrGiver(d), f = n && jrFar(n.x, n.y), near = f && f.m <= 2;
     const where = held ? 'In hand' : n ? `${esc(n.name.split(',')[0])}${d.town !== 'abeerdoom' && leadTown(id) ? ', ' + esc(leadTown(id)) : ''} · ${near ? 'right here' : giverWay(n) ? (giverWay(n).n.startsWith('Moongate') ? 'by moongate' : 'by boat') : f.t}` : '';
     return `<div class="row"><span class="nm"><b>${esc(d.n)}</b><br><small>${LEAD_WHY[id] ? esc(LEAD_WHY[id]) + '. ' : ''}${where} · ${esc(gqRewardText(d))}</small></span>${near && !held ? '' : btn('gqgo', P.cx.track === id ? 'Go' : 'Go here', { q: id }, P.cx.track === id ? 'ac' : '')}</div>`; }).join('');
 }

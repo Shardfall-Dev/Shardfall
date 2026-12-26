@@ -2170,7 +2170,7 @@ const TRAPS = [];
    One usage delay per skill (P.cdA), checks through skillCheck/skillUse, targets by selection or by a tap after a prompt (pickTarget). */
 const SKD = SF.SK;
 /* owner 12-19 (shared/rarehues.js): a rare coat travels with its animal: { hue } to spread into a pet, a save row, a ghost or a stable row, or nothing */
-const rareHue = e => { const h = e && SF_RAREHUES.clean(e.type, e.hue); return Object.assign(h ? { hue: h } : {}, e && SF.SK.qualOk(e.q) ? { q: e.q } : {}); };   // owner 12-19: its rare coat and (SK.PET_QUALITY) its quality grade travel together
+const rareHue = e => { const h = e && SF_RAREHUES.clean(e.type, e.hue), c = !e ? null : SF_RAREHUES.coatOk(e.coat) ? e.coat : e.kind === 'pet' ? SF_RAREHUES.coatOf(e.id) : null; return Object.assign(h ? { hue: h } : {}, c !== null ? { coat: c } : {}, e && SF.SK.qualOk(e.q) ? { q: e.q } : {}); };   // owner 12-19: its rare coat and (SK.PET_QUALITY) its quality grade travel together, and the ordinary coat it wears (its id is new each time it steps back into the world, and the coat came from the id)
 const rareAlpha = e => (e && e.hue && SF_RAREHUES.ok(e.type || e.mon, e.hue) ? SF_RAREHUES.alpha(e.hue) : 1);   // the spectral coat (ultra rare) is half see-through
 const petNameOf = (type, hue) => 'your ' + SF_RAREHUES.name(SF_RAREHUES.clean(type, hue), MON[type].n);
 const ITEM_SKILL = {};   // item-target skills (Arms Lore, Taste Identification, treasure maps) register here; itemSkill() dispatches
@@ -3693,7 +3693,7 @@ function warOf(e) { if (!e) return false; if (e === P) return !!P.war; if (e.kin
 const bsLayout = t => (BMOB[t] && BMOB[t].layout) || null;
 const bsTone = (c, t) => t > 1 ? c + (255 - c) * Math.min(1, (t - 1) * .55) : c * t;
 function bsVariantOf(e) { const hue = e.hue && SF_RAREHUES.ok(e.type || e.mon, e.hue) ? e.hue : null; if (hue) return 'h:' + hue;   // owner 12-19: a rare coat is a variant of its own, never one of the ordinary coats
-  const md = MON[e.type || e.mon]; if (md && md.bsVari != null) return md.bsVari; const vs = BMOB[e.type || e.mon] && BMOB[e.type || e.mon].variants; if (!vs || vs.length < 2) return 0; if (e.vari == null) e.vari = ((e.id || 0) * 2654435761 >>> 0) % vs.length; return e.vari; }
+  const md = MON[e.type || e.mon]; if (md && md.bsVari != null) return md.bsVari; const vs = BMOB[e.type || e.mon] && BMOB[e.type || e.mon].variants; if (!vs || vs.length < 2) return 0; if (e.vari == null) e.vari = (SF_RAREHUES.coatOk(e.coat) ? e.coat : SF_RAREHUES.coatOf(e.id)) % vs.length; return e.vari; }
 /* Colour variants recolour the R-masked pixels one 160 px cell at a time, the first time that cell is drawn (a small LRU of cells), so a variant
    costs a few cells of memory rather than a second copy of a 28 MB sheet. The mean luminance of the masked pixels is measured once per species,
    at embed time (BESTIARY.maskRef); a sheet embedded without it is measured here the first time. */
@@ -5875,10 +5875,22 @@ function petLoyaltyTick() {
     if (p.loyal <= 0) { log(`${cap1(p.name)} seems to have decided that it is better off without a master!`, '#ff8a6a'); p.kind = 'mon'; p.name = undefined; p.order = null; p.loyal = undefined; p.home = { x: p.x, y: p.y }; p.state = 'return'; if (P.sel === p) P.sel = null; simAdopt(p); if (typeof packDrop === 'function') packDrop(p, 'It sheds its pack.'); }   // UOR-5b
   }
 }
+/* which pet a release means, or null. It is gone for good, so it is never a guess: another's creature on the card is refused, one of several must
+   be chosen, and the same pet has to be named twice within 4 s (the Pets window, `only`, asked already; a summons just fades). Game and online */
+let PET_SURE = null;
+const petSureOf = p => !!PET_SURE && PET_SURE.p === p && GT < PET_SURE.until;
+function petRelease(mine, only) {
+  if (only && mine.includes(only)) return only;
+  const s = P.sel, p = s && s.kind === 'pet' ? s : mine.length === 1 ? mine[0] : null;
+  if (!p) { log('Select the pet to release first.', '#9fd0ff'); return null; }
+  if (!mine.includes(p)) { log('That one is not yours to release.', '#ffb070'); return null; }
+  if (p.summon || petSureOf(p)) { PET_SURE = null; return p; }
+  PET_SURE = { p, until: GT + 4 }; log('Press it again to let ' + p.name + ' go for good.', '#ffb070'); return null;
+}
 function petCommand(c, only) {   // only: one pet of yours (the Pets window's row), else the selected pet, else all of them
   const pets = ents.filter(e => e.kind === 'pet' && !e.gone); if (!pets.length) return;
   const one = only && pets.includes(only) ? only : P.sel && P.sel.kind === 'pet' ? P.sel : null;
-  if (c === 'dismiss') { const p = one || pets[0]; if (typeof packDrop === 'function') packDrop(p, 'You take its pack off and leave it on the ground.'); rmEnt(p); if (P.sel === p) P.sel = null; log(p.name + ' is released into the wild.'); return; }
+  if (c === 'dismiss') { const p = petRelease(pets, only); if (!p) return; if (typeof packDrop === 'function') packDrop(p, 'You take its pack off and leave it on the ground.'); rmEnt(p); if (P.sel === p) P.sel = null; log(p.name + ' is released into the wild.'); return; }
   if (!SF_PETORDERS.ok(c)) return;
   const tgt = c === 'attack' ? P.sel : null; if (c === 'attack' && (!tgt || tgt.kind !== 'mon')) return log('Select a creature for your pets to attack.');
   for (const p of (one ? [one] : pets)) { if (!los(P, p)) { log(p.name + ' cannot see you.'); continue; }
@@ -6008,7 +6020,7 @@ addEventListener('keydown', e => { if (!P || e.target.matches('input,select,text
   escapeWorld(); closePanel(); refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
 addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; keyMove(e, null, false); if (e.key === 'Shift') KEYS.shift = 0; if (RUNK.delete(e.code || e.key) && !RUNK.size) KEYS.sprint = 0; });
 /* QA-434 W3: the turn-sideways gate is for phones in portrait, and once the player has chosen to play on it stays away (it came back on every entry, and on tablets) */
-const rotNeeded = () => VH > VW && Math.min(VW, VH) < 600 && !ROTOK;
+const rotNeeded = () => VH > VW && Math.min(VW, VH) < 600 && !ROTOK && !ONW;   // online plays upright too (its own layout): turning the phone or a keyboard opening must not put this screen over a fight
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } $('#rot').hidden = !(P && rotNeeded()); });
 /* Safari can report the old size while a phone is being turned, and can leave the page pushed up after its keyboard has gone */
 addEventListener('orientationchange', () => { for (const ms of [250, 800]) setTimeout(() => { if (innerWidth !== VW || innerHeight !== VH) dispatchEvent(new Event('resize')); }, ms); });

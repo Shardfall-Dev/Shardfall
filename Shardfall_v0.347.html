@@ -330,6 +330,7 @@ body:has(#mapScr:not([hidden])) #owbar{display:none}   /* the online bar lay ove
    Bottom to top now: the online bar as a strip of buttons, the action bar across the width, then Attack and Say. */
 @media (max-width:620px) and (orientation:portrait){body{--pb:0px}body.online{--pb:50px}
 #owbar{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);gap:4px;padding:2px 6px;justify-content:space-between;overflow-x:auto}#owbar>b,#owbar>span:not(.ondot){display:none}#owbar .ondot{flex:none}#owbar .ccb.sm{flex:none;padding:3px 6px;font-size:11px}#owbar .owlw{display:none}@media (max-width:380px){#owbar{gap:2px;padding:2px 4px}#owbar .ccb.sm{padding:3px 4px}}
+#owbar .ccb[data-ow=report]{display:none}   /* the ghost panel has the same button; here it pushed Help, Options and Leave off the screen */
 body:not(.padon) #abar.tch{bottom:calc(env(safe-area-inset-bottom) + 8px + var(--pb))}
 body.portrait:not(.padon) #act{bottom:calc(env(safe-area-inset-bottom) + 82px + var(--pb) + var(--abh,99px))}
 #b-war{--x:88px!important;--y:2px!important}#b-run{--x:88px!important;--y:50px!important}#b-ride{--x:88px!important;--y:98px!important}   /* beside Attack: at their desktop place they stood in the middle of a phone, over the character */
@@ -345,8 +346,8 @@ body.portrait:not(.padon):has(#abar.two) #log{bottom:calc(env(safe-area-inset-bo
 @media (max-height:500px) and (min-width:621px){#owbar .ccb.sm{flex:none}#owbar>b,#owbar>span{white-space:nowrap;flex:none}#owbar{overflow-x:auto}
 #owbar:has(.owghost)>.ondot.connected~b,#owbar:has(.owghost)>.ondot.connected~span:not(.owghost){display:none}}
 @media (max-height:500px) and (min-width:621px) and (max-width:760px){#owbar{left:calc(50% + 57px);max-width:calc(100vw - 300px);gap:2px;padding-left:5px;padding-right:4px}#owbar>.ondot.connected~b,#owbar>.ondot.connected~span:not(.owghost){display:none}}
-/* MP-08h-02: placing a house (src/housing-ui.js), carved wood like the online bar */
-#hsbar{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:41;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--brass);border-radius:8px;
+/* MP-08h-02: placing a house (src/housing-ui.js), carved wood like the online bar; over the action bar (9), under an open window (11 and up), and as wide as its buttons need: at half of an upright phone they stood in a column over the action bar */
+#hsbar{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));transform:translateX(-50%);z-index:10;width:max-content;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--brass);border-radius:8px;
   background:linear-gradient(rgba(58,40,24,.95),rgba(23,13,7,.95));color:#f3e6c8;font:13px var(--px);box-shadow:0 4px 14px rgba(0,0,0,.5);max-width:calc(100vw - 20px)}
 #hsbar .hsh,#hsbar .hsb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
 #hsbar .hss{color:#c9b48a;font-size:12px}
@@ -2867,10 +2868,10 @@ SK.petDeedPet = (it, known) => {
   const p = it && it.id === 'pet_deed' && it.pet; if (!p || typeof p !== 'object' || typeof p.type !== 'string' || !/^[a-z_]{1,32}$/.test(p.type) || typeof SK.TAME_MIN[p.type] !== 'number' || (known && !known(p.type))) return null;
   const hp = Math.floor(Number(p.hp)); if (!(hp >= 1 && hp <= 100000)) return null;
   const n = typeof p.n === 'string' && /^[A-Za-z' -]{1,48}$/.test(p.n) ? p.n : null; if (!n) return null;
-  return { type: p.type, hp, n, ...(typeof p.hue === 'string' ? { hue: p.hue } : {}), ...(Number.isSafeInteger(p.q) ? { q: p.q } : {}), ...(p.gr && typeof p.gr === 'object' ? { gr: p.gr } : {}) };
+  return { type: p.type, hp, n, ...(typeof p.hue === 'string' ? { hue: p.hue } : {}), ...(Number.isSafeInteger(p.coat) ? { coat: p.coat } : {}), ...(Number.isSafeInteger(p.q) ? { q: p.q } : {}), ...(p.gr && typeof p.gr === 'object' ? { gr: p.gr } : {}) };
 };
 /* a new deed for a stabled row (n: what it is called, "gilded horse"): the row's kind, health, coat, grade and training, never its bond */
-SK.petDeedItem = (r, n) => SF.newItem('pet_deed', 1, { pet: { type: r.type, hp: Math.max(1, Math.floor(r.hp)), n: String(n).replace(/[^A-Za-z' -]/g, '').slice(0, 48) || 'animal', ...(r.hue ? { hue: r.hue } : {}), ...(Number.isSafeInteger(r.q) ? { q: r.q } : {}), ...(r.gr ? { gr: Object.assign({}, r.gr) } : {}) } });
+SK.petDeedItem = (r, n) => SF.newItem('pet_deed', 1, { pet: { type: r.type, hp: Math.max(1, Math.floor(r.hp)), n: String(n).replace(/[^A-Za-z' -]/g, '').slice(0, 48) || 'animal', ...(r.hue ? { hue: r.hue } : {}), ...(Number.isSafeInteger(r.coat) ? { coat: r.coat } : {}), ...(Number.isSafeInteger(r.q) ? { q: r.q } : {}), ...(r.gr ? { gr: Object.assign({}, r.gr) } : {}) } });
 { const base = SF.itemName; SF.itemName = it => { if (!it || it.id !== 'pet_deed') return base(it); const p = SK.petDeedPet(it); return 'Pet deed · ' + (p ? p.n + (SK.qualOk(p.q) ? ' (' + SK.PET_QUALITY.names[p.q] + ')' : '') : 'spoilt'); }; }
 /* what a pet deed tells whoever reads it (owner 12-19: "jak sprawdzisz deed … powinien powiedziec jakie ma staty i skille"): its grade,
    its numbers as it would come out (grade and training) and what it has learned. d: its species. [label, value] pairs. */
@@ -11767,6 +11768,10 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     ok: (type, hue) => typeof hue === 'string' && Object.prototype.hasOwnProperty.call(HUES, hue) && RH.list(type).indexOf(hue) >= 0,
     /* a hue read back from a save: the coat, or undefined */
     clean: (type, hue) => (RH.ok(type, hue) ? hue : undefined),
+    /* the ordinary coat (brown, grey, bay): a number from the animal's id, so all who see it see the same one. A tamed animal keeps its
+       number (`coat` on the pet, its row, the stable row and the deed): the world gives it a new id every time it steps back in */
+    coatOf: id => ((+id || 0) * 2654435761) >>> 0,
+    coatOk: n => Number.isSafeInteger(n) && n >= 0 && n <= 4294967295,
     /* a respawn's roll: rng() < chance; a second draw picks the grade (GRADE_SHARE), a third the coat among the kind's coats of
        that grade (a kind with none of that grade takes one a grade lower). null: an ordinary coat. */
     roll(SF, type, d, rng, chance) {
@@ -23442,7 +23447,7 @@ const leadOpen = () => !P.cx.recHide && ghActive() && !abObjective() && Object.k
 const leadTop = id => LEAD.last === id && leadOpen(), leadFirst = ids => ids.some(leadTop) ? [...ids.filter(leadTop), ...ids.filter(id => !leadTop(id))] : ids;
 function leadCard() {
   const L = leadOpen() ? gqChoices() : []; if (!L.length) return '';
-  return '<div class="sec">Where next?</div>' + L.map(id => { const d = GQD[id], held = gq(id).s === 'active', n = jrGiver(d), f = n && jrFar(n.x, n.y), near = f && f.m <= 4;
+  return '<div class="sec">Where next?</div>' + L.map(id => { const d = GQD[id], held = gq(id).s === 'active', n = jrGiver(d), f = n && jrFar(n.x, n.y), near = f && f.m <= 2;
     const where = held ? 'In hand' : n ? `${esc(n.name.split(',')[0])}${d.town !== 'abeerdoom' && leadTown(id) ? ', ' + esc(leadTown(id)) : ''} · ${near ? 'right here' : giverWay(n) ? (giverWay(n).n.startsWith('Moongate') ? 'by moongate' : 'by boat') : f.t}` : '';
     return `<div class="row"><span class="nm"><b>${esc(d.n)}</b><br><small>${LEAD_WHY[id] ? esc(LEAD_WHY[id]) + '. ' : ''}${where} · ${esc(gqRewardText(d))}</small></span>${near && !held ? '' : btn('gqgo', P.cx.track === id ? 'Go' : 'Go here', { q: id }, P.cx.track === id ? 'ac' : '')}</div>`; }).join('');
 }
@@ -25772,7 +25777,7 @@ const TRAPS = [];
    One usage delay per skill (P.cdA), checks through skillCheck/skillUse, targets by selection or by a tap after a prompt (pickTarget). */
 const SKD = SF.SK;
 /* owner 12-19 (shared/rarehues.js): a rare coat travels with its animal: { hue } to spread into a pet, a save row, a ghost or a stable row, or nothing */
-const rareHue = e => { const h = e && SF_RAREHUES.clean(e.type, e.hue); return Object.assign(h ? { hue: h } : {}, e && SF.SK.qualOk(e.q) ? { q: e.q } : {}); };   // owner 12-19: its rare coat and (SK.PET_QUALITY) its quality grade travel together
+const rareHue = e => { const h = e && SF_RAREHUES.clean(e.type, e.hue), c = !e ? null : SF_RAREHUES.coatOk(e.coat) ? e.coat : e.kind === 'pet' ? SF_RAREHUES.coatOf(e.id) : null; return Object.assign(h ? { hue: h } : {}, c !== null ? { coat: c } : {}, e && SF.SK.qualOk(e.q) ? { q: e.q } : {}); };   // owner 12-19: its rare coat and (SK.PET_QUALITY) its quality grade travel together, and the ordinary coat it wears (its id is new each time it steps back into the world, and the coat came from the id)
 const rareAlpha = e => (e && e.hue && SF_RAREHUES.ok(e.type || e.mon, e.hue) ? SF_RAREHUES.alpha(e.hue) : 1);   // the spectral coat (ultra rare) is half see-through
 const petNameOf = (type, hue) => 'your ' + SF_RAREHUES.name(SF_RAREHUES.clean(type, hue), MON[type].n);
 const ITEM_SKILL = {};   // item-target skills (Arms Lore, Taste Identification, treasure maps) register here; itemSkill() dispatches
@@ -27295,7 +27300,7 @@ function warOf(e) { if (!e) return false; if (e === P) return !!P.war; if (e.kin
 const bsLayout = t => (BMOB[t] && BMOB[t].layout) || null;
 const bsTone = (c, t) => t > 1 ? c + (255 - c) * Math.min(1, (t - 1) * .55) : c * t;
 function bsVariantOf(e) { const hue = e.hue && SF_RAREHUES.ok(e.type || e.mon, e.hue) ? e.hue : null; if (hue) return 'h:' + hue;   // owner 12-19: a rare coat is a variant of its own, never one of the ordinary coats
-  const md = MON[e.type || e.mon]; if (md && md.bsVari != null) return md.bsVari; const vs = BMOB[e.type || e.mon] && BMOB[e.type || e.mon].variants; if (!vs || vs.length < 2) return 0; if (e.vari == null) e.vari = ((e.id || 0) * 2654435761 >>> 0) % vs.length; return e.vari; }
+  const md = MON[e.type || e.mon]; if (md && md.bsVari != null) return md.bsVari; const vs = BMOB[e.type || e.mon] && BMOB[e.type || e.mon].variants; if (!vs || vs.length < 2) return 0; if (e.vari == null) e.vari = (SF_RAREHUES.coatOk(e.coat) ? e.coat : SF_RAREHUES.coatOf(e.id)) % vs.length; return e.vari; }
 /* Colour variants recolour the R-masked pixels one 160 px cell at a time, the first time that cell is drawn (a small LRU of cells), so a variant
    costs a few cells of memory rather than a second copy of a 28 MB sheet. The mean luminance of the masked pixels is measured once per species,
    at embed time (BESTIARY.maskRef); a sheet embedded without it is measured here the first time. */
@@ -29477,10 +29482,22 @@ function petLoyaltyTick() {
     if (p.loyal <= 0) { log(`${cap1(p.name)} seems to have decided that it is better off without a master!`, '#ff8a6a'); p.kind = 'mon'; p.name = undefined; p.order = null; p.loyal = undefined; p.home = { x: p.x, y: p.y }; p.state = 'return'; if (P.sel === p) P.sel = null; simAdopt(p); if (typeof packDrop === 'function') packDrop(p, 'It sheds its pack.'); }   // UOR-5b
   }
 }
+/* which pet a release means, or null. It is gone for good, so it is never a guess: another's creature on the card is refused, one of several must
+   be chosen, and the same pet has to be named twice within 4 s (the Pets window, `only`, asked already; a summons just fades). Game and online */
+let PET_SURE = null;
+const petSureOf = p => !!PET_SURE && PET_SURE.p === p && GT < PET_SURE.until;
+function petRelease(mine, only) {
+  if (only && mine.includes(only)) return only;
+  const s = P.sel, p = s && s.kind === 'pet' ? s : mine.length === 1 ? mine[0] : null;
+  if (!p) { log('Select the pet to release first.', '#9fd0ff'); return null; }
+  if (!mine.includes(p)) { log('That one is not yours to release.', '#ffb070'); return null; }
+  if (p.summon || petSureOf(p)) { PET_SURE = null; return p; }
+  PET_SURE = { p, until: GT + 4 }; log('Press it again to let ' + p.name + ' go for good.', '#ffb070'); return null;
+}
 function petCommand(c, only) {   // only: one pet of yours (the Pets window's row), else the selected pet, else all of them
   const pets = ents.filter(e => e.kind === 'pet' && !e.gone); if (!pets.length) return;
   const one = only && pets.includes(only) ? only : P.sel && P.sel.kind === 'pet' ? P.sel : null;
-  if (c === 'dismiss') { const p = one || pets[0]; if (typeof packDrop === 'function') packDrop(p, 'You take its pack off and leave it on the ground.'); rmEnt(p); if (P.sel === p) P.sel = null; log(p.name + ' is released into the wild.'); return; }
+  if (c === 'dismiss') { const p = petRelease(pets, only); if (!p) return; if (typeof packDrop === 'function') packDrop(p, 'You take its pack off and leave it on the ground.'); rmEnt(p); if (P.sel === p) P.sel = null; log(p.name + ' is released into the wild.'); return; }
   if (!SF_PETORDERS.ok(c)) return;
   const tgt = c === 'attack' ? P.sel : null; if (c === 'attack' && (!tgt || tgt.kind !== 'mon')) return log('Select a creature for your pets to attack.');
   for (const p of (one ? [one] : pets)) { if (!los(P, p)) { log(p.name + ' cannot see you.'); continue; }
@@ -29610,7 +29627,7 @@ addEventListener('keydown', e => { if (!P || e.target.matches('input,select,text
   escapeWorld(); closePanel(); refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
 addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; keyMove(e, null, false); if (e.key === 'Shift') KEYS.shift = 0; if (RUNK.delete(e.code || e.key) && !RUNK.size) KEYS.sprint = 0; });
 /* QA-434 W3: the turn-sideways gate is for phones in portrait, and once the player has chosen to play on it stays away (it came back on every entry, and on tablets) */
-const rotNeeded = () => VH > VW && Math.min(VW, VH) < 600 && !ROTOK;
+const rotNeeded = () => VH > VW && Math.min(VW, VH) < 600 && !ROTOK && !ONW;   // online plays upright too (its own layout): turning the phone or a keyboard opening must not put this screen over a fight
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } $('#rot').hidden = !(P && rotNeeded()); });
 /* Safari can report the old size while a phone is being turned, and can leave the page pushed up after its keyboard has gone */
 addEventListener('orientationchange', () => { for (const ms of [250, 800]) setTimeout(() => { if (innerWidth !== VW || innerHeight !== VH) dispatchEvent(new Event('resize')); }, ms); });
@@ -30064,7 +30081,7 @@ function wmLive(g, c) {
   let line = 'You are ' + (you.below ? 'below ground, in ' + you.below : (zn[0] ? 'at ' + zn[0] : 'in the wilds') + (zn[1] ? ' (' + zn[1] + ')' : '')) + '.';
   g.save(); g.lineJoin = g.lineCap = 'round';
   if (goal && !you.below) { const [gx, gy] = mapPt(goal.x, goal.y), m = Math.round(Math.hypot(goal.x - P.x, goal.y - P.y)), dir = wmDir(goal.x - you.x, goal.y - you.y), inside = gx > 16 * D && gy > 16 * D && gx < cw - 16 * D && gy < ch - 16 * D;
-    line += ' Your goal: ' + goal.t + (m > 4 ? ', ' + m + ' m ' + WM_DIRS[dir] : ', right here') + '.';
+    line += ' Your goal: ' + goal.t + (m > 2 ? ', ' + m + ' m ' + WM_DIRS[dir] : ', right here') + '.';
     if (has && m > 4) { g.strokeStyle = 'rgba(154,42,28,.9)'; g.lineWidth = 2.2 * D; g.setLineDash([7 * D, 6 * D]); g.lineDashOffset = -GT * 14 * D; g.beginPath(); g.moveTo(px[0], px[1]); g.lineTo(gx, gy); g.stroke(); g.setLineDash([]); }
     if (inside) { const k = 7 * D, b = Math.sin(GT * 4) * 2 * D;   // the spot: a red cross in ink, a gold seal bobbing over it
       g.strokeStyle = WM_HALO; g.lineWidth = 5 * D; g.beginPath(); g.moveTo(gx - k, gy - k); g.lineTo(gx + k, gy + k); g.moveTo(gx + k, gy - k); g.lineTo(gx - k, gy + k); g.stroke(); g.strokeStyle = WM_RED; g.lineWidth = 2.6 * D; g.stroke();
@@ -30158,7 +30175,7 @@ function mapStart() { const y = wmYou(), go = wmGoal(); if (y.x === undefined) {
    it reads GUILDS, GQD and gq() as the old list did, and lists exactly the same work. */
 const JR = { fold: { later: true, done: true, offer: true } };
 /* metres and compass point from where you stand above ground to a place above ground */
-function jrFar(x, y) { const a = surfaceOf(P.x, P.y), b = surfaceOf(x, y), m = Math.round(Math.hypot(b.x - a.x, b.y - a.y)); return { m, t: m <= 4 ? 'right here' : m + ' m ' + WM_DIRS[wmDir(b.x - a.x, b.y - a.y)] }; }
+function jrFar(x, y) { const a = surfaceOf(P.x, P.y), b = surfaceOf(x, y), m = Math.round(Math.hypot(b.x - a.x, b.y - a.y)); return { m, t: m <= 2 ? 'right here' : m + ' m ' + WM_DIRS[wmDir(b.x - a.x, b.y - a.y)] }; }
 const jrGiver = d => { const n = gqNpc(d); return n && !n.gone && Number.isFinite(n.x) ? n : null; };
 function journalNow() {
   const o = questObjective();
@@ -32121,16 +32138,16 @@ function rideDied() { if (P.mount) rideDown(SF.SK.RIDE_LINES.died, { stay: true,
 function rideHud() { const b = typeof $ === 'function' && $('#b-ride'); if (b) b.hidden = !(P && P.mount && !P.ghost); }
 /* online: the server's answer (combat { k: 'ride' }): rd is the kind you ride, or none */
 function owRideNews(p, t) {
-  if (t === P || p.t === (ONW && ONW.nid)) { const was = !!P.mount; P.mount = p.rd && MON[p.rd] ? { type: p.rd, ...(SF_RAREHUES.ok(p.rd, p.rh) ? { hue: p.rh } : {}) } : null; ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
+  if (t === P || p.t === (ONW && ONW.nid)) { const was = !!P.mount; P.mount = p.rd && MON[p.rd] ? { type: p.rd, ...(SF_RAREHUES.ok(p.rd, p.rh) ? { hue: p.rh } : {}), ...(SF_RAREHUES.coatOk(p.rc) ? { coat: p.rc } : {}) } : null; ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
     if (p.own && p.msg) { log(p.msg, p.why === 'thrown' || p.why === 'died' ? '#ffb070' : '#e8d8b0'); if (was !== !!P.mount) try { snd('ui.open'); } catch (x) { } }   // the rider's own answer carries the line; the view's copy only the state
     rideHud(); return; }
-  if (t && t.kind === 'remote') { t.mount = p.rd && MON[p.rd] ? p.rd : null; t.mountHue = t.mount && SF_RAREHUES.ok(t.mount, p.rh) ? p.rh : undefined; }
+  if (t && t.kind === 'remote') { t.mount = p.rd && MON[p.rd] ? p.rd : null; t.mountHue = t.mount && SF_RAREHUES.ok(t.mount, p.rh) ? p.rh : undefined; t.mountCoat = SF_RAREHUES.coatOk(p.rc) ? p.rc : undefined; }
 }
 /* ---- drawing (game.js drawEnt0): the horse under the rider, then the rider's upper body in the saddle ---- */
 function rideSeat(g, e, type, x, y) {
   const h = e._rideH || (e._rideH = { type, id: (e.id || 0) + 7, x: 0, y: 0, sect: 0, speed: 0 });
-  if (h.type !== type) { h.type = type; delete h.vari; }
-  const mv = e === P && P.mount && P.mount.vari; if (Number.isSafeInteger(mv)) h.vari = mv;   // offline: the coat of the horse you mounted
+  const coat = e === P ? P.mount && P.mount.coat : e.mountCoat; if (h.type !== type || h.coat !== coat) { h.type = type; h.coat = coat; delete h.vari; }   // the coat of the horse you mounted, not one from the rider's own id
+  const mv = e === P && P.mount && P.mount.vari; if (coat === undefined && Number.isSafeInteger(mv)) h.vari = mv;   // a rider saved before coats were kept
   h.hue = (e === P ? P.mount && P.mount.hue : e.mountHue) || undefined;   // owner 12-19: a rare coat (online: the rider's rh)
   h.x = e.x; h.y = e.y; h.sect = e.sect || 0; h.speed = Math.max(e.speed || 0, e === P && P.sprinting ? 2 : 0);
   h.run = e === P ? !!P.sprinting : (e.speed || 0) > 4.5;   // the gallop sheets (horse and rider) when the rider runs
@@ -34777,7 +34794,9 @@ function tfModel(t) {
   else if (t.kind === 'ally') { m.dot = 'blue'; m.name = t.name; m.sub.push(t.ghost ? 'Ghost' : 'Ally · ' + (t.order === 'follow' ? 'following' : 'holding')); m.sub.push(dm); if (t.poison) m.chips.push(['Poisoned', 'warn']); if (!t.ghost) m.bar = hpBar(t.hp / t.max);
     m.acts = btn('bandother', t.ghost ? 'Resurrect' : t.poison ? 'Cure' : 'Bandage', {}, 'ac') + (t.ghost ? '' : btn('allycmd', t.order === 'follow' ? 'Hold' : 'Follow', { c: t.order === 'follow' ? 'wait' : 'follow' })); m.more = t.ghost ? '' : btn('abil', 'Anatomy', { id: 'anatomy' }); }
   else if (t.kind === 'pet') { m.dot = 'blue'; m.name = t.name; m.sub.push('Pet · ' + (t.order || 'follow')); if (t.type && !t.summon) m.sub.push(loyaltyWord(t)); m.sub.push(dm); m.bar = hpBar(t.hp / t.max, '#5fd068');
-    m.acts = btn('petcmd', 'Follow', { c: 'follow' }) + btn('petcmd', 'Stay', { c: 'stay' }); m.more = (t.type ? btn('abil', 'Treat', { id: 'vet' }) + btn('abil', 'Feed', { id: 'feed' }) + btn('abil', 'Lore', { id: 'lore' }) : '') + btn('petcmd', 'Dismiss', { c: 'dismiss' }); }
+    if (t.foreign || (t.summon && t.summon.wild)) { m.sub[0] = t.summon ? 'Summoned' : 'Pet'; if (t.type) m.more = btn('abil', 'Lore', { id: 'lore' }); }   // someone else's, or a wild one: it takes no orders, and its Dismiss used to release your own pet
+    else { m.acts = (t.type && !t.summon && !P.mount && SF.SK.rideable(t.type) ? btn('ride', 'Ride', {}, 'ac') : '') + (isPackBeast(t) && !t.summon ? btn('beastopen', 'Pack', {}, 'ac') : '') + btn('petcmd', 'Follow', { c: 'follow' }) + btn('petcmd', 'Stay', { c: 'stay' });   // Ride and Pack first: a phone shows only the first one outside the more button
+      m.more = (t.type ? btn('abil', 'Treat', { id: 'vet' }) + btn('abil', 'Feed', { id: 'feed' }) + btn('abil', 'Lore', { id: 'lore' }) : '') + btn('petcmd', petSureOf(t) ? 'Sure?' : 'Dismiss', { c: 'dismiss' }); } }
   else if (t.kind === 'mon') { const d = MON[t.type] || {}, pr = ecoP(t.type), hostile = ecoEnemy(t, P) || t.target === P;
     m.dot = d.boss ? 'boss' : hostile ? 'red' : 'grey'; m.name = t.name; m.sub.push(d.boss ? 'Boss' : hostile ? 'Hostile' : pr.temper === 'timid' ? 'Timid' : 'Wild');
     const st = { idle: '', chase: t.target === P ? 'after you' : 'hunting', tele: 'winding up!', strike: 'striking', rec: 'recovering', return: 'leashing back', flee: 'fleeing' }[t.state]; if (st) m.sub.push(st); m.sub.push(dm);
@@ -35848,7 +35867,15 @@ function hfSig() {
     ...[...HF_ABOVE, ...HF_BELOW, '#owbar'].map(s => { const r = hfRect(s); return r ? [r.left | 0, r.top | 0, r.right | 0, r.bottom | 0].join() : '-'; })].join(';');
 }
 function hfTick() { if (++HF.n % 13 && hfSig() === HF.sig) return; hudFit(); HF.sig = hfSig(); }
+/* the errand line stands at a fixed height, and a second line of effects in the player frame (poisoned, a boon, a disguise) ran
+   behind it: when the frame grows past that height, the line goes down with it */
+function hfObj() {
+  const o = document.getElementById('obj'); if (!o) return; if (o.style.top) o.style.top = '';
+  const me = hfRect('#me'), r = hfRect('#obj'); if (!me || !r || r.top >= me.bottom || r.left >= me.right || r.right <= me.left) return;
+  o.style.top = Math.round((me.bottom + 4) / hfZoom(o) - (parseFloat(getComputedStyle(o).marginTop) || 0)) + 'px';
+}
 function hudFit() {
+  hfObj();
   const log = document.getElementById('log'), gph = document.getElementById('gph');
   if (gph) { gph.classList.toggle('two', innerHeight < 900 && !document.body.classList.contains('padon')); hfLift(gph); }
   if (!log) return;
@@ -36299,7 +36326,7 @@ const ACT_PETS = [['attack', 'Pets: all kill (attack my selection)', 'Your pets 
   ['guard', 'Pets: all guard me', 'Your pets (or the selected one) follow you and go for whoever attacks you.', 'guard'],
   ['follow', 'Pets: all follow me', 'Your pets (or the selected one) follow you.', 'follow'], ['stay', 'Pets: all stay', 'Your pets (or the selected one) stay where they are.', 'stay'],
   ['stop', 'Pets: all stop (peace)', 'Your pets (or the selected one) stop fighting and stand passive until your next order.', 'halt'],
-  ['dismiss', 'Pets: release the selected pet', 'Release the selected pet (or your first) into the wild. It is gone for good.', 'dismiss']];
+  ['dismiss', 'Pets: release the selected pet', 'Release the selected pet into the wild: press twice. It is gone for good.', 'dismiss']];
 const actNoOnline = what => { if (typeof inputNo === 'function') return inputNo(what); log(what + ' is not available online yet.', '#ffb070'); };
 const actGhost = () => { if (P.ghost) { log('Ghosts cannot do that.', '#ffb070'); return true; } return false; };
 const actHas = id => typeof findTool === 'function' ? !!findTool(id) : SF.count(P.pack, id) > 0;
@@ -38696,7 +38723,7 @@ document.addEventListener('click', e => {
 document.addEventListener('pointerdown', e => { if (PW.el && !PW.el.hidden && e.target.closest && e.target.closest('#petwin') && winTop() !== 'petwin') winRaise('petwin'); }, true);
 /* Escape (and the controller's B) closes it when it is the window on top (src/ui-shell.js closes the top window) */
 WIN.close = WIN.close || {}; WIN.close.petwin = () => pwClose();
-/* the HUD paw button (only while you have pets here) and the menu entry */
+/* the HUD paw button (only while you have pets here; a ghost commands none, and on a phone it lay over the ghost panel's words) and the menu entry */
 function pwHudBtn() {
   if (PW.btn) return PW.btn; pwCss();
   const b = document.createElement('button'); b.type = 'button'; b.id = 'b-pets'; b.className = 'round'; b.dataset.pw = 'toggle'; b.dataset.qbid = 'ui:pets'; b.hidden = true;
@@ -38710,7 +38737,7 @@ function pwMenu(on) {
 }
 function pwTick() {
   if (!P) { if (PW.btn) PW.btn.hidden = true; pwMenu(false); if (PW.el && !PW.el.hidden) pwClose(); return; }
-  const n = pwPets().length, b = pwHudBtn(); pwMenu(n > 0); const hide = !n || (typeof SCREEN !== 'undefined' && !!SCREEN);
+  const n = pwPets().length, b = pwHudBtn(); pwMenu(n > 0); const hide = !n || !!P.ghost || (typeof SCREEN !== 'undefined' && !!SCREEN);
   if (b.hidden !== hide) b.hidden = hide;
   if (!hide) { const tr = document.getElementById('topr'), r = tr && tr.getBoundingClientRect(); const right = (r && r.width ? Math.max(4, VW - r.right) : 8) + 'px'; let y = r && r.height ? r.bottom + 8 : 200;
     const tf = document.getElementById('tgt'), q = tf && !tf.hidden && tf.getBoundingClientRect(); if (q && q.height && q.right > VW - 54 && q.top < y + 46 && q.bottom > y) y = q.bottom + 6;   // on a phone the target frame sits right there: the button covered its ×
@@ -39993,6 +40020,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    Rare coats (owner 12-19, shared/rarehues.js; no version change): a creature's actor.enter may carry hue (its rare coat; its name already
    says it), the pets' rows and stable/trade views carry it, a rider's player payload and combat { k: 'ride' } carry rh (the ridden horse's
    coat), combat { k: 'pet', ph: 'tamed' } carries hue; an older client ignores them and draws the ordinary coat.
+   The ordinary coat (12-26; no version change): a pet's actor.enter carries coat (a number kept for its life), a rider's payload and
+   combat { k: 'ride' } carry rc (the ridden horse's), a creature's remains carry coat and hue; without it the coat comes from the nid.
    pet { op: 'guard' | 'halt', nid? } (controls C14, shared/petorders.js; no version change): guard, follow you and go for whoever
    attacks you; halt (the window's Stop), drop the target and stand passive until the next order. pet { op: 'release', nid } lets one go. The owner hears combat { k: 'pet', ph: 'taming' | 'stop' | 'failed' | 'tamed' | 'order'
    | 'unseen' | 'balked' | 'released' | 'died', t?, dur?, type?, order?, at?, angry?, msg? }. A pet is a creature (actor.enter kind
@@ -41401,7 +41430,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.347","protocol":8,"rules":"41d7b9088a8baada7d9e5fc188df14b89aefcef3b0d7c29af57a12a9c8732e62"};
+const SF_RELEASE = {"build":"0.347","protocol":8,"rules":"6903ecc8af7be00b79ddedc79eeb54db532f83dcf289c2f34faa08995ed02ad8"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -42978,7 +43007,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  P.mount = typeof you.rd === 'string' && MON[you.rd] ? { type: you.rd, ...(SF_RAREHUES.ok(you.rd, you.rh) ? { hue: you.rh } : {}) } : null; if (typeof rideHud === 'function') rideHud();   // UOR-5c: in the saddle since the last session
+  P.mount = typeof you.rd === 'string' && MON[you.rd] ? { type: you.rd, ...(SF_RAREHUES.ok(you.rd, you.rh) ? { hue: you.rh } : {}), ...(SF_RAREHUES.coatOk(you.rc) ? { coat: you.rc } : {}) } : null; if (typeof rideHud === 'function') rideHud();   // UOR-5c: in the saddle since the last session
   ONW = { L, givers: Array.isArray(w.givers) ? w.givers : [], teachers: Array.isArray(w.teachers) ? w.teachers : [], ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), voyages: !!(w.authoritative && w.authoritative.voyages), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), bannerOn: !!(w.authoritative && w.authoritative.banner), boardOn: !!(w.authoritative && w.authoritative.board), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.skSent = owSkillLocks();
@@ -43247,7 +43276,7 @@ function owMessage(m) {
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, toil: WFX.toil(p.wk), mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, mountHue: typeof p.rd === 'string' && SF_RAREHUES.ok(p.rd, p.rh) ? p.rh : undefined, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, gd: !!p.gd, toil: WFX.toil(p.wk), mount: typeof p.rd === 'string' && MON[p.rd] ? p.rd : null, mountHue: typeof p.rd === 'string' && SF_RAREHUES.ok(p.rd, p.rh) ? p.rh : undefined, mountCoat: SF_RAREHUES.coatOk(p.rc) ? p.rc : undefined, g: Number.isSafeInteger(p.g) ? p.g : 0, ga: typeof p.ga === 'string' ? p.ga.slice(0, 4) : '', bs: OW_BS[p.bs] || '', sc: OW_STD_TOWN[p.sc] ? p.sc : '', noto: SF_LAW.LONG[p.noto] || 'innocent',   // MP-08c: guild and abbreviation   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -43929,7 +43958,7 @@ function owRemainsEnter(p, now) {
   let gear = null; if (!p.mon && !p.pile) { try {
     if (p.fig) gear = SF.GEAR.snapshot({ equip: Object.assign(emptyEquip(), p.fig.eq || {}), look: CR.normalizeLook(p.fig.ap || { body: p.fig.b === 'female' ? 'female' : 'male' }) });
     else if (p.owner && SF.GEAR.npcLook) gear = SF.GEAR.snapshot({ equip: emptyEquip(), look: SF.GEAR.npcLook(p.owner, null) }); } catch (x) { gear = null; } }
-  const e = { kind: 'corpse', online: true, full: !!p.full, gear, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, pile: !!p.pile,
+  const e = { kind: 'corpse', online: true, full: !!p.full, gear, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, ...(p.mon && SF_RAREHUES.coatOk(p.coat) ? { coat: p.coat } : {}), ...(p.mon && SF_RAREHUES.ok(p.mon, p.hue) ? { hue: p.hue } : {}), pile: !!p.pile,
     mine: !!(p.owner && p.owner === W.charId), owner: p.owner || null, cont, one: Array.isArray(p.one) ? p.one : null, expires: GT + (p.left || 600), t0: GT - 1, skinned: !!p.carved || !p.mon, speed: 0, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
   if (e.mon && MON[e.mon] && MON[e.mon].scout) e.fell = owFell(e);
   W.remotes.set(p.nid, e); ents.unshift(e);
@@ -44759,7 +44788,7 @@ function owTheftNews(p, me) {
    someone else's as a creature with its owner's name. Taming, every order and every blow are the server's. */
 function owPetEnter(p, now) {
   const W = ONW, mine = p.owner === W.charId, hue = SF_RAREHUES.clean(p.type, p.hue), n = SF_RAREHUES.name(hue, MON[p.type].n);   // owner 12-19: a rare coat
-  const e = { kind: mine ? 'pet' : 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, ...(hue ? { hue } : {}), name: mine ? 'your ' + n : (p.ownerName || 'someone') + "'s " + n, ownedBy: p.owner,
+  const e = { kind: mine ? 'pet' : 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, ...(hue ? { hue } : {}), ...(SF_RAREHUES.coatOk(p.coat) ? { coat: p.coat } : {}), name: mine ? 'your ' + n : (p.ownerName || 'someone') + "'s " + n, ownedBy: p.owner,
     order: p.order || 'follow', loyal: p.loyal, x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: p.hp, max: p.max, state: 'idle', buf: [[now, p.x, p.y, p.sect, p.speed]] };
   W.remotes.set(p.nid, e); ents.push(e); if (mine && W.tamedNid === p.nid) { W.tamedNid = 0; P.sel = e; } owBar();
 }
@@ -44772,7 +44801,7 @@ function owTame() {
 function owPetCmd(c, only) {   // only: one pet of yours (the Pets window's row), else the selected pet, else all of them
   const mine = ents.filter(e => e.kind === 'pet' && e.online && !e.gone && !e.foreign && !(c !== 'dismiss' && e.summon && e.summon.wild)); if (!mine.length) return;   // MP-05-06b: someone else's summon is drawn as a pet but is not yours; a wild one hears nobody
   const one = only && mine.includes(only) ? only : P.sel && P.sel.kind === 'pet' && !P.sel.foreign && mine.includes(P.sel) ? P.sel : null;
-  if (c === 'dismiss') { const p = one || mine[0]; return owSend('pet', { op: 'release', nid: p.nid }); }
+  if (c === 'dismiss') { const p = petRelease(mine, only); if (!p) return; return owSend('pet', { op: 'release', nid: p.nid }); }
   if (c === 'attack') {   // the PvP law, part 3c: a creature, another character or someone else's pet (the server judges the law)
     const t = P.sel, ok = t && t !== P && ((t.kind === 'mon' && t.online) || (t.kind === 'remote' && !t.ghost) || owTheirPet(t));
     if (!ok) return log('Select a creature or someone for your pets to attack.'); say(P, 'Attack!'); return owSend('pet', one ? { op: 'attack', nid: one.nid, at: t.nid } : { op: 'attack', at: t.nid }); }

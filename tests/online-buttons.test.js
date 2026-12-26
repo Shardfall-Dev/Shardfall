@@ -80,3 +80,23 @@ test('a creature that strikes you in war mode becomes your target, unless you ch
   assert.equal(run({ war: true }, { kind: 'mon', nid: 9, hp: 5, ownedBy: 'x' }), null, 'never a pet'); assert.equal(run({ war: true }, { kind: 'remote', nid: 9, hp: 5 }), null, 'never a person');
   assert.ok(online.split('\n').some(l => l.includes('owWarDefend(a); refreshHud();')), 'the blow that lands calls it');
 });
+
+/* the rest of online play, 2026-12-26 */
+test('turning a phone upright never puts the "sideways" screen over a running online game', () => {
+  const game = fs.readFileSync(path.join(SRC, 'game.js'), 'utf8'), src = game.match(/const rotNeeded = \(\) => ([^;]*);/)[1];
+  const need = (VW, VH, ONW) => new Function('VW', 'VH', 'ROTOK', 'ONW', 'return ' + src)(VW, VH, false, ONW);
+  assert.equal(need(390, 844, null), true); assert.equal(need(390, 844, {}), false); assert.equal(need(844, 390, null), false);
+});
+test('a release online names one pet of yours, twice', () => {
+  const game = fs.readFileSync(path.join(SRC, 'game.js'), 'utf8'), at = game.indexOf('let PET_SURE = null;'), src = game.slice(at, game.indexOf('\n}', at) + 2), P = {}, said = [];
+  const run = new Function('P', 'log', 'let GT = 0; ' + src + '; return { petRelease, wait: s => { GT += s; } };')(P, t => said.push(t));
+  const a = { kind: 'pet', name: 'your horse' }, b = { kind: 'pet', name: 'your wolf' }, theirs = { kind: 'pet', foreign: true, name: "Ann's hound" };
+  P.sel = theirs; assert.equal(run.petRelease([a]), null); assert.equal(run.petRelease([a]), null, "somebody else's creature never lets yours go");
+  P.sel = null; assert.equal(run.petRelease([a, b]), null); assert.equal(run.petRelease([a, b]), null, 'one of two is never guessed');
+  P.sel = a; assert.equal(run.petRelease([a, b]), null); run.wait(5); assert.equal(run.petRelease([a, b]), null, 'the question lapses'); assert.equal(run.petRelease([a, b]), a);
+  assert.equal(run.petRelease([a, b], b), b, 'the Pets window has asked already'); assert.ok(online.includes("petRelease(mine, only)"));
+});
+test('the house plan bar lies under an open window and over the action bar; a ghost\'s bar holds one report button less', () => {
+  const css = fs.readFileSync(path.join(SRC, 'head.html'), 'utf8'), z = +css.match(/#hsbar\{[^}]*z-index:(\d+)/)[1];
+  assert.ok(z > 9 && z < 11, 'z-index ' + z); assert.match(css, /#hsbar\{[^}]*width:max-content/); assert.match(css, /#owbar \.ccb\[data-ow=report\]\{display:none\}/);
+});
