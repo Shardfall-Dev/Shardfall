@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Bugs found by playing the first quests online
+## v0.346 — Bugs found by playing the first quests online
 
 - **The golden arrow was missing online** for steps that send you to someone who gives no work: "Speak to Sela", "Ask in Vespar" (a bard's first suggestion), "Speak to Old Cray", "Speak to the Chamberlain", "Show Dena your bar" and "Give Mara 4 rivets".
 - **"A Plot of One's Own" can be finished by everybody.** The surveyor's rod refused guests and anyone who already had a house. Looking at land is open to all; placing a house has the same rules as before.
