@@ -24420,7 +24420,16 @@ function armOn(t) {
    within ARM_MASH seconds never stands the attack down; one press after a pause does, as before. Escape, Cancel, × and Peace are
    untouched, and so is code that calls toggleArm itself. */
 const ARM_MASH = 1.2; let armPressAt = -9;
-function armMash() { const t = performance.now() / 1000, fast = t - armPressAt < ARM_MASH; armPressAt = t; return fast && !!P.armed; }
+function armMash() { const t = performance.now() / 1000, fast = t - armPressAt < ARM_MASH; armPressAt = t; if (!fast || !P.armed) return false; const n = armNext(); if (n) tgtAttack(n); return true; }
+/* the attack stays on a creature that has run off while another one strikes you: hammering the key did nothing for as long as you hammered it
+   (walked 2026-12-26, two bandits on the road to Vespar). With the armed one out of reach, a press goes to the enemy beside you: the one you
+   have selected, else the nearest */
+function armNext() {
+  if (tgtOnline() && performance.now() - (ONW.warAt || -1e9) < 1500) return null;   // the server has not answered the last press yet
+  const on = P.armT || (tgtOnline() ? null : P.sel), w = wDef(); if (on && dist(on, P) <= Math.max(8, (w && w.reach || 0) + 3)) return null;
+  const near = e => e && e !== on && e.kind === 'mon' && e.hp > 0 && !e.hidden && !e.ownedBy && !isAlly(e) && dist(e, P) < 4 && los(P, e);
+  return near(P.sel) ? P.sel : [...ents].filter(near).sort((a, b) => dist(a, P) - dist(b, P))[0] || null;
+}
 /* Attack (Space, the HUD button): in peace mode it takes the combat stance first, then engages */
 function toggleArm() {
   if (P.ghost) return;
