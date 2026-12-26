@@ -3915,11 +3915,11 @@ function owInteract(survey) {
   if (ONW && P.ghost && !survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-08: a ghost at its side's stone asks the healer
   if (ONW && P.ghost && !survey) { if (owNearShrine()) owSend('resurrect', { at: 'shrine' }); else log('Walk to a shrine or healer to be restored. Follow the golden arrow.', '#ffe08a'); return; }   // game.js interact
   if (!ONW || P.ghost) return;
-  const was = P.sel, away = !survey && was && ((was.kind === 'corpse' && was.online && dist(was, P) > 2.2) || (was.kind === 'npc' && was.keeper && dist(was, P) > OW_COUNTER_REACH)), sel = away || (!survey && was && was.auto && owNearest()) ? null : was;   // still selected, but out of reach: what is beside you comes first, as game.js interact
+  const was = P.sel, away = !survey && was && ((was.kind === 'corpse' && was.online && dist(was, P) > 2.2) || (was.kind === 'npc' && was.keeper && dist(was, P) > OW_COUNTER_REACH)), sel = away || (!survey && was && was.auto && (owNearest() || atStation())) ? null : was;   // still selected, but out of reach: what is beside you comes first, as game.js interact
   if (!survey && sel && sel.kind === 'corpse' && sel.online) return owTouchRemains(sel);
   if (!survey && !(sel && (sel.kind === 'corpse' || sel.kind === 'npc') && dist(sel, P) <= 2.5) && !shipFishing() && shipInteract()) return;   // UOR-6: board, the hold, go ashore (src/ships.js)
   if (!survey) { const n = errandPerson(); if (n && n.keeper) { P.sel = n; return owOpenCounter(n); } }   // game.js interact: the errand's own person first, whoever stands nearer or is still selected across the square
-  if (!survey && sel && sel.kind === 'npc' && !stationFirst(sel) && (sel.keeper || (sel.stall && sel.life && sel.life.goal && sel.life.goal.act !== 'travel'))) return owOpenCounter(sel);   // MP-04-01d: the merchant's stall too
+  if (!survey && sel && sel.kind === 'npc' && !stationFirst(sel) && !errandHere(sel) && (sel.keeper || (sel.stall && sel.life && sel.life.goal && sel.life.goal.act !== 'travel'))) return owOpenCounter(sel);   // MP-04-01d: the merchant's stall too
   if (!survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-02: a banner stone beside you
   if (!survey && typeof altInteract === 'function' && altInteract()) return;   // SBX-10: a blood altar's slab beside you (what state it is in)
   if (!survey && wpInteract()) return;   // a wild place's words (src/wildplaces.js)
@@ -3934,13 +3934,14 @@ function owInteract(survey) {
   if (!survey && ONW.chests && owDevice()) return;   // MP-05-09b: a lever or a chest beside you (game.js interactExtra, src/liarskeep.js lkInteract)
   if (!survey && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) {   // game.js interact: the nearest body or keeper beside you, before the station, the tree and the rock (your own body in a wood used to give you the tree)
     const k = owNearest(), st = k && k.kind === 'npc' ? nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']) : null;
-    if (k && !(st && Math.hypot(st.x + .5 - P.x, st.y + .5 - P.y) < dist(k, P))) { P.sel = k; return k.kind === 'corpse' ? owTouchRemains(k) : owOpenCounter(k); }
+    if (k && !errandHere(k) && !(st && Math.hypot(st.x + .5 - P.x, st.y + .5 - P.y) < dist(k, P))) { P.sel = k; return k.kind === 'corpse' ? owTouchRemains(k) : owOpenCounter(k); }
   }
   if (!survey && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel)) && roadInteract()) return;   // a wreck on the cart road beside you
   if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); if (st) return openCraft(st.k, !!st.home); if (typeof fnStationRefused === 'function' && fnStationRefused()) return; }   // MP-05-05: game.js interact; SBX-1b: home stations
   if (!ONW.gather) return log('Gathering is not online on this server.', '#ffb070');
   if (sel && sel.kind === 'node') { if (owNodeDist(sel) <= owNodeReach(sel)) return owGatherAt(sel, survey); if (survey) return log('Move within 2 m.'); }
   if (survey) return log('Select a rock face or a tree to survey.');
+  { const n = errandNode(); if (n) { P.sel = n; return owGatherAt(n); } }   // game.js interact: what the errand asks for first
   for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const n = nodeAt(Math.floor(P.x) + dx, Math.floor(P.y) + dy); if (n && owNodeDist(n) <= 2) { P.sel = n; return owGatherAt(n); } }
   for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (tAt(x, y) === T.WA && findTool('rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water', auto: true }; P.sel = n; return owGatherAt(n); } }   // auto: water nobody chose, so a ferryman beside you comes before it next time
   if (sel && sel.kind === 'node') return log('Move closer to the ' + (sel.skill === 'mining' || sel.skill === 'lumberjacking' ? nodeLabel(sel) : sel.name) + '.');
@@ -4018,7 +4019,7 @@ function owCampNews(p) {
   if (p.k === 'kindling') { P.task = null; log(p.left ? 'You cut some kindling, but your pack is full: it is left on the ground.' : 'You cut some kindling.', p.left ? '#ffb070' : undefined); return; }
   const M = { lit: ['The kindling catches. You can cook here; stay close and the camp will be secure.', '#ffd090'], fail: ['You fail to ignite the campfire.', '#a8a8a8'],
     wait: [`Stay by your fire a little longer (${p.left} s) and the camp will be secure.`], made: ['You feel it would be safe to rest here. You make camp; you will wake here.', '#9fd0ff'],
-    secure: [p.bedroll === false ? 'Your camp is secure. With a bedroll you could make camp here.' : 'Your camp is now secure.', '#9fd0ff'], out: ['Your campfire dies down.', '#a8a8a8'], doused: [SF_WEATHER.DOUSED, '#a8a8a8'] }[p.ph];   // SBX-13: rain put it out
+    secure: [p.bedroll === false ? 'Your camp is secure. With a bedroll you could make camp here.' : 'Your camp is now secure. Use your bedroll beside the fire to make camp.', '#9fd0ff'], out: ['Your campfire dies down.', '#a8a8a8'], doused: [SF_WEATHER.DOUSED, '#a8a8a8'] }[p.ph];   // SBX-13: rain put it out
   if (M) log(M[0], M[1]);
 }
 /* ---------- Poisoning online (MP-05-02c): the game's own Poisoning panel; the server checks the potion and the target, times the

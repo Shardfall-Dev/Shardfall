@@ -4,6 +4,15 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Every quest outside Abeerdoom, played online to its reward
+
+- **Boats and ferries count as ways.** The golden arrow now leads to the captain or ferry whose crossing is shortest, and it finds a way to a place as well as to a person: dungeons over the water had a straight line across the sea. "Word for Moonglen" pointed at the boat to Abeerdoom, and any crossing finished its first step.
+- **No more dead ends.** Vespar and Brackenwold have no workbench and Brackenwold no still, so "Cloth for the Wounded", "Arrows for the Wardens" and "Rowan’s Winter Shelf" sent you back to the giver; the arrow now leads to a bench or still, and the text says where. Marshroot, a fire for Pell’s fish and the way back out of the Sunken Bell have arrows too. Ash lends one iron shard, Pell three kindling.
+- **Tollin’s ratmen are really there.** The nearest lived 900 m from Mynoc. Two small posts of them now live on the open ground by the old workings (`OLD_WORKINGS`, `src/wilds.js`).
+- **Interact does what the work asks.** It takes the vein, tree or herb the arrow points at and not the crop beside it; it no longer reopens a keeper’s window at a vein beside them, no longer argues about the door while you stand in a shop doorway, and cooks at your campfire on the shore instead of fishing again.
+- Selecting a herb patch broke the target card and every refresh of the screen after it.
+- Tests: `tests/world-smoke/quest_ways.py`, `tests/server/unit/quests.test.ts`.
+
 ## v0.346 — Bugs found by playing the first quests online
 
 - **The golden arrow was missing online** for steps that send you to someone who gives no work: "Speak to Sela", "Ask in Vespar" (a bard's first suggestion), "Speak to Old Cray", "Speak to the Chamberlain", "Show Dena your bar" and "Give Mara 4 rivets".

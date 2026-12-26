@@ -483,8 +483,9 @@ test('starter lessons, batch 3: logs felled, fish landed, a fire lit and a camp 
     assert.equal(ask(w, v.a, v.k, 'RD1', 'accept'), null); questEvent(SF, B, v.a.ch, { type: 'stable', op: 'in' }); assert.match(ask(w, v.a, v.k, 'RD1', 'claim')!, /not finished/, 'mounted and boarded');
     questEvent(SF, B, v.a.ch, { type: 'ride', op: 'up' }); assert.equal(ask(w, v.a, v.k, 'RD1', 'claim'), null); assert.equal(q(v.a, 'RD1').s, 'done'); }
   { const { a, k } = beside(w, 'Wren35', 'Adda, supplies', rec('swordsmanship', 'vespar')); a.ch.pack.items.length = 0;
-    assert.equal(ask(w, a, k, 'VS1', 'accept'), null); questEvent(SF, B, a.ch, { type: 'talk', npc: 'Sela, college bank' }); assert.match(ask(w, a, k, 'VS1', 'claim')!, /not finished/, 'there by water or gate as well');
-    questEvent(SF, B, a.ch, { type: 'voyage', kind: 'boat' }); assert.equal(ask(w, a, k, 'VS1', 'claim'), null); assert.equal(q(a, 'VS1').s, 'done'); }
+    assert.equal(ask(w, a, k, 'VS1', 'accept'), null); questEvent(SF, B, a.ch, { type: 'voyage', kind: 'boat', to: 'the Royal Docks' }); assert.equal(q(a, 'VS1').p[0] || 0, 0, 'the wrong boat is not the way to Moonglen');
+    questEvent(SF, B, a.ch, { type: 'voyage', kind: 'boat', to: 'Moonglen' }); assert.equal(q(a, 'VS1').p[0], 1); assert.match(ask(w, a, k, 'VS1', 'claim')!, /not finished/, 'and a word with Sela');
+    questEvent(SF, B, a.ch, { type: 'talk', npc: 'Sela, college bank' }); assert.equal(ask(w, a, k, 'VS1', 'claim'), null); assert.equal(q(a, 'VS1').s, 'done'); }
   { const { a, k } = beside(w, 'Wren36', 'Merrin, tailor', rec('tailoring', 'vespar')); a.ch.pack.items.length = 0;
     assert.equal(ask(w, a, k, 'VS2', 'accept'), null); assert.ok(SF.count(a.ch.pack, 'sewkit') >= 1, 'a sewing kit to cut with');
     questEvent(SF, B, a.ch, { type: 'make', out: 'bandage', mat: null, qty: 10, anvil: false }); a.ch.pack.items.push(SF.newItem('bandage', 10));

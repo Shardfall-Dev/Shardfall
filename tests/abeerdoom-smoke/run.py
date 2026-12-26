@@ -570,7 +570,7 @@ with sync_playwright() as p:
     near('Bess Kettleby'); S.ACT.gqacc({ q: 'MY3' }); Q({ type: 'make', out: 'cookedmeat', mat: null, qty: 4 }); give('cookedmeat', 4); S.ACT.gqclaim({ q: 'MY3' }); out.t.my3 = done('MY3');
     near('Wat'); S.ACT.gqacc({ q: 'TM2' }); Q({ type: 'tame', mon: 'hare' }); out.t.tm2n = (S.gq('TM2').p || []).slice(); Q({ type: 'tame', mon: 'horse' }); S.ACT.gqclaim({ q: 'TM2' }); out.t.tm2 = done('TM2');
     near('Bree Holloway'); S.ACT.gqacc({ q: 'RD1' }); Q({ type: 'ride', op: 'up' }); Q({ type: 'stable', op: 'in' }); S.ACT.gqclaim({ q: 'RD1' }); out.t.rd1 = done('RD1');
-    near('Adda'); S.ACT.gqacc({ q: 'VS1' }); Q({ type: 'voyage', kind: 'boat' }); Q({ type: 'talk', npc: 'Sela, college bank' }); S.ACT.gqclaim({ q: 'VS1' }); out.t.vs1 = done('VS1');
+    near('Adda'); S.ACT.gqacc({ q: 'VS1' }); Q({ type: 'voyage', kind: 'boat', to: 'Moonglen' }); Q({ type: 'talk', npc: 'Sela, college bank' }); S.ACT.gqclaim({ q: 'VS1' }); out.t.vs1 = done('VS1');
     near('Merrin'); S.ACT.gqacc({ q: 'VS2' }); Q({ type: 'make', out: 'bandage', mat: null, qty: 10 }); give('bandage', 5); S.ACT.gqclaim({ q: 'VS2' }); out.t.vs2 = done('VS2');
     near('Brother Lune'); S.ACT.gqacc({ q: 'VS3' }); for (let i = 0; i < 4; i++) kill('skeleton'); S.ACT.gqclaim({ q: 'VS3' }); out.t.vs3 = done('VS3');
     near('Ash'); S.ACT.gqacc({ q: 'BR1' }); Q({ type: 'make', out: 'arrow', mat: null, qty: 20 }); give('arrow', 15); S.ACT.gqclaim({ q: 'BR1' }); out.t.br1 = done('BR1');

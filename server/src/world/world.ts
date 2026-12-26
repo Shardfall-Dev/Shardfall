@@ -2595,7 +2595,7 @@ export class World {
     const fol = this.followers(a, PETS_ALONG);
     a.s.x = dest.x; a.s.y = dest.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.voyages++; this.petsAlong(a, fol);
     if (p.at !== undefined) this.escortCarry(a);   // UOR-1d: a ferry or a boat carries the traveller along (a moongate does not)
-    this.questHappened(a, { type: 'voyage', kind });   // Stage 8: Roads of Light and Water
+    this.questHappened(a, { type: 'voyage', kind, to: name });   // Stage 8: Roads of Light and Water
     this.sink(a, 'combat', { k: 'voyage', kind, to: name, msg });
     return null;
   }
@@ -8901,7 +8901,7 @@ export class World {
   }
   /* PL-09-01: where the quest givers stand, for the welcome (their actors reach a page only in view), and the people a step sends
      you to who give no work themselves (Sela, Old Cray, the Chamberlain): without them such a step had no arrow */
-  givers() { const B = this.quests; return B && this.eco ? this.eco.posts.filter(p => questsAt(B, p).length || spokenTo(p.name)).map(p => ({ role: p.role, name: p.name, town: p.town, x: p.x, y: p.y })) : []; }
+  givers() { const B = this.quests; return B && this.eco ? this.eco.posts.filter(p => questsAt(B, p).length || spokenTo(p.name) || p.kind === 'boat').map(p => ({ role: p.role, name: p.name, town: p.town, x: p.x, y: p.y })) : []; }
   /* who gives lessons and where, for the Skills window (src/leads.js teachMap): the watch and outlaws are left out */
   teachers() { return this.eco ? this.eco.posts.filter(p => this.eco!.trainers[p.role] && p.role !== 'guard' && p.role !== 'outlaw').map(p => ({ role: p.role, name: p.name, town: p.town, x: p.x, y: p.y })) : []; }
   private counterOp(characterId: string, cmd: CounterCmd): string | null {

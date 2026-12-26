@@ -93,6 +93,12 @@ Also for a step's `at` (a full hour played, 2026-12-25): `crossing(giver, only)`
 `delve(types, x, y)` for a dungeon ((x, y) is its stair in the open; inside, the nearest such creature or the stair toward them),
 `openCountry(giver)` for outside the walls, `lacking(id, n)` for a `deliver` step whose goods are still to be found. `fit: n` on a quest is
 the Tactics it is made for: nobody is refused, but below it the giver and the journal warn and `gqLead` does not point at it.
+**Ways** (every road quest played online, 2026-12-26): `giverWay(at)` weighs every moongate, boat and ferry (`wayHops`, from `ANN.gates` and
+`ANN.routes`); `World.givers()` sends the crews' posts too, so the arrow leads to the captain. `placeWay(at)` does the same for a place more than
+250 m off or over the water. `workplace` falls back to Abeerdoom when the giver's town has no such station (never for a fire). `patch(item, n)`: the
+nearest ground a reagent grows on. `errandNode()`: the vein, tree or patch the arrow points at, once beside it; Interact takes that one first, and
+before a keeper already dealt with (`errandHere`). A `voyage` event carries `to`, the name of the landing. `surfaceOf(x, y, to)` picks, of several
+stairs out of a dungeon, the one that comes up nearest `to`. A step must never point back at a giver who cannot help: say in its text where to go.
 The king's audiences are kept with the quests under `COURT`, a key no quest has: `p[0]` counts them.
 
 Dena and Mara give work and nothing else: they keep a post of kind `quest` (`server/data/economy.json`, exported from

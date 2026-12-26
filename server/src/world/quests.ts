@@ -49,7 +49,7 @@ export type QEvent =
   | { type: 'stable'; op: 'in' | 'out' } | { type: 'repair' }
   /* Stage 8 starter lessons, batch 5: a moongate, boat or ferry taken; a notice pinned; an escort taken on or brought home; a party or a guild
      joined, the guild roll read; land surveyed for a house (ok: good land); a hired vendor's goods bought; the Help page opened */
-  | { type: 'voyage'; kind: string } | { type: 'board'; op: 'pin' } | { type: 'escort'; op: 'take' | 'done' } | { type: 'party'; op: 'join' }
+  | { type: 'voyage'; kind: string; to?: string } | { type: 'board'; op: 'pin' } | { type: 'escort'; op: 'take' | 'done' } | { type: 'party'; op: 'join' }
   | { type: 'guild'; op: 'roll' | 'join' } | { type: 'house'; op: 'survey'; ok: boolean } | { type: 'vendor'; op: 'buy' } | { type: 'help' }
   /* Stage 9 road quests, batch 6: a horse mounted (the creature kinds counted are plain 'kill' / 'tame' / 'make' / 'cast' / 'talk' events) */
   | { type: 'ride'; op: 'up' }
@@ -141,7 +141,7 @@ export const STEP_RULES: Record<string, Rule> = {
   'TM2.0': e => e.type === 'tame' && e.mon === 'horse' ? 1 : 0,   // A Horse of Your Own (Wat)
   'RD1.0': e => e.type === 'ride' && e.op === 'up' ? 1 : 0,   // Saddle Up (Bree Holloway)
   'RD1.1': e => e.type === 'stable' && e.op === 'in' ? 1 : 0,
-  'VS1.0': e => e.type === 'voyage' ? 1 : 0,   // Word for Moonglen (Adda)
+  'VS1.0': e => (e.type === 'voyage' && e.to === 'Moonglen') || (e.type === 'talk' && e.npc.startsWith('Sela')) ? 1 : 0,   // Word for Moonglen (Adda)
   'VS1.1': e => e.type === 'talk' && e.npc.startsWith('Sela') ? 1 : 0,
   'VS2.0': e => e.type === 'make' && e.out === 'bandage' ? e.qty : 0,   // Cloth for the Wounded (Merrin)
   'VS3.0': e => e.type === 'kill' && e.mon === 'skeleton' ? 1 : 0,   // The Drowned Dead (Brother Lune)
