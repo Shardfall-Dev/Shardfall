@@ -30170,9 +30170,9 @@ ACT.jfold = d => { JR.fold[d.k] = !JR.fold[d.k]; renderPanel(); };
    The deeds and their rules are SF.DEEDS (src/deeds.js), shared with the server. Offline this page counts for itself and keeps the
    state with the character (P.cx.deeds, additive: an old save starts with none). Online the server counts and says
    (combat { k: 'deeds' }); nothing here does. It never says how many others have done a deed. */
-const DEEDUI = { st: null, facts: null, asked: 0, next: 0 };
+const DEEDUI = { st: null, facts: null, asked: 0, next: 0, before: false };   // before: a character no deeds were ever kept for, until its first look
 /* the state in hand, cleaned once when it is new to the page (a loaded save, another character) */
-function deedState() { if (!P.cx) P.cx = {}; if (!P.cx.deeds || P.cx.deeds !== DEEDUI.st) DEEDUI.st = P.cx.deeds = SF.DEEDS.clean(P.cx.deeds); return DEEDUI.st; }
+function deedState() { if (!P.cx) P.cx = {}; if (!P.cx.deeds) DEEDUI.before = true; else if (P.cx.deeds !== DEEDUI.st) DEEDUI.before = false; if (!P.cx.deeds || P.cx.deeds !== DEEDUI.st) DEEDUI.st = P.cx.deeds = SF.DEEDS.clean(P.cx.deeds); return DEEDUI.st; }
 function deedFacts() {
   if (typeof ONW !== 'undefined' && ONW && DEEDUI.facts) return DEEDUI.facts;
   return SF.DEEDS.facts(P.skills, Object.assign({}, gqAll(), Q().beacon >= 3 ? { LQ1: { s: 'done' } } : {}), { court: ((P.cx || {}).abAud || {}).n > 0, house: typeof HO !== 'undefined' && HO.list.length > 0 });
@@ -30192,7 +30192,7 @@ function deedNote(e) { if (!P || deedOnline()) return; const r = SF.DEEDS.note(d
 /* offline: what skills, finished work, the audience and a house show, every few seconds */
 function deedTick() {
   if (!P || GT < DEEDUI.next && DEEDUI.next - GT < 6 && P.cx && P.cx.deeds === DEEDUI.st) return; DEEDUI.next = GT + 5;
-  const st = deedState(), first = !Object.keys(st.m).length && !Object.keys(st.d).length, got = SF.DEEDS.sync(st, deedFacts(), first ? 1 : deedNow());
+  const st = deedState(), first = DEEDUI.before; DEEDUI.before = false; const got = SF.DEEDS.sync(st, deedFacts(), first ? 1 : deedNow());
   if (got.length) first ? deedsBefore(got.length) : deedsDone(got);
 }
 /* online: the server's word */

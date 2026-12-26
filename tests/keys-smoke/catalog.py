@@ -84,8 +84,8 @@ with sync_playwright() as p:
     if pet:
         press('Control+k'); check(ev("() => window.__pet.order") == 'stay', 'Pets: stay key orders the pet to stay', [ev("() => window.__pet.order"), lastlog(), ev("() => __SF.INPUT.trace.slice(-2)")])
         press('Control+f'); check(ev("() => window.__pet.order") == 'follow', 'Pets: follow key brings it back to follow', ev("() => window.__pet.order"))
-        ev("() => { __SF.P.sel = null; }"); press('Control+y')
-        check(ev("() => window.__pet.order") == 'follow' and 'select' in lastlog().lower(), 'Pets: attack with nothing selected attacks nothing', [ev("() => window.__pet.order"), lastlog()])
+        ev("() => { __SF.P.sel = null; window.__said = __SF.LOG[__SF.LOG.length - 1]; }"); press('Control+y'); said = ev("() => __SF.LOG.slice(__SF.LOG.lastIndexOf(window.__said) + 1).map(l => l.t)")   # every line since: a deed for the skills this test gave itself may come after it
+        check(ev("() => window.__pet.order") == 'follow' and any('select' in t.lower() for t in said), 'Pets: attack with nothing selected attacks nothing', [ev("() => window.__pet.order"), said])
     # ---------- offline: mage ----------
     reset()
     spell = ev("() => { const S = __SF, k = S.MG.bookSpells(S.P.pack); const sp = S.MG.SPELLS.find(s => k.has(s.id) && s.circle === 1 && s.mp <= S.P.mana); return sp ? sp.id : null; }")

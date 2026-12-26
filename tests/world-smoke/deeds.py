@@ -29,6 +29,8 @@ with sync_playwright() as p:
       check(r['notMine'] == 2 and r['drill'] == 2, "somebody else's kill and a drill's creature do not count", r)
       check(r['liar'] and r['titleSaid'] == 1 and 'Crowncracker' not in r['unasked'], 'a title is earned, and never put on unasked', r)
       check(r['m'].get('make') == 1 and r['m'].get('fine') == 1 and r['m'].get('fish') == 1, 'crafts and catches count through the quest events', r['m'])
+      r = J("""() => { const S = __SF, P = S.P; P.cx.deeds = { m: {}, d: {} }; S.update(.05); P.cx.abAud = { n: 1 }; for (let i = 0; i < 130; i++) S.update(.05); const at = P.cx.deeds.d.court; delete P.cx.abAud; return { at, said: __T.said(/^Deed done: Before the Throne/), old: __T.said(/^Your journal keeps/) }; }""")
+      check(r['at'] > 1 and r['said'] == 1 and r['old'] == 0, "a new character's first deed is a deed done now, not one from before", r)
       # an old save (no deeds) with skills and work behind it
       r = J("""() => { const S = __SF, P = S.P, k = Object.keys(P.skills)[0], was = P.skills[k].v; delete P.cx.deeds; P.skills[k].v = 820; S.gqAll().BW1 = { s: 'done', p: [] };
         for (let i = 0; i < 130; i++) S.update(.05); const d = P.cx.deeds; P.skills[k].v = was; return { d, told: __T.said(/^Your journal keeps your deeds now\\. 2 are/), loud: __T.said(/Well Practised/) }; }""")
