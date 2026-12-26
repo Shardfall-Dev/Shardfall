@@ -34,7 +34,7 @@ import MV = require('../../../shared/movement');
 import GH = require('../../../shared/greenhand');   // the Greenhand standing (docs/design/GREENHAND.md)
 import type { Terrain } from './terrain';
 import { Metrics } from '../metrics';
-import { Population, coatOfNid, type Creature, type Species, type CreatureHost, type PlayerView, type PopulationData, type Clock } from './creatures';
+import { ACTIVE_RADIUS, Population, coatOfNid, type Creature, type Species, type CreatureHost, type PlayerView, type PopulationData, type Clock } from './creatures';
 import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter';
 import adapter = require('../../../shared/game-rules-adapter');
 import { characterSwing, type PvpResult } from './combat';   // PvP (docs/design/PVP_LAW.md)
@@ -69,7 +69,7 @@ import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPow
 import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, nearestSpot, spotFault, chestFault, newMap, creatureMap, decodeRefusal, digMap, digStill, levelOf, chestTier, treasureLoot, validSpot, type MapMaker, type TreasureRow } from './treasure';
 import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, cleanStabled, type StabledRow, isPackBeast, packCap, petSpot, petLimit, type PetRow, type PetOrder, type PetState, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook, followerSlots, type Grow } from './pets';
 const BOLD = { near: 6.5, wait: 10, floor: 12 };   // game.js TUT_BOLD: the first errand's rats come at their character
-const PETS_ALONG = 6;   // QA-028: metres; the followers beside a traveller who come along (as a ship's boarding, shipBoard)
+const PETS_ALONG = PET.follow.catchUp;   // metres (24): the followers who come along on a journey or a stair. A pet trails its owner, 6 m and more behind a rider, so 6 m (until 2026-12-26) left them at moongates
 import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies, stateOf as conjState, slotsUsed, summonRefusal, pickVictim, boltOf, banishChance, type Victim } from './conjure';   // MP-05-06b, the summons
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
@@ -1047,6 +1047,7 @@ export class World {
       // 1a'''. bosses and Tithe-priests call their summons, the Archdaemon's flood burns (MP-05-09e)
       if (this.summonsOn && this.tick % 20 === 10) this.guard('summons', () => this.summonStep());
       // 1a''. the summons of characters fade (MP-05-06b)
+      if (this.petLive.size && this.tick % 20 === 7) this.guard('petsCatchUp', () => this.petsCatchUp());
       if (this.conjuredLive && this.tick % 20 === 5) this.guard('conjured', () => this.conjuredStep());
       // 1a'''. practice creatures rise beside a character on an optional quest's drill and go when it ends (MP-05-10)
       if (this.quests && this.populations.size && this.tick % 20 === 5) this.guard('drills', () => this.drillStep());
@@ -2494,6 +2495,7 @@ export class World {
   private tookStair(a: Actor, st: COL.Stair) {
     this.stats.stairs++;
     if (!st[4]) { a.armed = 0; }
+    if (!a.ghost) this.petsAlong(a, this.followers(a, PETS_ALONG, { x: st[0] + .5, y: st[1] + .5 }));   // as offline (game.js stairStep): your pets come too, from as far as they follow you, since they trail behind as you run onto the stair
   }
   /* MP-05-01b — doors. door(): a character opens or closes door i (its index in the world's doors, which is the game's DOORS
      order). open is the state the player wants, so two players pressing at once, or a press repeated across lag, settle on
@@ -5474,9 +5476,9 @@ export class World {
     const l = SHX.landNear(x, y, SHIPS.landReach, this.landStand(a.realmId)); if (l) return l;
     const p = this.resolvePosition(null, a.info.town, a.realmId); return [p.x, p.y];
   }
-  /* the pets of this character that follow it, within reach */
-  private followers(a: Actor, reach: number): Creature[] {
-    const out: Creature[] = []; for (const c of this.petLive.values()) if (c.pet && c.pet.owner === a.characterId && c.realmId === a.realmId && !c.dead && !PO.holds(c.pet.order) && Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) <= reach) out.push(c); return out;
+  /* the pets of this character that follow it (or guard it), within reach of where it stands, or of `from`: the stair it has just taken */
+  private followers(a: Actor, reach: number, from: { x: number; y: number } = a.s): Creature[] {
+    const out: Creature[] = []; for (const c of this.petLive.values()) if (c.pet && c.pet.owner === a.characterId && c.realmId === a.realmId && !c.dead && !PO.holds(c.pet.order) && Math.hypot(c.s.x - from.x, c.s.y - from.y) <= reach) out.push(c); return out;
   }
   /* QA-028 (issue #506): the pets that followed a traveller arrive with them, as offline (src/magic.js moveWithFollowers). The pet's own
      catch-up (pets.ts follow.catchUp) only runs for creatures within ACTIVE_RADIUS of a character, so after a moongate, a ferry or a
@@ -5489,6 +5491,16 @@ export class World {
       if (c.dead || (c.rootUntil && c.rootUntil > p.now)) continue;
       const at = petSpot({ order: 'follow', x: -1, y: -1 } as PetRow, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
       c.s.x = at.x; c.s.y = at.y; c.changed = true; c.jumped = true; this.place(c);
+    }
+  }
+  /* once a second: a follower no character is near (it does not step, so its own catch-up in creatures.ts petAct never runs) comes to its
+     owner as one farther than 24 m does: whatever left it behind (a shrine, a Game Master's hand, a journey it was too far off for), it is
+     never stranded. It waits while its owner is dead or stands where no pet may (a house, a deck), and one told to stay or stop stays */
+  private petsCatchUp() {
+    for (const c of this.petLive.values()) {
+      if (c.dead || !c.pet || c.summon || PO.holds(c.pet.order)) continue;
+      const a = this.actors.get(c.pet.owner), p = this.populations.get(c.realmId); if (!a || !p || a.realmId !== c.realmId || a.ghost || a.ship) continue;
+      if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > ACTIVE_RADIUS && p.petStand(a.s.x, a.s.y)) this.petsAlong(a, [c]);
     }
   }
   /* bodies standing in a ship's hull (characters aboard, her pets, bodies and piles on deck), by kind */

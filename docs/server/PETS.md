@@ -23,8 +23,10 @@ Online, Animal Taming and pets are the server's. The rules are the offline game'
 
 ## Pets
 
-- A pet follows a step behind its owner, and is beside the owner again at once when the owner is more than 24 m away (stairs,
-  Rune Recall, Rune Gate). It walks on town ground, where wild creatures cannot.
+- A pet follows a step behind its owner, and is beside the owner again at once when the owner is more than 24 m away. On
+  a journey (a dungeon or house stair, Rune Recall, a Rune Gate, a moongate, a ferry) every pet that follows or guards within 24 m comes
+  along at once (`World.petsAlong`); one left farther off, with no character near it, comes within a second once its owner is alive and
+  stands where a pet may (`World.petsCatchUp`). One told to stay or stop waits where it is. It walks on town ground, where wild creatures cannot.
 - `pet { op: 'guard' | 'halt', nid? }` (controls C14, `docs/controls/PETS_WINDOW.md`, meanings in `shared/petorders.js`): guard follows the owner and goes for whoever attacks the owner (a creature hunting them, or a character who harmed them in the last 8 s, under the law), then keeps guarding; halt (the Pets window's Stop) drops the target and stands passive. Both keep the control roll; guard and halt are saved in the row's `order` like stay.
 - `pet { op: 'follow' | 'stay', nid? }` and `pet { op: 'attack', nid?, at }` command one pet (`nid`) or all of them. A pet more
   than 24 m away or out of sight does not hear; a harder one obeys by the control chance (80% Taming + 20% Animal Lore against
