@@ -100,6 +100,10 @@ jobs:
         run: |
           set -euo pipefail
           psql "$PGURL" -At -F ' | ' > /tmp/r.txt 2>&1 <<'SQL' || true
+          select 'N char:', c.name, c.updated_at::timestamp(0), c.hp, left(c.position::text,80), left(a.auth_subject,6), a.guest_until::timestamp(0), (to_jsonb(a)->>'greenhand_s'), (select string_agg(q.key, ',') from jsonb_each(c.quests) q where q.value->>'s'='done'), (select string_agg(q.key||':'||coalesce(q.value->>'s',''), ',') from jsonb_each(c.quests) q where coalesce(q.value->>'s','')<>'done'), (select string_agg(k||'='||round((v->>'v')::numeric/10,1), ',' order by (v->>'v')::numeric desc) from (select * from jsonb_each(c.skills) t(k,v) order by (v->>'v')::numeric desc nulls last limit 5) x) from game.characters c join game.accounts a on a.id=c.account_id where c.name='Nefala';
+          select 'N audit:', e.created_at::timestamp(0), e.kind from game.audit_events e join game.accounts a on a.id = e.account_id join game.characters c on c.account_id = a.id where c.name='Nefala' order by 1;
+          select 'N claims:', count(*) from game.guest_claims g join game.characters c on c.account_id = g.account_id where c.name='Nefala';
+          select 'N items:', count(*) from game.items i join game.characters c on c.id=i.character_id where c.name='Nefala';
           select 'told rows:', day, step, n from game.step_counts where step = 'told';
           select 'steps:', day, step, n from game.step_counts where day >= '2026-12-25' order by day, step;
           select 'errors:', day, n, build, browser, place, left(message,200), first_at::timestamp(0), last_at::timestamp(0) from game.browser_errors order by day, n desc;
