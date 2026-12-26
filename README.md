@@ -4,6 +4,16 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Something to do after the first few quests
+
+- **Where next?** (`src/leads.js`). From the third finished quest on, the giver's window and the journal offer a new player up to three ways to go on, each with a reason, the way there and the pay; one press sets the arrow. The quest just handed in stands first in the window, so the choice is seen.
+- **Every trade gets its own bigger work.** Fighters were told nothing after the wolves; mages, tamers, healers and craftsmen were sent round the bank and notice-board lessons. Now a mage is pointed at the college, a tamer at a horse of their own, a smith at Mynoc.
+- **Archers** go to the footpads with their bow, not to the sword drills: Footpads in the Outer Fields no longer waits for The Cemetery Gate.
+- **The arrow to somebody over the water** leads to the moongate, ferry or boat, not straight across the sea.
+- **Coming back** with nothing in hand names the next piece of work.
+- New players only, while they are Greenhands; Stop tracking and Hide suggestions still end it.
+- Tests: `tests/world-smoke/first_hour.py`, `tests/keys-smoke/firsthour.py`, `tests/server/unit/quests.test.ts`.
+
 ## v0.342 — Play before signing up, and what beta players keep
 
 - **One press and you are in the world** (`src/guest.js`, `server/src/auth/guests.ts`, `docs/server/GUESTS.md`). The realm's title suggests a name; tick that you are 16 or older, press Play now, and a ready-made swordsman stands in Abeerdoom. No email. "Choose my own look and skills first" opens the creator instead.
