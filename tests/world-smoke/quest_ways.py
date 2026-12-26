@@ -27,6 +27,11 @@ with sync_playwright() as p:
   check(r == [0, 1], 'and only a passage to Moonglen counts', r)
   pg.evaluate("__SF.BDS.to = 'mynoc'"); r = at('VS4', *who('Adda'), [1, 1]); pg.evaluate("__SF.BDS.to = null")
   check(r and not r['way'] and 'Mynoc' in r['at']['n'], 'with a traveller in your care the arrow keeps to roads and water: no moongate carries them', r)
+  # played with two characters and as a mage (2026-12-26): a hired vendor, and whose last blow counts
+  r = at('VD1', *who('Hal Brightwater'), []); v = pg.evaluate("() => { const S = __SF, v = { kind: 'npc', counter: 'vendor', name: 'Wenna, vendor', x: S.P.x + 6, y: S.P.y, role: 'vendor' }; S.ents.push(v); const o = S.questObjective(); S.ents.splice(S.ents.indexOf(v), 1); return o.at && o.at.name; }")
+  check(r and not r['at'] and v == 'Wenna, vendor', 'Another’s Stall: no arrow back to Hal, and to a hired vendor once one is in sight', [r, v])
+  r = pg.evaluate("""() => { const S = __SF, G = S.gqAll(); G.WL1 = { s: 'active', p: [1] }; G.DB1 = { s: 'active', p: [] }; const kill = by => { S.questEvent({ type: 'kill', mon: 'sentinel', practice: null, wskill: '', ranged: true, by }); return [G.WL1.p[1] || 0, G.DB1.p[0] || 0]; }; return [kill('spell'), kill('wound')]; }""")
+  check(r == [[1, 0], [2, 1]], 'a kill by spell counts for the Winter Ledger, a bleed or venom also where your own weapon is asked for', r)
   r = at('BN1', 872, 866, [1])
   check(r and r['way'] and 'ferry to' in r['way']['n'], 'The Rope Across the Strait: Dorn, over the water, is a ferry ride away', r)
   r = [at('VS2', *who('Merrin'), []), at('BR1', *who('Ash,'), [])]

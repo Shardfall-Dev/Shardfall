@@ -37,7 +37,7 @@ export type Quests = Record<string, QState>;
 export type QEvent =
   | { type: 'harvest'; skill: string; mat: string | null; qty: number; x: number; y: number }
   | { type: 'smelt' | 'make'; out: string; mat: string | null; qty: number; anvil: boolean; sid?: string; exceptional?: boolean }
-  | { type: 'kill'; mon: string; practice: string | null; wskill: string; ranged: boolean }
+  | { type: 'kill'; mon: string; practice: string | null; wskill: string; ranged: boolean; by?: 'spell' | 'wound' }   // by: what struck last when it was no blow or arrow of the weapon itself (wskill '')
   /* Stage 4 starter lessons (game.js ACT buy/sell/dep/wd/train, finishFirstAid): the counter acts the server resolved, and a bandage carried through */
   | { type: 'trade'; op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' | 'note' | 'cash'; skill?: string; gold?: number }   // gold: the coins a deposit put into the bank box, 0 for goods or a worn piece
   | { type: 'bandage'; kind: string }
@@ -85,6 +85,9 @@ export const meleeOk = (B: QuestBook, w: any) => !!w && B.D.melee.includes(w.ski
 
 /* what each counting step counts (game.js GQD steps[].ev), by quest and step. A rule returns how much the event adds. */
 type Rule = (e: QEvent, B: QuestBook) => number;
+/* steps that do not ask for your own weapon (game.js steps[].any): a spell's kill counts too. Played as a mage (2026-12-26): the Winter Ledger is
+   offered to every trade, and nothing a mage killed for it ever counted */
+export const ANY_KILL = new Set(['RM1.0', 'LQ1.0', 'FT1.0', 'WL1.1', 'WL2.0', 'WL3.0', 'WL4.0', 'WL5.0', 'WL6K.1', 'WL6T.2']);
 export const STEP_RULES: Record<string, Rule> = {
   'RM1.0': e => e.type === 'kill' && e.mon === 'rat' && e.practice === 'market' ? 1 : 0,   // Rats at the Market: any kill of yours, a spell too
   'FI1.0': (e, B) => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' && inMine(B, e.x, e.y) ? e.qty : 0,
@@ -363,6 +366,7 @@ export function questEvent(SF: any, B: QuestBook, ch: any, e: QEvent): Moved[] {
     const q = qs[id], d = B.byId.get(id); if (!d || q.s !== 'active') continue;
     d.steps.forEach((s, i) => {
       const k = id + '.' + i, rule = STEP_RULES[k]; if (!s.need || !rule) return;
+      if (e.type === 'kill' && e.by === 'spell' && !ANY_KILL.has(k)) return;
       const add = rule(e, B); if (!add) return;
       if (OWN_STEPS.has(k) && 'sid' in e && e.sid) { q.own = (q.own || []).concat(e.sid).slice(-QUESTS.maxOwn); }
       const before = q.p[i] || 0; q.p[i] = Math.min(s.need, before + add);

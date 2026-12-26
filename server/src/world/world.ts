@@ -1496,7 +1496,7 @@ export class World {
     if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, drill, a, c.bag, c.sp); }
     /* MP-05-10 (game.js killMon): your own weapon's killing blow on a practice creature counts for its drill, if you are on that
        drill's step yourself (quests.ts: the step's rule takes the drill's key); a pet's, a spell's or a bleed's kill teaches
-       nothing here. Closed beta 12-23: whose drill the creature was raised for no longer matters. In a full yard every rat
+       no drill (they are told as `by`, for the work outside the yard). Closed beta 12-23: whose drill the creature was raised for no longer matters. In a full yard every rat
        has the same name, and a recruit who put down a neighbour's rat was taught nothing for it; the neighbour's comes back
        after the drill's wait. Hearthwake: any other creature your own weapon puts down is a kill too (practice null), as
        offline, for Rest for the Restless */
@@ -1621,6 +1621,7 @@ export class World {
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a || { nid: 0, s: c.s, speed: 0, ghost: true });
     if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', c.practice, a || undefined, c.bag, c.sp); }
+    if (killed && a) this.questHappened(a, { type: 'kill', mon: type, practice: c.practice ? c.practice.key : null, wskill: '', ranged: true, by: ['arc', 'proc', 'cleave', 'bleed', 'poison'].includes(why) ? 'wound' : 'spell' });   // the last life lost to your weapon's second hit, its bleed or its venom is your weapon's kill
   }
   /* bleed ticks (SF.PROC.bleedDue): whole points every SF.PROC.BLEED_TICK s, from the character who opened the wound */
   private procStep() {
@@ -2036,7 +2037,7 @@ export class World {
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a);   // even 0 provokes it, as a blow does
     if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, c.practice, a, c.bag, c.sp); }
-    const dr = c.practice; if (killed && dr) this.questHappened(a, { type: 'kill', mon: type, practice: dr.key, wskill: '', ranged: true });   // MP-05-10c: a spell counts for the beacon's crab (no melee drill takes it)
+    if (killed) this.questHappened(a, { type: 'kill', mon: type, practice: c.practice ? c.practice.key : null, wskill: '', ranged: true, by: 'spell' });   // a spell counts where the work does not ask for a weapon (quests.ts ANY_KILL): the beacon's crab, the Winter Ledger
   }
   /* ---------- MP-05-06b: poison and cures ----------
      a cure on a character clears the poison the use state holds (MP-05-03) and gives the second of immunity offline's cure gives;
@@ -9101,7 +9102,7 @@ export class World {
   /* Stage 8: the Help page was opened (gateway help { op: 'status' }): Where to Turn */
   helpOpened(characterId: string) { const a = this.actors.get(characterId); if (a && a.kind === 'player') this.questHappened(a, { type: 'help' }); }
   private questHappened(a: Actor, e: QEvent, saved = false) {
-    if (e.type === 'kill' && !e.practice && this.contractTaken.size) this.guard('contracts', () => this.contractKill(a, e.mon));   // SBX-4: a taken hunt counts the kill
+    if (e.type === 'kill' && !e.practice && e.wskill && this.contractTaken.size) this.guard('contracts', () => this.contractKill(a, e.mon));   // SBX-4: a taken hunt counts the kill
     if (e.type !== 'kill' && a.ch) this.guard('deeds', () => this.deeds.note(a, e));   // a kill is counted where the creature falls (deeds.ts fell)
     if (!this.quests || !a.ch || !a.ch.quests) return;
     const moved: Moved[] = questEvent(this.SF, this.quests, a.ch, e); if (!moved.length) return;

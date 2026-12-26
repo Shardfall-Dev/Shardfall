@@ -4,6 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The quests played on foot, with monsters at full strength
+
+- **A mage can play the Winter Ledger.** The story is offered to every trade, but only a weapon's own blow counted, so nothing a mage killed for it did. A last blow by spell now counts for its dungeon steps and for the footpads, and the steps say whose blow counts. Quests that ask for your own weapon still do.
+- A creature that falls to your weapon's second hit, wide swing, bleed or venom counts as your weapon's kill, as the second hit always did offline.
+- **"Another’s Stall"** says where hired vendors are found, and its arrow points at one in sight. It used to lead back to Hal, who had nothing to say.
+- How hard the dungeon quests are for the character they are offered to: `docs/design/QUEST_DIFFICULTY.md`, measured with `tools/combat/quest_walk.ts`. No numbers were changed.
+- Tests: `tests/server/unit/quests.test.ts`, `tests/world-smoke/quest_ways.py`.
+
 ## v0.347 — From login to the last quest, in Abeerdoom and beyond
 
 ### Login and Abeerdoom
