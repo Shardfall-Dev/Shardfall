@@ -17,7 +17,7 @@ function loadGame(file) {
   const g = {}; const m = { exports: {} };
   const rules = scripts.find(t => t.includes('SF.METALS'));
   new Function('module', 'globalThis', rules)(m, g); g.SF = m.exports;
-  for (const marker of ['SF.SK = SK', 'SF.MAGERY = MG', 'SF.EQ = EQ', 'SF.STATS = ', 'SF.CREATION = CR', 'SF.BOOK = B;', 'SF.CONTRACT = C;', 'SF.FURN = F']) {
+  for (const marker of ['SF.SK = SK', 'SF.MAGERY = MG', 'SF.EQ = EQ', 'SF.STATS = ', 'SF.CREATION = CR', 'SF.BOOK = B;', 'SF.CONTRACT = C;', 'SF.FURN = F', 'SF.DEEDS = D;']) {
     const s = scripts.find(t => t.includes(marker));
     if (s) new Function('module', 'globalThis', 'SF', s)({}, g, g.SF);
   }

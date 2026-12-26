@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.344 — Deeds, and titles to wear for them
+
+- **A Deeds page in the journal** (`src/deeds.js`, `src/deeds-ui.js`, `docs/design/DEEDS.md`): 49 deeds with your progress, in six groups: first times, the deep places, named foes, masteries, work and roads, the wilds. "Within reach" shows the three nearest to done.
+- **Titles for the harder ones.** Wear one in front of your skill title ("Crowncracker, Adept Swordsman"); others see it on your paper doll at once. Beta Veteran stays until you choose another. A borrowed name or shape hides it.
+- Recognition only: no gold, items, power or levels, and nothing says how many others have done a deed.
+- Works offline and online, on phones, and for guests, whose deeds stay when they add an email. Online the server counts (`server/src/world/deeds.ts`), from what it resolved itself. A dungeon's lord, an altar's champion or a named foe counts for everyone who fought it and their party beside them.
+- Characters from before are given, once and in one line, what their skills and finished work already show.
+- A skill that reaches its next rank now shows to others without a new login.
+- One migration, additive (`game.characters.deeds`).
+- Tests: `tests/server/unit/deeds.test.ts`, `tests/server/deeds.test.ts`, `tests/world-smoke/deeds.py`.
+
 ## v0.343 — Something to do after the first few quests
 
 - **Where next?** (`src/leads.js`). From the third finished quest on, the giver's window and the journal offer a new player up to three ways to go on, each with a reason, the way there and the pay; one press sets the arrow. The quest just handed in stands first in the window, so the choice is seen.

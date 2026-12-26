@@ -167,7 +167,7 @@ function eqKeyStats() {
 function eqStatsHtml() {
   const e = EQ.effective(P, { hideUnid: true }), en = encumb(), w = wDef(), [lo, hi] = yourDmg(w);
   const kv = (k, v, c) => `<span>${k}</span><span class="${c || ''}">${v}</span>`, shrine = SHRINES.find(s => s.id === P.bound);
-  return `<div class="eqstat">${kv('Title', esc(SF.CREATION.title(P)))}${kv('Health', Math.floor(P.hp) + ' / ' + SF.maxHp(P))}${kv('Stamina', Math.floor(P.stam) + ' / ' + SF.maxStam(P))}${kv('Mana', Math.floor(P.mana) + ' / ' + SF.maxMana(P))}`
+  return `<div class="eqstat">${kv('Title', esc(SF.CREATION.title(P)) + ' ' + btn('deedpage', 'Deeds'))}${kv('Health', Math.floor(P.hp) + ' / ' + SF.maxHp(P))}${kv('Stamina', Math.floor(P.stam) + ' / ' + SF.maxStam(P))}${kv('Mana', Math.floor(P.mana) + ' / ' + SF.maxMana(P))}`
     + kv('Armor rating', `<b>${f1w(e.ar)}</b>${magicArmor(P) ? ' +' + magicArmor(P) + ' magic' : ''}`) + kv('Weapon', esc(weaponLabel(P)) + ` · ${lo}–${hi} dmg`) + kv('Weapon family', esc(w.fam) + ' · base ' + w.dmg.join('–') + ' · reach ' + w.reach + ' m') + kv('Attack speed', swingDelayOf(P, w).toFixed(2) + ' s per swing') + (w.proc ? kv('Automatic', esc(SF.PROC.DEFS[w.proc].n)) : '')
     + kv('Equipment weight', f1w(e.eqWt)) + kv('Carried', `${f1w(en.wt)} / ${f1w(en.cap)}`, encCls(en)) + kv('Encumbrance', `${en.n} (${Math.round(en.ratio * 100)}%)`, encCls(en))
     + statRowsHtml() + kv('Attribute total', `${SF.STATS.total(P)} / ${SF.STAT_CAP}`) + (e.dexMod ? kv('Dexterity now', `${e.dex} <span class="note">(${P.dex} ${e.dexMod})</span>`, 'warn') : '')

@@ -175,6 +175,7 @@ export interface CreatureHost {
   folkView?(realmId: string, nid: number): PlayerView | null;
   creatureHitsFolk?(c: Creature, nid: number): void;
   raidIdle?(c: Creature): boolean;
+  creatureFell?(c: Creature, from: PlayerView | null, t: number): void;   // a creature died of a blow (deeds.ts)
   raidStruck?(c: Creature, dmg: number, from: PlayerView): void;   // a blow on one of a warband (warband.ts)
   creatureGone?(c: Creature, died: boolean): void;
 }
@@ -1349,7 +1350,7 @@ export class Population {
     if (dmg > 0 && bindBreak(c.mg || (c.mg = {}), c, this.t) && this.host.unbound) this.host.unbound(c);   // QA III #506 (game.js damageMon): a wound breaks a bind, not a Paralyzing Blow's hold
     if (c.raid && dmg > 0 && this.host.raidStruck) this.host.raidStruck(c, Math.min(dmg, c.hp), from);
     c.hp -= dmg;
-    if (c.hp <= 0) { c.hp = 0; c.dead = true; this.stats.killed++; this.remove(c, true); if (this.hunting) this.huntedBy(c.sp, from); return true; }   // dies once; the spawner refills at its pace
+    if (c.hp <= 0) { c.hp = 0; c.dead = true; this.stats.killed++; this.remove(c, true); if (this.hunting) this.huntedBy(c.sp, from); if (this.host.creatureFell) this.host.creatureFell(c, from, this.t); return true; }   // dies once; the spawner refills at its pace
     const d = c.d;
     if (c.state === 'flee' && this.runners.size && this.runners.has(c)) return false;   // 2026-12-24: running for help, it does not turn round for a blow (only its death stops it)
     if (d.temper === 'timid' || (d.flee && c.hp / c.max < d.flee && !c.fleeDone)) {   // prey bolts; a creature with a retreat rule runs when badly hurt

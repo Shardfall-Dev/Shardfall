@@ -117,6 +117,7 @@ const BANNER_WHY = {
   short: { side: 'sworn to the other side', sworn: 'sworn elsewhere', guest: 'a guest', greenhand: 'a Greenhand', account: 'another character of the account is sworn', rejoin: 'left a side not long ago', balance: 'the side is full' },
 } as const;
 import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, greenhandsToDrop, type Party, type Invite } from './party';   // MP-08b
+import { Deeds, DEEDS } from './deeds';
 import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, currentStep, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, audience, COURT, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { ContractBook, CONTRACTS, HOLDER as CHOLDER, unpackContracts, newContract, newParcel, rowOf as rowOfRec, type Contract, type Parcel, type Rec } from './contracts';   // SBX-4, contracts and bounties
 import { VendorBook, VENDORS, unpackVendors, freshVendor, goodsView, wageOf, notePeak, rowOf as rowOfVendor, holder as vholder, type Vendor } from './vendors';   // UOR-4a, player vendors
@@ -509,6 +510,16 @@ export class World {
   private heraldBooks = new Map<string, HERALD.HeraldBook>();   // SBX-7: each realm's paid adverts for its town criers (herald.ts, saved by heraldSystem)
   private boardBooks = new Map<string, any>();   // UOR-9b: each realm's notice boards (src/boards.js SF.BOARD, saved by boards.ts)
   readonly escorts = new Escorts();   // UOR-1d: the journeys characters are on (nothing of them is saved)
+  /* deeds and the titles worn for them (deeds.ts, docs/design/DEEDS.md) */
+  readonly deeds: Deeds = new Deeds({ rules: () => this.SF, now: () => Math.floor(Date.now() / 1000), byNid: n => { const b = this.byNid.get(n); return b && b.kind === 'player' ? b : undefined; }, byId: id => this.actors.get(id),
+    petOwner: c => { const a = c.pet && this.actors.get(c.pet.owner); return a && a.realmId === c.realmId ? a : null; }, party: id => { const p = this.partyBy.get(id); return p ? p.members.map(m => m.id) : [id]; },
+    house: a => { for (const h of this.housesOf(a.realmId).values()) if (h.owner === a.characterId) return true; return false; }, guild: a => { const G = this.guildBooks.get(a.realmId); return !!G && !!G.of(a.characterId); },
+    tell: (a, p) => this.sink(a, 'combat', p), retitle: a => this.retitle(a) });
+  private retitle(a: Actor) { const t = this.SF.CREATION.title(a.ch); if (t === a.info.title) return; const was = this.titleShown(a); a.info.title = t; if (was !== null && this.titleShown(a) !== was) this.lookOut(a); }
+  /* what others read under the name: a borrowed name or shape shows only the craft, or the title would give its wearer away */
+  private titleShown(a: Actor) { const g = a.mg as Guise; return a.ch && g && (g.disguise || g.form) ? this.SF.CREATION.craftTitle(a.ch) : a.info.title; }
+  welcomeDeeds(characterId: string) { const a = this.actors.get(characterId); if (a && a.kind === 'player' && a.ch && this.SF) this.guard('deeds', () => this.deeds.enter(a)); }
+  deed(characterId: string, p: { op: string; title?: string }): string | null { const a = this.actors.get(characterId); return a && a.kind === 'player' && a.ch ? this.deeds.ask(a, p) : 'Deeds are not kept here.'; }
   readonly gmEvents: GmEvents = new GmEvents(this.gmHost());   // SBX-8: Game Master live events (nothing of them is saved)
   readonly altars: Altars = new Altars(this.altarHost());   // SBX-10: blood altars (nothing of a rite is saved)
   readonly snares = new Snares();   // snare kits (snares.ts; not saved)
@@ -769,6 +780,7 @@ export class World {
       /* MP-04-01c: the merchant and his guard as quarry, a creature's blow at them, the raiders of Brigand's Rest */
       folkView: (realm, nid) => { const f = this.creatureFolk(realm, nid); return f ? { nid, s: f.fr.f.s, speed: f.fr.f.speed, ghost: false } : null; },
       creatureHitsFolk: (c, nid) => this.creatureHitsFolk(c, nid),
+      creatureFell: (c, from, t) => { if (this.SF) this.guard('deeds', () => this.deeds.fell(c, from, t)); },
       raidStruck: (c, dmg, from) => { const w = this.warbandOn ? this.warbands.get(c.realmId) : null; if (w && w.owns(c)) w.struck(c, dmg, this.warbandWho(from)); },
       raidIdle: c => { const w = this.warbandOn ? this.warbands.get(c.realmId) : null; if (w && w.idle(c)) return true; const R = this.raidsOf(c.realmId); return !!R && R.idle(c); },
       creatureGone: (c, died) => { const R = this.raids.get(c.realmId); if (R) R.gone(c, died); } };
@@ -973,7 +985,7 @@ export class World {
      game's items lay in plain sight); a heap of several stays a heap whose contents only those who open it see (MP-03-03) */
   groundOne(r: Remains): [string, number] | null { if (!r.pile || r.ship) return null; const it = this.SF.GROUND.one(r.cont.items); return it ? [it.id, it.qty | 0] : null; }
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : RH.name(c.hue, c.d.n), ...(c.hue ? { hue: c.hue } : {}), ...(c.aloft ? { aloft: true } : {}), x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
-  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: shownLook(a.mg as Guise, a.info.appearance), title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}), ...(a.ch && a.ch.mount ? { rd: a.ch.mount, ...this.rideHue(a) } : {}), ...(a.toil ? { wk: a.toil } : {}), ...this.guildTag(a) }; }   // UOR-5c: rd, the kind it rides   // MP-08c: g, ga   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
+  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: shownLook(a.mg as Guise, a.info.appearance), title: this.titleShown(a), town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}), ...(a.ch && a.ch.mount ? { rd: a.ch.mount, ...this.rideHue(a) } : {}), ...(a.toil ? { wk: a.toil } : {}), ...this.guildTag(a) }; }   // UOR-5c: rd, the kind it rides   // MP-08c: g, ga   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
   /* what a character is told of itself in every state. tick cost (200 players, 2026-12-18): built field by field (it is built for every
      viewer every tick) instead of from spread pieces; the same fields in the same order, so the same object and the same text
      (tests/server/unit/crowd.test.ts) */
@@ -1061,6 +1073,7 @@ export class World {
       if (this.gmEvents.events.size && this.tick % 20 === 13) this.guard('gmevents', () => this.gmEvents.step());
       if (this.populations.size && this.tick % 20 === 17) this.guard('altars', () => this.altars.step());   // SBX-10: the blood altars' rites, once a second
       if (this.snares.list.length || this.tick % SNARE.every === 7) this.guard('snares', () => this.snareStep());   // snare kits: who walked into one, who sees one
+      if (this.SF && this.tick % DEEDS.EVERY === 4) { const slot = (this.tick - 4) / DEEDS.EVERY % DEEDS.SLOTS; for (const a of this.actors.values()) if (a.ch && a.nid % DEEDS.SLOTS === slot) this.guard('deeds', () => this.deeds.look(a)); }   // deeds.ts: what a character's own state now shows, each character every 5 s
       if (this.rareSpotsOn && this.SF && this.terrain && this.populations.size && this.tick % (20 * 10) === 151) this.guard('rarespots', () => this.rareSpots.step());   // rare spawns, every SF.RARES.SPAWN.every s
       if (this.wildPlacesOn && this.SF && this.terrain && this.populations.size && this.tick % (20 * WPL.CFG.every) === 91) this.guard('wildplaces', () => this.wildPlaces.step());   // the wild places' caches
       if (this.wildCampsOn && this.populations.size && this.tick % 20 === 9) for (const r of this.populations.keys()) this.guard('wildcamps', () => this.wildCampsOf(r).step());   // random camps, once a second; every realm, a brand-new one too (its first save is not waited for)
@@ -2241,7 +2254,7 @@ export class World {
     this.sink(a, 'combat', { k: 'disguise', ph: why, msg: K.LINES[why] || K.LINES.off });
   }
   /* the name and shape everyone in view now sees (a guise begins or ends) */
-  private lookOut(a: Actor) { this.event(a.realmId, a.s.x, a.s.y, Object.assign({ k: 'look', t: a.nid }, guiseLook(a.mg as Guise, a.info.name, a.info.appearance))); }
+  private lookOut(a: Actor) { this.event(a.realmId, a.s.x, a.s.y, Object.assign({ k: 'look', t: a.nid, title: this.titleShown(a) }, guiseLook(a.mg as Guise, a.info.name, a.info.appearance))); }
   private restoreLife(a: Actor, sp: any, tp: Actor | null): string | null {
     const MG = this.SF.MAGERY, pop = this.populations.get(a.realmId);
     const d = tp ? Math.hypot(tp.s.x - a.s.x, tp.s.y - a.s.y) : 0, sight = !tp || !pop || pop.los(a.s.x, a.s.y, tp.s.x, tp.s.y);
@@ -6755,7 +6768,7 @@ export class World {
        the quest state goes into the write just asked for (it snapshots when its turn comes) */
     const it = o.success && o.items && o.items[0];
     if (it && this.quests) { const st = stationFor(this.stationsOf(a.realmId, a), pl.r, a.s.x, a.s.y).st;
-      this.questHappened(a, { type: pl.r.cat === 'Smelt' ? 'smelt' : 'make', out: pl.r.out, mat: this.SF.matOf(it) || null, qty: it.qty, anvil: !!st && st[0] === 'anvil' && isAnvil(this.quests, st[1], st[2]), sid: it.sid }, true); }
+      this.questHappened(a, { type: pl.r.cat === 'Smelt' ? 'smelt' : 'make', out: pl.r.out, mat: this.SF.matOf(it) || null, qty: it.qty, anvil: !!st && st[0] === 'anvil' && isAnvil(this.quests, st[1], st[2]), sid: it.sid, exceptional: !!o.exceptional }, true); }
     return o;
   }
   private repairCommand(a: Actor, it: any): Repaired {
@@ -7896,7 +7909,7 @@ export class World {
     });
     if (why) { if (chests.get(key) === c) chests.delete(key); return this.endPick(a, why); }   // undone: no chest either
     if (!found) return this.endPick(a, 'You dig, but find nothing yet. Keep digging.');
-    this.setTiles(a.realmId, [[x, y, this.res!.devices.CH]]); this.stats.treasuresDug++;
+    this.setTiles(a.realmId, [[x, y, this.res!.devices.CH]]); this.stats.treasuresDug++; this.guard('deeds', () => this.deeds.note(a, { type: 'treasure' }));
     const p = this.populations.get(a.realmId), woke: [number, string][] = [];
     if (p) for (const g of this.SF.SK.TMAP_GUARDS[lvl] || []) {
       let mon: Creature | null = null;
@@ -9085,6 +9098,7 @@ export class World {
   helpOpened(characterId: string) { const a = this.actors.get(characterId); if (a && a.kind === 'player') this.questHappened(a, { type: 'help' }); }
   private questHappened(a: Actor, e: QEvent, saved = false) {
     if (e.type === 'kill' && !e.practice && this.contractTaken.size) this.guard('contracts', () => this.contractKill(a, e.mon));   // SBX-4: a taken hunt counts the kill
+    if (e.type !== 'kill' && a.ch) this.guard('deeds', () => this.deeds.note(a, e));   // a kill is counted where the creature falls (deeds.ts fell)
     if (!this.quests || !a.ch || !a.ch.quests) return;
     const moved: Moved[] = questEvent(this.SF, this.quests, a.ch, e); if (!moved.length) return;
     if (!saved) a.dirty = true;

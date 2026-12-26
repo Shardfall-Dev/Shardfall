@@ -36,7 +36,7 @@ export interface QState { s: 'active' | 'done'; p: number[]; at?: number; own?: 
 export type Quests = Record<string, QState>;
 export type QEvent =
   | { type: 'harvest'; skill: string; mat: string | null; qty: number; x: number; y: number }
-  | { type: 'smelt' | 'make'; out: string; mat: string | null; qty: number; anvil: boolean; sid?: string }
+  | { type: 'smelt' | 'make'; out: string; mat: string | null; qty: number; anvil: boolean; sid?: string; exceptional?: boolean }
   | { type: 'kill'; mon: string; practice: string | null; wskill: string; ranged: boolean }
   /* Stage 4 starter lessons (game.js ACT buy/sell/dep/wd/train, finishFirstAid): the counter acts the server resolved, and a bandage carried through */
   | { type: 'trade'; op: 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' | 'note' | 'cash'; skill?: string; gold?: number }   // gold: the coins a deposit put into the bank box, 0 for goods or a worn piece
