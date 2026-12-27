@@ -825,9 +825,17 @@ function armOn(t) {
 /* a newcomer hammers the attack key (first ten minutes, 2026-12-23): every second press stood the attack down again, so they stood
    two steps from their first rat pressing Space and nothing ever happened. A press of the key or the button that follows another
    within ARM_MASH seconds never stands the attack down; one press after a pause does, as before. Escape, Cancel, × and Peace are
-   untouched, and so is code that calls toggleArm itself. */
+   untouched, and so is code that calls toggleArm itself.
+   Two more presses never stand it down (new-player QA 2026-12-27, NPE-02): one while another creature is selected goes to that one, and the
+   first one after war mode struck back by itself (P.armAuto) only takes over the attack that is already on. */
 const ARM_MASH = 1.2; let armPressAt = -9;
-function armMash() { const t = performance.now() / 1000, fast = t - armPressAt < ARM_MASH; armPressAt = t; if (!fast || !P.armed) return false; const n = armNext(); if (n) tgtAttack(n); return true; }
+function armMash() {
+  const t = performance.now() / 1000, fast = t - armPressAt < ARM_MASH; armPressAt = t; if (!P.armed) return false;
+  const own = P.armAuto, on = P.armT || (own && P.sel === own ? own : tgtOnline() ? null : P.sel), pick = P.sel; P.armAuto = null;
+  if (on && pick && pick !== on && pick.kind === 'mon' && pick.hp > 0 && !pick.gone && !pick.hidden && !pick.ownedBy && !isAlly(pick)) { tgtAttack(pick); return true; }
+  if (own && own === on) { log(armedLine(on)); return true; }
+  if (!fast) return false; const n = armNext(); if (n) tgtAttack(n); return true;
+}
 /* the attack stays on a creature that has run off while another one strikes you: hammering the key did nothing for as long as you hammered it
    (walked 2026-12-26, two bandits on the road to Vespar). With the armed one out of reach, a press goes to the enemy beside you: the one you
    have selected, else the nearest */
@@ -851,7 +859,7 @@ function warDefend(src) {
   if (!(src.kind === 'mon' || src.kind === 'npc') || !fighterAlive(src) || src.hidden || isAlly(src)) return;
   if (src === P.calmOn) return;                                                            // you called off the attack on this one yourself (Attack, Escape, Cancel, ×): it stays off until you engage again
   if (P.sel && P.sel !== src && fighterAlive(P.sel) && P.sel.kind !== 'corpse') return;   // you chose someone else: keep them
-  P.sel = src; P.armT = src; P.armed = true;
+  P.sel = src; P.armT = src; P.armed = true; P.armAuto = src;   // the next press of Attack keeps it (armMash)
 }
 /* presentation-only one-shot clip; simulation timing stays authoritative */
 function playOnce(clip, contactIn) { P.once = { clip, t0: GT, tc: GT + (contactIn || 0) }; }
@@ -906,11 +914,12 @@ function killMon(m, src, hx) {
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
   if (!drill && m.kind === 'mon') { const g = SF_WILDPLACES.spoils(mine ? 'player' : '', SF.RARES.DROPS.place(m.x, m.y).region, d, R); if (g && SF.ITEMS[g[0]]) cont.items.push(SF_WILDPLACES.make(SF, g[0], g[1])); }   // what this region is known for, now and then (shared/wildplaces.js GOODS; the server: items.ts rollLoot)
-  const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: (drill && m.name || d.n).replace(/^the /, '') + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: drill || !d.skin, gear: d.scout ? gearSnapOf(m) : null, ...(d.scout ? { fell: m.actorId } : {}), vari: m.vari });
+  const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: (drill && m.name || d.n).replace(/^the /, '') + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: drill || !d.skin, ...(drill ? { drill: true } : {}), gear: d.scout ? gearSnapOf(m) : null, ...(d.scout ? { fell: m.actorId } : {}), vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
-  if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted && cont.items.length) { P.lootHinted = true; log('Tap the body (or press Interact) beside it to loot.', '#ffe08a'); } }   // the hint waits for a first body that holds something: a practice rat's is empty on purpose
+  if (drill && mine) drillBare();
+  if (corpse && (P.sel === m || src === P) && mine && !drill) { P.sel = corpse; if (!P.lootHinted && cont.items.length) { P.lootHinted = true; log('Tap the body (or press Interact) beside it to loot.', '#ffe08a'); } }   // the hint waits for a first body that holds something: a practice rat's is empty on purpose
   for (const e of ents) if (e.target === m) { e.target = null; if (e.kind === 'mon') e.state = 'return'; }
-  if (P.sel === m) { P.sel = mine ? null : corpse; if (!P.armT || P.armT === m) P.armed = false; }   // a swing armed on someone else (controls C8) goes on
+  if (P.sel === m) { P.sel = mine || drill ? null : corpse; if (!P.armT || P.armT === m) P.armed = false; }   // a swing armed on someone else (controls C8) goes on
   if (mine) { log((d.boss || d.named ? 'You have felled ' : 'You slay the ') + (typeof m.quest === 'string' && m.name || d.n) + '.', '#ffe08a'); if (d.boss) { say(P, d.fallLine || 'The bell falls silent.'); } }
   else if (src && src.kind === 'mon' && dist(m, P) < 22) log(`A ${MON[src.type].n} kills a ${d.n}.`, '#b6a68a');
   else if (src && src.kind === 'npc' && dist(m, P) < 22) log(`${(src.name || 'A guard').split(',')[0]} kills ${theN(d.n)}.`, '#b6a68a');   // guards fight back (phase 5)   // creatures fight each other (Living World phase 3)
@@ -1330,7 +1339,7 @@ function interact() {
   /* the errand's own person, in reach, before whoever stands nearer: beside Hale the watch answered instead, beside Tobias his forge opened */
   { const n = errandPerson(); if (n) { P.sel = n; return talk(n); } }
   // nearest thing in reach
-  const near = ents.filter(e => !e.gone && ((e.kind === 'corpse' && dist(e, P) <= 2) || (e.kind === 'npc' && dist(e, P) <= 2.5))).sort((a, b) => dist(a, P) - dist(b, P))[0];
+  const near = ents.filter(e => !e.gone && !drillBody(e) && ((e.kind === 'corpse' && dist(e, P) <= 2) || (e.kind === 'npc' && dist(e, P) <= 2.5))).sort((a, b) => dist(a, P) - dist(b, P))[0];
   const stn0 = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']);
   if (near && !errandHere(near) && !(stn0 && near.kind === 'npc' && Math.hypot(stn0.x + .5 - P.x, stn0.y + .5 - P.y) < dist(near, P))) { P.sel = near; return near.kind === 'corpse' ? openCorpse(near) : talk(near); }
   for (const s of SHRINES) if (Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) <= 2.2) { P.bound = s.id; log('Your soul is bound to the ' + s.n + '.', '#ffe08a'); return; }
@@ -1379,7 +1388,7 @@ const inDoorway = d => !!d.col && P.x + .3 > d.col[0] && P.x - .3 < d.col[2] && 
 function doorYields(d, dd, x, y) { return d.open && (inDoorway(d) || (dd > 1 && (d.axis === 'z' ? (x - d.x) * (P.x - d.x) > 0 : (y - d.y) * (P.y - d.y) > 0))) ? 9 : dd; }
 function nearerThanDoor(dr, dd) {
   const sel = P.sel; if (sel && ((sel.kind === 'corpse' && dist(sel, P) <= 2) || (sel.kind === 'npc' && dist(sel, P) <= 2.5) || (sel.kind === 'node' && Math.hypot(sel.x + .5 - P.x, sel.y + .5 - P.y) <= 2))) return true;
-  for (const e of ents) if (!e.gone && ((e.kind === 'corpse' && dist(e, P) <= 2) || (e.kind === 'npc' && dist(e, P) <= 2.5)) && dist(e, P) <= doorYields(dr, dd, e.x, e.y)) return true;   // ties go to the person or object
+  for (const e of ents) if (!e.gone && !drillBody(e) && ((e.kind === 'corpse' && dist(e, P) <= 2) || (e.kind === 'npc' && dist(e, P) <= 2.5)) && dist(e, P) <= doorYields(dr, dd, e.x, e.y)) return true;   // ties go to the person or object
   for (const c of CHESTS.values()) { const d = Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y); if (d <= 2 && d <= doorYields(dr, dd, c.x + .5, c.y + .5)) return true; }
   for (const st of STATIONS) { const d = Math.hypot(st.x + .5 - P.x, st.y + .5 - P.y); if (d <= 2.2 && d <= doorYields(dr, dd, st.x + .5, st.y + .5)) return true; }
   return false;
@@ -1442,8 +1451,14 @@ function pickUpGround(c) {
   if (res.why) { log(cap1(res.why) + '.', '#ffb070'); return; }
   if (res.took.length) { snd(one.id === 'gold' ? 'loot.coin' : 'loot.rummage'); log('You pick up ' + nm + '.'); if (SF.RARES.is(one)) log(['', 'A rare find!', 'A very rare find!', 'An ultra rare find!'][SF.RARES.DROPS.grade(one) || 1], ['', '#ffe08a', '#c79bff', '#ffcf3a'][SF.RARES.DROPS.grade(one) || 1]); npcdLooted(c, P); eqChanged(); save(); }
 }
+/* a practice creature's body holds nothing (so a drill that comes back cannot farm): said once, and Interact beside one says so instead of
+   opening an empty window (new-player QA 2026-12-27, NPE-03) */
+let DRILL_SAID = false;
+function drillBare() { if (DRILL_SAID) return; DRILL_SAID = true; log('Nothing on it: what an errand sets on you carries nothing. What you kill in the wild does: press Interact beside the body.', '#b6a68a'); }
+const drillBody = e => !!e && e.kind === 'corpse' && !!e.drill && !e.cont.items.length;
 function openCorpse(c) {
   if (groundOne(c)) return pickUpGround(c);
+  if (drillBody(c)) return log(`Nothing on the ${c.name}.`);
   if (!lootGuard(c, 2)) return;
   const tok = P.opening = GT + .35; at(.35, () => { if (P.opening !== tok) return; P.opening = 0; if (lootGuard(c, 3, true)) { P.lootOpen = c; openPanel('loot'); sndAt('loot.rummage', c); } });
 }
@@ -2164,15 +2179,19 @@ function insideQuayBox(x, y) { const q = ZONES.quay; return x >= q.x0 - 1 && x <
 const PIECE_IN = { f: -1, x: 0, y: 0, b: null };   // the building the player stands in, looked up once a frame, not once for every wall in view
 function drawPiece(g, p) {
   if (p.draw) return p.draw(g, p);
+  const fade = tallHides(p);
   if (P && (PIECE_IN.f !== NPM.frame || PIECE_IN.x !== P.x || PIECE_IN.y !== P.y)) { PIECE_IN.f = NPM.frame; PIECE_IN.x = P.x; PIECE_IN.y = P.y; PIECE_IN.b = insideBuild(P.x, P.y); }
   const ST = VIEW, inB = P && (ST ? ST.host : PIECE_IN.b), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block; upstairs you are in the storey's host
   if (G && G.storey && storeyHides(p, G, inB, ST)) return;   // two storeys (src/storeys.js): the floor you are not on stays hidden
   if (p.roof) { const inside = inB === G, lift = G.storey ? STOREY_H : 0; if (inside && lift) return; for (const [id, x, y] of p.grp.roof) envDraw(g, id, x, y, lift, inside ? .12 : roofTileHides(p.grp, x, y, lift) ? .3 : 1); return; }
-  const al = p.part ? (wallHides(p) ? .3 : 1) : p.near && inB === G && (!ST || p.up) ? .35 : p.grp && inB !== G && wallHides(p) ? .3 : 1;
+  const al = p.part ? (wallHides(p) ? .3 : 1) : p.near && inB === G && (!ST || p.up) ? .35 : p.grp && inB !== G && wallHides(p) ? .3 : fade ? .45 : 1;
   envDraw(g, p.id, p.x, p.y, p.h, al); DAYL.pane(g, p, al);   // a lit window (src/daylight.js)   // a partition upstairs fades only over you
 }
 /* A player outside a building but hidden behind it (a door on the north, far side, or walking round the back) sees the roof and the
    far walls over them fade, like standing inside. Screen test: a piece drawn after the player whose sprite reaches up over the player. */
+/* a lamp post or a town tree that stands in front of you fades as the wild trees do: a newcomer fought the first rats behind one (NPE-04) */
+const TALL_PROP = /lamp|lantern|tree|pine|fir/;
+const tallHides = p => !p.grp && !p.wall && TALL_PROP.test(p.id || '') && hidesPlayer(p.x, p.y, p.d, 5, .9);
 const HIDE_REACH = 5.5;   // storey + roof height in (x+y) units: HH = 16 px per unit
 function hidesPlayer(wx, wy, d, reach, wide) {
   if (!P) return false; const px = VIEW ? P.x - VIEW.dx : P.x, py = VIEW ? P.y - VIEW.dy : P.y;   // upstairs: from the place over the host building
@@ -2999,7 +3018,7 @@ function mapFit(all) { const c = $('#mapc'); const b = all ? [0, 0, W, H] : P &&
 function canInteract() {
   if (P.ghost) { const r = nearestRes(); return !!(r && Math.hypot(r.x - P.x, r.y - P.y) <= 2.5); }
   if (nearBeacon() || nearDoor() || annCanInteract()) return true;
-  for (const e of ents) { if (e === P || e.gone || e.hidden) continue; const d = Math.hypot(e.x - P.x, e.y - P.y); if ((e.kind === 'npc' && d <= 2.5) || (e.kind === 'corpse' && d <= 2) || (e.kind === 'pet' && d <= 1.5 && false)) return true; }
+  for (const e of ents) { if (e === P || e.gone || e.hidden || drillBody(e)) continue; const d = Math.hypot(e.x - P.x, e.y - P.y); if ((e.kind === 'npc' && d <= 2.5) || (e.kind === 'corpse' && d <= 2) || (e.kind === 'pet' && d <= 1.5 && false)) return true; }
   for (const c of CHESTS.values()) if (Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y) <= 2) return true;
   for (const s of STATIONS) if (Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) <= 2) return true;
   const sel = P.sel; if (sel && sel.kind === 'node') return true;
@@ -4201,6 +4220,8 @@ function npPic(text, color, a, font, fs) {
 }
 function npOverlay(g, S) {
   const L = NPM.pool, all = SETTINGS.names !== false, fs = Math.min(VW, VH) < 600 ? 12 : 13, font = `600 ${fs}px ${PXF}`; let n = 0; g.font = font;
+  /* a newcomer's first fights (NPE-04): while an errand's practice creature is about, the townsfolk's names stand back and their small talk waits */
+  const drill = drillAbout(), errand = drill ? questObjective() : null;
   const pIn = insideBuild(P.x, P.y);   // v0.58.1: an actor under a roof is named only to someone inside the same building (the roof fades only then), as in UO
   for (const e of ents) {
     if (e.gone) continue; const isC = e.kind === 'corpse', self = e === P;
@@ -4210,13 +4231,13 @@ function npOverlay(g, S) {
     if (!self) { const ib = insideBuild(e.x, e.y); if (ib && ib !== pIn) continue; }
     const [x, fy] = S(e.x, e.y), hh = isC ? 18 : (e._nh || (e.type && MON[e.type] ? MON[e.type].h : 74)), top = fy - hh / CAM.f - 2;
     if (x < -150 || x > VW + 150 || top < -60 || top > VH + 80) continue;
-    const sel = e === P.sel, near = (e.kind === 'npc' || e.kind === 'ally') && Math.hypot(e.x - P.x, e.y - P.y) < 7;
-    const named = isC || sel || (all ? true : near || e.kind === 'remote'), tele = e.kind === 'mon' && e.state === 'tele', say = !!(e.say && e.say.until > GT);
+    const sel = e === P.sel, back = drill && !sel && (e.kind === 'npc' || e.kind === 'ally') && !(errand && errand.at === e), near = (e.kind === 'npc' || e.kind === 'ally') && Math.hypot(e.x - P.x, e.y - P.y) < 7;
+    const named = isC || sel || (all ? true : near || e.kind === 'remote'), tele = e.kind === 'mon' && e.state === 'tele', say = !!(e.say && e.say.until > GT) && !back;
     const bar = !isC && !self && (e.kind === 'mon' || e.kind === 'pet' || (e.kind === 'ally' && !e.ghost)) && e.max > 0 && (e.hp < e.max || sel);
     if (!named && !bar && !tele && !say) continue;
     const r = isC ? { color: NPL.COLORS.corpse, tag: null } : npRel(e); let text = named ? npName(e) : ''; if (text && typeof owGuildAbbr === 'function') { const ab = owGuildAbbr(e); if (ab) text += ' [' + NPL.clean(ab, 4) + ']'; } if (text && typeof owBannerTag === 'function') { const bt = owBannerTag(e); if (bt) text += ' [' + bt + ']'; } if (text && r.tag) text += ' ' + r.tag;   // MP-08c: [ABBR]; BW-04: [Oath] or [Pact]
     const lb = L[n] || (L[n] = {}); n++;
-    lb.e = e; lb.x = Math.round(x); lb.y = Math.round(top); lb.text = text; lb.color = r.color; lb.glow = typeof owStdCarrier === 'function' && !!owStdCarrier(e); lb.bar = bar; lb.tele = tele; lb.say = say; lb.dim = (self && !!P.hidden) || (!!e.ghost && !self);   // BW-06: glow = a standard bearer's name glows purple
+    lb.e = e; lb.x = Math.round(x); lb.y = Math.round(top); lb.text = text; lb.color = r.color; lb.glow = typeof owStdCarrier === 'function' && !!owStdCarrier(e); lb.bar = bar; lb.tele = tele; lb.say = say; lb.dim = (self && !!P.hidden) || (!!e.ghost && !self) || back;   // BW-06: glow = a standard bearer's name glows purple
     lb.w = Math.max(text ? npW(font, text) + 4 : 0, bar ? 36 : 0, tele ? 12 : 0); lb.h = (text ? fs + 2 : 0) + (bar ? 6 : 0) + (tele ? 18 : 0);
     if (say) {   // QA-12 (PR #690): the speech bubble is part of the label's box, so bubbles and names step out of each other's way too
       g.font = `13px ${PXF}`; const sw = VH < 500 && VW > VH ? 280 : 190; if (e.say._w !== e.say.t || e.say._s !== sw) { e.say._w = e.say.t; e.say._s = sw; e.say._l = CHATR.wrap(e.say.t, s => g.measureText(s).width, sw); }   // wider on a phone held sideways: a tall bubble hid whoever spoke
@@ -4366,7 +4387,7 @@ function refreshHud() {
   const g = $('#ghost'); g.hidden = !P.ghost;
   if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(), away = !body && typeof owBodies === 'function' && owBodies()[0]; setTxt(g.querySelector('p'), (away ? `Your body lies ${owBodyWhere(away)}, crumbling in ${Math.ceil((away.until - GT) / 60)} min. ` : body ? `Your body is ${awayWords(body.x, body.y)}, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'); const b = g.querySelector('button'); b.disabled = left > 0; setTxt(b, left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`);  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) setTxt(rb, 'Report murder by ' + P.report.name); }
   $('#b-int').hidden = !canInteract(); $('#b-cancel').hidden = !((AIM && !P.held) || P.task);
-  const o = questObjective(), ob = $('#obj'), jl = !o && document.body.classList.contains('online'); ob.hidden = !o && !jl; if (o || jl) setTxt(ob.querySelector('span'), o ? o.t : 'Journal');   // online there is no menu button, so with nothing tracked this line stays as the way into the journal (a phone has no L key)
+  const o = questObjective(), ob = $('#obj'), jl = !o && document.body.classList.contains('online'); ob.hidden = !o && !jl; if (o || jl) setTxt(ob.querySelector('span'), o ? o.t : 'Journal'); newTipHud(ob);   // online there is no menu button, so with nothing tracked this line stays as the way into the journal (a phone has no L key)
   document.body.classList.toggle('pan-open', !!PANEL && !['loot', 'picker', 'quest'].includes(PANEL));
   if (SCREEN === 'map') drawMap();
   renderTarget();
@@ -4992,7 +5013,7 @@ const GQD = {
   /* Abeerdoom skill tutorials 2 (Stage 2, docs/design/ABEERDOOM_TUTORIAL_QUEUE.md). Practice creatures (tutSpawn) rise only for a character
      on the step, are never saved and hit softly; a kill counts only by your own weapon (questEvent 'kill' from killMon), never a guard's. */
   BW1: { id: 'BW1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', skill: 'swordsmanship', min: 0, n: 'A Blade for the Watch',
-    say: '“The watch needs hands that know a blade. Rats nest under the barracks floor and come up into the yard: put down two of them. Weapon in hand, and in war mode, mind: nobody swings from peace. My men stay out of it. A rat counts only if your own steel kills it.”',
+    say: '“The watch needs hands that know a blade. Rats nest under the barracks floor and come up into the yard: put down two of them. Wild beasts leave a Greenhand be, but these come at you first. Weapon in hand, and in war mode, mind: nobody swings from peace. My men stay out of it. A rat counts only if your own steel kills it.”',
     steps: [
       { t: 'Take a weapon in hand: a sword (Hale lends one if you have none), a mace or a spear', short: 'Equip a sword', have: () => tutMelee(wDef()), at: () => gqNpc(GQD.BW1) },
       { t: () => `Go out to the practice yard south of the barracks, enter war mode (${tutWarKey()}) and defeat 2 rats with your weapon`, short: 'Defeat rats in the barracks yard', need: 2, ev: e => e.type === 'kill' && e.mon === 'rat' && e.practice === 'yard' && TUT_MELEE.includes(e.wskill) ? 1 : 0, at: () => TUT_SPOT.yard() }],
@@ -5520,29 +5541,32 @@ const TUT_SPOT = {
 /* the practice creatures: two yard rats while the rat step is open and you are near; one weakened skeleton at the cemetery gate while the
    follow-up is open. quest-flagged (never saved, always simulated near you, allowed on guarded ground like the wreck crab); gone when the step is done */
 const TUT_PRACTICE = {
-  market: { q: 'RM1', step: 0, type: 'rat', n: 3, name: 'market rat', hp: 14, soft: [2, 4], near: 30, every: 6, bold: true },   // bold: they come at you, and their bites never bring you under TUT_BOLD.floor
-  lane: { q: 'RM2', step: 0, type: 'rat', n: 1, name: 'big grey rat', hp: 28, soft: [3, 5], near: 34, every: 6, bold: true },
-  yard: { q: 'BW1', step: 1, type: 'rat', n: 2, name: 'barracks rat', hp: 14, soft: [2, 4], near: 30, every: 6 },
+  market: { q: 'RM1', step: 0, type: 'rat', n: 3, name: 'market rat', hp: 14, soft: [2, 4], near: 30, every: 6, bold: true, ease: true },   // bold: they come at you, and their bites never bring you under TUT_BOLD.floor
+  lane: { q: 'RM2', step: 0, type: 'rat', n: 1, name: 'big grey rat', hp: 28, soft: [3, 5], near: 34, every: 6, bold: true, ease: true },
+  yard: { q: 'BW1', step: 1, type: 'rat', n: 2, name: 'barracks rat', hp: 14, soft: [2, 4], near: 30, every: 6, ease: true },
   grave: { q: 'CG1', step: 0, type: 'skeleton', n: 1, name: 'restless skeleton', hp: 30, soft: [4, 8], near: 26, every: 20 } };
 const TUT_BOLD = { near: 6.5, wait: 10, floor: 12 };   // a bold practice creature goes for its character this near, or this many seconds after it rose; it stops wounding at floor hit points (the server: world.ts drillStep)
 const marketRat = (name = 'market rat') => { let b = null, bd = 25; for (const e of ents) if (e.kind === 'mon' && e.name === name && !e.gone && !e.dead && e.hp > 0) { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b; };
 /* the first errand of a new character (offline; online src/online.js owOpening asks the server for the same) */
 function tutOpening() { if (!P.created || P.created.town !== 'abeerdoom' || !ghActive() || gq('RM1').s !== 'none') return; gqAll().RM1 = { s: 'active', p: [], at: GT }; P.cx.track = 'RM1'; }
-const OPENING_LINES = { rats: touch => `Rats at the market stalls! Press ${touch ? 'Attack' : 'Space'} and walk up to one: you strike by yourself.`, cap: 'Open your Bag and put on the leather cap you were given.', big: 'One more, a big one, ran up the lane. Follow the golden arrow!' };
+const OPENING_LINES = { rats: touch => `Rats at the market stalls! ${newFight(touch)}`, cap: 'Open your Bag and put on the leather cap you were given.', big: 'One more, a big one, ran up the lane. Follow the golden arrow!' };
 function tutTick() {
-  if (gqReady('RM1')) { gqClaim('RM1'); if (gq('RM1').s === 'done') { log(OPENING_LINES.cap, '#ffe08a'); if (ghActive() && gq('RM2').s === 'none' && !((P.cx.abAud || {}).n > 0)) { gqAll().RM2 = { s: 'active', p: [], at: GT }; P.cx.track = 'RM2'; logKeep(OPENING_LINES.big, '#ffe08a', 30); } refreshHud(); } }
+  autoOwed();
+  if (gqReady('RM1')) { gqClaim('RM1'); if (gq('RM1').s === 'done') { if (!gqOwed('RM1')) log(OPENING_LINES.cap, '#ffe08a'); if (ghActive() && gq('RM2').s === 'none' && !((P.cx.abAud || {}).n > 0)) { gqAll().RM2 = { s: 'active', p: [], at: GT }; P.cx.track = 'RM2'; logKeep(OPENING_LINES.big, '#ffe08a', 30); } refreshHud(); } }
   if (gqReady('RM2')) { gqClaim('RM2'); refreshHud(); }
   if (gq('RM1').s === 'active' || gq('RM2').s === 'active') for (const m of ents) if (m.kind === 'mon' && (m.quest === 'market' || m.quest === 'lane') && m.target !== P && !m.gone && !m.dead && !P.ghost && (dist(m, P) < TUT_BOLD.near || GT - m.rose > TUT_BOLD.wait)) { m.target = P; m.state = 'chase'; }   // you, never the townsman beside you
   const by = {}; for (const e of ents) if (e.quest && e.kind === 'mon' && !e.gone && !e.dead && TUT_PRACTICE[e.quest]) (by[e.quest] || (by[e.quest] = [])).push(e);   // one pass over the actors for every drill (performance pass)
   for (const k in TUT_PRACTICE) { const c = TUT_PRACTICE[k], q = gq(c.q), on = q.s === 'active' && gqStep(c.q) === c.step && MON[c.type], at = TUT_SPOT[k](), mine = by[k] || [];
-    if (!on || Math.hypot(P.x - at.x, P.y - at.y) > c.near * 2.5) { for (const m of mine) if (!m.target) rmEnt(m); continue; }
-    const n = c.bold ? c.n - (q.p[c.step] || 0) : c.n;   // the market's do not come back once they are down
+    if (!on || Math.hypot(P.x - at.x, P.y - at.y) > c.near * 2.5) { for (const m of mine) if (!m.target || !on) rmEnt(m); continue; }
+    const n = Math.max(0, c.n - (q.p[c.step] || 0));   // no more than the errand still asks for: a third rat came at a recruit whose two were done
     if (Math.hypot(P.x - at.x, P.y - at.y) > c.near || mine.length >= n || GT < (TUT_PRACTICE[k].next || 0)) continue;
     c.next = GT + c.every; for (let i = mine.length; i < n; i++) tutSpawn(k, c, at, i); }   // the whole drill at once; a lost one comes back after c.every seconds
 }
+/* ease: a practice rat is as tough as the hand that must put it down is skilled (SF.practiceHp; the server: world.ts drillStep) */
+const drillHp = c => c.ease ? SF.practiceHp(c.hp, sv(wDef().skill)) : c.hp;
 function tutSpawn(k, c, at, j) {
   for (let i = j || 0; i < 14; i++) { const a = (i * 2.4) % (Math.PI * 2), r = i ? 1 + (i % 3) : 0, x = at.x + Math.cos(a) * r, y = at.y + Math.sin(a) * r; if (!canStand({ kind: 'mon', quest: k }, x, y) || Math.hypot(P.x - x, P.y - y) < 1.2 || ents.some(e => (e.kind === 'mon' || e.kind === 'npc' || e.kind === 'pet') && !e.gone && !e.dead && Math.hypot(e.x - x, e.y - y) < .8)) continue;   // never on top of you or of another actor
-    return addEnt({ kind: 'mon', type: c.type, quest: k, name: c.name, x, y, hp: c.hp, max: c.hp, soft: c.soft, rose: GT, state: 'idle', home: { x, y }, sect: 0, ward: 0, purse: 0 }); }
+    return addEnt({ kind: 'mon', type: c.type, quest: k, name: c.name, x, y, hp: drillHp(c), max: drillHp(c), soft: c.soft, rose: GT, state: 'idle', home: { x, y }, sect: 0, ward: 0, purse: 0 }); }
   return null;
 }
 function gqAll() { const q = Q(); return q.guild || (q.guild = {}); }
@@ -5618,7 +5642,19 @@ const gqOwed = id => { const q = gq(id); return !!(q.pending || (q.pendingItems 
 function payPending(id, quiet) { const q = gq(id); if (!gqOwed(id)) return; let full = false;
   while (q.pendingItems && q.pendingItems.length) { const w = q.pendingItems[0], it = SF.newItem(w.id, w.qty || 1); if (w.starter) it.starter = true; const r = SF.addItem(P.pack, it, cap()); if (!r.ok) { full = true; break; } q.pendingItems.shift(); if (!quiet) snd('loot.coin'); }
   if (!full && q.pending) { const r = SF.EQ.payFound(P, q.pending); q.pending = 0; if (!quiet) snd('loot.coin'); if (r.bank && !quiet) log(SF.EQ.payNote(r), '#ffe08a'); }   // QA 12-17 F3: the purse never blocks a claim and never passes the limit; the overflow goes to the bank
-  if (full) log('Your pack is full. Collect the reward from the mentor when you have room.', '#ffb070'); }
+  if (full) log(GQD[id].auto ? 'Your pack is full: the rest of your reward waits. It comes as soon as there is room, or press Claim in the journal.' : 'Your pack is full. Collect the reward from the mentor when you have room.', '#ffb070');
+  return !full; }
+/* the opening errands have no giver to go back to (new-player QA 2026-12-27, NPE-06): what a full pack kept back is tried again whenever the pack
+   changes, and the journal has a Claim button. Paid once either way: each part leaves the owed list only as it goes in */
+const AUTO_PAY = {};
+function autoOwed() {
+  for (const id of autoQuests()) {
+    const sig = P.pack.ver + ':' + P.pack.items.length; if (gq(id).s !== 'done' || !gqOwed(id) || AUTO_PAY[id] === sig) continue; AUTO_PAY[id] = sig;
+    const w = (gq(id).pendingItems || [])[0]; if (w && !SF.fitQty(P.pack, SF.newItem(w.id, w.qty || 1), cap())) continue;
+    if (payPending(id, true)) { log(`${GQD[id].n}: the rest of your reward is in your pack.`, '#7ee08a'); snd('loot.coin'); save(); if (PANEL) renderPanel(true); }
+  }
+}
+const autoQuests = () => Object.keys(GQD).filter(id => GQD[id].auto);
 const PIN_AT = { abmine: () => Object.assign({ n: 'King’s Mine face' }, abMineFace()), abforge: () => Object.assign({ n: 'Mine forge' }, abMineForge()), quarry: () => ({ n: 'Quay quarry', x: 75.5, y: 282.5 }), forge: () => ({ n: 'Public forge', x: QUAY_FORGE().x, y: QUAY_FORGE().y }), anvil: () => ({ n: 'Mara\'s anvil', x: QUAY_ANVIL().x, y: QUAY_ANVIL().y }) };
 function addPin(k) { P.cx.pins = P.cx.pins || []; if (!P.cx.pins.some(p => p.k === k)) { const o = PIN_AT[k](); P.cx.pins.push({ k, n: o.n, x: o.x, y: o.y }); } }
 /* the tracked objective drives the HUD chip, map marker and the guide arrow */
@@ -5806,6 +5842,7 @@ Object.assign(ACT, {
   survey: () => startSurvey(P.sel),
   gqacc: d => gqAt(d.q) && gqAccept(d.q), gqclaim: d => gqAt(d.q) && gqClaim(d.q), gqpay: d => { if (!gqAt(d.q)) return; payPending(d.q); save(); renderPanel(true); },
   gqmore: d => gqAt(d.q) && gqMore(d.q),
+  gqauto: d => { if (!GQD[d.q] || !GQD[d.q].auto) return; if (tgtOnline()) owAutoQuest('claim', d.q); else { if (gqReady(d.q)) gqClaim(d.q); else payPending(d.q); save(); renderPanel(true); } },   // the opening errands' own Claim button
   gqrechide: () => { P.cx.recHide = true; save(); renderPanel(true); },
   gqgo: d => leadGo(d.q),
   gqtrack: d => { P.cx.track = P.cx.track === d.q ? null : d.q; LEAD.off = !P.cx.track; TEACH = null; renderPanel(true); },
@@ -6275,7 +6312,7 @@ function boot(saved, fresh) {
     starterKit(cv0);
   }
   P.cx = Object.assign({ survey: {}, pins: [], track: null, mark: false, doors: {} }, P.cx || {}); P.batch = null; applyDoorState();
-  if (!saved && P.created && P.created.town === 'abeerdoom' && cv0.skills) startRecs(cv0.skills);
+  if (!saved && P.created && P.created.town === 'abeerdoom' && cv0.skills) startRecs(cv0.skills, ghActive());   // a Greenhand's line comes after the opening errand, below
   delete P.cx.tchest; delete P.cx.tchests;   // dug treasure chests were restored with the world (treasureLoad); saveData writes them afresh
   if (typeof shipsLoad === 'function') shipsLoad(saved ? P.cx.ships : null); delete P.cx.ships;
   if (typeof hoLoad === 'function') hoLoad(saved ? saved.houses : null);   // MP-08h-08: the house stands again before the stuck-in-a-wall check   // UOR-6: ships come back before the stuck-in-a-wall check (someone aboard stands on a deck)
@@ -6296,18 +6333,19 @@ function boot(saved, fresh) {
   SF_ART.cover(artMine);
   $('#cc').hidden = true; document.body.classList.toggle('mirror', SETTINGS.mirror); try { SFXA.inWorld(); } catch (e) { }
   const startTown = !saved && P.created && P.created.town !== 'quay' ? SF.CREATION.TOWN[P.created.town].n : null;
-  log(saved ? 'Welcome back, ' + P.name + '.' : 'Welcome to ' + (startTown || 'Saltmarsh Quay') + ', ' + P.name + '. Bank what you cannot afford to lose.', '#ffe08a'); if (!saved && ghActive()) log(SF_GREENHAND.LINES.welcome, '#7ee08a');   // a loaded game is never "welcomed" to the Quay (an Abeerdoom or Mynoc character was)
+  log(saved ? 'Welcome back, ' + P.name + '.' : 'Welcome to ' + (startTown || 'Saltmarsh Quay') + ', ' + P.name + '. Bank what you cannot afford to lose.', '#ffe08a'); if (!saved && ghActive() && startTown !== 'Abeerdoom') log(SF_GREENHAND.LINES.welcome, '#7ee08a');   // a loaded game is never "welcomed" to the Quay (an Abeerdoom or Mynoc character was)
   const touchFirst = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches);   // playtest 2026-12-11: computers were told about a left stick
   log(touchFirst ? 'Left stick moves; the Sprint button runs. Tap to target. You fight only in war mode: War (Tab) raises your weapon, Attack takes the stance and arms your swings. Interact gathers, loots and talks.'
-    : 'W A S D or the right mouse button moves; Shift runs. Click to target. You fight only in war mode: Tab raises your weapon, Space arms your swings on the target. E gathers, loots and talks.', '#b6a68a');
+    : 'W A S D or holding the right mouse button walks; Shift runs. Click to target. You fight only in war mode: Tab raises your weapon, Space arms your swings on the target. E gathers, loots and talks.', '#b6a68a');
   if (P.ghost) log('You are a ghost. Follow the golden arrow to a shrine or healer.', '#ff6a5a');
   if (saved && saved.t2aReform && saved.t2aReform.changed) { log('Your skills now follow the Second Age: 49 classic skills under their own names. Every trained point moved with them.', '#ffe08a'); if (saved.t2aReform.displaced) log(`Skinning and Foraging are activities now, not skills: their ${f1(saved.t2aReform.displaced)} points wait on your Skills page to be placed.`, '#ffe08a'); }
   if (saved && saved.combatReform && saved.combatReform.changed) { log('The combat skills now follow the Second Age: Swordsmanship, Mace Fighting, Fencing, Archery, Wrestling, Parrying and Healing. Your trained points moved with them.', '#ffe08a'); if (P.skillPool > 0) log(`${f1(P.skillPool)} points from merged skills wait on your Skills page.`, '#ffe08a'); }
   if (saved && P.camp) log('You wake at your camp, rested.', '#9fd0ff');
   if (!saved && !startTown) log('Wren, a quay sellsword, nurses a wound by the plaza. Tap her to bandage her or ask her to follow you.', '#b6a68a');
-  if (!saved) log('Your attributes and skills grow as you use them. No trainer sells attributes.', '#b6a68a');
-  if (!saved) { tutOpening(); }
-  if (!saved) log(trainerHint(), '#b6a68a');   // trainer onboarding: who teaches near the start, and where
+  /* the opening errand has the first half minute to itself, as online (owWelcome): eight lines at once were read by nobody (NPE-07) */
+  if (!saved) { tutOpening(); const who = P, later = gq('RM1').s === 'active' ? (t, f) => at(t, () => { if (P === who) f(); }) : (t, f) => f();
+    if (startTown === 'Abeerdoom' && ghActive()) later(32, () => logKeep(SF_GREENHAND.LINES.welcome, '#7ee08a', 20));
+    later(60, () => { if (startTown === 'Abeerdoom' && ghActive() && cv0.skills && !((P.cx.abAud || {}).n > 0)) startRecs(cv0.skills); log('Your attributes and skills grow as you use them. No trainer sells attributes.', '#b6a68a'); log(trainerHint(), '#b6a68a'); }); }   // trainer onboarding: who teaches near the start, and where
   if (saved && saved.statRepair) log('Some saved attribute values were out of range and have been repaired: ' + saved.statRepair.join(', ') + '.', '#ffb070');
   if (!saved && gq('RM1').s === 'active') logKeep(OPENING_LINES.rats(touchFirst), '#ffe08a', 40);
   $('#rot').hidden = !rotNeeded(); const stored = save(); refreshHud();

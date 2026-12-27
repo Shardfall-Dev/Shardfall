@@ -1743,6 +1743,7 @@ export class World {
     if (a.ch && a.ch.mount) this.guard('pets', () => this.rideDown(a, this.SF.SK.RIDE_LINES.died, 'died'));   // UOR-5c: the horse waits by the body (src/mounts.js rideDied)
     this.guard('banner', () => this.bannerFall(a, from));   // BW-05/06: kill points to the enemy who answers for it; a carried standard falls
     this.guard('banner', () => this.bannerWeary(a, by, from));   // BW-04: a sworn character felled by an enemy (or by its own hand) is war-weary
+    if (GH.active(a.gh)) this.onNewcomer?.(a.accountId, 'fell');
     this.lawDied(a);   // PvP: the victim may report the characters who murdered it (docs/design/PVP_LAW.md)
     this.tradeLeft(a.characterId, 'died'); a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.gmHidden = false; a.quiet = null; a.hiding = null; a.stealing = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
     a.ctx = Object.assign({}, a.ctx, { ghost: true });
@@ -4041,7 +4042,7 @@ export class World {
     if (over) { a.dirty = true; this.greenhandOver(a, 'ended', GH.LINES.ended); return; }
     if (Math.floor(g.s / 60) !== m0) a.dirty = true;   // the minute count is saved with the next position write
   }
-  onNewcomer: ((accountId: string, step: 'rats' | 'court') => void) | null = null;   // a new character finished the first errand, or met the king (ops/steps.ts)
+  onNewcomer: ((accountId: string, step: 'rats' | 'bigrat' | 'court' | 'errand' | 'fell') => void) | null = null;   // a new character finished the first or second errand, met the king, finished a first errand of somebody's, or died (ops/steps.ts)
   onPlayed: ((accountId: string, from: number, to: number) => void) | null = null;   // a new account's seconds of play went on (ops/steps.ts)
   /* the standing is over: the character is told, and everyone in view sees the name lose its green */
   private greenhandOver(a: Actor, ph: 'ended' | 'renounced', msg: string) {
@@ -9190,7 +9191,10 @@ export class World {
     if (k) this.sink(a, 'counter', this.counterView(a, k));
     this.onTrade({ characterId: a.characterId, op: 'quest.' + cmd.act, keeper: k ? k.post.key : 'market', itemDef: d.id, gold: r.gold || undefined });
     if (cmd.act === 'accept') this.drills.delete(a.characterId);
-    if (cmd.act === 'claim' && d.id === 'RM1') this.onNewcomer?.(a.accountId, 'rats');
+    if (cmd.act === 'claim' && GH.active(a.gh)) {
+      const q = questsOf(ch), later = !d.auto && Object.keys(q).filter(id => q[id].s === 'done' && id !== COURT.ID && !B.byId.get(id)?.auto).length === 1;
+      if (d.id === 'RM1' || d.id === 'RM2' || later) this.onNewcomer?.(a.accountId, d.id === 'RM1' ? 'rats' : d.id === 'RM2' ? 'bigrat' : 'errand');
+    }
     return null;
   }
   /* what the server resolved for this character moved a quest step (game.js questEvent). saved: inside a command whose write
@@ -9212,6 +9216,8 @@ export class World {
   /* game.js tutTick, once a second: a character on a drill's step and within its reach of the spot gets the drill's creatures (a
      lost one comes back after the drill's wait); a creature whose character left the step, went far, or left the world goes,
      unless it is still fighting that character */
+  /* game.js drillHp: as tough as the hand that must put it down is skilled */
+  private practiceHp(a: Actor, hp: number): number { const w = weaponOf(this.SF, a.ch).w; return this.SF.practiceHp(hp, this.SF.SK.value(a.ch, w && w.skill || 'wrestling')); }
   private practiceLive = new Map<number, { c: Creature; p: Population }>();
   private drillStep() {
     const B = this.quests!, SF = this.SF;
@@ -9219,7 +9225,7 @@ export class World {
       const dr = c.practice!, a = this.actors.get(dr.owner), P0 = B.D.practice.find(x => x.key === dr.key);
       if (c.dead || !p.byNid.has(nid)) { this.practiceLive.delete(nid); continue; }
       const keep = !!a && !!a.ch && !!P0 && a.realmId === c.realmId && !a.ghost && drillOn(SF, B, a.ch, P0) && Math.hypot(a.s.x - P0.x, a.s.y - P0.y) <= P0.near * 2.5;
-      if (!keep && !(a && c.target === a.nid && !a.ghost && a.realmId === c.realmId && !dr.bold)) { p.banish(c); this.practiceLive.delete(nid); this.stats.drillsGone++; continue; }
+      if (!keep && !(a && a.ch && c.target === a.nid && !a.ghost && a.realmId === c.realmId && !dr.bold && !!P0 && drillOn(SF, B, a.ch, P0))) { p.banish(c); this.practiceLive.delete(nid); this.stats.drillsGone++; continue; }
       if (dr.bold && a && !a.ghost && !c.target && (this.now >= dr.bold || Math.hypot(a.s.x - c.s.x, a.s.y - c.s.y) < BOLD.near)) p.provoked(c, a.nid, 'a market rat');   // game.js TUT_BOLD
     }
     for (const a of this.actors.values()) {
@@ -9229,7 +9235,7 @@ export class World {
         if (!drillOn(SF, B, a.ch, P0) || Math.hypot(a.s.x - P0.x, a.s.y - P0.y) > P0.near) continue;
         let mine = 0; for (const v of this.practiceLive.values()) if (v.c.practice!.owner === a.characterId && v.c.practice!.key === P0.key) mine++;
         const key = a.characterId + '|' + P0.key;
-        const n = P0.bold ? P0.n - (questsOf(a.ch)[P0.q]?.p[P0.step] || 0) : P0.n;   // the market's rats do not come back once they are down
+        const n = Math.max(0, P0.n - (questsOf(a.ch)[P0.q]?.p[P0.step] || 0));   // no more than the errand still asks for (game.js tutTick): a third rat came at a recruit whose two were done
         if (mine >= n || this.now < (this.drills.get(key) ?? -1e9)) continue;
         this.drills.set(key, this.now + P0.every);   // the whole drill at once; a lost one comes back after `every` seconds
         /* game.js tutSpawn's places around the spot. A busy yard (closed beta, 12-23): with six or more recruits and their drills
@@ -9240,7 +9246,7 @@ export class World {
           const ang = (i * 2.4) % (Math.PI * 2), r = i ? 1 + (i % 3) : 0, x = P0.x + Math.cos(ang) * r, y = P0.y + Math.sin(ang) * r;
           if (Math.hypot(a.s.x - x, a.s.y - y) < 1.2) continue;
           let crowd = false; this.near(a.realmId, x, y, .8, b => { if (pass ? b.kind === 'npc' || b.kind === 'folk' || b.kind === 'guard' || (b.kind === 'creature' && !(b as Creature).practice) : b.kind === 'creature' || b.kind === 'npc' || b.kind === 'folk' || b.kind === 'guard' || b.kind === 'player') crowd = true; }); if (crowd) continue;
-          const c = p.practiceAt(P0.key, x, y, { owner: a.characterId, hp: P0.hp, soft: P0.soft, name: P0.name });
+          const c = p.practiceAt(P0.key, x, y, { owner: a.characterId, hp: P0.ease ? this.practiceHp(a, P0.hp) : P0.hp, soft: P0.soft, name: P0.name });
           if (c) { if (P0.bold) c.practice!.bold = this.now + BOLD.wait; this.practiceLive.set(c.nid, { c, p }); this.stats.drillsRisen++; j++; }
         }
       }

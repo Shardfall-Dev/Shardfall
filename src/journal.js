@@ -20,7 +20,7 @@ function journalNow() {
   if (d && q.s === 'active') { const n = d.steps.length, cur = gqStep(g.id), pips = d.steps.map((_, i) => `<i class="${i < cur ? 'ok' : i === cur ? 'cur' : ''}"></i>`).join('');   // the card says where you are in the quest; its row under In hand has every step
     h += `<p class="jn-sub jn-prog"><span class="jn-pips">${pips}</span>${cur >= n ? `All ${n} step${n > 1 ? 's' : ''} done. Hand it in for ${esc(gqRewardText(d))}.` : `Step ${cur + 1} of ${n}`}</p>`; }
   else if (d && q.s === 'none') h += `<p class="jn-sub">Not taken yet: read the work there and decide. Reward: ${esc(gqRewardText(d))}.</p>`;
-  return h + `<div class="jn-btns">${btn('map', 'Show on map', null, 'ac')}${o.teach ? btn('skteachstop', 'Stop tracking') : d ? btn('gqtrack', 'Stop tracking', { q: g.id }) : ''}</div></div></div>`;
+  return h + `<div class="jn-btns">${btn('map', 'Show on map', null, 'ac')}${o.teach ? btn('skteachstop', 'Stop tracking') : d ? btn('gqtrack', 'Stop tracking', { q: g.id }) : ''}</div></div></div>` + leadCard(true);
 }
 /* every listed piece of work with what can be done about it */
 function jrWork() {
@@ -31,6 +31,10 @@ function jrWork() {
     for (const id of G.q) { if (gqSeasonOff(id)) continue; const d = GQD[id], q = gq(id), n = jrGiver(d);
       const st = q.s === 'active' ? (gqReady(id) ? 'ready' : 'active') : q.s === 'done' ? 'done' : d.after && gq(d.after).s !== 'done' ? 'after' : gqShut(id) ? 'shut' : gqOnlineOnly(id) ? 'online' : !d.plain && sv(d.skill) < d.min ? 'skill' : 'offer';
       out.push({ id, d, q, G, st, far: n ? jrFar(n.x, n.y) : null, i: out.length }); } }
+  /* the opening errands belong to no guild and nobody gives them: listed once they are yours, so the counts and "In hand" agree with the
+     card above (new-player QA 2026-12-27, NPE-01) */
+  for (const id of autoQuests()) { const q = gq(id), d = GQD[id]; if (q.s === 'none') continue;
+    out.push({ id, d, q, G: { who: '' }, st: q.s === 'active' ? (gqReady(id) ? 'ready' : 'active') : gqOwed(id) ? 'ready' : 'done', far: null, i: out.length }); }
   return { all: out, shut };
 }
 /* creator recommendations (P.cx.recs, written once at creation from the chosen skills): they only suggest; nothing is accepted until the
@@ -42,15 +46,15 @@ function gqRecHtml() {
 }
 function jrRow(w, rec) {
   const { id, d, G, st, far } = w, tr = P.cx.track === id, who = esc(G.who.split(',')[0]);
-  const tb = st === 'done' || st === 'after' || st === 'shut' || st === 'online' ? '' : btn('gqtrack', tr ? 'Tracking' : 'Track', { q: id }, tr ? 'ac' : '');
+  const tb = d.auto && st === 'ready' ? btn('gqauto', 'Claim', { q: id }, 'ac') : st === 'done' || st === 'after' || st === 'shut' || st === 'online' ? '' : btn('gqtrack', tr ? 'Tracking' : 'Track', { q: id }, tr ? 'ac' : '');
   const sug = rec || jrRecs().find(r => r.q === id);
-  const tag = st === 'ready' ? '<span class="jq-tag rdy">ready to hand in</span>' : st === 'done' ? '<span class="jq-tag">complete</span>' : sug ? '<span class="jq-tag sug">suggested</span>' : '';
+  const tag = st === 'ready' ? `<span class="jq-tag rdy">${d.auto ? 'reward waiting' : 'ready to hand in'}</span>` : st === 'done' ? '<span class="jq-tag">complete</span>' : sug ? '<span class="jq-tag sug">suggested</span>' : '';
   const meta = st === 'after' ? 'after ' + esc(GQD[d.after].n) : st === 'shut' ? 'the road not taken' : st === 'online' ? 'online realm only' : st === 'skill' ? `needs ${SF.SKILL[d.skill].n} ${d.min} (you have ${sv(d.skill).toFixed(1)})`
-    : st === 'done' ? '' : `${st === 'offer' ? 'Speak to ' : ''}${who}${G.where ? ' ' + esc(G.where) : ''}${far ? ' · ' + far.t : ''}`;
+    : st === 'done' ? '' : d.auto ? (st === 'ready' ? 'Make room in your pack, then claim it' : 'Paid by itself when it is done') : `${st === 'offer' ? 'Speak to ' : ''}${who}${G.where ? ' ' + esc(G.where) : ''}${far ? ' · ' + far.t : ''}`;
   let h = `<div class="jq ${st}${tr ? ' trk' : ''}"><div class="jq-h"><b>${esc(d.n)}</b>${tag}${tb}</div>`;
   if (meta) h += `<div class="jq-m">${rec && rec.skills.length ? 'You chose ' + esc(rec.skills.join(' and ')) + ': ' : ''}${meta}</div>`;
   if (st === 'offer' || st === 'skill') h += `<div class="jq-r">${d.plain || st === 'skill' ? '' : gqSkillText(d) + ' · '}Reward: ${esc(gqRewardText(d))}</div>${gqWarnText(id) ? `<div class="jq-r">${esc(gqWarnText(id))}</div>` : ''}`;
-  if (st === 'active' || st === 'ready') h += stepList(id);
+  if (w.q.s === 'active') h += stepList(id);
   if (st === 'done' && d.next) h += `<div class="jq-m">${esc(d.next)}</div>`;
   return h + '</div>';
 }
@@ -75,7 +79,7 @@ function capitalJournal() {
   const aud = ((P.cx || {}).abAud || {}).n > 0;
   let h = '<h3>Abeerdoom, the royal capital</h3><p class="note">Every newcomer to the capital presents themselves to the king first. After that the city sets you no errand: the realm is yours to make.</p>';
   h += `<ol class="steps"><li class="${aud ? 'ok' : 'cur'}">Present yourself at court: speak to Lord Scottish in the Great Hall, through the castle gate west of Crown Green</li></ol>`;
-  if (aud) h += '<p>You have been received at court (it sits from nine bells to six, if you wish to return). From here: take work in the city (see All work), learn a trade from the keepers, or leave by the east or west gate into the Crownlands to hunt.</p>';
+  if (aud) h += `<p>You have been received at court (it sits from nine bells to six, if you wish to return). What the king told you: “${esc(abKingWords().join(' '))}”</p><p>From here: take work in the city (see All work), learn a trade from the keepers, or leave by the east or west gate into the Crownlands to hunt.</p>`;
   h += gqRecHtml();
   h += '<div class="jbox"><b>Where the guard protects you</b><p>Protected: Abeerdoom’s streets, squares, castle and docks. The guard keeps the peace there, and if you fall you keep your belongings. Unguarded: the cemetery north of the city. Outside the walls and gates (the outskirts and the Crownlands) is full-loot wilderness: die there and everything you carry stays on your body. The place name beside your character’s name always says which you are in.</p></div>';
   return h;
@@ -86,7 +90,7 @@ function quayJournal() {
   return `<h3>A Light for the Quay</h3><p class="note">${QW_TEXT}</p><ol class="steps">${steps.map((t, i) => `<li class="${i < Math.min(s, 3) ? 'ok' : i === s && !far ? 'cur' : ''}">${t}</li>`).join('')}</ol>${far ? '<p class="note">An errand at Saltmarsh Quay, for when your travels take you there. Not started.</p>' : o ? `<p><b>Next step:</b> ${esc(o.t)}</p>` : '<p>Quest complete. The Brine Roads are open to you.</p>'}<div class="jbox"><b>Where the guard protects you</b><p>At Saltmarsh, protected ground is the Quay, Lantern Road, the beacon headland and Brine Road up to the gate. Beyond them is full-loot wilderness.</p></div>`;
 }
 function journalPanel() {
-  const home = abHome(), def = home ? (P.cx && P.cx.track ? 'guilds' : 'capital') : (Object.keys(gqAll()).length || Q().beacon >= 3 ? 'guilds' : 'quay');
+  const home = abHome(), def = home ? (P.cx && P.cx.track || autoQuests().some(id => gqReady(id) || gqOwed(id)) ? 'guilds' : 'capital') : (Object.keys(gqAll()).length || Q().beacon >= 3 ? 'guilds' : 'quay');
   const tab = PTAB && (PTAB !== 'capital' || home) ? PTAB : def;
   const tabs = `<div class="tabs">${home ? btn('jtab', 'Abeerdoom', { t: 'capital' }, tab === 'capital' ? 'ac' : '') : ''}${btn('jtab', 'All work', { t: 'guilds' }, tab === 'guilds' ? 'ac' : '')}${btn('jtab', 'A Light for the Quay', { t: 'quay' }, tab === 'quay' ? 'ac' : '')}${btn('jtab', 'Deeds', { t: 'deeds' }, tab === 'deeds' ? 'ac' : '')}</div>` + (tab === 'deeds' ? '' : journalNow());
   return ['Journal', tabs + (tab === 'capital' ? capitalJournal() : tab === 'guilds' ? guildJournal() : tab === 'deeds' ? deedsJournal() : quayJournal())];

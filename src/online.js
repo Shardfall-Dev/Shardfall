@@ -528,7 +528,9 @@ function onGmSanctionsHtml(G) {
    trades, movement and actions sent too fast, failed sign-ins and many accounts from one address; it never acts by itself. A
    moderator reads the flag, marks it reviewed with a note, and may fill the character into the mute/suspend form below. */
 /* how far newcomers got, day by day, and what broke in their browsers (server/src/ops/steps.ts, docs/server/NEWCOMER_STEPS.md) */
-const ON_STEPS = [['open', 'Opened'], ['loaded', 'Loaded'], ['play', 'Play'], ['guest', 'Guest'], ['form', 'Form'], ['signup', 'Sent'], ['account', 'Confirmed'], ['character', 'Character'], ['world', 'World'], ['rats', 'Rats'], ['court', 'King'], ['min1', '1 min'], ['min5', '5 min'], ['min10', '10 min'], ['min30', '30 min']];
+const ON_STEPS = [['open', 'Opened'], ['loaded', 'Loaded'], ['play', 'Play'], ['guest', 'Guest'], ['form', 'Form'], ['signup', 'Sent'], ['account', 'Confirmed'], ['character', 'Character'], ['world', 'World'], ['rats', 'Rats'], ['bigrat', 'Big rat'], ['court', 'King'], ['errand', 'Errand'], ['fell', 'Deaths'], ['min1', '1 min'], ['min5', '5 min'], ['min10', '10 min'], ['min30', '30 min'], ['again', 'Came back'], ['day1', 'Next day']];
+const ON_ENDS = [['left', 'Pressed Leave'], ['closed', 'Closed the page'], ['lost', 'Line lost'], ['error', 'After an error'], ['restart', 'Server restart'], ['other', 'Other']], ON_MARKS = [['min0', 'Under 1 min'], ['min1', '1 min'], ['min5', '5 min'], ['min10', '10 min'], ['min30', '30 min']],
+  ON_STAGES = [['start', 'Before the first rat'], ['rats', 'Among the rats'], ['king', 'On the way to the king'], ['court', 'After the king'], ['errands', 'After an errand'], ['ghost', 'As a ghost']];   // ENDS, MARKS and STAGES in steps.ts
 const ON_AD_STEPS = ON_STEPS.filter(s => ['open', 'play', 'guest', 'world', 'min1', 'min5'].includes(s[0]));   // AD_STEPS in steps.ts
 /* the new players of the last 30 days and where they came from (server/src/ops/arrival.ts): new accounts only, and only what is known */
 function onGmPeopleHtml(R) {
@@ -544,12 +546,20 @@ function onGmFromHtml(R) {
   return `<p class="ccnote">Where they came from, these ${R.days.length} days together:</p>${T.map(([t, l]) => `<div style="overflow-x:auto"><table class="onsteps onfrom"><thead><tr><th scope="col">${t}</th><th scope="col">Opened</th><th scope="col">Play</th><th scope="col">World</th><th scope="col">5 min</th></tr></thead>
     <tbody>${l.slice(0, 20).map(([x, n]) => `<tr><th scope="row">${onEsc((R.names || {})[x] || x)}</th><td>${n.open}</td><td>${n.play}</td><td>${n.world}</td><td>${n.min5}</td></tr>`).join('')}</tbody></table></div>`).join('')}`;
 }
+/* how new players' stays ended, and where they stood: these days together */
+function onGmEndsHtml(R) {
+  const sum = f => R.days.reduce((n, d) => n + (+f(d) || 0), 0), rows = ON_ENDS.map(([k, t]) => [t, ON_MARKS.map(m => sum(d => ((d.ends || {})[k] || {})[m[0]])), sum(d => (d.resumed || {})[k])]).filter(r => r[2] || r[1].some(Boolean)); if (!rows.length) return '';
+  const st = ON_STAGES.map(([k, t]) => [t, sum(d => (d.stops || {})[k])]).filter(r => r[1]);
+  return `<p class="ccnote">How new players' stays ended, these ${R.days.length} days together, by the time they had played in all. "Back in time" is a reload or a lost line that returned: no ending.</p><div style="overflow-x:auto"><table class="onsteps onends"><thead><tr><th scope="col">Ended</th>${ON_MARKS.map(m => `<th scope="col">${m[1]}</th>`).join('')}<th scope="col">Back in time</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><th scope="row">${r[0]}</th>${r[1].map(n => `<td>${n}</td>`).join('')}<td>${r[2]}</td></tr>`).join('')}</tbody></table></div>${st.length ? `<p class="ccnote">Where they stood: ${st.map(r => `${r[0].toLowerCase()} <b>${r[1]}</b>`).join(', ')}.</p>` : ''}`;
+}
 function onGmStepsHtml(G) {
   const R = G.steps; if (!R) return ''; const ads = R.days.flatMap(d => Object.entries(d.ads || {}).sort().map(([ad, n]) => ({ day: d.day, ad, n })));
   return onGmPeopleHtml(R) + `<div class="ccsec"><div class="cchd"><span>Newcomers, step by step</span></div><div style="overflow-x:auto"><table class="onsteps"><thead><tr><th scope="col">Day</th>${ON_STEPS.map(s => `<th scope="col">${s[1]}</th>`).join('')}<th scope="col">Errors</th></tr></thead>
     <tbody>${R.days.map(d => `<tr><th scope="row">${onEsc(d.day.slice(5))}</th>${ON_STEPS.map(s => `<td>${+d.steps[s[0]] || 0}</td>`).join('')}<td>${+d.errors.n || 0}</td></tr>`).join('')}</tbody></table></div>
     ${ads.length ? `<p class="ccnote">Of these, brought by our ads:</p><div style="overflow-x:auto"><table class="onsteps onads"><thead><tr><th scope="col">Day</th><th scope="col">Ad</th>${ON_AD_STEPS.map(s => `<th scope="col">${s[1]}</th>`).join('')}</tr></thead>
     <tbody>${ads.map(x => `<tr><th scope="row">${onEsc(x.day.slice(5))}</th><td>${onEsc(x.ad)}</td>${ON_AD_STEPS.map(s => `<td>${+x.n[s[0]] || 0}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+    ${onGmEndsHtml(R)}
     ${onGmFromHtml(R)}
     ${R.errors.length ? `<details class="ccguide"><summary>Errors in players' browsers (${R.errors.length} kinds)</summary>${R.errors.map(e => `<div class="ccgi"><b>${+e.n} × ${onEsc(e.message)}</b><br><span class="ccnote">${onEsc(e.day)} · ${onEsc(e.build)} · ${onEsc(e.browser)} · ${onEsc(e.place)}</span><pre class="onstack">${onEsc(e.stack)}</pre></div>`).join('')}</details>` : ''}</div>`;
 }
@@ -1281,7 +1291,7 @@ function onQuestSource() {
   if (Mi) { const M8 = AB.mine; let b = ''; for (let i = 0; i < M8.length; i++) b += String.fromCharCode(M8[i] ? 1 : 0); mine = { rect: Mi.slice(), mask: btoa(b) }; }   // 1: a King's Mine tile (mountain face or floor)
   const anvils = STATIONS.filter(t => t.k === 'anvil' && t.town === 'abeerdoom').map(t => [t.x, t.y]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
   const practice = Object.keys(TUT_PRACTICE).sort().map(k => { const c = TUT_PRACTICE[k], at = TUT_SPOT[k]();
-    return { key: k, q: c.q, step: c.step, type: c.type, n: c.n, name: c.name, hp: c.hp, soft: c.soft.slice(), near: c.near, every: c.every, x: r2(at.x), y: r2(at.y), ...(c.bold ? { bold: true } : {}) }; });
+    return { key: k, q: c.q, step: c.step, type: c.type, n: c.n, name: c.name, hp: c.hp, soft: c.soft.slice(), near: c.near, every: c.every, x: r2(at.x), y: r2(at.y), ...(c.bold ? { bold: true } : {}), ...(c.ease ? { ease: true } : {}) }; });
   const qa = QUAY_ANVIL(), quay = { faces: QUAY_ROCKS.map(([x, y]) => [x, y]), anvil: qa ? [qa.x, qa.y] : null, pick: ['M1', 'S1'], tongs: ['S1'] };   // game.js pickLoan / tongsLoan
   /* MP-05-10c: A Light for the Quay (game.js beacon errand, Q().beacon) as quest LQ1 at Quaywarden Brann: a dry wick on Accept,
      the wreck crab at the beacon (a practice creature of this character's at QUEST_CRAB), the beacon lit with the wick, then
@@ -1574,7 +1584,7 @@ const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey'
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
 const OW_OPTIONS = new Set(['optgore', 'optfx', 'optdetail', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'optbag', 'optmove', 'optremember', 'optsnow', 'close']);
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
-const OW_UI = new Set(['tfmore', 'bag', 'journal', 'skills', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'bagclear', 'baginspect', 'close', 'tab', 'page', 'assign', 'setslot', 'gqtrack', 'gqgo', 'gqrechide', 'skteach', 'skteachstop']);   // gqtrack / gqgo / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
+const OW_UI = new Set(['tfmore', 'bag', 'journal', 'skills', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'bagclear', 'baginspect', 'close', 'tab', 'page', 'assign', 'setslot', 'gqtrack', 'gqgo', 'gqrechide', 'gqauto', 'skteach', 'skteachstop']);   // gqtrack / gqgo / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
 const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'qaccept', 'qwick', 'qturn', 'notewrite', 'notecash', 'stablein', 'stableout', 'stabledeed', 'stabledeedout', 'packbuy', 'nrepair', 'wotake', 'wofill']);   // wotake / wofill: crafting work orders (SBX-3)   // nrepair: a paid repair at a crafting keeper (gold sinks, SF.NPC_REPAIR)   // packbuy: a pack animal (UOR-5b)   // stablein / stableout: the stable (UOR-5a)   // notewrite / notecash: bank notes (UOR-1a)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
@@ -1653,6 +1663,15 @@ function owWelcome(ch) {
    done. It has no giver, so both go to the server without a counter ('at' names yourself). */
 const owAutoQuest = (act, quest = 'RM1') => owSend('counter', { at: ONW.nid, op: 'quest', quest, act });
 function owOpening() { if (!ONW.economy || !ONW.combat || Object.keys(gqAll()).length) return false; owAutoQuest('accept'); return true; }
+/* a full pack refuses the opening errands' reward and the server keeps it (quests.ts claim); nothing asked again until the next login
+   (new-player QA 2026-12-27, NPE-06). Once a second: when the pack has changed and there is room now, ask */
+let OW_PAY = {};
+function owAutoPay() {
+  if (!ONW || !ONW.economy || P.ghost) return;
+  for (const id of autoQuests()) { if (!gqReady(id)) { delete OW_PAY[id]; continue; }
+    const sig = P.pack.items.length + ':' + P.pack.items.reduce((n, i) => n + i.qty, 0), o = OW_PAY[id] || (OW_PAY[id] = { sig, at: GT }); if (o.sig === sig || GT - o.at < 2) continue;   // the first ask is owOpeningPay's
+    o.sig = sig; o.at = GT; if ((GQD[id].reward.items || []).every(w => SF.fitQty(P.pack, SF.newItem(w.id, w.qty || 1), cap()))) owAutoQuest('claim', id); }
+}
 function owOpeningPay() { at(1, () => { if (!ONW) return; const r = ['RM1', 'RM2'].find(gqReady); if (r) owAutoQuest('claim', r); else owBigOne(); }); }   // also at a login, when the line was cut between the last rat and the pay
 /* the second errand, on the way to the king: for a newcomer who has done the first and not been to court */
 function owBigOne() { if (!ONW || !ghActive() || gq('RM1').s !== 'done' || gq('RM2').s !== 'none' || (P.cx.abAud || {}).n > 0) return false; owAutoQuest('accept', 'RM2'); return true; }
@@ -1767,7 +1786,7 @@ function onlineStep(dt) {
   if (!P || !ONW) return; const W = ONW;
   const live = W.L && W.L.ws && W.L.ws.readyState === 1 && W.L.status === 'connected';
   for (let i = EFX.length - 1; i >= 0; i--) { const f = EFX[i]; if ((f.until && GT > f.until) || (f.k === 'proj' && GT > f.t1 + .05)) EFX.splice(i, 1); }   // what flew and landed (game.js update does this offline)
-  if (live && ++W.hbTick >= 20) { W.hbTick = 0; owHotbarSync(); roadNotice(); wpNotice(); }
+  if (live && ++W.hbTick >= 20) { W.hbTick = 0; owHotbarSync(); roadNotice(); wpNotice(); owAutoPay(); }
   if (live && W.voyages) annTick();   // walking into a public moongate opens its picker, as offline (nothing opened it online before)
   const mi = moveIntent(); let moving = live && mi.want > 0 && (mi.vx || mi.vy) && W.pending.length < OW_MAX_PENDING && !(P.rooted > GT);   // MP-05-02: a Paralyzing Blow holds you (the server stands you still too)
   if (P.stam <= 0 && P.sprintOn) { P.sprintOn = false; log('Out of stamina. Sprint off.', '#ffb070'); }
@@ -3892,7 +3911,7 @@ const owArmedOn = () => P.sel && P.sel.kind === 'mon' ? P.sel : null;
 function owWarDefend(a) {
   if (!ONW.combat || !P.war || P.armed || P.ghost || P.prep || P.held || !a || a.kind !== 'mon' || a.ownedBy || !(a.hp > 0) || a === P.calmOn || ONW.remotes.get(a.nid) !== a) return;
   const s = P.sel; if (s && s !== a && ((s.kind === 'mon' && s.hp > 0 && !s.gone) || s.kind === 'remote')) return;   // you chose someone else: keep them
-  owArmMon(a);
+  owArmMon(a); P.armAuto = a;   // game.js armMash: the next press of Attack keeps it
 }
 /* PvP (docs/design/PVP_LAW.md): arming on another character. Attacking an innocent is a crime, so it asks once (game.js armOn);
    a Greenhand neither harms nor is harmed (the server refuses too). Aim assist never picks a person. */

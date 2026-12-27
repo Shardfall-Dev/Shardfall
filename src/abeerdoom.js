@@ -562,6 +562,9 @@ function abCourtWay(x, y) {
     return to([lx, B.y - 8], 'This way to the castle'); }
   return to(A.green, 'Castle gate');
 }
+/* the first audience's words: said over ten seconds while the arrow already points on, so the journal keeps them (new-player QA 2026-12-27, NPE-14) */
+const abKingWords = (late, who, where) => [(late ? 'The court has risen, but a newcomer is always heard. ' : '') + 'Welcome to Abeerdoom, traveller. We are Lord Scottish, and this city is the heart of Anniabreen.', 'Our banks on both sides of the river keep faith with every honest purse. Our docks reach Vespar. Our gates open east and west.',
+  who ? `Walk our streets in peace. The guard keeps it. ${who} has work for a newcomer${where ? ' ' + where : ''}. Go, and make your name.` : 'Walk our streets in peace. The guard keeps it. Beyond the walls, the realm is wild, and it is yours to make.'];
 /* aud: online, which audience this is by the server's count (0: the court has risen); offline the page counts and keeps the hours */
 function abAudience(n, aud) {
   if (P.ghost) return say(n, 'Even the departed find the throne’s mercy. Seek a healer, and return to us whole.');
@@ -574,8 +577,7 @@ function abAudience(n, aud) {
      leads there. Before, the errand line emptied here and the next step was hidden in the journal behind a Track button. */
   const rec = st.n === 1 ? (P.cx.recs || []).find(r => GQD[r.q] && gq(r.q).s === 'none') : null, recD = rec && GQD[rec.q], recN = recD && gqNpc(recD),
     recG = recD && GUILDS.find(g => g.k === recD.guild), recWho = recN ? recN.name.split(',')[0] : '';
-  const lines = st.n === 1 ? [(late ? 'The court has risen, but a newcomer is always heard. ' : '') + 'Welcome to Abeerdoom, traveller. We are Lord Scottish, and this city is the heart of Anniabreen.', 'Our banks on both sides of the river keep faith with every honest purse. Our docks reach Vespar. Our gates open east and west.',
-      recN ? `Walk our streets in peace. The guard keeps it. ${recWho} has work for a newcomer${recG && recG.where ? ' ' + recG.where : ''}. Go, and make your name.` : 'Walk our streets in peace. The guard keeps it. Beyond the walls, the realm is wild, and it is yours to make.']
+  const lines = st.n === 1 ? abKingWords(late, recN && recWho, recG && recG.where)
     : st.n === 2 ? ['The crown remembers those who return. Tell us, where have your travels taken you?', towns ? 'You have seen ' + towns + ' of our towns. Mynoc’s forges, Vespar’s quays… the realm is wider than our walls.' : 'Mynoc for ore, Vespar for trade, Moonglen for learning, Brackenwold for the bow. See them, and come tell us.']
     : [pick(['The cemetery north of the city troubles us. The dead do not rest there. Put them down, and the city sleeps easier.', 'Our smiths on Guild Street work Mynoc iron. Bring them ore, and they will make you a blade fit for the guard.',
       'A crown is a promise kept every day. We keep ours. Keep yours.', kills > 50 ? 'They speak of your deeds in the Drawbridge tavern. The crown is pleased.' : 'Every great name in Anniabreen began as a stranger at our gate.'])];

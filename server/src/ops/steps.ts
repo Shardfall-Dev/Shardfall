@@ -13,6 +13,10 @@
    "open:from:youtube", "open:land:PL" and "open:on:phone", for FROM_STEPS. A new account carries the three for 30 days, so that the
    owner sees them beside the new player's name.
 
+   How their time in the world ends (2026-12-27): for a Greenhand each stay counts once when the character leaves the world, as
+   "end:lost:min1" (how it ended : the last minute mark they had reached) and "stop:king" (the errand they stood before). A line that
+   came back in time is no ending and counts as "resume:lost". "again" and "day1" count new and old accounts that came back.
+
    Nothing in the game waits for any of this and every failure is swallowed here. */
 import crypto = require('node:crypto');
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -24,9 +28,28 @@ import { arrivalOf, sourceName, countryName, OTHER, type Arrival } from './arriv
 import { testAccount, type PlayerAlerts } from './player-alerts';
 
 export const PAGE_STEPS = ['open', 'loaded', 'play', 'back', 'form'] as const;
-export const STEPS = [...PAGE_STEPS, 'guest', 'signup', 'account', 'character', 'world', 'rats', 'court', 'min1', 'min5', 'min10', 'min30'] as const;
+export const STEPS = [...PAGE_STEPS, 'guest', 'signup', 'account', 'character', 'world', 'rats', 'bigrat', 'court', 'errand', 'fell', 'min1', 'min5', 'min10', 'min30', 'again', 'day1'] as const;
 export type Step = (typeof STEPS)[number];
 export const MARKS: [number, Step][] = [[60, 'min1'], [300, 'min5'], [600, 'min10'], [1800, 'min30']];   // seconds of play as a Greenhand, which every new account is
+/* how a stay ended: pressed Leave world or signed out | the page was closed or reloaded | the line was lost | the page had met an error
+   within ERROR_NEAR | the server restarted | anything else (another character, a Game Master, a slow line) */
+export const ENDS = ['left', 'closed', 'lost', 'error', 'restart', 'other'] as const;
+export type End = (typeof ENDS)[number];
+export const STAGES = ['ghost', 'start', 'rats', 'king', 'court', 'errands'] as const;   // where they stood: dead | no market rat yet | some | on the way to the king | met him, no errand done | later
+export type Stage = (typeof STAGES)[number];
+export const markOf = (s: number) => MARKS.reduce((m, [at, step]) => s >= at ? step : m, 'min0');
+export function endOf(c: { leaving?: boolean; noGrace?: boolean }, code: number, reason: string, broke: boolean): End {
+  if (c.leaving || reason === 'leave') return 'left'; if (reason === 'no answer') return 'lost';   // the page's own words (src/online.js onLobbyClose, onDead)
+  if (c.noGrace || code >= 4000 || code === 1013) return 'other'; if (broke) return 'error';
+  return code === 1000 || code === 1001 || code === 1005 ? 'closed' : 'lost';   // 1001: a browser says so when its page goes; 1006: nobody said anything
+}
+/* where a newcomer stood, from the quests kept with the character (COURT: quests.ts) */
+export function stageOf(quests: Record<string, { s: string; p?: number[] }> | null | undefined, ghost: boolean, auto: ReadonlySet<string>): Stage {
+  const q = quests || {}, first = q.RM1, met = !!(q.COURT && q.COURT.p && q.COURT.p[0]);
+  if (ghost) return 'ghost'; if (Object.keys(q).some(id => id !== 'COURT' && !auto.has(id) && q[id].s === 'done')) return 'errands'; if (met) return 'court';
+  return first?.s === 'done' ? 'king' : first?.p?.[0] ? 'rats' : 'start';
+}
+const ERROR_NEAR = 60_000, BROKE_MAX = 2000;
 export const ADS = ['a', 'b'] as const;   // the same list as in tools/web/steps.js and the check on accounts.came_by
 export type Ad = (typeof ADS)[number];
 export const AD_STEPS = ['open', 'play', 'guest', 'world', 'min1', 'min5'] as const;   // what is counted for each ad; the last one ends it
@@ -73,7 +96,7 @@ export const ourAddress = (email: string) => /^anniabreen\+/i.test(email.trim())
 export interface BrowserError { place: string; message: string; stack?: string; build?: string }
 interface ErrRow { day: string; kind: string; build: string; browser: string; place: string; message: string; stack: string; n: number }
 export type FromCounts = Record<FromKind, Record<string, Partial<Record<Step, number>>>>;
-export interface DayReport { day: string; from: FromCounts; steps: Partial<Record<Step, number>>; ads: Partial<Record<Ad, Partial<Record<Step, number>>>>; errors: { kinds: number; n: number; top: string | null } }
+export interface DayReport { day: string; ends: Partial<Record<End, Record<string, number>>>; stops: Partial<Record<Stage, number>>; resumed: Partial<Record<End, number>>; from: FromCounts; steps: Partial<Record<Step, number>>; ads: Partial<Record<Ad, Partial<Record<Step, number>>>>; errors: { kinds: number; n: number; top: string | null } }
 
 export class Steps {
   private counts = new Map<string, number>();   // "day step" → not yet written
@@ -81,17 +104,18 @@ export class Steps {
   private kinds = new Set<string>();
   private day = ''; private key: Buffer = Buffer.alloc(0); private seen = new Set<string>(); private sites = new Set<string>(); private from = new Map<string, number>();
   private timer: NodeJS.Timeout | null = null; private busy: Promise<void> | null = null;
+  private broke = new Map<string, number>(); private pending = new Set<Promise<void>>();
   private told = ''; private tellAfter = 0;
   footer = '';   // the last line of the morning post: where the live page is (ops/live-page.ts)
   constructor(private cfg: Pick<Config, 'gm' | 'playerAlerts' | 'originSecret'>, private db: Db, private alerts: PlayerAlerts | null,
     private log: { warn(o: object, m: string): void }, private now: () => number = Date.now) {}
 
   start() { if (!this.timer) { this.timer = setInterval(() => { void this.flush().then(() => this.tell()); }, FLUSH_MS); this.timer.unref(); } return this; }
-  async stop() { if (this.timer) clearInterval(this.timer); this.timer = null; await this.flush(); }
+  async stop() { if (this.timer) clearInterval(this.timer); this.timer = null; await Promise.all(this.pending); await this.flush(); }
 
   private today() {
     const { day } = dayHour(this.now());
-    if (day !== this.day) { this.day = day; this.key = crypto.randomBytes(32); this.seen.clear(); this.sites.clear(); this.from.clear(); this.kinds.clear(); }
+    if (day !== this.day) { this.day = day; this.key = crypto.randomBytes(32); this.seen.clear(); this.sites.clear(); this.from.clear(); this.kinds.clear(); this.broke.clear(); }
     return day;
   }
   private add(step: Step) { this.bump(step); }
@@ -149,13 +173,28 @@ export class Steps {
   }
   /* a character came into the world: counts when nobody of the account ever did. Call it before the character is marked as played */
   entered(accountId: string) {
-    return this.quietly(async () => { const r = await this.db.query('select 1 from game.characters where account_id = $1 and last_played_at is not null limit 1', [accountId]); if (!r.rowCount) await this.account('world', accountId); });
+    return this.quietly(async () => {
+      const r = (await this.db.query('select max(c.last_played_at) as last, max(a.created_at) as made from game.accounts a left join game.characters c on c.account_id = a.id where a.id = $1', [accountId])).rows[0];
+      if (!r?.last) return this.account('world', accountId);
+      const day = this.today(); if (dayHour(+r.last).day >= day) return;   // already here today
+      await this.account('again', accountId); if (dayHour(+r.made).day === dayBefore(day)) await this.account('day1', accountId);
+    });
   }
+  /* a newcomer's stay in the world is over; the caller asks once, when the character leaves it */
+  ended(accountId: string, how: End, seconds: number, stage: Stage) {
+    const p: Promise<void> = this.quietly(async () => { if (await this.ours(accountId)) return; this.bump(`end:${how}:${markOf(seconds)}`); this.bump('stop:' + stage); }).finally(() => { this.pending.delete(p); });
+    this.pending.add(p); return p;
+  }
+  /* a newcomer came back before the character left the world: a reload, or a line that was lost and found */
+  resumed(accountId: string, how: End) { return this.quietly(async () => { if (!await this.ours(accountId)) this.bump('resume:' + how); }); }
+  /* did this address and browser report an error just now? Kept in memory as the same keyed mark as a visit, never written */
+  private brokeKey(ip: string, ua: string) { this.today(); return crypto.createHmac('sha256', this.key).update(`broke\n${addrPrefix(ip)}\n${ua}`).digest('base64'); }
+  brokeNear(ip: string, ua: string) { const at = this.broke.get(this.brokeKey(ip, ua)); return at !== undefined && this.now() - at < ERROR_NEAR; }
   /* seconds of play went from a to b */
   played(accountId: string, a: number, b: number) { for (const [s, step] of MARKS) if (a < s && b >= s) void this.account(step, accountId); }
 
-  error(e: BrowserError, ua: string) {
-    if (ROBOT.test(ua)) return;
+  error(e: BrowserError, ua: string, ip = '') {
+    if (ROBOT.test(ua)) return; if (ip) { const k = this.brokeKey(ip, ua); if (this.broke.has(k) || this.broke.size < BROKE_MAX) this.broke.set(k, this.now()); }
     const day = this.today(), build = scrub(e.build || '?', 20), browser = browserOf(ua), place = scrub(e.place, 20), message = scrub(e.message, 300), stack = scrub(e.stack || '', 1200);
     const kind = crypto.createHash('sha256').update([build, browser, place, message, stack.split('\n').slice(0, 3).join('\n')].join('\n')).digest('hex').slice(0, 16), k = day + ' ' + kind;
     if (!this.kinds.has(kind)) { if (this.kinds.size >= KINDS_A_DAY) return; this.kinds.add(kind); this.log.warn({ kind, build, browser, place, message }, 'error in a player\'s browser'); }
@@ -191,9 +230,10 @@ export class Steps {
     const e = (await this.db.query(`select day::text as day, build, browser, place, message, stack, n, last_at from game.browser_errors where day > $1::date - $2::int order by day desc, n desc`, [today, days])).rows;
     const out: DayReport[] = [];
     for (let d = today, i = 0; i < days; i++, d = dayBefore(d)) {
-      const es = e.filter((x: any) => x.day === d), steps: DayReport['steps'] = {}, ads: DayReport['ads'] = {}, from: FromCounts = { from: {}, land: {}, on: {} };
-      for (const x of s) { if (x.day !== d) continue; const [step, by, name] = x.step.split(':') as [Step, string?, string?], ad = adOf(by); if (name && by! in from) { (from[by as FromKind][name] ||= {})[step] = x.n; continue; } if (!by) steps[step] = x.n; else if (ad) (ads[ad] ||= {})[step] = x.n; }
-      out.push({ day: d, steps, ads, from, errors: { kinds: es.length, n: es.reduce((a: number, x: any) => a + x.n, 0), top: es.length ? es[0].message : null } });
+      const es = e.filter((x: any) => x.day === d), steps: DayReport['steps'] = {}, ads: DayReport['ads'] = {}, from: FromCounts = { from: {}, land: {}, on: {} }, ends: DayReport['ends'] = {}, stops: DayReport['stops'] = {}, resumed: DayReport['resumed'] = {};
+      for (const x of s) { if (x.day !== d) continue; const [kind, of, mark] = x.step.split(':'); if (kind === 'end') { (ends[of as End] ||= {})[mark] = x.n; continue; } if (kind === 'stop') { stops[of as Stage] = x.n; continue; } if (kind === 'resume') { resumed[of as End] = x.n; continue; }
+        const [step, by, name] = x.step.split(':') as [Step, string?, string?], ad = adOf(by); if (name && by! in from) { (from[by as FromKind][name] ||= {})[step] = x.n; continue; } if (!by) steps[step] = x.n; else if (ad) (ads[ad] ||= {})[step] = x.n; }
+      out.push({ day: d, steps, ads, from, ends, stops, resumed, errors: { kinds: es.length, n: es.reduce((a: number, x: any) => a + x.n, 0), top: es.length ? es[0].message : null } });
     }
     return { days: out, errors: e.slice(0, 50), people: await this.people(),
       names: Object.fromEntries(out.flatMap(d => [...Object.keys(d.from.from).map(x => [x, sourceName(x)]), ...Object.keys(d.from.land).map(x => [x, countryName(x)])])) };
@@ -231,11 +271,22 @@ export function summary(r: DayReport): string {
   const n = (s: Step) => r.steps[s] || 0, date = new Date(r.day + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   return [`**Newcomers on ${date}**`,
     `Opened the page: **${n('open')}**`, `Game loaded: **${n('loaded')}**`, `Pressed Play: **${n('play')}**${n('back') ? ` (${n('back')} already signed in)` : ''}`, `Saw the sign-up form: **${n('form')}**`,
-    ...(n('guest') ? [`Started as a guest: **${n('guest')}**`] : []), `Sent it: **${n('signup')}**`, `Confirmed the email: **${n('account')}**`, `Made a character: **${n('character')}**`, `Entered the world: **${n('world')}**`, `Finished the rats: **${n('rats')}**, met the king: **${n('court')}**`,
+    ...(n('guest') ? [`Started as a guest: **${n('guest')}**`] : []), `Sent it: **${n('signup')}**`, `Confirmed the email: **${n('account')}**`, `Made a character: **${n('character')}**`, `Entered the world: **${n('world')}**`, `Finished the rats: **${n('rats')}**, the big rat: **${n('bigrat')}**, met the king: **${n('court')}**, a first errand after him: **${n('errand')}**; deaths: **${n('fell')}**`,
     `New players who reached 1 / 5 / 10 / 30 minutes: **${n('min1')} / ${n('min5')} / ${n('min10')} / ${n('min30')}**`,
+    ...endLines(r), ...(n('again') ? [`Came back on a later day: **${n('again')}**${n('day1') ? ` (${n('day1')} new the day before)` : ''}`] : []),
     ...ADS.flatMap(ad => { const x = r.ads[ad]; if (!x) return []; const m = (s: Step) => x[s] || 0; return [`From ad ${ad}: opened **${m('open')}**, pressed Play **${m('play')}**, guest **${m('guest')}**, in the world **${m('world')}**, 1 / 5 minutes **${m('min1')} / ${m('min5')}**`]; }),
     ...fromLines(r.from),
     r.errors.n ? `Errors in browsers: **${r.errors.n}** of ${r.errors.kinds} kind${r.errors.kinds === 1 ? '' : 's'}, most often \`${(r.errors.top || '').replace(/[`\n]/g, ' ').slice(0, 150)}\`` : 'Errors in browsers: none'].join('\n');
+}
+
+/* "Stays that ended: 5. Pressed Leave 1, closed the page 3 (2 before 1 min), line lost 1" and where they stood */
+const END_SAID: Record<End, string> = { left: 'pressed Leave', closed: 'closed the page', lost: 'line lost', error: 'after an error', restart: 'server restart', other: 'other' };
+const STAGE_SAID: Record<Stage, string> = { ghost: 'as a ghost', start: 'before the first rat', rats: 'among the rats', king: 'on the way to the king', court: 'after the king', errands: 'after an errand' };
+const total = (o: Record<string, number> | undefined) => Object.values(o || {}).reduce((a, b) => a + b, 0);
+function endLines(r: DayReport): string[] {
+  const ends = ENDS.map(e => [e, total(r.ends[e]), r.ends[e]?.min0 || 0] as const).filter(x => x[1]), back = total(r.resumed as Record<string, number>); if (!ends.length && !back) return [];
+  return [`Stays of new players that ended: **${ends.reduce((a, x) => a + x[1], 0)}**${ends.length ? ` (${ends.map(([e, n, early]) => `${END_SAID[e]} **${n}**${early ? `, ${early} in the first minute` : ''}`).join('; ')})` : ''}${back ? `; back in time after a break: **${back}**` : ''}`,
+    ...(total(r.stops as Record<string, number>) ? [`They stopped: ${STAGES.filter(s => r.stops[s]).map(s => `${STAGE_SAID[s]} **${r.stops[s]}**`).join(', ')}`] : [])];
 }
 
 /* "YouTube 12 (2 played)": how many opened the page, and how many of the new players came into the world */
@@ -254,5 +305,5 @@ export function registerStepRoutes(app: FastifyInstance, cfg: Config, steps: Ste
   async (req, reply) => { checkMutationOrigin(cfg, req); steps.visit(req.body.step, req, adOf(req.body.ad), req.body.from); return reply.code(204).send(); });
   app.post<{ Body: BrowserError }>('/api/browser-error', { bodyLimit: 8192, config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
     schema: { body: { type: 'object', additionalProperties: false, required: ['place', 'message'], properties: { place: { type: 'string', maxLength: 20 }, message: { type: 'string', minLength: 1, maxLength: 600 }, stack: { type: 'string', maxLength: 3000 }, build: { type: 'string', maxLength: 20 } } } } },
-  async (req, reply) => { checkMutationOrigin(cfg, req); steps.error(req.body, String(req.headers['user-agent'] || '')); return reply.code(204).send(); });
+  async (req, reply) => { checkMutationOrigin(cfg, req); steps.error(req.body, String(req.headers['user-agent'] || ''), req.ip); return reply.code(204).send(); });
 }
