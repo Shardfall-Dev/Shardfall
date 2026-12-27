@@ -16,6 +16,14 @@ ACT_WIN.push(['pets', 'Pets window', 'Pets']);
 KB_WIN.push(['ui:pets', 'Pets window', 'shift+p']); KB_CAT_OF['ui:pets'] = 'Pets';
 /* your pets here (the same as actPetsHere: someone else's summon and a wild one are not yours) */
 const pwPets = () => ents.filter(e => e.kind === 'pet' && !e.gone && !e.foreign && !(e.summon && e.summon.wild));
+/* the control slots your followers fill (SK.slotsOf), and the followers that are not in the list because they do not stand in the
+   world: the horse you ride, a bonded pet's spirit, one that found no room here. Online the server says (pet 'slots' news). */
+function pwSlots() {
+  if (ONW) return ONW.petSlots || null;
+  return { used: petCount(), off: (P.mount ? [{ type: P.mount.type, why: 'ridden' }] : []).concat((P.petGhosts || []).map(g => ({ type: g.type, why: 'spirit' }))) };
+}
+const PW_OFF = { ridden: 'you are riding it', spirit: 'its spirit is with you. “Call back a pet” or “Let a pet\'s spirit go” (Bind keys, Pets)', away: 'no room for it here, it comes back later' };
+const pwSlotN = n => n + (n === 1 ? ' slot' : ' slots');
 /* the first key on each action now (kbMap: what a press would run), read at most once a second */
 function pwKeys() {
   if (PW.keys && performance.now() - PW.keysAt < 1000) return PW.keys;
@@ -43,7 +51,7 @@ function pwCss() {
 #petwin .pwn{display:flex;align-items:baseline;gap:6px}#petwin .pwn b{font-weight:600;color:#f3e3bd;cursor:pointer}#petwin .pwn span{color:#bfa874;font-size:12px;margin-left:auto;white-space:nowrap}
 #petwin .pwhp{height:6px;margin:4px 0 5px;background:#120c07;border:1px solid #4b3820;border-radius:3px;overflow:hidden}#petwin .pwhp i{display:block;height:100%;background:#5fd068}
 #petwin .pwcmd{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}#petwin .pwcmd button.pc{min-height:32px;font-size:11px}
-#petwin .pwnote{color:#bfa874;font-size:12px}
+#petwin .pwslots b{font-weight:600;color:#ecd6a0}#petwin .pwnote{color:#bfa874;font-size:12px}
 #b-pets{position:fixed;z-index:6;width:46px;height:46px;padding:0;display:flex;align-items:center;justify-content:center;flex-direction:column;font:600 10px var(--wsans,sans-serif)}
 #b-pets .bagico,#b-pets .bagglyph{margin-bottom:-2px}#b-pets[hidden]{display:none!important}`;   /* display:flex above would beat the hidden attribute: the button showed with no pets, unplaced at the top left */
   document.head.appendChild(st);
@@ -97,8 +105,8 @@ function pwClose() { if (!PW.el || PW.el.hidden) return; PW.el.hidden = true; PW
 function pwToggle() { if (PW.el && !PW.el.hidden) pwClose(); else pwOpen(); }
 /* the rows: rebuilt only when the pets or the keys change, so a highlight (mouse, Quick Bind, controller) stays where it is */
 function pwRender() {
-  const el = PW.el; if (!el || el.hidden) return; const pets = pwPets();
-  const keys = PW_CMDS.map(c => pwKey(c[2])).join('|') + '|' + pwKey('act:pet_dismiss'), sig = pets.map(p => (p.id || p.nid) + ':' + (p.name || '')).join(',') + '#' + keys + '#' + (PW.sure ? PW.sure.k : '');
+  const el = PW.el; if (!el || el.hidden) return; const pets = pwPets(), sl = pwSlots();
+  const keys = PW_CMDS.map(c => pwKey(c[2])).join('|') + '|' + pwKey('act:pet_dismiss'), sig = pets.map(p => (p.id || p.nid) + ':' + (p.name || '')).join(',') + '#' + keys + '#' + (PW.sure ? PW.sure.k : '') + '#' + (sl ? sl.used + sl.off.map(o => o.type + o.why).join() : '');
   if (sig !== PW.sig) {
     PW.sig = sig; PW.pets = pets; const body = el.querySelector('.pwb');
     const allBtns = PW_CMDS.map(([c, n, id]) => `<button type="button" class="pc${c === 'attack' ? ' k' : ''}" data-pw="cmd" data-c="${c}" data-id="all:${c}" data-qbid="${id}" title="${esc(PW_ALL[c])} (${esc(pwDesc(id))})">${esc(n)}<kbd>${esc(pwKey(id))}</kbd></button>`).join('');
@@ -108,7 +116,8 @@ function pwRender() {
         + PW_CMDS.map(([c, n, id]) => `<button type="button" class="pc${c === 'attack' ? ' k' : ''}" data-pw="one" data-c="${c}" data-i="${i}" data-id="${k}:${c}" data-qbid="${id}" title="${esc(n)}: ${esc(cap1(p.name || 'pet'))} only">${esc(n)}</button>`).join('')
         + `<button type="button" class="pc rel${sure ? ' sure' : ''}" data-pw="release" data-i="${i}" data-id="${k}:release" data-qbid="act:pet_dismiss" title="Release ${esc(p.name)} into the wild for good">${sure ? 'Sure?' : 'Release'}</button></div></div>`;
     }).join('');
-    body.innerHTML = `<div class="pwall" role="group" aria-label="Orders for all your pets">${allBtns}</div>` + (pets.length ? rows : '<div class="pwnote">You have no pets here. Tame a creature with Animal Taming and it shows here.</div>')
+    const kinds = sl ? `<div class="pwslots"><b>Control slots: ${sl.used} of ${SF.SK.PET_LIMIT} filled</b></div>` + sl.off.map(o => `<div class="pwnote pwoff">${esc(cap1(MON[o.type].n))} (${pwSlotN(SF.SK.petSlots(o.type))}): ${esc(PW_OFF[o.why] || '')}</div>`).join('') : '';
+    body.innerHTML = kinds + `<div class="pwall" role="group" aria-label="Orders for all your pets">${allBtns}</div>` + (pets.length ? rows : '<div class="pwnote">You have no pets here. Tame a creature with Animal Taming and it shows here.</div>')
       + '<div class="pwnote">Kill attacks your selection. Guard follows you and fights whoever attacks you. Stop: peace, stand passive. Hover a button and use Bind keys to give it a key.</div>';
     if (typeof GP !== 'undefined' && GP.focus && !document.contains(GP.focus) && typeof gpRefind === 'function') { const b = gpRefind(el); if (b) gpSetFocus(b); }
   }
@@ -121,7 +130,7 @@ function pwLive() {
   for (const row of el.querySelectorAll('.pwrow')) {
     const p = PW.pets[+row.dataset.i]; if (!p) continue; const f = p.max ? cl(p.hp / p.max, 0, 1) : 0;
     const bar = row.querySelector('.pwhp i'); bar.style.width = (f * 100).toFixed(1) + '%'; bar.style.background = f > .5 ? '#5fd068' : f > .25 ? '#f0c040' : '#e0503c';
-    const st = (SF_PETORDERS.LABEL[p.order] || p.order || '') + (p.type && p.loyal !== undefined ? ' · ' + loyaltyWord(p) : '') + ' · ' + Math.ceil(p.hp || 0) + '/' + (p.max || 0);
+    const st = (SF_PETORDERS.LABEL[p.order] || p.order || '') + (p.type && p.loyal !== undefined ? ' · ' + loyaltyWord(p) : '') + ' · ' + Math.ceil(p.hp || 0) + '/' + (p.max || 0) + (p.type && !p.summon ? ' · ' + pwSlotN(SF.SK.petSlots(p.type)) : '');
     const s = row.querySelector('.pwst'); if (s.textContent !== st) s.textContent = st;
     row.classList.toggle('sel', P && P.sel === p);
     for (const b of row.querySelectorAll('button[data-pw=one]')) b.classList.toggle('on', p.order === b.dataset.c);
@@ -180,4 +189,4 @@ setInterval(() => { try { pwTick(); } catch (x) { console.error(x); } }, 250);
 /* the window's key: ui:pets runs through inputUi like every window key, offline and online */
 { const base = inputUi; inputUi = function (id, what) { if (what === 'pets') { if (typeof SCREEN !== 'undefined' && SCREEN) return; return pwToggle(); } return base.apply(this, arguments); }; }   // eslint-disable-line no-func-assign
 ACT.pwopen = () => pwOpen();
-if (window.__SF) Object.assign(window.__SF, { PW, pwOpen, pwClose, pwToggle, pwRender, pwPets, pwTop: () => winTop(), petCommand: typeof petCommand === 'function' ? petCommand : undefined, PO: SF_PETORDERS });
+if (window.__SF) Object.assign(window.__SF, { PW, pwOpen, pwClose, pwToggle, pwRender, pwPets, owPetNews: typeof owPetNews === 'function' ? owPetNews : undefined, pwTop: () => winTop(), petCommand: typeof petCommand === 'function' ? petCommand : undefined, PO: SF_PETORDERS });

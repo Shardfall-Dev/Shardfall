@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.357 — Whose horse is it
+
+- **A horse you are given says how to ride it.** After a trade that brings you a horse, the log tells you to stand beside it and double-tap it, or select it and press Ride.
+- **Someone else's horse says so.** Double-tapping it did nothing, and the Ride key claimed you had no horse. Both now name the owner and say that a horse changes hands through Trade.
+- **The Pets window counts control slots:** how many of your five are filled, how many each pet takes, and the followers that are not standing beside you (the horse you ride, a bonded pet's spirit). The refusal says how many slots the animal needs and how many you have free.
+- Tests: `tests/server/unit/pet-trade.test.ts` (a traded horse is ridden by its new owner at once and stops filling the giver's slots), `tests/keys-smoke/petwin.py`, `tests/keys-smoke/dblclick.py`.
+
 ## v0.356 — The Stolen Letter
 
 A new player's first real adventure after the king (owner's choice, `docs/design/STOLEN_LETTER.md`).

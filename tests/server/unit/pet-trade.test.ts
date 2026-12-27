@@ -12,6 +12,7 @@ import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
 import { World, type Actor } from '../../../server/src/world/world';
 import { Ledger } from '../../../server/src/world/ledger';
+import { followerSlots } from '../../../server/src/world/pets';
 import { TRADE, petOfferRefusal, petsAfter, PET_TRADE_LINES } from '../../../server/src/world/trade';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -89,6 +90,42 @@ test('a pet sold for gold: the pet changes master, the gold moves, both in one p
   assert.deepEqual((row.detail as any).pets, [{ pet: c.pet!.row, type: 'deer', from: 'Ann', to: 'Bo' }]);
   assert.equal(w.stats.petsTraded, 1);
   assert.equal(cy.armed, 0, 'whoever fought it stands down: a blow now would be an attack on Bo');
+});
+
+test('a traded horse is ridden by its new owner at once, and no longer by the old one', () => {
+  const { w, out, a, b, id } = pair([{ ...boar(1), id: 'mon:horse:71', type: 'horse', hp: 30 }]), c = w.livePets(a)[0];
+  assert.match(w.pet('Bo', { op: 'ride', nid: c.nid }) || '', /one of your horses/, 'not before the trade');
+  assert.equal(w.trade('Ann', { op: 'pet', id, pet: c.nid }), null);
+  assert.equal(w.trade('Ann', { op: 'accept', id, rev: last(out, a).rev }), null);
+  assert.equal(w.trade('Bo', { op: 'accept', id, rev: last(out, b).rev }), null);
+  out.length = 0; w.step();
+  const seen = out.filter(m => m[0] === b && m[1] === 'actor.enter' && m[2].nid === c.nid); assert.equal(seen.length, 1, 'Bo meets it again in the next tick'); assert.equal(seen[0][2].owner, 'Bo');
+  c.s.x = b.s.x + 1; c.s.y = b.s.y;
+  assert.match(w.pet('Ann', { op: 'ride', nid: c.nid }) || '', /one of your horses/);
+  assert.equal(w.pet('Bo', { op: 'ride', nid: c.nid }), null); assert.equal(b.ch.mount, 'horse');
+});
+
+test('a traded pet stops filling the giver’s control slots at once, also one that was ridden first, and after a relog', () => {
+  const { w, out, a, b, id } = pair([{ ...boar(1), id: 'mon:horse:71', type: 'horse', hp: 30 }, { ...boar(2), id: 'mon:horse:72', type: 'horse', hp: 30 }, boar(3), boar(4), boar(5)]);
+  const slots = (x: Actor) => followerSlots(SF, x.pets); assert.equal(slots(a), 5);
+  const c0 = w.livePets(a).find(c => c.type === 'horse')!; c0.s.x = a.s.x + .8; c0.s.y = a.s.y;
+  assert.equal(w.pet('Ann', { op: 'ride', nid: c0.nid }), null); w.step(); assert.equal(slots(a), 5, 'a ridden horse still counts');
+  assert.equal(w.pet('Ann', { op: 'dismount' }), null); w.step(); assert.equal(slots(a), 5);
+  const c = w.livePets(a).find(x => x.id === a.pets!.find(r => r.type === 'horse')!.id)!;
+  assert.equal(w.trade('Ann', { op: 'pet', id, pet: c.nid }), null);
+  assert.equal(w.trade('Ann', { op: 'accept', id, rev: last(out, a).rev }), null);
+  assert.equal(w.trade('Bo', { op: 'accept', id, rev: last(out, b).rev }), null);
+  assert.equal(slots(a), 4); assert.equal(slots(b), 1); w.step(); assert.equal(slots(a), 4);
+  assert.equal(SF.SK.slotRefusal(slots(a), 'rat'), null, 'a horse and three small animals leave one slot');
+  assert.match(SF.SK.slotRefusal(slots(a), 'boar'), /needs 2 control slots.*1 free.*4 of 5/);
+  a.pets!.find(r => r.type === 'horse')!.gh = 1; a.pets!.find(r => r.type === 'horse')!.bd = 1;   // stands for a bonded pet that died
+  const news = () => [...out].reverse().find(m => m[0] === a && m[2].ph === 'slots')?.[2]; out.length = 0; for (let i = 0; i < 21; i++) w.step();
+  assert.equal(news()?.used, 4, 'the page hears the count'); assert.ok(news().off.some((o: any) => o.type === 'horse' && o.why === 'spirit'));
+  out.length = 0; for (let i = 0; i < 21; i++) w.step(); assert.equal(news(), undefined, 'and only when it changed');
+  w.welcomeBack('Ann'); for (let i = 0; i < 21; i++) w.step(); assert.equal(news()?.used, 4, 'a new page hears it again');
+  delete a.pets!.find(r => r.gh)!.gh;
+  const saved = JSON.parse(JSON.stringify(w.savedPets(a))), x = a.s.x, y = a.s.y; w.remove('Ann');
+  const a2 = join(w, 'Ann', x, y, saved); w.step(); assert.equal(slots(a2), 4, 'after a relog'); assert.equal(w.livePets(a2).length, 4); assert.equal(w.livePets(b).length, 1);
 });
 
 test('refusals: someone else’s pet, a far pet, an unhappy one; the receiver at the follower limit refuses on accept and nothing moves', () => {
