@@ -103,3 +103,13 @@ test('the house plan bar lies under an open window and over the action bar; a gh
   const css = fs.readFileSync(path.join(SRC, 'head.html'), 'utf8'), z = +css.match(/#hsbar\{[^}]*z-index:(\d+)/)[1];
   assert.ok(z > 9 && z < 11, 'z-index ' + z); assert.match(css, /#hsbar\{[^}]*width:max-content/); assert.match(css, /#owbar \.ccb\[data-ow=report\]\{display:none\}/);
 });
+/* whose pet an overhead name says it is (src/nameplate.js relation) */
+const npSrc = fs.readFileSync(path.join(SRC, 'nameplate.js'), 'utf8').replace(/<\/?script[^>]*>/g, '');
+const npMod = { exports: {} }; require('node:vm').runInNewContext(npSrc, { module: npMod, globalThis: {} }); const NP = npMod.exports;
+test('your pet and summon are green; another player\'s is grey, and red only when it is after you or hears nobody', () => {
+  const rel = f => { const r = NP.relation(f); return [r.rel, r.tag]; };
+  assert.deepStrictEqual(rel({ kind: 'pet', owned: true }), ['owned', '(tame)']); assert.deepStrictEqual(rel({ kind: 'pet', owned: true, summon: true }), ['owned', '(summoned)']);
+  assert.deepStrictEqual(rel({ kind: 'mon', foreign: true }), ['neutral', null], 'a dire wolf at its master\'s heel is no enemy');
+  assert.deepStrictEqual(rel({ kind: 'pet', foreign: true, summon: true }), ['neutral', '(summoned)']); assert.deepStrictEqual(rel({ kind: 'pet', foreign: true, summon: true, hostile: true }), ['hostile', '(summoned)']);
+  assert.deepStrictEqual(rel({ kind: 'mon', hostile: true }), ['hostile', null]);
+});
