@@ -1580,7 +1580,7 @@ function owEnter(L, w) {
   for (const it of ch.items || []) { const o = Object.assign(SF.newItem(it.itemDef, it.qty), it.props || {}, { sid: it.id }); if (it.container === 'equip' && it.slot) P.equip[it.slot] = o; else if (it.container === 'bank') P.bank.items.push(o); else P.pack.items.push(o); }
   P.hp = ch.vitals.hp; P.mana = ch.vitals.mana; P.stam = you.stam; P.x = you.x; P.y = you.y; P.sect = you.sect || 0; SHIPV.list = SHIPV.list.filter(o => !o.online); SHIPV.bar = ''; shipOnSelf(you.sh);   // UOR-6: aboard after a login at sea
   P.charId = ch.id; P.online = true; P.honour = ch.honour || null; P.created = { v: SF.CREATION.VERSION, template: ch.template, town: ch.startingTown }; P.bound = ch.boundShrine;
-  P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; P.cx.deeds = ch.deeds; DEEDUI.facts = null; owQuestState(ch.quests || {}); owTrackAgain(); P.batch = null; owDoors(world, w.doors); OW_HIDDEN.clear(); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm); hotbarFill(P); P.kit = SF_LOADOUT.clean(SF, ch.kit);   // MP-05-03b: the server's hotbar, all twelve (controls stage 1: the page kept only nine, and the next sync cut the server's tail)
+  P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; P.cx.deeds = ch.deeds; DEEDUI.facts = null; owQuestState(ch.quests || {}); owTrackAgain(); P.batch = null; owDoors(world, w.doors); OW_HIDDEN.clear(); OW_GROUND.clear(); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm); hotbarFill(P); P.kit = SF_LOADOUT.clean(SF, ch.kit);   // MP-05-03b: the server's hotbar, all twelve (controls stage 1: the page kept only nine, and the next sync cut the server's tail)
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
   if (typeof hwServer === 'function') hwServer(w.hearthwake || null);   // Hearthwake: the realm's mode (the server decides; src/hearthwake.js)
   wbReset();   // the warband (src/warband.js)
@@ -1658,7 +1658,7 @@ function owResume(w) {   // a reconnect: the server's position replaces the pred
   if (W.trade) { W.trade = null; if (PANEL === 'trade') closePanel(); log('The connection dropped, so the trade was cancelled. Nothing changed hands.', '#ffb070'); }   // the server ended it when the line fell; its window here would answer nothing
   if (y.hp !== undefined) owVitals(y);   // health, ghost and stance as the server holds them
   owDoors(W.world, w.doors);   // the doors as they stand now (they may have moved while we were away)
-  owTiles(W.world, w.tiles);   // MP-05-09b: and what the dungeon devices changed
+  owTilesAll(W.world, w.tiles);   // MP-05-09b: and what the dungeon devices changed
   owFixtures(w.fixtures);   // MP-05-09d: and which fixtures stand used
   owGates(w.gates);   // MP-05-06b: and the Rune Gates open in the realm
   owFields(W.world, w.fields);   // MP-05-06b: and the fields standing in it
@@ -1669,7 +1669,7 @@ function owResync(w) {   // a resync on the same connection (SF-QA-022): the ser
   const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0; SHIPV.list = SHIPV.list.filter(o => !o.online); SHIPV.bar = ''; SHIPV.open = null;   /* UOR-6: re-announced */
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;
   if (Array.isArray(w.doors)) owDoors(W.world, w.doors);
-  owTiles(W.world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(W.world, w.fields); hsSetAll(w.houses);
+  owTilesAll(W.world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(W.world, w.fields); hsSetAll(w.houses);
   const y = w.you; W.acked = y.ack; W.pending = W.pending.filter(i => i.s > y.ack);   // intents the server has not applied yet are replayed on its position
   const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 };
   for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
@@ -3621,18 +3621,26 @@ function owRuneBurst(p, t, me) {   // src/magic.js springRuneTrap
 function owChestShut(e) { const c = CHESTS.get(e.chestKey); if (c && c.owCont === e) { c.open = false; c.owCont = null; c.trap = 0; c.trapSeen = false; } }   // relocked: a new trap nobody has found
 /* what the server says a device changed in the realm's ground (welcome, resync, tiles): the prediction's world and the game's own map */
 const OW_HIDDEN = new Map();   // chests a device took away, by tile: kept here, not on ONW, because the welcome's tiles are read before ONW exists
+const OW_GROUND = new Map();   // each tile a device has changed on this page → the world's own tile
+/* the whole list at a reconnect: what is no longer on it went back while the line was down (a fire burnt out, a chest crumbled, or the
+   server restarted and its false walls stand again), as fields, gates and doors are read anew */
+function owTilesAll(world, list) {
+  if (!Array.isArray(list)) return; const on = new Set(list.map(r => Array.isArray(r) ? r[1] * W + r[0] : -1));
+  owTiles(world, [...OW_GROUND].filter(([k]) => !on.has(k)).map(([k, t]) => [k % W, Math.floor(k / W), t]).concat(list));
+}
 function owTiles(world, set) {
   if (!Array.isArray(set)) return;
   for (const r of set) {
     if (!Array.isArray(r) || r.length < 3) continue; const [x, y, t] = r; if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(t)) continue;
     SF_COLLISION.setTile(world, x, y, t); const k = y * W + x, was = tAt(x, y); if (was === t) continue;
+    if (!OW_GROUND.has(k)) OW_GROUND.set(k, was); const own = OW_GROUND.get(k) === t; if (own) OW_GROUND.delete(k);
     tSet(x, y, t); if (t !== T.WL) VOID[k] = 0;
     if (t === T.FP && !STATIONS.some(s => s.x === x && s.y === y)) STATIONS.push({ k: 'fire', x, y, camp: true });   // MP-05-05b: a campfire is a cooking fire while it burns
     if (was === T.FP && t !== T.FP) { const i = STATIONS.findIndex(s => s.camp && s.x === x && s.y === y); if (i >= 0) STATIONS.splice(i, 1); }
     if (was === T.CH && t !== T.CH) { const c = CHESTS.get(k); if (c && c.treasure) CHESTS.delete(k); else if (c) { OW_HIDDEN.set(k, c); CHESTS.delete(k); } }   // a mimic woke: its chest is gone; a dug treasure chest is gone for good (MP-05-09f)
     if (t === T.CH && OW_HIDDEN.has(k)) { CHESTS.set(k, Object.assign(OW_HIDDEN.get(k), { open: false, owCont: null })); OW_HIDDEN.delete(k); }   // and back
     else if (t === T.CH && !CHESTS.has(k)) CHESTS.set(k, { x, y, tier: 1, open: false, refill: 0, treasure: 1, under: was, trap: 0, trapSeen: false });   // MP-05-09f: a dug treasure chest (the server keeps its level and trap)
-    if (typeof LK !== 'undefined') for (const z of Object.keys(LK.falseWalls)) if (LK.falseWalls[z].some(([fx, fy]) => fx === x && fy === y) && !LK.open[z]) { LK.open[z] = 1; for (const l of LK.levers) if (l.zone === z) lkLeverArt(l.p, 1); }
+    if (typeof LK !== 'undefined') for (const z of Object.keys(LK.falseWalls)) if (LK.falseWalls[z].some(([fx, fy]) => fx === x && fy === y) && !LK.open[z] !== own) { LK.open[z] = own ? 0 : 1; for (const l of LK.levers) if (l.zone === z) lkLeverArt(l.p, LK.open[z]); }
   }
 }
 /* ---------- online counters (Server Economy v1): the server keeps the bank and the shops; the panels are the game's own ---------- */
