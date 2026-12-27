@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — The Stolen Letter
+## v0.356 — The Stolen Letter
 
 A new player's first real adventure after the king (owner's choice, `docs/design/STOLEN_LETTER.md`).
 
