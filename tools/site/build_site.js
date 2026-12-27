@@ -132,14 +132,14 @@ const MAST_DISCORD = (() => {
   const rail = read(path.join(S, 'partials', 'rail.html')), href = (/class="discord-btn" href="([^"]+)"/.exec(rail) || [])[1], svg = (/<svg[\s\S]*?<\/svg>/.exec(rail) || [''])[0];
   return href ? `<p class="mast-discord"><a class="discord-btn" href="${href}" target="_blank" rel="noopener noreferrer">${svg}<span><strong>Join the Discord</strong><small>News, screenshots and playtests, first</small></span></a></p>` : '';
 })();
-// The beta video (owner, 2026-12-24): click to play with sound, never autoplay, so a phone's first load is only the poster.
+// The beta video (owner, 2026-12-24; moved from the masthead to its old, smaller place in the page 2026-12-27): click to play with sound, never autoplay, so a phone's first load is only the poster.
 function reelHtml(pre) {
-  return `<figure class="reel"><div class="video" data-src="${pre}assets/media/reel/beta-reel.mp4" data-label="Video: You got into the beta"><img src="${pre}assets/media/reel/beta-reel-poster.webp" alt="You got into the beta: a painted disc marked BETA on an old computer keyboard" width="720" height="1280" fetchpriority="high"><button type="button" class="play-tr" hidden><span>Play the video</span></button><noscript><a href="${pre}assets/media/reel/beta-reel.mp4">Watch the video (MP4)</a></noscript></div><figcaption>Painted opening, staged in-game scenes, synthetic voice.</figcaption></figure>`;
+  return `<figure class="reel"><div class="video" data-src="${pre}assets/media/reel/beta-reel.mp4" data-label="Video: You got into the beta"><img src="${pre}assets/media/reel/beta-reel-poster.webp" alt="You got into the beta: a painted disc marked BETA on an old computer keyboard" width="720" height="1280" loading="lazy" decoding="async"><button type="button" class="play-tr" hidden><span>Play the video</span></button><noscript><a href="${pre}assets/media/reel/beta-reel.mp4">Watch the video (MP4)</a></noscript></div><figcaption>Painted opening, staged in-game scenes, synthetic voice.</figcaption></figure>`;
 }
 function masthead(rel, pre, page) {
   const home = !!page.home;
   if (!home) return `<div class="masthead slim" role="region" aria-label="Anniabreen Online"><a href="${pre}index.html" class="mast-logo"><img src="${pre}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></div>`;
-  return `<div class="masthead" role="region" aria-label="Anniabreen Online"><div class="mast-inner"><h1 class="mast-h1"><img class="mast-logo-big" src="${pre}assets/img/logo.svg" alt="Anniabreen Online" width="360" height="145"></h1>` + reelHtml(pre) + `<div class="mast-actions">` + betaButton() + MAST_DISCORD + `</div>` +
+  return `<div class="masthead" role="region" aria-label="Anniabreen Online"><div class="mast-inner"><h1 class="mast-h1"><img class="mast-logo-big" src="${pre}assets/img/logo.svg" alt="Anniabreen Online" width="360" height="145"></h1><div class="mast-actions">` + betaButton() + MAST_DISCORD + `</div>` +
     `<p class="tagline">${esc(page.mast.tagline || 'A world worth living in. A world worth dying for.')}</p><p class="lede">${esc(page.mast.lede || '')}</p>` +
     `<p class="seal"><img src="${pre}assets/img/seal-1.webp" alt="" width="64" height="64"><span>${esc(page.mast.seal || SEAL)}</span></p>` +
     `</div></div>`;
@@ -187,7 +187,7 @@ const stripAuthorNotes = t => t.split('\n').filter(l => !/^\*[^*].*\*\s*$/.test(
 function homeBody(page, pre) {
   const secs = homeSections(page.body), opts = { link: linker('index.html'), image: imgMap('index.html') };
   page.mast = {}; for (const l of (secs['Masthead'] || '').split('\n')) { const m = /^(tagline|lede|seal):\s*(.*)$/.exec(l); if (m) page.mast[m[1]] = m[2]; }
-  let h = '';
+  let h = `<section class="block beta-video"><h2>Watch the beta video</h2>${reelHtml(pre)}</section>`;
   if (secs['At a glance']) h += `<section class="block glance"><h2>At a glance</h2>${md.render(secs['At a glance'], opts).html}</section>`;
   const strip = ['new-castle-gate', 'new-meteors', 'new-night-inn', 'new-sunken-bell'].map(shot).filter(Boolean);
   h += `<p class="ctas"><a class="btn" href="${pre}guide/index.html">Read the handbook</a> <a class="btn alt" href="${pre}screenshots/index.html">See the screenshots</a> <a class="btn alt" href="${pre}news/index.html">Follow the dispatches</a></p>`;
