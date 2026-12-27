@@ -5800,7 +5800,7 @@ export class World {
       const on = this.onBoard(r), m = SHX.step(sh, MV.STEP, sea, this.shipStates(r.realmId));
       if (m.dx || m.dy) {
         r.s.x = sh.x; r.s.y = sh.y; r.changed = true; this.place(r); this.carriedNow.push(r);
-        for (const a of on.people) { a.s.x += m.dx; a.s.y += m.dy; a.changed = true; a.dirty = true;
+        for (const a of on.people) { a.s.x += m.dx; a.s.y += m.dy; a.changed = true; a.dirty = true; this.carriedStill(a, m.dx, m.dy);
           if (!SHX.deckOk(sh, a.s.x, a.s.y)) { const q = SHX.boardSpot(sh, a.s.x, a.s.y); if (q) { a.s.x = q[0]; a.s.y = q[1]; } else { this.stats.shipsCarryFail++; a.ship = undefined; const l = this.ashore(a, a.s.x, a.s.y); a.s.x = l[0]; a.s.y = l[1]; } }   // never off her deck: the land check on every passenger (docs §6.6)
           this.place(a); }   // QA-010: the grid follows the final place, after any correction
         for (const c of on.pets) { c.s.x += m.dx; c.s.y += m.dy; c.changed = true; this.place(c); }
@@ -5810,6 +5810,14 @@ export class World {
       else if (!sh.cmd) this.tellShip(r);
     }
     if (this.tick % SHIPS.wearEveryTicks === 0) this.shipWear();
+  }
+  /* the deck carried them, they did not walk: a spell being prepared, a stroke, an arrow in the air and every other work that ends
+     when its character moves away from where it began goes along with her (src/ships.js shipsTick). Reach is still checked at the end. */
+  private carriedStill(a: Actor, dx: number, dy: number) {
+    const g = a.mg as any, id = a.characterId;
+    for (const j of [g && g.prep, g && g.med, a.task, a.craft, a.pick, a.coat, a.hiding, a.stealing, this.tames.get(id), this.revives.get(id), this.appraisals.get(id), this.boxJobs.get(id)] as any[])
+      if (j && Number.isFinite(j.x0)) { j.x0 += dx; j.y0 += dy; }
+    for (const s of this.shots) if (s.a === a) { s.x0 += dx; s.y0 += dy; }
   }
   /* wear (docs §4): a ship left unused by her key holder DECAY_DAYS days of realm time sinks with her hold (a recorded sink, as
      remains that decay); anyone aboard goes ashore. Never while something of her waits on a character's write. */

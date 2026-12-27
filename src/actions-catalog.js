@@ -93,7 +93,7 @@ function actCraft(skill, name, tool) {
   const kinds = actStations(skill), st = nearestStation(kinds);
   if (!st) {
     if (typeof fnStationRefused === 'function' && fnStationRefused(kinds)) return;   // SBX-1b: someone else's house station says why
-    const need = tool && SF.ITEMS[tool] && !actHas(tool) && skill !== 'cooking' && skill !== 'alchemy' ? ' You will also need ' + SF.ITEMS[tool].n.toLowerCase() + '.' : '';
+    const need = tool && SF.ITEMS[tool] && !actHas(tool) && skill !== 'cooking' && skill !== 'alchemy' ? ' You will also need ' + (tool === 'tongs' ? '' : 'a ') + SF.ITEMS[tool].n.toLowerCase() + '.' : '';
     return log(name + ' is done at ' + kinds.map(k => ACT_STN_N[k] || k).join(' or ') + '. Walk next to one.' + need, '#ffb070');
   }
   openCraft(st.k, !!st.home);

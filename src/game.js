@@ -758,7 +758,7 @@ function swingAt(a, t) {
   if (!hit && w.inn && w.inn.missRecover) a.sw.t -= interval * w.inn.missRecover;        // the katana recovers faster from a miss
   if (a === P) { playOnce((w.fam || 'Unarmed') + '_Attack', 0); P.lunge = .001; } else a.lunge = .001;
   provoke(t, a); swingSound(a, w);
-  if (w.ammo) { const s = { id: ++SHOTID, a, t, w, A, hit, x0: a.x, y0: a.y, at: GT + SF.ARCHERY.flight }; a.shots = (a.shots || 0) + 1;
+  if (w.ammo) { const s = { id: ++SHOTID, a, t, w, A, hit, x0: a.x - (a.swayX || 0), y0: a.y - (a.swayY || 0), at: GT + SF.ARCHERY.flight }; a.shots = (a.shots || 0) + 1;
     const bolt = w.ammo === 'bolt', o = VFX.shot(a, t.x, t.y, bolt) || a;   // the archer's release pose and where the arrow leaves the bow (src/spellfx.js)
     EFX.push(VFX.track({ k: 'proj', x: o.x, y: o.y, tx: t.x, ty: t.y, t0: GT, t1: s.at, col: '#e8dcc0', arrow: bolt ? 'bolt' : 'arrow', z0: 52, tz: VFX.ctrZ(t), hit, at: s.at, fn: () => arrowLands(s) })); return true; }
   FX.push({ k: 'slash', x: t.x, y: t.y, t0: GT, dur: .2 }); VFX.swing(a, t, w.fam);
@@ -771,7 +771,7 @@ function arrowLands(s) {
   const a = s.a, t = s.t; a.shots = Math.max(0, (a.shots || 1) - 1);
   if (!fighterAlive(a)) return;
   if (!fighterAlive(t)) { if (a === P) log('Your target fell before the shot landed.', '#a8a8a8'); return; }
-  if (Math.hypot(a.x - s.x0, a.y - s.y0) > SF.ARCHERY.drift) { floater(t.x, t.y, 'wide', '#c8c8c8'); if (a === P) log('You moved while the shot was in the air; it goes wide.', '#a8a8a8'); return; }
+  if (Math.hypot(a.x - (a.swayX || 0) - s.x0, a.y - (a.swayY || 0) - s.y0) > SF.ARCHERY.drift) { floater(t.x, t.y, 'wide', '#c8c8c8'); if (a === P) log('You moved while the shot was in the air; it goes wide.', '#a8a8a8'); return; }
   if (dist(a, t) > s.w.reach + .5 || !los(a, t)) { floater(t.x, t.y, 'blocked', '#c8c8c8'); if (a === P) log('Your shot is blocked.', '#a8a8a8'); return; }
   sndAt('projectile.land', t, { key: 'arrow' + t.id, gain: s.hit ? .7 : 1 });   // into the target, or into the ground beside it
   if (!s.hit) return missFx(t, a);

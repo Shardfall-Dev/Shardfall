@@ -11,8 +11,9 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **Shrines.** Interact beside a shrine binds your soul there online, as offline, and "Return to shrine" takes you to it, also after a restart (`resurrect { at: 'bind' }`).
 - **Fights.** Changing weapons and arrows in PvP follow the offline rules. A Deep Wound also lessens healing spells. Messages name the creature that did it.
 - **Dungeons.** The False King splits into two reflections online. Your own body beside a locked chest or a station answers the interact key first, so your lockpicks are never out of reach.
+- **Ships.** Standing on a sailing deck is no longer taken for walking: a spell, an arrow, fishing and other work go on while she sails (`World.carriedStill`).
 - **Smaller.** "Bandage other" works from the Abilities page and on a selected pet. War traps go off with sight and sound for everyone near. Tending somebody in disguise does not give their name away.
-- Tests: `tests/online-buttons.test.js`, and in `tests/server/unit/` `pet-safety`, `pvp`, `disguise`, `combat`, `summons` and `wards`; `tests/server/fence.test.ts`.
+- Tests: `tests/online-buttons.test.js`, and in `tests/server/unit/` `pet-safety`, `pvp`, `disguise`, `combat`, `summons`, `ships` and `wards`; `tests/server/fence.test.ts`.
 
 ## v0.351 — Gear sets, the bank restock, a live page of who is playing, and macros
 
