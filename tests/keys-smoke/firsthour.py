@@ -71,7 +71,16 @@ with sync_playwright() as p:
         if r == 'done': break
         pg.wait_for_timeout(500)
     r = ev("() => [__SF.P.quest.guild.RM1.s, __SF.SF.count(__SF.P.pack, 'gold'), __SF.P.pack.items.some(i => i.id === 'leather_cap' && i.starter), __SF.questObjective().t]")
-    check(r[0] == 'done' and r[1] == g0 + 15 and r[2] and 'Lord Scottish' in r[3], 'three swings later: 15 gold, a leather cap, and on to the king', [r, g0])
+    check(r[0] == 'done' and r[1] == g0 + 15 and r[2] and 'big rat' in r[3], 'three swings later: 15 gold, a leather cap, and one more, a big one', [r, g0])
+    r = ev("() => { const S = __SF, m = S.ents.find(e => e.name === 'big grey rat'); return m ? [Math.hypot(m.x - S.P.x, m.y - S.P.y), S.questObjective().at === m] : null; }"); check(r is None or r[0] < 30, 'it waits up the lane, near by', r)
+    for _ in range(110):
+        r = ev("() => { const S = __SF, P = S.P, q = P.quest.guild.RM2, m = S.ents.find(e => e.name === 'big grey rat' && !e.dead && !e.gone); if (m && Math.hypot(m.x - P.x, m.y - P.y) > 2) { P.x = m.x + 1; P.y = m.y; } if (!P.armed && q.s === 'active') document.querySelector('#b-atk').click(); return q.s; }")
+        if r == 'done': break
+        pg.wait_for_timeout(500)
+    r = ev("() => [__SF.P.quest.guild.RM2.s, __SF.P.pack.items.some(i => i.id === 'leather_gloves' && i.starter), __SF.questObjective().t]"); check(r[0] == 'done' and r[1] and 'Lord Scottish' in r[2], 'then gloves, and on to the king', r)
+    # the golden arrow never goes out on the way there: over the goal once it is in view, on the edge of the view before
+    r = ev("""async () => { const S = __SF, P = S.P, out = []; for (const [x, y] of [[414, 1048], [414, 1030], [406, 1007], [395.8, 992], [388, 996], [384.8, 995], [371, 988], [334, 973], [316.5, 968.5], [314, 964.4], [313.8, 957]]) { P.x = x; P.y = y; S.ARW.last = null; await new Promise(r => setTimeout(r, 900)); out.push([x, y, S.ARW.last && S.ARW.last.t]); } return out; }"""); check(all(e[2] for e in r), 'the arrow shows all the way to the king', r)
+    check('drawbridge' in (r[5][2] or ''), 'beside the drawbridge it leads to the bridge, not into the moat', r[5])
     r = ev("""() => { const S = __SF, n = S.ents.find(e => e.kind === 'npc' && (e.name || '').startsWith('Sergeant-at-arms Roderic Hale')); S.P.x = n.x + 1; S.P.y = n.y; S.P.talkTo = n; S.openPanel('trainer', 'work'); const open = !document.querySelector('#panel').hidden;
       const b = document.querySelector('#panel [data-a=gqacc][data-q=BW1]'); if (b) b.click(); return [open, !!b, S.P.quest.guild.BW1 && S.P.quest.guild.BW1.s, document.querySelector('#panel').hidden]; }"""); check(r == [True, True, 'active', True], "Hale's window goes once his work is taken: the yard is outside", r); ctx.close()
 

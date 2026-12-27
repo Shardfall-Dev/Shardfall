@@ -22558,6 +22558,14 @@
    "max": 0
   },
   {
+   "key": "tut:lane",
+   "type": "rat",
+   "x": 415.5,
+   "y": 1033,
+   "r": 1,
+   "max": 0
+  },
+  {
    "key": "tut:market",
    "type": "rat",
    "x": 406.5,

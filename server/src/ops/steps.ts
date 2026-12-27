@@ -24,7 +24,7 @@ import { arrivalOf, sourceName, countryName, OTHER, type Arrival } from './arriv
 import { testAccount, type PlayerAlerts } from './player-alerts';
 
 export const PAGE_STEPS = ['open', 'loaded', 'play', 'back', 'form'] as const;
-export const STEPS = [...PAGE_STEPS, 'guest', 'signup', 'account', 'character', 'world', 'min1', 'min5', 'min10', 'min30'] as const;
+export const STEPS = [...PAGE_STEPS, 'guest', 'signup', 'account', 'character', 'world', 'rats', 'court', 'min1', 'min5', 'min10', 'min30'] as const;
 export type Step = (typeof STEPS)[number];
 export const MARKS: [number, Step][] = [[60, 'min1'], [300, 'min5'], [600, 'min10'], [1800, 'min30']];   // seconds of play as a Greenhand, which every new account is
 export const ADS = ['a', 'b'] as const;   // the same list as in tools/web/steps.js and the check on accounts.came_by
@@ -231,7 +231,7 @@ export function summary(r: DayReport): string {
   const n = (s: Step) => r.steps[s] || 0, date = new Date(r.day + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   return [`**Newcomers on ${date}**`,
     `Opened the page: **${n('open')}**`, `Game loaded: **${n('loaded')}**`, `Pressed Play: **${n('play')}**${n('back') ? ` (${n('back')} already signed in)` : ''}`, `Saw the sign-up form: **${n('form')}**`,
-    ...(n('guest') ? [`Started as a guest: **${n('guest')}**`] : []), `Sent it: **${n('signup')}**`, `Confirmed the email: **${n('account')}**`, `Made a character: **${n('character')}**`, `Entered the world: **${n('world')}**`,
+    ...(n('guest') ? [`Started as a guest: **${n('guest')}**`] : []), `Sent it: **${n('signup')}**`, `Confirmed the email: **${n('account')}**`, `Made a character: **${n('character')}**`, `Entered the world: **${n('world')}**`, `Finished the rats: **${n('rats')}**, met the king: **${n('court')}**`,
     `New players who reached 1 / 5 / 10 / 30 minutes: **${n('min1')} / ${n('min5')} / ${n('min10')} / ${n('min30')}**`,
     ...ADS.flatMap(ad => { const x = r.ads[ad]; if (!x) return []; const m = (s: Step) => x[s] || 0; return [`From ad ${ad}: opened **${m('open')}**, pressed Play **${m('play')}**, guest **${m('guest')}**, in the world **${m('world')}**, 1 / 5 minutes **${m('min1')} / ${m('min5')}**`]; }),
     ...fromLines(r.from),

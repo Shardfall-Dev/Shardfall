@@ -4041,6 +4041,7 @@ export class World {
     if (over) { a.dirty = true; this.greenhandOver(a, 'ended', GH.LINES.ended); return; }
     if (Math.floor(g.s / 60) !== m0) a.dirty = true;   // the minute count is saved with the next position write
   }
+  onNewcomer: ((accountId: string, step: 'rats' | 'court') => void) | null = null;   // a new character finished the first errand, or met the king (ops/steps.ts)
   onPlayed: ((accountId: string, from: number, to: number) => void) | null = null;   // a new account's seconds of play went on (ops/steps.ts)
   /* the standing is over: the character is told, and everyone in view sees the name lose its green */
   private greenhandOver(a: Actor, ph: 'ended' | 'renounced', msg: string) {
@@ -8983,7 +8984,7 @@ export class World {
   private talkView(a: Actor, k: Keeper) {
     const o = { nid: k.nid, kind: k.post.kind, role: k.post.role, name: k.post.name }; if (k.post.role !== 'king') return o;
     const h = this.clockInfo()?.hour ?? 12; if ((h < COURT.OPEN || h >= COURT.CLOSE) && questsOf(a.ch)[COURT.ID]) return Object.assign(o, { aud: 0 });
-    const r = audience(a.ch); if (r.moved) a.dirty = true;
+    const r = audience(a.ch); if (r.moved) a.dirty = true; if (r.moved && r.n === 1 && GH.active(a.gh)) this.onNewcomer?.(a.accountId, 'court');
     return Object.assign(o, { aud: r.n });
   }
   /* PL-09-01: where the quest givers stand, for the welcome (their actors reach a page only in view), and the people a step sends
@@ -9176,7 +9177,7 @@ export class World {
     this.questMoves = [];
     if (!B || !d || !(k ? givesAt(d, k.post) : d.auto)) return 'There is no such work here.';
     const SF = this.SF, ch = a.ch;
-    if (!k && cmd.act === 'accept' && (!GH.active(a.gh) || Object.keys(questsOf(ch)).length)) return 'That work is for newcomers.';
+    if (!k && cmd.act === 'accept' && (!GH.active(a.gh) || (d.after ? questsOf(ch)[COURT.ID] : Object.keys(questsOf(ch)).length))) return 'That work is for newcomers.';
     const r: QResult = cmd.act === 'accept' ? questAccept(SF, B, ch, d.id, Date.now() / 1000, season => season === HEARTHWAKE.ID && this.hearthwakeOn()) : cmd.act === 'claim' ? questClaim(SF, B, ch, d.id) : cmd.act === 'more' ? questMore(SF, B, ch, d.id) : { ok: false, reason: 'Unknown quest command.' };
     if (!r.ok) return r.reason;
     this.questMoves = r.given.filter(g => g.id !== 'gold').map(g => ({ def: g.id, qty: g.qty, to: a.characterId } as ItemMove)).concat(r.taken.map(t => ({ def: t.def, qty: t.qty, sid: t.sid, from: a.characterId })));
@@ -9189,6 +9190,7 @@ export class World {
     if (k) this.sink(a, 'counter', this.counterView(a, k));
     this.onTrade({ characterId: a.characterId, op: 'quest.' + cmd.act, keeper: k ? k.post.key : 'market', itemDef: d.id, gold: r.gold || undefined });
     if (cmd.act === 'accept') this.drills.delete(a.characterId);
+    if (cmd.act === 'claim' && d.id === 'RM1') this.onNewcomer?.(a.accountId, 'rats');
     return null;
   }
   /* what the server resolved for this character moved a quest step (game.js questEvent). saved: inside a command whose write

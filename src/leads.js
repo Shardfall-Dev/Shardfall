@@ -71,7 +71,7 @@ function gqChoices() {
   add(leadNear(LEAD_ANY.filter(id => !out.includes(id)))); for (const id of LEAD_WIDE) if (leadWho(id)) add(id);
   return out;
 }
-const leadOpen = () => !P.cx.recHide && ghActive() && !abObjective() && Object.keys(gqAll()).filter(id => GQD[id] && gq(id).s === 'done').length >= 3;
+const leadOpen = () => !P.cx.recHide && ghActive() && !abObjective() && Object.keys(gqAll()).filter(id => GQD[id] && id !== 'RM2' && gq(id).s === 'done').length >= 3;
 /* the work just handed in stands first in its giver's window, with the card under it: at the foot of a long list nobody saw it */
 const leadTop = id => LEAD.last === id && leadOpen(), leadFirst = ids => ids.some(leadTop) ? [...ids.filter(leadTop), ...ids.filter(id => !leadTop(id))] : ids;
 function leadCard() {

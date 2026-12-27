@@ -4,6 +4,16 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The way to the king
+
+The first walk of the game, from the rats at the market to Lord Scottish, is easier to follow and has something on it.
+
+- **The golden arrow stays until you are there.** It used to vanish as soon as its goal came into view. Now it stands over the goal and points down at it, with the name and the metres. It also shows the way to the market rats.
+- **The drawbridge:** from beside the bridge the arrow pointed across the moat. It now leads onto the bridge first.
+- **The Big One:** after the three market rats a bigger one waits up the lane, on the way to the castle, for 25 gold and leather gloves.
+- **Shorter words:** the Greenhand welcome no longer covers your character on a phone.
+- **Counts for the realm's owner:** how many newcomers finish the rats and how many meet the king (`docs/server/NEWCOMER_STEPS.md`).
+
 ## v0.353 — A night of bug hunting: pets, fights, towns, quests, items and controls
 
 - **Pets.** A horse hurt almost to death is no longer lost when you get off it. A pet with no room beside you comes back when there is room. Another player's pet or summon wears a neutral name, red only when it is after you. A rare coat is named when you tame the animal online too.

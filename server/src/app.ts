@@ -95,7 +95,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   world.metrics.watchDb(db);   // MP-03-02: every query, from the boot reads on, is timed
   const gateway = new Gateway(cfg, sessions, chars, world, app.log, release);
   if (cfg.playerAlerts) gateway.alerts = new PlayerAlerts(cfg.playerAlerts, db, cfg.gm.accounts, app.log);
-  const steps = new Steps(cfg, db, gateway.alerts, app.log); gateway.steps = steps; world.onPlayed = (id, a, b) => steps.played(id, a, b);
+  const steps = new Steps(cfg, db, gateway.alerts, app.log); gateway.steps = steps; world.onPlayed = (id, a, b) => steps.played(id, a, b); world.onNewcomer = (id, step) => { void steps.account(step, id); };
   /* PL-03-06: the suspicious-activity log (gm/watch.ts): it only counts and writes flags for moderators; it never acts */
   const watch = createWatch(cfg, db, app.log); world.watch = watch; gateway.watch = watch;
   /* Server Living World step 1 (docs/server/LIVING_WORLD.md): every realm that is not offline is made now, before any
