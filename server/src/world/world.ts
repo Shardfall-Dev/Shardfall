@@ -4506,7 +4506,7 @@ export class World {
   helpState(characterId: string) {
     const a = this.actors.get(characterId); if (!a) return null;
     const SF = this.SF, heavy = !!(SF && a.ch && SF.EQ.encumbrance(a.ch).ratio > 1 + 1e-9);   // magic.js travelCheck's weight rule, as Rune Recall
-    const upstairs = a.s.x >= 2100 && a.s.x < 2600 && a.s.y >= 12 && a.s.y < 120;   // STOREY_SEA (src/storeys.js): an upper floor, never a place to be stuck
+    const upstairs = this.upFloor(a.s);   // never a place to be stuck
     return { realmId: a.realmId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, ghost: !!a.ghost, criminal: a.noto === 'criminal', lastCombat: a.lastCombat,
       sinceCombatS: a.lastCombat <= -99 ? Infinity : this.now - a.lastCombat, rooted: !!(a.rootUntil && a.rootUntil > this.now), heavy, upstairs };
   }
@@ -6400,12 +6400,15 @@ export class World {
   private spot(x: unknown, y: unknown): Spot | null {
     const w = this.terrain!.world; return spotAt(this.res!, (tx, ty) => COL.tileAt(w, tx, ty), x as number, y as number, true);
   }
+  /* on an upper floor: STOREY_SEA (src/storeys.js) */
+  private upFloor(s: { x: number; y: number }) { return s.x >= 2100 && s.x < 2600 && s.y >= 12 && s.y < 120; }
   gather(characterId: string, cmd: { op: string; x?: number; y?: number }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.gatherOn) return 'Gathering is not available.';
     if (cmd.op === 'stop') { if (a.task) this.endTask(a, null); return null; }
     if (a.ghost) return 'Ghosts cannot gather.';
     if (cmd.op === 'camp') return this.campUse(a);   // MP-05-05b: game.js campUse
     const s = this.spot(cmd.x, cmd.y); if (!s) return 'There is nothing to gather there.';
+    if (s.skill === 'fishing' && this.upFloor(a.s)) return 'There is no water up here.';   // an upper floor's pocket lies in open sea
     if (cmd.op === 'survey' && s.skill !== 'mining' && s.skill !== 'lumberjacking') return 'There is nothing to survey there.';
     if (Math.hypot(s.x + .5 - a.s.x, s.y + .5 - a.s.y) > reachOf(s) + GATHER.slack) return `Move within ${reachOf(s)} m.`;
     const nodes = this.nodesOf(a.realmId)!, st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng);

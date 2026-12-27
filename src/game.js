@@ -280,9 +280,9 @@ function musicTick(z) {
 const AMB_WINDY = { beacon: 1, pine: 1, ridge: 1, greyspine: 1, barrows: 1, reach: 1, ford: 0 }, AMB_FOREST = { pine: 1, woods: 1, mglen: 1, vale: 1 };
 SFXA.ambState = () => {
   if (typeof P === 'undefined' || !P || !P.x) return null;
-  const x = Math.floor(P.x), y = Math.floor(P.y), L = levelOf(x, y), z = zoneAt(x, y), nm = ZONE_NAME[z] || '';
+  const at = viewPos(), x = Math.floor(at.x), y = Math.floor(at.y), L = levelOf(x, y), z = zoneAt(x, y), nm = ZONE_NAME[z] || '';   // upstairs: the house below, or the inn's bedrooms had surf and the sea's tune (their pocket lies in open water)
   const frac = f => { let n = 0, c = 0; for (let dy = -12; dy <= 12; dy += 4) for (let dx = -12; dx <= 12; dx += 4) { c++; if (f(tAt(x + dx, y + dy))) n++; } return n / c; };
-  let forge = null; for (const s of STATIONS) if (s.k === 'forge' || s.k === 'anvil') { const dx = s.x + .5 - P.x, dy = s.y + .5 - P.y, d = Math.hypot(dx, dy); if (d < 24 && (!forge || d < forge.d)) forge = { dx, dy, d }; }
+  let forge = null; for (const s of STATIONS) if (s.k === 'forge' || s.k === 'anvil') { const dx = s.x + .5 - at.x, dy = s.y + .5 - at.y, d = Math.hypot(dx, dy); if (d < 24 && (!forge || d < forge.d)) forge = { dx, dy, d }; }
   const b = L ? null : insideBuildTile(x, y);
   return { zone: z, hour: hourOfDay(), ghost: !!P.ghost, town: /protected/.test(nm), dungeon: !!L, dg: L ? L.dg : null, depth: L ? LEVELS.filter(l => l.dg === L.dg && l.id <= L.id).length : 0,
     inside: b ? (/inn|tavern/.test((b.kind || '') + (b.role || '') + (b.svc || '')) ? 'inn' : 'house') : null, water: L ? 0 : frac(t => t === T.WA), marsh: L ? 0 : frac(t => t === T.SH || t === T.RB || t === T.MR),
@@ -298,7 +298,7 @@ function sndTick() {
       .forEach(([, s], i) => SFXA.bed('fire' + s.x + ',' + s.y, 'world.fire', { pos: { x: s.x + .5, y: s.y + .5 }, range: 11, gain: 1 / (1 + i) }));
   }
   if (z !== SND.zone) { if (SND.zone !== null) SFXA.cancelPending(); SND.zone = z; SND.ambNext = GT + 2; }
-  if (GT < SND.ambNext || !AC) return; const r = SFXA.rand; SND.ambNext = GT + 4 + r() * 6;
+  if (GT < SND.ambNext || !AC) return; if (storeyOf(P.x, P.y)) { SND.ambNext = GT + 4; return; } const r = SFXA.rand;   // nothing near an upper floor but the open water its pocket lies in SND.ambNext = GT + 4 + r() * 6;
   const near = (test, rad) => { for (let k = 0; k < 28; k++) { const a = r() * 6.283, d = 3 + r() * rad, tx = Math.floor(P.x + Math.cos(a) * d), ty = Math.floor(P.y + Math.sin(a) * d); if (test(tAt(tx, ty), tx, ty)) return { x: tx + .5, y: ty + .5 }; } return null; };
   const still = SND.ambPos && Math.hypot(P.x - SND.ambPos.x, P.y - SND.ambPos.y) < 4, opts = [], lv = levelAt(x, y);
   if (lv) { const p = near(t => t === T.CF, 12); if (p) opts.push(['world.drip', p, 3]); }
@@ -1328,7 +1328,7 @@ function interact() {
   if (typeof fnStationRefused === 'function' && fnStationRefused()) return;   // SBX-1b: someone else's house station
   { const n = errandNode(); if (n) { P.sel = n; return startGather(n); } }   // what the errand asks for, before a nearer tree or crop
   for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const n = nodeAt(Math.floor(P.x) + dx, Math.floor(P.y) + dy); if (n && n.skill !== 'fishing' && Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y) <= 2) { P.sel = n; return startGather(n); } }
-  for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (tAt(x, y) === T.WA && SF.count(P.pack, 'rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water', auto: true }; P.sel = n; return startGather(n); } }   // auto: water nobody chose, so a ferryman beside you comes before it next time
+  for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (fishWater(x, y) && SF.count(P.pack, 'rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water', auto: true }; P.sel = n; return startGather(n); } }   // auto: water nobody chose, so a ferryman beside you comes before it next time
   if (sel && sel.kind === 'node') return log('Move closer to the ' + (sel.skill === 'mining' || sel.skill === 'lumberjacking' ? nodeLabel(sel) : sel.name) + '.');
   log(nothingHere());
 }
@@ -1340,6 +1340,8 @@ function helpKeys() {
 /* QA-19 (QA PR #708): the target card's own button (Talk / Trade / Bank / Loot / Mine / Fish…) acts on that target and nothing else.
    E (interact above) stays contextual. Out of reach or out of sight it says so: it never falls through to a door, a shrine, a chest,
    a station or the nearest node. Reaches are the contextual ones (2.5 m a person, 2 m remains, 2 m a node, 8 m fishing water). */
+/* water you could cast into from where you stand: upstairs there is none, only the open sea its pocket lies in */
+const fishWater = (x, y) => tAt(x, y) === T.WA && !storeyOf(P.x, P.y);
 function tgtActReach(t) { return t.kind === 'npc' ? 2.5 : t.kind === 'corpse' ? 2 : t.kind === 'node' ? (t.skill === 'fishing' ? 8 : 2) : 0; }
 function tgtActDist(t) { return t.kind === 'node' ? Math.hypot(t.x + .5 - P.x, t.y + .5 - P.y) : dist(t, P); }
 function tgtActName(t) { return t.kind === 'node' ? (t.skill === 'mining' || t.skill === 'lumberjacking' ? nodeLabel(t) : t.name) : String(t.name || 'them').split(',')[0]; }
@@ -2991,7 +2993,7 @@ function canInteract() {
   for (const c of CHESTS.values()) if (Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y) <= 2) return true;
   for (const s of STATIONS) if (Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) <= 2) return true;
   const sel = P.sel; if (sel && sel.kind === 'node') return true;
-  const fx = Math.floor(P.x), fy = Math.floor(P.y); for (let y = fy - 1; y <= fy + 1; y++) for (let x = fx - 1; x <= fx + 1; x++) { const t = tAt(x, y); if (NODE[t] || t === T.SD || t === T.SU) return true; if (t === T.WA && SF.count(P.pack, 'rod')) return true; }
+  const fx = Math.floor(P.x), fy = Math.floor(P.y); for (let y = fy - 1; y <= fy + 1; y++) for (let x = fx - 1; x <= fx + 1; x++) { const t = tAt(x, y); if (NODE[t] || t === T.SD || t === T.SU) return true; if (t === T.WA && SF.count(P.pack, 'rod') && fishWater(x, y)) return true; }
   return false;
 }
 /* where the HUD stands, for the golden arrow; read a few times a second */
@@ -5964,7 +5966,7 @@ function tapWorld(sx, sy) {
   const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return useDoor(dr); return log('Walk up to the door.'); }
   const tl = tallAt(w.wx, w.wy); const tx = tl ? tl.x : Math.floor(w.x), ty = tl ? tl.y : Math.floor(w.y);
   const n = nodeAt(tx, ty); if (n) { P.sel = n; return; }
-  if (tAt(tx, ty) === T.WA && SF.count(P.pack, 'rod')) { P.sel = { kind: 'node', x: tx, y: ty, t: T.WA, skill: 'fishing', name: 'fishing water' }; return; }
+  if (fishWater(tx, ty) && SF.count(P.pack, 'rod')) { P.sel = { kind: 'node', x: tx, y: ty, t: T.WA, skill: 'fishing', name: 'fishing water' }; return; }
 }
 let PT = null, PT2 = null;   // PT2: a second finger on the world while the first one walks; it taps (a target, a held spell's mark), it never steers
 cv.addEventListener('pointerdown', e => {
