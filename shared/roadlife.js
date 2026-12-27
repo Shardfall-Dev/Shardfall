@@ -92,8 +92,9 @@
   RL.CRY = { every: 40, hear: 18, newsHours: 6, keep: 24 };   // seconds between calls; earshot; news is called for this many game hours; at most this many kept
   const HOURS = ['Midnight', 'One o\'clock', 'Two o\'clock', 'Three o\'clock', 'Four o\'clock', 'Five o\'clock', 'Six o\'clock', 'Seven o\'clock', 'Eight o\'clock', 'Nine o\'clock', 'Ten o\'clock', 'Eleven o\'clock',
     'Noon', 'One o\'clock', 'Two o\'clock', 'Three o\'clock', 'Four o\'clock', 'Five o\'clock', 'Six o\'clock', 'Seven o\'clock', 'Eight o\'clock', 'Nine o\'clock', 'Ten o\'clock', 'Eleven o\'clock'];
+  /* the nearest hour: at two minutes to nine the call is nine, not eight (the clock on the map is in sight) */
   RL.hourCall = (hour, townName) => {
-    const h = Math.floor(((hour % 24) + 24) % 24), night = h < 5 || h >= 21;
+    const h = Math.floor((((hour + .5) % 24) + 24) % 24), night = h < 5 || h >= 21;
     return 'Oyez! ' + HOURS[h] + (night ? ', and the watch is set in ' + townName + '!' : h === 12 ? ' in ' + townName + ', and all\'s well!' : h < 7 ? ', and dawn over ' + townName + '!' : ', and all\'s well in ' + townName + '!');
   };
   RL.FLAVOUR = {

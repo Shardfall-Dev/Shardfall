@@ -202,7 +202,7 @@ function shipHoldPanel() {
   let h = `<div class="note">${c.items.length} of ${hc.slots} stacks · ${wt(SF.containerKg(c))} of ${wt(hc.kg)} wt · you carry ${typeof carriedText === 'function' ? carriedText() : ''}</div>`;
   const row = (it, act, verb, fit, label) => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${partField(act, it, fit, label) ? partField(act, it, fit, label) + btn(act, verb, { u: it.uid, part: 1 }) + btn(act, verb + ' all', { u: it.uid }) : btn(act, verb, { u: it.uid })}</div>`;
   h += c.items.length ? c.items.map(it => row(it, 'shiptake', 'Take', SF.fitQty(P.pack, it, SF.EQ.capFor(P)), 'How many to take')).join('') : '<p class="note">The hold is empty.</p>';
-  const mine = P.pack.items.filter(it => it.id !== 'gold' || it.qty > 0);
+  const mine = P.pack.items.filter(it => (it.id !== 'gold' || it.qty > 0) && (SF.ITEMS[it.id] || {}).trade !== false);   // what cannot leave you (the skill journal) has no Stow
   h += '<p class="note">Stow from your pack:</p>' + mine.map(it => row(it, 'shipstow', 'Stow', SF.fitQty(c, it, hc), 'How many to stow')).join('');
   return [s.name + ' · hold', h];
 }
@@ -236,6 +236,9 @@ function shipFishing() { const n = P.sel; return !!(n && n.kind === 'node' && n.
 function shipInteract() {
   if (!SHIPV.list.length) return false;
   const s = shipOf(P);
+  /* 2026-12-27: a body with something in it lies beside you on the deck: it first (interact opens it). Her hatch and planks are within
+     reach from everywhere on a sloop, so E never reached a body there. The helm bar has Hold and Go ashore meanwhile */
+  if (s && !P.ghost && ents.some(e => !e.gone && e.kind === 'corpse' && dist(e, P) <= 2 && (e === P.sel || e.full || (e.cont && e.cont.items && e.cont.items.length)))) return false;
   if (s) { const h = SHX.holdAt(s); if (!P.ghost && Math.hypot(h[0] - P.x, h[1] - P.y) <= SHX.HOLD_REACH) { shipHoldOpen(s); return true; }
     if (shipNearPlank(s, P.x, P.y).d <= SHX.BOARD_REACH) { shipLeave(s); return true; }
     log(shipKey(s) ? 'Say an order to the tillerman (Forward, Turn left, Stop, Drop anchor) or use the helm bar.' : 'Walk to a plank to go ashore, or to the hatch to open the hold.', '#9fd0ff'); return true; }

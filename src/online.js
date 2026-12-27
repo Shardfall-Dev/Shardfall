@@ -1323,8 +1323,12 @@ function onInnSource() {
    town's centre, or Abeerdoom's walled box (ablJur: AB_PLAN.box and 6 m beyond its gates) without the cemetery's tiles ('abgrave'). */
 function onWatchSource() {
   const r = v => Math.round(v * 100) / 100, posts = [], jur = {};
+  /* 2026-12-27: a wall or a lamp put down after a guard left his post inside it, and online he could never take a step toward anyone:
+     a post is the nearest spot that can be stood on */
+  const free = (x, y) => canStand({ kind: 'player' }, x, y);
+  const clearOf = p => { if (free(p.x, p.y)) return p; for (let q = .25; q <= 3; q += .25) for (let k = 0; k < 16; k++) { const x = r(p.x + Math.cos(k / 8 * Math.PI) * q), y = r(p.y + Math.sin(k / 8 * Math.PI) * q); if (free(x, y)) return { x, y }; } return p; };
   for (const e of LIFE.npcs) { const L = e.life; if (!L || L.prof !== 'guard' || L.escort || !e.npcFight || !e.npcFight.fights) continue;
-    const p = L.post || e; posts.push([r(p.x), r(p.y), L.town, String(e.name)]); }
+    const p = clearOf(L.post || e); posts.push([r(p.x), r(p.y), L.town, String(e.name)]); }
   for (const t of new Set(posts.map(p => p[2]))) { const G = lifeTownGeo(t);
     if (G.jur === ablJur) jur[t] = { box: AB_PLAN.box.slice(), k: 6, holes: [AB_PLAN.grave.slice()] };   // a hole holds whole tiles (abIn on the tile)
     else jur[t] = { c: [r(G.center.x), r(G.center.y)], r: NPC_JURISDICTION }; }

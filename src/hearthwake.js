@@ -110,7 +110,7 @@ function* hwMaskSteps() {
   const M = new Uint8Array(N); for (let i = 0; i < N; i++) M[i] = D[i] > R ? 0 : Math.round(255 * (1 - D[i] / (R + 1)));
   const C = new Int8Array(N).fill(-1); yield* hwCover(M, C, [[0, 0, W, H]]); HWK.cov = C; HWK.mask = M; hwBuilt();
 }
-const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, 1], [T.TR, 1], [T.BS, 1], [T.BC, 1]]);   // how much snow each kind of open ground keeps (a tree or a bush stands on grass: without them each stood on a green diamond)
+const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, 1], [T.TR, 1], [T.BS, 1], [T.BC, 1], [T.GV, 1], [T.RK, 1], [T.FN, 1], [T.LP, 1]]);   // how much snow each kind of open ground keeps (a tree, a bush, a grave, a rock, a fence or a lamp stands on grass: without them each stood on a green diamond)
 const HW_LANE = t => t === T.RD || t === T.DI;   // trodden: roads, plazas and dirt paths
 const HW_ROOFED = { ab_gazebo: 1.4, ab_bandstand: 1.3, awning: 1.2 };   // roofed landmarks (tile radius kept clear)
 /* is there snow under this foot? (footsteps) */
@@ -131,7 +131,7 @@ function* hwCover(M, C, boxes) {   // into C, for the tiles of these boxes, in s
     const a = m / 255 * f * (.92 + .12 * hs(x, y)) + (vn(x, y) - .5) * .36;
     let c = a > .78 ? 3 : a > .55 ? 2 : a > .33 ? 1 : a > .12 ? 0 : -1; if (c < 0) continue;
     const n4 = [i - 1, i + 1, i - W, i + W];
-    if (HW_LANE(t)) {   // a lane: scattered patches, a few more on its edge (snow pushed aside); none far out of town
+    if (HW_LANE(t) || (t === T.LP && !n4.some(snowy))) {   // a lane (a lamp in the middle of one is the lane's): scattered patches, a few more on its edge (snow pushed aside); none far out of town
       const edge = n4.some(snowy); c = Math.min(c, edge ? 1 : 0); if (!edge && a < .3) continue; C[i] = c + 4; continue; }
     if (n4.some(j => HW_LANE(map[j]) && HW_GROUND.has(map[j]))) c = Math.min(c, 2);   // beside a lane: a ragged rim, not the tile's diamond
     if (roof[i] === 1) c = Math.min(c, 2);   // under the eaves of a gazebo or awning: a ragged rim
