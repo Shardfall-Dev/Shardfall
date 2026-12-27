@@ -350,7 +350,7 @@ export class Watch {
     let wx = tx, wy = ty;
     if (N.route && N.path) {
       const P = N.path;
-      while (N.wi < P.length - 1) { const l = Math.hypot(P[N.wi][0] - g.s.x, P[N.wi][1] - g.s.y); if (l < SHIFT.arrive || (l < 1 && this.freeLine(g.s.x, g.s.y, P[N.wi + 1][0], P[N.wi + 1][1]))) N.wi++; else break; }   // no cutting a corner he cannot walk
+      while (N.wi < P.length - 1) { const l = Math.hypot(P[N.wi][0] - g.s.x, P[N.wi][1] - g.s.y); if (l < .06 || (l < 1 && this.freeLine(g.s.x, g.s.y, P[N.wi + 1][0], P[N.wi + 1][1]))) N.wi++; else break; }   // no cutting a corner he cannot walk: he takes the last centimetres to the point itself (2026-12-27: turning a foot early he stood against the wall beside a house's doorway for good)
       const last = P[P.length - 1];
       if (N.wi >= P.length - 1 && Math.hypot(last[0] - g.s.x, last[1] - g.s.y) < SHIFT.arrive) { N.path = null; N.route = false; }
       else [wx, wy] = P[Math.min(N.wi, P.length - 1)];
