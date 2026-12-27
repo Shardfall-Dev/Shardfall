@@ -658,7 +658,7 @@ export class Population {
   /* a saved place is rounded to 0.1 m (SIM.packCreatures): a creature that stood just inside a collider's edge comes back on the
      nearest standable point that rounds to the same saved place, instead of being sent home (v0.94) */
   private nudge(x: number, y: number): [number, number] | null {
-    for (const d of [.04, .02]) for (const [ox, oy] of [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, d], [d, -d], [-d, -d]]) if (this.stand(x + ox, y + oy)) return [x + ox, y + oy];
+    for (const d of [.04, .02, .0499]) for (const [ox, oy] of [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, d], [d, -d], [-d, -d]]) if (this.stand(x + ox, y + oy)) return [x + ox, y + oy];
     return null;
   }
   clear() { for (const c of [...this.creatures]) this.remove(c); }
