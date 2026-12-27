@@ -24024,7 +24024,7 @@ function sndTick() {
       .forEach(([, s], i) => SFXA.bed('fire' + s.x + ',' + s.y, 'world.fire', { pos: { x: s.x + .5, y: s.y + .5 }, range: 11, gain: 1 / (1 + i) }));
   }
   if (z !== SND.zone) { if (SND.zone !== null) SFXA.cancelPending(); SND.zone = z; SND.ambNext = GT + 2; }
-  if (GT < SND.ambNext || !AC) return; if (storeyOf(P.x, P.y)) { SND.ambNext = GT + 4; return; } const r = SFXA.rand;   // nothing near an upper floor but the open water its pocket lies in SND.ambNext = GT + 4 + r() * 6;
+  if (GT < SND.ambNext || !AC) return; if (storeyOf(P.x, P.y)) { SND.ambNext = GT + 4; return; } /* nothing near an upper floor but the open water its pocket lies in */ const r = SFXA.rand; SND.ambNext = GT + 4 + r() * 6;
   const near = (test, rad) => { for (let k = 0; k < 28; k++) { const a = r() * 6.283, d = 3 + r() * rad, tx = Math.floor(P.x + Math.cos(a) * d), ty = Math.floor(P.y + Math.sin(a) * d); if (test(tAt(tx, ty), tx, ty)) return { x: tx + .5, y: ty + .5 }; } return null; };
   const still = SND.ambPos && Math.hypot(P.x - SND.ambPos.x, P.y - SND.ambPos.y) < 4, opts = [], lv = levelAt(x, y);
   if (lv) { const p = near(t => t === T.CF, 12); if (p) opts.push(['world.drip', p, 3]); }
@@ -46312,7 +46312,9 @@ function wxDrops(n, LW, LH) { const d = WX.drops; while (d.length < n) d.push({ 
 function wxDraw(g, LW, LH) {
   WX.frame++;
   const mode = wxMode(), w = mode === 'off' ? null : wxHere(); WX.here = w && w.i > .02 ? { kind: w.kind, i: w.i } : null; WX.wind = w ? w.wind : .3;
-  wxStep(w, mode); wxNews(w); wxSound(w, mode);
+  wxStep(w, mode);
+  const vp = viewPos(), over = mode === 'off' ? null : wxAt(vp.x, vp.y);   // upstairs nothing of it is drawn, but the rain is still on the roof
+  if (over) wxNews(over); wxSound(over, mode);   // a dungeon has no weather, so none "clears" on the way down
   if (!w || insideBuild(P.x, P.y)) return;   // under a roof nothing of the weather is drawn over the room (its sound carries on, muffled)
   const i = w.i > .02 && w.kind !== 'clear' ? w.i : 0, t = WX_TINT[w.kind], light = mode === 'light';
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
@@ -46344,6 +46346,7 @@ function wxNews(w) {
 /* sound made in code on the ambience bus: a rain bed (filtered noise), wind (lower noise) in storms and snow, thunder after a flash */
 function wxNoise(ctx) { const n = ctx.sampleRate * 2, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); let l = 0; for (let k = 0; k < n; k++) { const r = Math.random() * 2 - 1; l = (l + .02 * r) / 1.02; d[k] = r * .6 + l * 3; } return b; }
 function wxSound(w, mode) {
+  const vp = viewPos();
   if (typeof SFXA === 'undefined' || !SFXA.audioGraph) return; const gr = SFXA.audioGraph(); if (!gr || gr.ctx.state !== 'running') return;
   const ctx = gr.ctx; let S = WX.snd;
   if (!S) { const buf = wxNoise(ctx), bed = (type, f, q) => { const src = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), gn = ctx.createGain(); src.buffer = buf; src.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; gn.gain.value = 0; src.connect(fl); fl.connect(gn); gn.connect(gr.bus); src.start(ctx.currentTime + Math.random()); return gn; };
@@ -46352,12 +46355,12 @@ function wxSound(w, mode) {
     const roofed = ctx.createBiquadFilter(); roofed.type = 'lowpass'; roofed.frequency.value = 18000; roofed.connect(gr.bus);   // under a roof the rain is heard through it
     const drum = rec || bed('bandpass', 2600, .5); drum.disconnect(); drum.connect(roofed);
     S = WX.snd = { buf, rec: !!rec, roofed, rain: drum, wind: gale || bed('lowpass', 420, .7), gale: !!gale }; }
-  const on = w && mode !== 'off' && w.i > .02, roof = on && !!insideBuild(P.x, P.y), damp = roof ? .35 : 1, t = ctx.currentTime;
+  const on = w && mode !== 'off' && w.i > .02, roof = on && !!(insideBuild(P.x, P.y) || storeyOf(P.x, P.y)), damp = roof ? .35 : 1, t = ctx.currentTime;
   const rain = on && (w.kind === 'rain' || w.kind === 'storm') ? (w.kind === 'storm' ? .34 : .22) * w.i * damp : 0;
   const wind = on ? ({ storm: .22, snow: .12, rain: .05 }[w.kind] || 0) * w.i * damp * (.55 + .9 * WXFX.gust) : 0;   // the same gusts that bend the trees
   if ((WX.frame & 7) === 0) { S.rain.gain.setTargetAtTime(rain * (S.rec ? 7 : 1), t, .8); S.wind.gain.setTargetAtTime(wind * (S.gale ? 10 : 1), t, .7); S.roofed.frequency.setTargetAtTime(roof ? 900 : 18000, t, .4); }
   if (!on || w.kind !== 'storm') return;
-  const age = wxStrikeAge(P.x, P.y); if (age < 0 || age > 400) return;
+  const age = wxStrikeAge(vp.x, vp.y); if (age < 0 || age > 400) return;
   const at = wxNowMs() - age; if (at === WX.strikeAt) return; WX.strikeAt = at;
   const delay = .5 + SF_WEATHER.hash3(Math.floor(at / 1000), 7, 3) * 2.2;
   if (SFXA.has('world.thunder')) { SFXA.play('world.thunder', { amb: true, delay, gain: w.i * damp, prio: 2, late: 1 }); return; }

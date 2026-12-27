@@ -298,7 +298,7 @@ function sndTick() {
       .forEach(([, s], i) => SFXA.bed('fire' + s.x + ',' + s.y, 'world.fire', { pos: { x: s.x + .5, y: s.y + .5 }, range: 11, gain: 1 / (1 + i) }));
   }
   if (z !== SND.zone) { if (SND.zone !== null) SFXA.cancelPending(); SND.zone = z; SND.ambNext = GT + 2; }
-  if (GT < SND.ambNext || !AC) return; if (storeyOf(P.x, P.y)) { SND.ambNext = GT + 4; return; } const r = SFXA.rand;   // nothing near an upper floor but the open water its pocket lies in SND.ambNext = GT + 4 + r() * 6;
+  if (GT < SND.ambNext || !AC) return; if (storeyOf(P.x, P.y)) { SND.ambNext = GT + 4; return; } /* nothing near an upper floor but the open water its pocket lies in */ const r = SFXA.rand; SND.ambNext = GT + 4 + r() * 6;
   const near = (test, rad) => { for (let k = 0; k < 28; k++) { const a = r() * 6.283, d = 3 + r() * rad, tx = Math.floor(P.x + Math.cos(a) * d), ty = Math.floor(P.y + Math.sin(a) * d); if (test(tAt(tx, ty), tx, ty)) return { x: tx + .5, y: ty + .5 }; } return null; };
   const still = SND.ambPos && Math.hypot(P.x - SND.ambPos.x, P.y - SND.ambPos.y) < 4, opts = [], lv = levelAt(x, y);
   if (lv) { const p = near(t => t === T.CF, 12); if (p) opts.push(['world.drip', p, 3]); }

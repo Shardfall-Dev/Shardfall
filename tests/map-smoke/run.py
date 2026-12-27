@@ -56,7 +56,10 @@ with sync_playwright() as p:
       P.x = down[0] + 100; P.y = down[1]; out.toUpstairs = S.howFar(up.to.x, up.to.y); out.dungeon = [S.howFar(dg.x, dg.y), S.howFar(dg.to.x, dg.to.y)]; return out; }""")
     check(r['fromUpstairs'] == '100 m' and r['toUpstairs'] == '100 m', 'a distance from or to an upper floor is measured from the house under it', r)
     check(any(w.startswith('in ') for w in r['dungeon']), 'a place in a dungeon is named, not measured', r['dungeon'])
-    ev("() => { const S = __SF, up = S.STAIRS.find(o => S.storeyOf(o.to.x, o.to.y)); S.P.x = up.to.x; S.P.y = up.to.y; }"); pg.keyboard.press('m'); pg.wait_for_timeout(500)
+    ev("() => { const S = __SF, up = S.STAIRS.find(o => S.storeyOf(o.to.x, o.to.y)); S.P.x = up.to.x; S.P.y = up.to.y; }")
+    r = ev("""() => { const S = __SF, P = S.P, st = S.storeyOf(P.x, P.y), up = SFXA.ambState(), x = P.x, y = P.y; P.x -= st.dx; P.y -= st.dy; const down = SFXA.ambState(); P.x = x; P.y = y; return [up, down].map(a => [a.zone, a.inside, a.water]); }""")
+    check(r[0] == r[1] and r[0][1], 'upstairs sounds like the house, not like the sea its pocket lies in', r)
+    pg.keyboard.press('m'); pg.wait_for_timeout(500)
     line = ev("() => document.querySelector('#mapwhere').textContent"); n = [int(v) for v in re.findall(r'(\d+) m ', line)]
     check(n and n[0] < 1500 and 'goal' in line, 'and so is the goal on the world map', line); pg.keyboard.press('m')
     # signposts (2026-12-27): the arrow shown points the way it lies on the turned screen, for every town a sign names
