@@ -69,5 +69,12 @@ with sync_playwright() as p:
   check(r == [2, 1, 0], 'the yard sends only the rats still asked for, and none after the last', r)
   r = J("""() => { const S = __SF, P = S.P, q = S.gqAll(); for (const id of ['RM1', 'BW1', 'CG1', 'FT1']) q[id] = { s: 'done', p: [], at: 1 }; P.cx.abAud = { n: 1 }; P.created.town = 'abeerdoom'; P.greenhand = { s: 0, end: null }; P.cx.track = 'BK1'; S.LEAD.last = null; S.openPanel('journal'); const t = document.querySelector('#panel').innerText; return [t.includes('Or go another way'), [...document.querySelectorAll('#panel [data-a=gqgo]')].map(b => b.dataset.q)]; }""")
   check(r[0] and len(r[1]) and 'BK1' not in r[1], 'after the third errand the journal shows other ways to go while one is tracked, also after a reload', r)
+  r = J("""async () => { const S = __SF, P = S.P, tip = async () => { await new Promise(r => setTimeout(r, 400)); return (document.querySelector('#obj small:not([hidden])') || {}).textContent || ''; }, out = [];
+    P.ghost = true; P.ghostAt = 1e9; out.push(await tip()); P.ghost = false;
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })), pad = { id: 'pad', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons };
+    Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => [pad, null, null, null] }); await tip(); buttons[14].pressed = true; await tip(); buttons[14].pressed = false; P.ghost = true; out.push(await tip()); P.ghost = false;
+    S.gqAll().RM1 = { s: 'active', p: [0], at: 1 }; const at = S.TUT_SPOT.market(); P.x = at.x; P.y = at.y; P.hidden = true; S.TUT_PRACTICE.market.next = 0; for (let i = 0; i < 6; i++) S.tutTick(); out.push(await tip()); return out; }""")
+  check(r[0].endswith('press E there to live again.') or r[0] == 'Press E to live again.', 'a ghost is told which key brings them back', r)
+  check(' X ' in r[1] and 'RT+X' in r[2], 'with a controller in hand the line names its buttons', r)
   pg.click('#panel [data-a=jtab][data-t=capital]', timeout=5000); check('We are Lord Scottish' in pg.inner_text('#panel'), 'the journal keeps what the king said'); check(not errs, 'no page errors', errs); b.close()
 print('newcomer play:', 'all passed' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)
