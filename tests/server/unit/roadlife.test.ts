@@ -201,3 +201,10 @@ test('crowds online: two parties of pilgrims meeting head on step round each oth
   assert.equal(there(A) + there(B), 6, 'all six there');
 });
 type Spot2 = [number, number];
+
+test('the crier\'s words: the nearest hour, and a ship or a beast opens its sentence with a capital (2026-12-27)', () => {
+  const nm = (t: string) => t;
+  assert.match(RL.hourCall(8.9, 'Vespar'), /^Oyez! Nine o'clock/); assert.match(RL.hourCall(9.1, 'Vespar'), /^Oyez! Nine o'clock/); assert.match(RL.hourCall(23.8, 'Vespar'), /^Oyez! Midnight/);
+  assert.match(RL.shipLine('quay', 9.5)!, /! The Saltwind from/); assert.match(RL.shipLine('quay', 11.5)!, /^The Saltwind is in/);
+  assert.match(RL.newsLine({ k: 'boss', boss: 'the Slate Warden', t: 1 }, nm)!, /^Hear ye! The Slate Warden has fallen/);
+});

@@ -109,14 +109,16 @@
   /* ships expected in the ports, on a timetable of the clock: [town, ship, from, hour of arrival] */
   RL.SHIPS = [['abeerdoom', 'the Gilded Heron', 'Vespar', 10], ['abeerdoom', 'the Saltwind', 'the Quay', 16], ['vespar', 'the Moon Barge', 'Moonglen', 9],
     ['vespar', 'the Gilded Heron', 'Abeerdoom', 15], ['quay', 'the Saltwind', 'Abeerdoom', 11], ['moonglen', 'the Moon Barge', 'Vespar', 14]];
+  const capAll = s => s.replace(/(^|[!?.] )([a-z])/g, (_, a, b) => a + b.toUpperCase());   // "the Saltwind" and "the Slate Warden" open a sentence with a capital
   RL.shipLine = (town, hour) => {
     const h = ((hour % 24) + 24) % 24;
-    for (const [t, ship, from, at] of RL.SHIPS) if (t === town && h >= at - 2 && h < at + 1) return h < at ? `A sail on the water! ${ship} from ${from} is sighted, due at the docks by ${HOURS[at].toLowerCase()}!` : `${ship} is in from ${from}! Goods on the quay!`;
+    for (const [t, ship, from, at] of RL.SHIPS) if (t === town && h >= at - 2 && h < at + 1) return capAll(h < at ? `A sail on the water! ${ship} from ${from} is sighted, due at the docks by ${HOURS[at].toLowerCase()}!` : `${ship} is in from ${from}! Goods on the quay!`);
     return null;
   };
   /* news of the realm: { k, t (absolute game hours), …detail } → what a crier calls. Kinds:
      raid {road}, camp {camp}, boss {boss, place}, war {a, b}, murder {victim}, enc {what, near}, expedition {party, place}, house {name, near, lib} (SBX-2) */
-  RL.newsLine = (n, townName) => {
+  RL.newsLine = (n, townName) => { const s = newsText(n, townName); return s && capAll(s); };
+  const newsText = (n, townName) => {
     switch (n.k) {
       case 'raid': return `Hear ye! Brigands fell upon the merchant's cart on the ${n.road || 'cart road'}! Travel armed!`;
       case 'camp': return `Hear ye! ${n.camp || 'A camp of brigands'} has been cleared by brave hands! The roads are safer for it!`;
@@ -176,7 +178,7 @@
     pedlar: { role: 'pedlar', n: [1, 1], names: ['Jory Tinwhistle', 'Marta Pinsworth', 'Old Abner Sack', 'Fenwick Lacey'], tag: 'pedlar',
       lines: ['Pins, ribbons, pots and news! The news is free.', 'Bound for {town}. Best market this side of the river.', '{rumour}', 'Buy nothing, then. But hear this: {rumour}'] },
     lost: { role: 'traveller', n: [1, 1], names: ['Corbin Hale-of-nowhere', 'Ysa the cooper', 'Dunstan Moor', 'Petra Quillon'], tag: 'traveller',
-      lines: ['Pardon! Is this the way to {town}? I\'ve walked in circles since noon.', 'These trees all look the same…', 'Ah, {town} is that way? Bless you!', 'If I see that crossroads one more time…'] } };
+      lines: ['Pardon! Is this the way to {town}? I\'ve walked in circles for hours.', 'These trees all look the same…', 'Ah, {town} is that way? Bless you!', 'If I see that crossroads one more time…'] } };
   RL.BANDIT_LINES = ['Your purse or your life!', 'Stand and deliver!', 'Nice boots. Hand them over.', 'Ambush! Take them!'];
   const span = (min, max, s) => min + hash(s) % (max - min + 1);
   /* the roll of cell (cx, cy) in slot (world seconds / ENC.slot): null, or { kind, people?: { role, names[], tag }, beasts?: [[type, n]], ang, seed } */
