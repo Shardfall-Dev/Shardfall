@@ -351,7 +351,7 @@ function* genAbeerdoom(carve, disc) {   // in steps (genWorldSteps, src/game.js)
   sign(306.5, 1107.5, ['West Gate · the King’s Mews', '← the West Road to Westwatch', '↙ the Sunken Bell (a short walk)', '→ the Royal Docks · Exchange Square']);
   sign(361.5, 872.5, ['North Road', '↖ Abeerdoom Cemetery (unguarded)', '→ North Bridge · Lute Quarter']);
   sign(700.5, 826.5, ['↙ Abeerdoom, the royal capital', '→ Brackenwold landing · the forest road']);
-  sign(946.5, 872.5, ['↖ Abeerdoom, the royal capital', '↓ Brackenwold ferry']);
+  sign(946.5, 872.5, ['← Abeerdoom, the royal capital', '↓ Brackenwold ferry']);
   // 10. hearth and window light where people gather at night
   for (const [x, y, rr] of [[313.5, 950, 6], [426, 877, 5], [454, 979, 6], [397, 1069, 5], [429, 1100, 6], [563, 875, 5], [400, 1026, 4], [562, 1038, 4], [567, 975, 6], [402, 901, 5]]) LIGHTS.push({ x, y, r: rr });
   // 11. zones, the town marker, labels, the moongate, the boat

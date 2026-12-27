@@ -1323,12 +1323,23 @@ function onInnSource() {
    town's centre, or Abeerdoom's walled box (ablJur: AB_PLAN.box and 6 m beyond its gates) without the cemetery's tiles ('abgrave'). */
 function onWatchSource() {
   const r = v => Math.round(v * 100) / 100, posts = [], jur = {};
+  /* 2026-12-27: a wall or a lamp put down after a guard left his post inside it, and online he could never take a step toward anyone:
+     a post is the nearest spot that can be stood on */
+  const free = (x, y) => canStand({ kind: 'player' }, x, y);
+  const clearOf = p => { if (free(p.x, p.y)) return p; for (let q = .25; q <= 3; q += .25) for (let k = 0; k < 16; k++) { const x = r(p.x + Math.cos(k / 8 * Math.PI) * q), y = r(p.y + Math.sin(k / 8 * Math.PI) * q); if (free(x, y)) return { x, y }; } return p; };
   for (const e of LIFE.npcs) { const L = e.life; if (!L || L.prof !== 'guard' || L.escort || !e.npcFight || !e.npcFight.fights) continue;
-    const p = L.post || e; posts.push([r(p.x), r(p.y), L.town, String(e.name)]); }
+    const p = clearOf(L.post || e); posts.push([r(p.x), r(p.y), L.town, String(e.name)]); }
   for (const t of new Set(posts.map(p => p[2]))) { const G = lifeTownGeo(t);
     if (G.jur === ablJur) jur[t] = { box: AB_PLAN.box.slice(), k: 6, holes: [AB_PLAN.grave.slice()] };   // a hole holds whole tiles (abIn on the tile)
     else jur[t] = { c: [r(G.center.x), r(G.center.y)], r: NPC_JURISDICTION }; }
-  return Object.assign({ posts, jur, sight: NPC_GUARD_SIGHT, call: NPC_CALL_RANGE, wide: NPC_CALL_WIDE, witness: LAW_WITNESS }, onShiftSource(posts));
+  /* 2026-12-27: the shift guards' round stops on the very spots where the standing guards have their posts, and one stood inside the other a
+     good part of the day: a standing guard keeps a step aside, on the free side farthest from the round */
+  const sh = onShiftSource(posts), walkers = new Set((sh.shifts || []).map(q => q.i)), legs = (sh.sites || []).flatMap(q => q.legs), stops = (sh.sites || []).flatMap(q => q.route);
+  const off = (x, y) => { let m = 1e9; for (const l of legs) for (let i = 1; i < l.length; i++) { const [ax, ay] = l[i - 1], bx = l[i][0] - ax, by = l[i][1] - ay, k = Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1))); m = Math.min(m, Math.hypot(ax + bx * k - x, ay + by * k - y)); } return m; };
+  posts.forEach((p, i) => { if (walkers.has(i) || !stops.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < .6)) return; let best = null, bd = .3;
+    for (let k = 0; k < 16; k++) { const x = r(p[0] + Math.cos(k / 8 * Math.PI) * .95), y = r(p[1] + Math.sin(k / 8 * Math.PI) * .95); if (!free(x, y) || !free((x + p[0]) / 2, (y + p[1]) / 2)) continue; const d = off(x, y); if (d > bd + .01) { bd = d; best = [x, y]; } }
+    if (best) { p[0] = best[0]; p[1] = best[1]; } });
+  return Object.assign({ posts, jur, sight: NPC_GUARD_SIGHT, call: NPC_CALL_RANGE, wide: NPC_CALL_WIDE, witness: LAW_WITNESS }, sh);
 }
 /* MP-04-03c: Abeerdoom's shift guards (src/abeerdoom-life.js ABL_SITES, ablGuardThink) for the server. Each patrol site once: its name
    and route (the anchors, the first is the post where the shift changes) and every leg of the round, route[j] → route[j + 1], as a
@@ -2612,10 +2623,7 @@ function owPartyMember(id) { return !!(owInParty() && ONW.party.members.some(m =
 function owPartyLeads() { return !!(owInParty() && ONW.party.leader === ONW.charId); }
 /* your own bodies that still hold something (the server's list, newest first): the map marks them, and you are told where the newest is */
 function owBodies() { return ONW && ONW.bodies ? ONW.bodies.filter(b => b.until > GT) : []; }
-function owBodyWhere(b) {
-  const lv = (x, y) => levelAt(Math.floor(x), Math.floor(y)), z = ZONE_NAME[zoneAt(Math.floor(b.x), Math.floor(b.y))];
-  return lv(b.x, b.y) === lv(P.x, P.y) ? Math.round(dist(b, P)) + ' m away' : z ? 'in ' + z.replace(/ · (wilderness|protected)$/, '') : 'underground';
-}
+function owBodyWhere(b) { return awayWords(b.x, b.y); }
 function owBodyLine(lead) { const b = owBodies()[0]; return b ? `${lead}Your body lies ${owBodyWhere(b)} with your belongings, for ${Math.max(1, Math.round((b.until - GT) / 60))} more min. The map (M) marks it.` : ''; }
 function owPartyNews(p) {
   const W = ONW; if (!W) return;
@@ -2634,7 +2642,7 @@ function owPartyPanel() {
     const lead = owPartyLeads(), me = W.party.members.find(m => m.id === W.charId);
     h += `<div class="sec">Party (${W.party.members.length}/${(ONP && ONP.PARTY_MAX) || 10})</div>` + W.party.members.map(m => {
       const self = m.id === W.charId, st = self ? null : W.pstat.get(m.nid), f = self ? P.hp / SF.maxHp(P) : st ? st.hp / 100 : null;
-      const sub = self ? 'You' : !st ? 'far away' : st.ghost ? 'ghost' : Math.round(Math.hypot(st.x - P.x, st.y - P.y)) + ' m';
+      const sub = self ? 'You' : !st ? 'far away' : st.ghost ? 'ghost' : howFar(st.x, st.y);
       return `<div class="row"><span class="nm">${m.id === W.party.leader ? '★ ' : ''}${esc(m.name || 'Someone')} <small>${sub}${m.loot ? ' · may be looted' : ''}</small></span>${f !== null && !(st && st.ghost) ? hpBar(f) : ''}${lead && !self ? btn('premove', 'Remove', { id: m.id }) : ''}</div>`; }).join('')
       + `<div class="row"><span class="nm">Let my party loot my body</span>${btn('ploot', me && me.loot ? 'On' : 'Off', { on: me && me.loot ? 0 : 1 }, me && me.loot ? 'on' : '')}</div>`
       + `<p class="note">${lead ? 'You lead: choose another player, press ⋯ and Invite to party.' : 'Only the leader invites.'} There is no party chat: speak aloud as always.</p>`
@@ -2655,7 +2663,8 @@ function owPartyAct(a, d) {
 /* the minimap (game.js drawMini): party members out of sight as green dots */
 function owPartyMini(g, VP) {
   if (!ONW || !owInParty() || !ONW.pstat.size) return;
-  for (const st of ONW.pstat.values()) { const dx = st.x - VP.x, dy = st.y - VP.y; if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = st.ghost ? '#a8b8a8' : '#5fd068'; g.fillRect(dx - 1.6, dy - 1.6, 3.2, 3.2); }
+  for (const st of ONW.pstat.values()) { const up = storeyOf(st.x, st.y), q = up ? storeyHostPt(up, st.x, st.y) : st, dx = q.x - VP.x, dy = q.y - VP.y;   /* upstairs: over the house, as you are drawn */
+    if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = st.ghost ? '#a8b8a8' : '#5fd068'; g.fillRect(dx - 1.6, dy - 1.6, 3.2, 3.2); }
 }
 
 /* MP-08c (server/src/world/guilds.ts, docs/server/GUILDS.md): guilds and guild wars, the old-school way. A guild is founded at a
@@ -3071,7 +3080,8 @@ function owGuideNews(p) {
 }
 /* "140 m north-east": the way to a point on screen terms (north is up-right on the turned map, so the words follow the world) */
 function owGuideWay(at) {
-  if (!at) return ''; const dx = at[0] - P.x, dy = at[1] - P.y, d = Math.hypot(dx, dy); if (d < 3) return 'beside you';
+  if (!at) return ''; const t = howFar(at[0], at[1]); if (!/ m$/.test(t)) return t;   // in a dungeon, or you are: its name
+  const a = storeyOf(at[0], at[1]), q = a ? storeyHostPt(a, at[0], at[1]) : { x: at[0], y: at[1] }, v = viewPos(), dx = q.x - v.x, dy = q.y - v.y, d = Math.hypot(dx, dy); if (d < 3) return 'beside you';
   const dirs = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
   return Math.round(d) + ' m ' + dirs[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
 }
@@ -3889,7 +3899,7 @@ function owArmPet(t) {
 function owTapNode(w) {   // game.js tapWorld: a node or fishing water under the finger becomes the selection
   const tl = tallAt(w.wx, w.wy), tx = tl ? tl.x : Math.floor(w.x), ty = tl ? tl.y : Math.floor(w.y);
   const n = nodeAt(tx, ty); if (n) { P.sel = n; return true; }
-  if (tAt(tx, ty) === T.WA && findTool('rod')) { P.sel = { kind: 'node', x: tx, y: ty, t: T.WA, skill: 'fishing', name: 'fishing water' }; return true; }
+  if (fishWater(tx, ty) && findTool('rod')) { P.sel = { kind: 'node', x: tx, y: ty, t: T.WA, skill: 'fishing', name: 'fishing water' }; return true; }
   return false;
 }
 const owNodeReach = n => n.skill === 'fishing' ? 8 : 2, owNodeDist = n => Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y);
@@ -3957,7 +3967,7 @@ function owInteract(survey) {
   if (!survey && ONW.bannerOn && owTrapNear(1.5)) return openPanel('bwtraps');   // BW-08b: a side trap you can see beside you
   if (!survey) {   // game.js interact → annInteract: a sealed way, a public moongate, a signpost
     if (frontierInteract()) return; const g = ONW.voyages ? annNearGate(3.1) : null; if (g) return annOpenGate(g);
-    const s = annNearSign(2.2); if (s) return log('The sign reads: ' + s.lines.join(' · '), '#e8d8b0');
+    const s = annNearSign(2.2); if (s) return log('The sign reads: ' + signText(s.lines.join(' · ')), '#e8d8b0');
   }
   if (!survey && nearBeacon()) return owBeacon();   // MP-05-10c: game.js interact → useBeacon
   if (!survey && ONW.chests && owSnareNear()) return owDeviceAbil('untrap');   // game.js interactExtra: a snare you have found beside you
@@ -3973,7 +3983,7 @@ function owInteract(survey) {
   if (survey) return log('Select a rock face or a tree to survey.');
   { const n = errandNode(); if (n) { P.sel = n; return owGatherAt(n); } }   // game.js interact: what the errand asks for first
   for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const n = nodeAt(Math.floor(P.x) + dx, Math.floor(P.y) + dy); if (n && owNodeDist(n) <= 2) { P.sel = n; return owGatherAt(n); } }
-  for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (tAt(x, y) === T.WA && findTool('rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water', auto: true }; P.sel = n; return owGatherAt(n); } }   // auto: water nobody chose, so a ferryman beside you comes before it next time
+  for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (fishWater(x, y) && findTool('rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water', auto: true }; P.sel = n; return owGatherAt(n); } }   // auto: water nobody chose, so a ferryman beside you comes before it next time
   if (sel && sel.kind === 'node') return log('Move closer to the ' + (sel.skill === 'mining' || sel.skill === 'lumberjacking' ? nodeLabel(sel) : sel.name) + '.');
   if (owInteractRest()) return;
   if (away) return was.kind === 'corpse' ? owTouchRemains(was) : owOpenCounter(was);   // nothing here: how far the one you chose is

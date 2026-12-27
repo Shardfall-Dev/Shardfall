@@ -159,15 +159,18 @@
   const RAIN_CRY_INN = ['Rain! I am for the inn.', 'To the fire, before we drown.', 'Well, that settles it. The inn.'];
 
   const pickOf = (l, n) => l && l.length ? l[((n % l.length) + l.length) % l.length] : '';
+  /* a town with no harbour does not talk of its quay */
+  const INLAND = { mynoc: 1 }, SHORE = /\b(quay|boats|river)\b/;
+  const pickIn = (ctx, l, n) => pickOf(l && INLAND[ctx.town] ? l.filter(s => !SHORE.test(s)) : l, n);
   const mix = n => { let h = (n | 0) ^ 0x5bd1e995; h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = Math.imul(h ^ h >>> 12, 0x297a2d39); return (h ^ h >>> 15) >>> 0; };
 
   /* a remark for what the speaker is doing, or '' (say one of the old lines) */
   function line(ctx, n) {
     const h = mix(n), r = h % 100, k = h >>> 8;
     if (ctx.news && SAID_NEWS[ctx.news] && r < 35) return pickOf(SAID_NEWS[ctx.news], k);
-    if (ctx.sky && SAID_SKY[ctx.sky] && r < 60) return pickOf(SAID_SKY[ctx.sky][ctx.roof ? 'roof' : 'open'], k);
+    if (ctx.sky && SAID_SKY[ctx.sky] && r < 60) return pickIn(ctx, SAID_SKY[ctx.sky][ctx.roof ? 'roof' : 'open'], k);
     const byAct = SAID[ctx.act], l = byAct && byAct[part(ctx.hour)];
-    return l && r < 85 ? pickOf(l, k) : '';
+    return l && r < 85 ? pickIn(ctx, l, k) : '';
   }
   /* a remark and its answer at a meal or the evening's gathering, or null (a single remark then) */
   function exchange(ctx, n) {
@@ -183,7 +186,7 @@
   function greet(ctx, n) {
     const h = mix(n ^ 0x7654321), r = h % 100, k = h >>> 8;
     if (ctx.news && GREET_NEWS[ctx.news] && r < 40) return pickOf(GREET_NEWS[ctx.news], k);
-    if (ctx.sky && GREET_SKY[ctx.sky] && r < 70 && !(ctx.roof && wet(ctx.sky) && r < 20)) return pickOf(GREET_SKY[ctx.sky], k);
+    if (ctx.sky && GREET_SKY[ctx.sky] && r < 70 && !(ctx.roof && wet(ctx.sky) && r < 20)) return pickIn(ctx, GREET_SKY[ctx.sky], k);
     return pickOf(GREET[part(ctx.hour)], k);
   }
   const rainCry = (n, inn) => pickOf(inn ? RAIN_CRY.concat(RAIN_CRY_INN) : RAIN_CRY, mix(n) >>> 8);

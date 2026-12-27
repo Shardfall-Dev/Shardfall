@@ -39,6 +39,9 @@
   for (let r = 20; r < 400 && !spot; r += 6) for (let a = 0; a < 12 && !spot; a++) { const x = P.x + Math.cos(a / 12 * 6.28) * r, y = P.y + Math.sin(a / 12 * 6.28) * r; if (!S.protAt(x, y) && S.canStand(P, x, y) && S.canStand(P, x + 2, y)) spot = [x, y]; }
   out.spot = !!spot; window.annTravel({ x: spot[0], y: spot[1], n: 'the far shore' }, 'The ferry carries you across.');
   out.ferried = Math.hypot(t2.x - P.x, t2.y - P.y) < 3 && !S.BDS.esc.far;
+  /* a stair takes the traveller along too, up a house and into a dungeon alike (2026-12-27: left at its foot, they gave you up for lost) */
+  const st = S.STAIRS.find(o => S.canStand(P, o.x + 1.6, o.y + .5)); const bx = P.x, by = P.y; P.stairCd = 0; t2.x = st.x + 1.6; t2.y = st.y + .5; P.x = st.x + .5; P.y = st.y + .5; step(.2);
+  out.stair = Math.hypot(P.x - st.x, P.y - st.y) > 3 && Math.hypot(t2.x - P.x, t2.y - P.y) < 3 && !S.BDS.esc.far; window.annTravel({ x: bx, y: by, n: 'the far shore' }, 'Back again.');
   step(2.5); out.saved = !!(P.cx && P.cx.escort && P.cx.escort.st.name === S.BDS.esc.st.name);
   const nm = S.BDS.esc.st.name; S.rmEnt(t2); S.BDS.esc = null; S.BDS.resumedFor = null; step(.2);
   out.resumed = !!S.BDS.esc && S.BDS.esc.st.name === nm && !!S.BDS.esc.e && !S.BDS.esc.e.gone;

@@ -132,3 +132,8 @@ test('after a fight a shift guard goes back to the walk he was on', () => {
   for (let i = 0; i < 20 * 90 && !arrived; i++) { w.step(); a.s.x = g.s.x + 1; a.s.y = g.s.y; (w as any).place(a); if (!S.path && at(g, end, 1)) arrived = true; }
   assert.ok(arrived, 'he reached the point he was walking to');
 });
+
+test('no standing guard has his post on a stop of the shift guards\' rounds: one stood inside the other (2026-12-27)', () => {
+  const walkers = new Set(WD.shifts!.map(q => q.i));
+  WD.posts.forEach((p, i) => { if (!walkers.has(i)) for (const st of WD.sites!) for (const q of st.route) assert.ok(Math.hypot(q[0] - p[0], q[1] - p[1]) > .6, `${p[3]} at ${p[0]}, ${p[1]}`); });
+});

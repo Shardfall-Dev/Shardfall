@@ -60,6 +60,10 @@ test('the jurisdictions read as offline: Abeerdoom is its walled box without the
   for (const p of WD.posts) assert.ok(inJur(WD.jur[p[2]], p[0], p[1], 45), `${p[3]} stands near his own town`);   // offline some posts (Vespar's east gate) stand outside the 60 m circle: they still guard it
 });
 
+test('every post is ground a guard can stand on and step off: none inside a wall or a lamp (2026-12-27)', () => {
+  for (const [x, y, town, name] of WD.posts) assert.ok(COL.canStand(T.world, x, y), `${name} of ${town} at ${x}, ${y}`);
+});
+
 test('guards stand at their posts, are announced as kind guard, and leave an innocent alone', () => {
   const { w, out } = world(), [px, py] = post('mynoc'), s = near(w, px, py, 4), a = join(w, 'Ann', s.x, s.y);
   steps(w, 40);

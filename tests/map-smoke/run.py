@@ -1,7 +1,7 @@
 # Browser checks for the turned maps (v0.93): the minimap and the world map are turned 45° like the isometric camera, as UO's
 # radar is, so walking left on screen walks left on both maps (up is up, right is right, down is down) and north points up-right.
 # usage: python3 tests/map-smoke/run.py Shardfall_vX.html [/path/to/chrome] [screenshot-dir]
-import sys, os, json, math
+import re, sys, os, json, math
 from playwright.sync_api import sync_playwright
 f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.92.html'); chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 shots = sys.argv[3] if len(sys.argv) > 3 else os.environ.get('MAP_SHOTS', '/tmp/map-shots'); os.makedirs(shots, exist_ok=True)
@@ -49,6 +49,25 @@ with sync_playwright() as p:
     p0 = ev('() => __SF.mapPt(__SF.P.x, __SF.P.y)'); c = ev("() => { const c = document.querySelector('#mapc'); return [c.width, c.height]; }")
     check(0 <= p0[0] <= c[0] and 0 <= p0[1] <= c[1], 'Fit keeps the player on the turned map', [p0, c])
     pg.keyboard.press('m')
+    # distances in words (2026-12-27): upstairs you are over the house, not out in the sealed sea the upper floors are kept in, and a
+    # place in a dungeon is named, never measured across the map's pockets
+    r = ev("""() => { const S = __SF, P = S.P, up = S.STAIRS.find(o => S.storeyOf(o.to.x, o.to.y)), st = S.storeyOf(up.to.x, up.to.y), dg = S.STAIRS.find(o => !S.storeyOf(o.to.x, o.to.y) && !S.storeyOf(o.x, o.y));
+      P.x = up.to.x; P.y = up.to.y; const down = [P.x - st.dx, P.y - st.dy], out = { fromUpstairs: S.howFar(down[0] + 100, down[1]) };
+      P.x = down[0] + 100; P.y = down[1]; out.toUpstairs = S.howFar(up.to.x, up.to.y); out.dungeon = [S.howFar(dg.x, dg.y), S.howFar(dg.to.x, dg.to.y)]; return out; }""")
+    check(r['fromUpstairs'] == '100 m' and r['toUpstairs'] == '100 m', 'a distance from or to an upper floor is measured from the house under it', r)
+    check(any(w.startswith('in ') for w in r['dungeon']), 'a place in a dungeon is named, not measured', r['dungeon'])
+    ev("() => { const S = __SF, up = S.STAIRS.find(o => S.storeyOf(o.to.x, o.to.y)); S.P.x = up.to.x; S.P.y = up.to.y; }")
+    r = ev("""() => { const S = __SF, P = S.P, st = S.storeyOf(P.x, P.y), up = SFXA.ambState(), x = P.x, y = P.y; P.x -= st.dx; P.y -= st.dy; const down = SFXA.ambState(); P.x = x; P.y = y; return [up, down].map(a => [a.zone, a.inside, a.water]); }""")
+    check(r[0] == r[1] and r[0][1], 'upstairs sounds like the house, not like the sea its pocket lies in', r)
+    pg.keyboard.press('m'); pg.wait_for_timeout(500)
+    line = ev("() => document.querySelector('#mapwhere').textContent"); n = [int(v) for v in re.findall(r'(\d+) m ', line)]
+    check(n and n[0] < 1500 and 'goal' in line, 'and so is the goal on the world map', line); pg.keyboard.press('m')
+    # signposts (2026-12-27): the arrow shown points the way it lies on the turned screen, for every town a sign names
+    r = ev("""() => { const S = __SF, A = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'], T = [['Mynoc', 'mynoc'], ['Vespar', 'vespar'], ['Abeerdoom, the royal capital', 'abeerdoom'], ['Vespar Docks', 'vespar']], out = [];
+      for (const g of S.ANN.signs) for (const l of g.lines) { const t = S.signText(l), nm = t.replace(/[→↘↓↙←↖↑↗]/g, '').trim(), k = T.find(q => q[0] === nm); if (!k || t === nm) continue;
+        const sh = S.SHRINES.find(z => z.id === k[1]), dx = sh.x - g.x, dy = sh.y - g.y, want = Math.atan2((dx + dy) / 2, dx - dy) / (Math.PI / 4), got = A.indexOf(t.replace(/[^→↘↓↙←↖↑↗]/g, '')); let off = Math.abs(want - got) % 8; off = Math.min(off, 8 - off); out.push([t, +off.toFixed(2)]); }
+      return out; }""")
+    check(len(r) >= 5 and all(o <= 1.3 for _, o in r), 'signposts point the way the towns lie on the screen', r)
     check(not errs, 'no page errors', errs[:3])
     b.close()
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

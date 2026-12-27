@@ -143,7 +143,7 @@ import type { RoadHost, RoadChar } from './roadlife';   // Living World part 2
 import type { Adv, AdvHost, Adventurers, FoeView, PreyView, BodyView } from './adventurers';   // MP-04-04d; MP-04-04e part 3
 import { Raids, type FightRow } from './raids';   // MP-04-01c
 import { Aftermath, type Watcher as SceneWatcher } from './aftermath';   // what a robbery leaves on the cart road
-import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Guard, type Offender, type Beast, type WatchHost, type RouteSearch } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
+import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, guardPayload, type Guard, type Offender, type Beast, type WatchHost, type RouteSearch } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
 import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade, type Side as TradeSide, PET_TRADE_LINES, petOfferRefusal, petsAfter, HOUSE_TRADE_LINES, houseFingerprint, type HouseTradeView } from './trade';   // MP-08h-06: a house through the window   // UOR-3g: pets through the window   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 import type { GuideFacts } from './guides';   // UOR-9c
@@ -456,7 +456,8 @@ interface CellView { g: Set<Body>; key: number; ver: number; mv: number[]; nmv: 
 export const MOVES_TEXT: { moves: unknown; text: string[] | null } = { moves: null, text: null };
 
 /* a viewer cell's square of grid cells (World.hood) and the versions of the regions it lies over when it was found */
-interface Hood { cells: CellView[]; keys: number[]; rk: number[]; ver: number[]; gen: number }   // keys: the cells' keys (ascending); gen: World.gridGen when last found good
+interface Hood { cells: CellView[]; keys: number[]; rk: number[]; ver: number[]; gen: number; at: number }   // keys: the cells' keys (ascending); gen: World.gridGen when last found good; at: the tick it was last asked for (hoodSweep)
+const HOOD_KEEP = 1200;   // ticks (a minute) a square of cells is kept after it was last asked for
 const REGION_SHIFT = 3;   // regions of 8 × 8 grid cells (128 tiles): a square of 7 × 7 cells lies over at most 2 × 2 of them
 /* the character's own view of itself in a state (World.selfPayload); the optional fields are there only when they apply */
 export interface SelfView { nid: number; x: number; y: number; sect: number; stam: number; stamMax: number; ack: number; t: number; ld: number; sc: number; sl?: number;
@@ -1049,6 +1050,7 @@ export class World {
       // 1a'''. bosses and Tithe-priests call their summons, the Archdaemon's flood burns (MP-05-09e)
       if (this.summonsOn && this.tick % 20 === 10) this.guard('summons', () => this.summonStep());
       // 1a''. the summons of characters fade (MP-05-06b)
+      if (this.tick % HOOD_KEEP === 13) this.guard('hoodSweep', () => this.hoodSweep());
       if (this.petLive.size && this.tick % 20 === 7) this.guard('petsCatchUp', () => this.petsCatchUp());
       if (this.conjuredLive && this.tick % 20 === 5) this.guard('conjured', () => this.conjuredStep());
       // 1a'''. practice creatures rise beside a character on an optional quest's drill and go when it ends (MP-05-10)
@@ -1199,7 +1201,7 @@ export class World {
     if (span !== this.hoodSpan) { this.hoods.clear(); this.hoodSpan = span; }
     const hk = cy * 4096 + cx, rv = this.regionVer; let h = this.hoods.get(hk);
     if (h !== undefined) {
-      if (h.gen === this.gridGen) return h;
+      h.at = this.tick; if (h.gen === this.gridGen) return h;
       const rk = h.rk, ver = h.ver; let ok = true;
       for (let i = 0; i < rk.length; i++) if ((rv.get(rk[i]) || 0) !== ver[i]) { ok = false; break; }
       if (ok) { h.gen = this.gridGen; return h; }
@@ -1210,8 +1212,11 @@ export class World {
     }
     const rk: number[] = [], ver: number[] = [];
     for (let ry = (cy - span) >> REGION_SHIFT; ry <= (cy + span) >> REGION_SHIFT; ry++) for (let rx = (cx - span) >> REGION_SHIFT; rx <= (cx + span) >> REGION_SHIFT; rx++) { const k = ry * 4096 + rx; rk.push(k); ver.push(rv.get(k) || 0); }
-    h = { cells, keys, rk, ver, gen: this.gridGen }; this.hoods.set(hk, h); return h;
+    h = { cells, keys, rk, ver, gen: this.gridGen, at: this.tick }; this.hoods.set(hk, h); return h;
   }
+  /* a square nobody has stood in for a minute is let go: kept, every cell a character ever crossed held on to its snapshots and to the
+     bodies in them, and the realm's memory grew for as long as people walked about (2026-12-27: about 10 MB an hour with four of them) */
+  private hoodSweep() { const old = this.tick - HOOD_KEEP; for (const [k, h] of this.hoods) if (h.at < old) this.hoods.delete(k); }
   /* the interest scan's snapshot of one grid cell (CellView), kept while the cell is in the grid; fillView remakes it at its first look in a tick, then it is shared */
   private cellView(key: number, g: Set<Body>): CellView {
     let cv = this.cellViews.get(key);
@@ -2498,6 +2503,7 @@ export class World {
     this.stats.stairs++;
     if (!st[4]) { a.armed = 0; }
     if (!a.ghost) this.petsAlong(a, this.followers(a, PETS_ALONG, { x: st[0] + .5, y: st[1] + .5 }));   // as offline (game.js stairStep): your pets come too, from as far as they follow you, since they trail behind as you run onto the stair
+    if (!a.ghost) { const j = this.escorts.journeys.get(a.characterId); if (j && Math.hypot(j.f.s.x - st[0] - .5, j.f.s.y - st[1] - .5) <= PETS_ALONG) this.escortCarry(a); }   // and so does a traveller in your care: left at the foot of the stair, they gave you up for lost in twelve seconds
   }
   /* MP-05-01b — doors. door(): a character opens or closes door i (its index in the world's doors, which is the game's DOORS
      order). open is the state the player wants, so two players pressing at once, or a press repeated across lag, settle on
@@ -4294,7 +4300,7 @@ export class World {
     r.list.splice(i, 1); if (!r.list.length) a.report = null;
     const L = this.lawOf(a.realmId), res = L.count(id, this.now, r.key + ':' + id); L.reported();
     this.sink(a, 'combat', { k: 'law', ph: 'reported', msg: LAWC.LINES.report(who.name), list: a.report ? a.report.list : [] });
-    if (res.counted) { const rl = this.folk.get(a.realmId)?.roadlife; if (rl) rl.addNews({ k: 'murder', victim: shownName(a.mg as Guise, a.info.name), near: rl.nearTown(a.s.x, a.s.y) });   // Living World part 2: the criers call it
+    if (res.counted) { const rl = this.folk.get(a.realmId)?.roadlife; if (rl) { const o = COL.surface(this.terrain!.world.stairs, this.sealed(), a.s.x, a.s.y); rl.addNews({ k: 'murder', victim: shownName(a.mg as Guise, a.info.name), near: rl.nearTown(o.x, o.y) }); }   // Living World part 2: the criers call it
       k.dirty = true; this.lawSaveNow(k); this.sink(k, 'combat', { k: 'law', ph: 'counted', msg: LAWC.LINES.reported(shownName(a.mg as Guise, a.info.name), res.short || 0, res.long || 0) }); this.lawCheck(k); }
     return null;
   }
@@ -4345,7 +4351,7 @@ export class World {
   private watchHostFor(_realmId: string): WatchHost {
     const R2 = (this.viewRadius + FOLK.seenPad) ** 2;
     return {
-      now: () => this.now, world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: g => this.place(g),
+      now: () => this.now, world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: g => this.place(g), floors: () => (this.folkData && this.folkData.storeys) || [],
       seen: (r, x, y) => { for (const a of this.actors.values()) if (a.realmId === r && (a.s.x - x) ** 2 + (a.s.y - y) ** 2 <= R2) return true; return false; },
       los: (r, x0, y0, x1, y1) => { const p = this.populations.get(r); return !p || p.los(x0, y0, x1, y1); },
       offenders: (r, x, y, rad) => { const out: Offender[] = [], A = this.advsOf(r); this.near(r, x, y, rad, b => { const o = b.kind === 'player' ? this.offenderOf(b as Actor) : b.kind === 'folk' && A ? this.outlawOffender(r, A.of(b.nid)) : null; if (o) out.push(o); }); return out; },   // MP-04-04e part 3: an outlaw too
@@ -4467,7 +4473,7 @@ export class World {
     const a = this.actors.get(characterId), W = a && this.watches.get(a.realmId); if (!a || !a.ch || a.ghost || !W) return;
     const last = this.cries.get(characterId); if (last !== undefined && this.now - last < WATCH.cryGap) return; this.cries.set(characterId, this.now);
     const tell = (msg: string) => this.sink(a, 'combat', { k: 'law', ph: 'cry', msg });
-    if (!townAt(W.d, a.s.x, a.s.y)) return tell(LAWC.LINES.noGuards);
+    if (!W.townOf(a.s.x, a.s.y)) return tell(LAWC.LINES.noGuards);
     const pop = this.populations.get(a.realmId); let foe: Offender | null = null, bd = 18;
     this.near(a.realmId, a.s.x, a.s.y, bd, b => { if (b.kind !== 'player' || b === a) return; const o = this.offenderOf(b as Actor), d = Math.hypot(b.s.x - a.s.x, b.s.y - a.s.y); if (o && d < bd && (!pop || pop.los(a.s.x, a.s.y, b.s.x, b.s.y))) { bd = d; foe = o; } });
     if (!foe) return tell(LAWC.LINES.noCriminal);
@@ -4500,7 +4506,7 @@ export class World {
   helpState(characterId: string) {
     const a = this.actors.get(characterId); if (!a) return null;
     const SF = this.SF, heavy = !!(SF && a.ch && SF.EQ.encumbrance(a.ch).ratio > 1 + 1e-9);   // magic.js travelCheck's weight rule, as Rune Recall
-    const upstairs = a.s.x >= 2100 && a.s.x < 2600 && a.s.y >= 12 && a.s.y < 120;   // STOREY_SEA (src/storeys.js): an upper floor, never a place to be stuck
+    const upstairs = this.upFloor(a.s);   // never a place to be stuck
     return { realmId: a.realmId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, ghost: !!a.ghost, criminal: a.noto === 'criminal', lastCombat: a.lastCombat,
       sinceCombatS: a.lastCombat <= -99 ? Infinity : this.now - a.lastCombat, rooted: !!(a.rootUntil && a.rootUntil > this.now), heavy, upstairs };
   }
@@ -4677,7 +4683,7 @@ export class World {
   /* the self-help journey's end: beside the nearest town shrine (from a dungeon level or another sealed pocket: the capital) */
   helpTownOf(characterId: string): { name: string; x: number; y: number } | null {
     const a = this.actors.get(characterId), t = this.terrain; if (!a || !t || !t.shrines.length) return null;
-    const pocket = !!this.res && inPocket(this.res.pockets || [], Math.floor(a.s.x), Math.floor(a.s.y));
+    const pocket = this.upFloor(a.s) || !!this.res && inPocket(this.res.pockets || [], Math.floor(a.s.x), Math.floor(a.s.y));
     let best = pocket ? t.shrines.find(sh => sh.id === 'abeerdoom') || null : null;
     if (!best) { let bd = Infinity; for (const sh of t.shrines) { const d = Math.hypot(sh.x + .5 - a.s.x, sh.y + .5 - a.s.y); if (d < bd) { bd = d; best = sh; } } }
     return best ? { name: TOWN_NAMES[best.id] || best.id, x: best.x + .5, y: best.y + 1.7 } : null;
@@ -6394,12 +6400,15 @@ export class World {
   private spot(x: unknown, y: unknown): Spot | null {
     const w = this.terrain!.world; return spotAt(this.res!, (tx, ty) => COL.tileAt(w, tx, ty), x as number, y as number, true);
   }
+  /* on an upper floor: STOREY_SEA (src/storeys.js) */
+  private upFloor(s: { x: number; y: number }) { return s.x >= 2100 && s.x < 2600 && s.y >= 12 && s.y < 120; }
   gather(characterId: string, cmd: { op: string; x?: number; y?: number }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.gatherOn) return 'Gathering is not available.';
     if (cmd.op === 'stop') { if (a.task) this.endTask(a, null); return null; }
     if (a.ghost) return 'Ghosts cannot gather.';
     if (cmd.op === 'camp') return this.campUse(a);   // MP-05-05b: game.js campUse
     const s = this.spot(cmd.x, cmd.y); if (!s) return 'There is nothing to gather there.';
+    if (s.skill === 'fishing' && this.upFloor(a.s)) return 'There is no water up here.';   // an upper floor's pocket lies in open sea
     if (cmd.op === 'survey' && s.skill !== 'mining' && s.skill !== 'lumberjacking') return 'There is nothing to survey there.';
     if (Math.hypot(s.x + .5 - a.s.x, s.y + .5 - a.s.y) > reachOf(s) + GATHER.slack) return `Move within ${reachOf(s)} m.`;
     const nodes = this.nodesOf(a.realmId)!, st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng);
@@ -8432,7 +8441,7 @@ export class World {
   }
   /* crimGuarded: a guard of the watch near enough to see it, or the town's own ground (lawRegion not 'wild') */
   private outlawGuarded(realmId: string, x: number, y: number): boolean {
-    const W = this.watches.get(realmId); if (!W) return false; if (townAt(W.d, x, y)) return true;
+    const W = this.watches.get(realmId); if (!W) return false; if (W.townOf(x, y)) return true;
     const r = this.creatureOpts!.sim.CRIM_CFG.guardWary, pop = this.populations.get(realmId);
     for (const g of W.list) if (Math.hypot(g.s.x - x, g.s.y - y) < r && (!pop || pop.los(g.s.x, g.s.y, x, y))) return true;
     return false;

@@ -520,3 +520,12 @@ test('nobody stands frozen through a block: standing blocks have stops to potter
   assert.ok(still.length <= crowd.length * .25, still.map(f => f.d.id).join(', ') + ' stood a whole minute on one spot');
   assert.ok(start.size === crowd.length); setHour(18.6);
 });
+
+test('two sent to one stop stand side by side, not inside each other (2026-12-27)', () => {
+  const { w, setHour } = world(12); w.openRealm('realm'); const F = folkOf(w), at = COL.nearestStand(T.world, 412, 1052, 6)!; const me = join(w, at.x, at.y); me.gmHidden = true;
+  const APART = new Set(['social', 'eat', 'stroll', 'wander', 'home', 'notice', 'wait', 'campfire']); let pairs = 0, seen = 0;
+  for (const h of [12, 18.6, 20]) { setHour(h); for (let i = 0; i < 20 * 45; i++) { w.step(); if (i % 100) continue;
+    const L = F.list.filter(f => APART.has(f.act) && !f.goal && !f.seated); seen += L.length;
+    for (let a = 0; a < L.length; a++) for (let b = 0; b < a; b++) if (Math.hypot(L[a].s.x - L[b].s.x, L[a].s.y - L[b].s.y) < .3) pairs++; } }
+  assert.ok(seen > 500, seen + ' looked at'); assert.ok(pairs <= seen * .004, pairs + ' times two on one spot, of ' + seen);
+});

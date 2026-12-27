@@ -110,6 +110,14 @@ with sync_playwright() as p:
     return { no, anchor, panel, inHold, uid: it.uid }; }""")
   check(r['no'] == 'I take my orders from the captain.' and r['anchor'] is False, 'without the key the tillerman takes no orders', r)
   check(r['panel'] == 'shiphold' and r['inHold'], 'by the hatch the hold opens and takes what you stow', r)
+  # 2026-12-27: a body on the deck beside you is what Interact opens (the hatch and planks of a sloop are always in reach); emptied, the hold again
+  r = J("""() => { const S = __SF, P = S.P, id = q => q && q.name, cont = { items: [S.SF.newItem('gold', 9)], ver: 0 };
+    const jr = P.pack.items.find(i => i.id === 'journal'); S.openPanel && S.openPanel('shiphold'); const noStow = !jr || !document.querySelector('[data-a=shipstow][data-u="' + jr.uid + '"]');
+    const e = { kind: 'corpse', id: 999001, name: 'a drowned body', x: P.x + .3, y: P.y, cont, expires: S.GT + 900, t0: S.GT, sect: 0 }; S.ents.push(e);
+    P.sel = null; S.closePanel(); S.interact(); const opened = P.opening && S.PANEL !== 'shiphold' ? id(P.sel) : null; P.opening = 0; cont.items.length = 0; P.sel = null; P.lootOpen = null; S.closePanel(); S.interact(); const then = S.PANEL;
+    S.ents.splice(S.ents.indexOf(e), 1); return { opened, then, noStow }; }""")
+  check(r['opened'] == 'a drowned body' and r['then'] == 'shiphold', 'a body on deck comes before the hold under your feet, an emptied one does not', r)
+  check(r['noStow'], 'the hold does not offer to stow the skill journal, which never leaves you', r)
 
   # 7. a save made aboard loads aboard, with the hold
   J("() => __SF.save()")
