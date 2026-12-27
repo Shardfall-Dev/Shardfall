@@ -478,6 +478,8 @@ body.pan-open #b-say,body.scr-open #b-say{display:none}
 #topr .mm{cursor:pointer}
 #obj{position:fixed;top:calc(env(safe-area-inset-top) + 124px);left:calc(env(safe-area-inset-left) + 8px);max-width:190px;display:flex;gap:6px;align-items:center;padding:4px 8px;border-radius:8px;background:rgba(10,16,30,.85);border:1px solid #c8a860;font:11px var(--px);color:#ffe9b0;text-align:left}
 #obj i{font:700 14px var(--px);font-style:normal;color:#ffd23a}#obj[hidden]{display:none}
+#obj:has(small:not([hidden])){flex-wrap:wrap;max-width:230px}#obj:has(small:not([hidden])) span{flex:1}#obj small{flex:1 0 100%;font:13px/1.3 "Alegreya Sans",sans-serif;color:#d9ecff;border-top:1px solid rgba(200,168,96,.35);padding-top:3px}#obj small[hidden]{display:none}
+.tipwear{outline:2px solid #ffd23a!important;outline-offset:-2px}
 #log{top:calc(env(safe-area-inset-top) + 158px)}
 .scr{position:fixed;inset:0;z-index:40;background:rgba(6,10,20,.97);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 10px)}
 .scr[hidden]{display:none}

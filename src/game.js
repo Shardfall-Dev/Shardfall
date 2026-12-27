@@ -1454,7 +1454,7 @@ function pickUpGround(c) {
 /* a practice creature's body holds nothing (so a drill that comes back cannot farm): said once, and Interact beside one says so instead of
    opening an empty window (new-player QA 2026-12-27, NPE-03) */
 let DRILL_SAID = false;
-function drillBare() { if (DRILL_SAID) return; DRILL_SAID = true; log('These rats carry nothing. What you kill outside the walls does: press Interact beside a body to loot it.', '#b6a68a'); }
+function drillBare() { if (DRILL_SAID) return; DRILL_SAID = true; log('Nothing on it: what an errand sets on you carries nothing. What you kill in the wild does: press Interact beside the body.', '#b6a68a'); }
 const drillBody = e => !!e && e.kind === 'corpse' && !!e.drill && !e.cont.items.length;
 function openCorpse(c) {
   if (groundOne(c)) return pickUpGround(c);
@@ -5647,9 +5647,13 @@ function payPending(id, quiet) { const q = gq(id); if (!gqOwed(id)) return; let 
 /* the opening errands have no giver to go back to (new-player QA 2026-12-27, NPE-06): what a full pack kept back is tried again whenever the pack
    changes, and the journal has a Claim button. Paid once either way: each part leaves the owed list only as it goes in */
 const AUTO_PAY = {};
-function autoOwed() { for (const id of autoQuests()) { if (gq(id).s !== 'done' || !gqOwed(id)) continue; if (AUTO_PAY[id] === P.pack.ver) continue; const c0 = P.pack.ver; const n = (gq(id).pendingItems || []).length, w = gq(id).pendingItems && gq(id).pendingItems[0];
-    if (w && !SF.fitQty(P.pack, SF.newItem(w.id, 1), cap())) { AUTO_PAY[id] = c0; continue; }
-    if (payPending(id, true)) { log(`${GQD[id].n}: your reward is in your pack${n ? ' (' + SF.ITEMS[w.id].n.toLowerCase() + ')' : ''}.`, '#7ee08a'); snd('loot.coin'); save(); } AUTO_PAY[id] = P.pack.ver; } }
+function autoOwed() {
+  for (const id of autoQuests()) {
+    const sig = P.pack.ver + ':' + P.pack.items.length; if (gq(id).s !== 'done' || !gqOwed(id) || AUTO_PAY[id] === sig) continue; AUTO_PAY[id] = sig;
+    const w = (gq(id).pendingItems || [])[0]; if (w && !SF.fitQty(P.pack, SF.newItem(w.id, w.qty || 1), cap())) continue;
+    if (payPending(id, true)) { log(`${GQD[id].n}: the rest of your reward is in your pack.`, '#7ee08a'); snd('loot.coin'); save(); if (PANEL) renderPanel(true); }
+  }
+}
 const autoQuests = () => Object.keys(GQD).filter(id => GQD[id].auto);
 const PIN_AT = { abmine: () => Object.assign({ n: 'King’s Mine face' }, abMineFace()), abforge: () => Object.assign({ n: 'Mine forge' }, abMineForge()), quarry: () => ({ n: 'Quay quarry', x: 75.5, y: 282.5 }), forge: () => ({ n: 'Public forge', x: QUAY_FORGE().x, y: QUAY_FORGE().y }), anvil: () => ({ n: 'Mara\'s anvil', x: QUAY_ANVIL().x, y: QUAY_ANVIL().y }) };
 function addPin(k) { P.cx.pins = P.cx.pins || []; if (!P.cx.pins.some(p => p.k === k)) { const o = PIN_AT[k](); P.cx.pins.push({ k, n: o.n, x: o.x, y: o.y }); } }
@@ -5838,6 +5842,7 @@ Object.assign(ACT, {
   survey: () => startSurvey(P.sel),
   gqacc: d => gqAt(d.q) && gqAccept(d.q), gqclaim: d => gqAt(d.q) && gqClaim(d.q), gqpay: d => { if (!gqAt(d.q)) return; payPending(d.q); save(); renderPanel(true); },
   gqmore: d => gqAt(d.q) && gqMore(d.q),
+  gqauto: d => { if (!GQD[d.q] || !GQD[d.q].auto) return; if (tgtOnline()) owAutoQuest('claim', d.q); else { if (gqReady(d.q)) gqClaim(d.q); else payPending(d.q); save(); renderPanel(true); } },   // the opening errands' own Claim button
   gqrechide: () => { P.cx.recHide = true; save(); renderPanel(true); },
   gqgo: d => leadGo(d.q),
   gqtrack: d => { P.cx.track = P.cx.track === d.q ? null : d.q; LEAD.off = !P.cx.track; TEACH = null; renderPanel(true); },
@@ -6328,18 +6333,19 @@ function boot(saved, fresh) {
   SF_ART.cover(artMine);
   $('#cc').hidden = true; document.body.classList.toggle('mirror', SETTINGS.mirror); try { SFXA.inWorld(); } catch (e) { }
   const startTown = !saved && P.created && P.created.town !== 'quay' ? SF.CREATION.TOWN[P.created.town].n : null;
-  log(saved ? 'Welcome back, ' + P.name + '.' : 'Welcome to ' + (startTown || 'Saltmarsh Quay') + ', ' + P.name + '. Bank what you cannot afford to lose.', '#ffe08a'); if (!saved && ghActive()) log(SF_GREENHAND.LINES.welcome, '#7ee08a');   // a loaded game is never "welcomed" to the Quay (an Abeerdoom or Mynoc character was)
+  log(saved ? 'Welcome back, ' + P.name + '.' : 'Welcome to ' + (startTown || 'Saltmarsh Quay') + ', ' + P.name + '. Bank what you cannot afford to lose.', '#ffe08a'); if (!saved && ghActive() && startTown !== 'Abeerdoom') log(SF_GREENHAND.LINES.welcome, '#7ee08a');   // a loaded game is never "welcomed" to the Quay (an Abeerdoom or Mynoc character was)
   const touchFirst = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches);   // playtest 2026-12-11: computers were told about a left stick
   log(touchFirst ? 'Left stick moves; the Sprint button runs. Tap to target. You fight only in war mode: War (Tab) raises your weapon, Attack takes the stance and arms your swings. Interact gathers, loots and talks.'
-    : 'W A S D or the right mouse button moves; Shift runs. Click to target. You fight only in war mode: Tab raises your weapon, Space arms your swings on the target. E gathers, loots and talks.', '#b6a68a');
+    : 'W A S D or holding the right mouse button walks; Shift runs. Click to target. You fight only in war mode: Tab raises your weapon, Space arms your swings on the target. E gathers, loots and talks.', '#b6a68a');
   if (P.ghost) log('You are a ghost. Follow the golden arrow to a shrine or healer.', '#ff6a5a');
   if (saved && saved.t2aReform && saved.t2aReform.changed) { log('Your skills now follow the Second Age: 49 classic skills under their own names. Every trained point moved with them.', '#ffe08a'); if (saved.t2aReform.displaced) log(`Skinning and Foraging are activities now, not skills: their ${f1(saved.t2aReform.displaced)} points wait on your Skills page to be placed.`, '#ffe08a'); }
   if (saved && saved.combatReform && saved.combatReform.changed) { log('The combat skills now follow the Second Age: Swordsmanship, Mace Fighting, Fencing, Archery, Wrestling, Parrying and Healing. Your trained points moved with them.', '#ffe08a'); if (P.skillPool > 0) log(`${f1(P.skillPool)} points from merged skills wait on your Skills page.`, '#ffe08a'); }
   if (saved && P.camp) log('You wake at your camp, rested.', '#9fd0ff');
   if (!saved && !startTown) log('Wren, a quay sellsword, nurses a wound by the plaza. Tap her to bandage her or ask her to follow you.', '#b6a68a');
-  if (!saved) log('Your attributes and skills grow as you use them. No trainer sells attributes.', '#b6a68a');
-  if (!saved) { tutOpening(); }
-  if (!saved) log(trainerHint(), '#b6a68a');   // trainer onboarding: who teaches near the start, and where
+  /* the opening errand has the first half minute to itself, as online (owWelcome): eight lines at once were read by nobody (NPE-07) */
+  if (!saved) { tutOpening(); const who = P, later = gq('RM1').s === 'active' ? (t, f) => at(t, () => { if (P === who) f(); }) : (t, f) => f();
+    if (startTown === 'Abeerdoom' && ghActive()) later(32, () => logKeep(SF_GREENHAND.LINES.welcome, '#7ee08a', 20));
+    later(60, () => { log('Your attributes and skills grow as you use them. No trainer sells attributes.', '#b6a68a'); log(trainerHint(), '#b6a68a'); }); }   // trainer onboarding: who teaches near the start, and where
   if (saved && saved.statRepair) log('Some saved attribute values were out of range and have been repaired: ' + saved.statRepair.join(', ') + '.', '#ffb070');
   if (!saved && gq('RM1').s === 'active') logKeep(OPENING_LINES.rats(touchFirst), '#ffe08a', 40);
   $('#rot').hidden = !rotNeeded(); const stored = save(); refreshHud();
