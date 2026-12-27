@@ -13,7 +13,7 @@ Built 2026-12-27 after the owner's brief on keeping new players and the report `
 
 ## The first fight
 - `ease: true` on the market, lane and yard drills: hit points = `SF.practiceHp(hp, skill)` = hp x (0.45 + 0.55 x skill / 30), never more
-  than hp, where skill is the weapon in hand or Magery, whichever is better. Same function offline and on the server.
+  than hp, where skill is the one the weapon in hand uses. Same function offline and on the server.
   The cemetery skeleton and every wild creature are unchanged. Practice creatures give no loot, so nothing is gained by it.
 - A drill sends only as many creatures as the step still asks for, and takes back the rest when the step is done.
 - Practice creatures do attack a Greenhand first (wild ones do not); Hale says so.
