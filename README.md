@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Taming that is not a grind
+## v0.358 — Taming that is not a grind
 
 - **Animal Taming rises faster:** three times as readily up to 60, easing to half again as readily at 100. From 50.3 to 53 takes about 35 tries, not 100.
 - **More animals to tame near the towns:** herds of horses, timber wolves, black bears, grey wolves and great harts near each of Abeerdoom's gates and round Mynoc, Vespar, Moonglen and Southwatch. The strong pets are as rare as before.
