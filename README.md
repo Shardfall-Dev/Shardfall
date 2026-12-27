@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Entering the world works every time
+## v0.352 — Entering the world works every time
 
 - Signing in or reloading no longer stops on "Entering the world" after certain things have happened in the realm. Test: `tests/online-buttons.test.js`.
 
