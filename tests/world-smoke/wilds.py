@@ -121,6 +121,21 @@ with sync_playwright() as p:
   check(25 < bd['footpadDiff'] < 50 and bd['kitChance'] == .35, 'the footpad is a bridge creature (diff %d) carrying the starter kit' % bd['footpadDiff'], bd)
   check(bd['n'] * .25 < bd['kit'] < bd['n'] * .45 and bd['worn'] == bd['kit'], 'a footpad leaves a worn starter piece %d times in %d' % (bd['kit'], bd['n']), bd)
   check(bd['B']['ms'] < 120, 'the outer fields pass costs %d ms at boot (%s)' % (bd['B']['ms'], json.dumps(bd['B'])), bd['B'])
+  # the tamers' herds (2026-12-27): quiet animals that teach Animal Taming near every town; none strong, none on town ground, bears off the starter grounds
+  hd = pg.evaluate("""() => { const S = __SF, X = S.WILDS.herds, h = S.SPAWNS.filter(s => s.herd), G = ['gate_east', 'gate_west', 'gate_north'].map(k => S.AB_PLAN.anchors[k]), nd = s => Math.min(...G.map(g => Math.hypot(s.x - g[0], s.y - g[1])));
+    return { n: h.length, placed: X.placed, ms: X.ms, types: [...new Set(h.map(s => s.type))].sort(), loud: h.filter(s => !['passive', 'timid'].includes(S.ecoP(s.type).temper)).length, town: h.filter(s => S.protAt(Math.floor(s.x), Math.floor(s.y))).length,
+      gates: G.map(g => h.filter(s => Math.hypot(s.x - g[0], s.y - g[1]) <= X.max + 1).length), bears: h.filter(s => s.type === 'black_bear' && nd(s) < S.WILDS.starter.safe).length } }""")
+  check(hd['n'] >= 45 and hd['n'] == hd['placed'] and hd['types'] == ['black_bear', 'great_hart', 'grey_wolf', 'horse', 'timber_wolf'], '%d herds of quiet animals to tame near the towns' % hd['n'], hd)
+  check(min(hd['gates']) >= 5 and not hd['loud'] and not hd['town'] and not hd['bears'], 'five or more by every gate of Abeerdoom; none that starts a fight, none on town ground, no bear on the starter grounds', hd)
+  check(hd['ms'] < 250, 'the herds cost %d ms at boot' % hd['ms'], hd)
+  # a beast that goes for you only on sight can be tamed while it does; one you struck cannot (docs/design/TAMING_PACE.md)
+  tm = pg.evaluate("""() => { const S = __SF, P = S.P, g = S.AB_PLAN.anchors.gate_east; P.x = g[0] + 30.5; P.y = g[1] + .5; P.hp = 1e4; P.skills.animaltaming.v = 1000; P.pets = [];
+    for (const e of S.ents) if (e.kind === 'mon' && Math.hypot(e.x - P.x, e.y - P.y) < 60) S.rmEnt(e);
+    const wolf = () => S.addEnt({ kind: 'mon', type: 'dire_wolf', name: 'dire wolf', x: P.x + 2, y: P.y, hp: 70, max: 70, state: 'chase', target: P, home: { x: P.x + 2, y: P.y }, sect: 0 });
+    const go = m => { P.cdA = {}; P.task = null; S.tameStart(m); const on = !!P.task && P.task.kind === 'tame'; for (let i = 0; i < 85; i++) { P.hp = 1e4; S.update(.05); } return on; };
+    const a = wolf(); a.lastHurt = S.GT; const struck = go(a); S.rmEnt(a); let tamed = false, on = true; for (let k = 0; k < 12 && !tamed; k++) { const b = wolf(); on = go(b) && on; tamed = b.kind === 'pet'; S.rmEnt(b); }
+    return { struck, on, tamed }; }""")
+  check(not tm['struck'] and tm['on'] and tm['tamed'], 'a dire wolf coming at you can be tamed, one you just struck cannot', tm)
   # prey flight: a hare bolts from the player in a burst under a run, then tires below a walk, and does not bolt again at once
   pf = pg.evaluate("""() => { const S = __SF, P = S.P, g = S.AB_PLAN.anchors.gate_east, x = g[0] + 30.5, y = g[1] + .5; P.x = x; P.y = y; S.WS.clock.setHour(S.GT, 10);
     for (const e of S.ents) if (e.kind === 'mon' && Math.hypot(e.x - x, e.y - y) < 40) S.rmEnt(e);

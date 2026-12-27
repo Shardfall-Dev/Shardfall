@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Taming that is not a grind
+
+- **Animal Taming rises faster:** three times as readily up to 60, easing to half again as readily at 100. From 50.3 to 53 takes about 35 tries, not 100.
+- **More animals to tame near the towns:** herds of horses, timber wolves, black bears, grey wolves and great harts near each of Abeerdoom's gates and round Mynoc, Vespar, Moonglen and Southwatch. The strong pets are as rare as before.
+- **A beast that comes at you can be tamed.** It holds still while you try. One that you or your pet has just struck is still too angry, and any blow ends the attempt.
+- Measured before and after with a tamer in the real server world (`tools/progress/taming_pace.ts`, `docs/design/TAMING_PACE.md`).
+
 ## v0.356 — The Stolen Letter
 
 A new player's first real adventure after the king (owner's choice, `docs/design/STOLEN_LETTER.md`).

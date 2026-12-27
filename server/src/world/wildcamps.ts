@@ -93,8 +93,8 @@ export function trace(kind: string, variant: number, x: number, y: number, falle
    The middle (CFG.core) is all free and standable; round it a tree, a rock or some water may stand on up to CFG.rough of the
    tiles, never a road, town, starter ground, pocket, node or named site: founding picks a layout whose props all stand on free tiles. */
 export const free = (w: COL.World, mask: HousingMask, tx: number, ty: number) => { const r = housingReasonAt(mask, tx, ty); return (r === 'ok' || r === 'spawn') && COL.canStand(w, tx + .5, ty + .5); };
-export function campSites(w: COL.World, mask: HousingMask, road: RoadlifeData, data: { camps: { x: number; y: number }[]; spawners: { x: number; y: number; max: number; type: string }[] }): Site[] {
-  const out: Site[] = [], keep = data.camps.concat(AL.SITES), h = CFG.half, posts = data.spawners.filter(p => p.max > 0), most = CFG.rough * (2 * h + 1) ** 2;
+export function campSites(w: COL.World, mask: HousingMask, road: RoadlifeData, data: { camps: { x: number; y: number }[]; spawners: { x: number; y: number; max: number; type: string; herd?: boolean }[] }): Site[] {
+  const out: Site[] = [], keep = data.camps.concat(AL.SITES), h = CFG.half, posts = data.spawners.filter(p => p.max > 0 && !p.herd)   /* a tamers' herd (src/wilds.js HERDS) takes no camp's ground */, most = CFG.rough * (2 * h + 1) ** 2;
   for (let y = h + 1; y < mask.H - h - 1; y += CFG.step) for (let x = h + 1; x < mask.W - h - 1; x += CFG.step) {
     const [cx, cy] = RL.cellOf(x, y), c = RL.decode(RL.codeAt(road.grid, cx, cy)); if (!c || c.band < 2 || !free(w, mask, x, y)) continue;
     let ok = true, rough = 0;

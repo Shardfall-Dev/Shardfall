@@ -18,6 +18,7 @@ Sources read: the publish notes of the time, the Stratics 8x8 training guide and
 | Window | 300 s (from each gain) | `SF.SK.MACRO.window` |
 | Never limited below | 10.0 (100 tenths) | `SF.SK.MACRO.from` |
 | Never limited | weapon skills, Tactics, Parrying, the crafts | `SF.SK.MACRO.free` |
+| Animal Taming | learns more readily than the rest (`docs/design/TAMING_PACE.md`), before the keen hour's ×3 | `SF.SK.GAIN.ease` |
 | Keen hour | first 3,600 s of play per day | `SF.SK.POWER.seconds` |
 | Keen hour effect | gain chance ×3 (capped at certain); the gain's size is unchanged | `SF.SK.POWER.mult`, `SF.SK.powerGc` |
 

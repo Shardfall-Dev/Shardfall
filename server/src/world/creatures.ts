@@ -74,7 +74,7 @@ export interface Species {
      the GM account that raised it, and whether its body holds the species' loot (gm_event rows in the journal) or nothing */
   gmEv?: string; gmBy?: string; gmLoot?: boolean;
 }
-export interface SpawnerDef { key: string; type: string; x: number; y: number; r: number; max: number; nightMax?: number; pack?: number; region?: string; camp?: string; boss?: boolean; delay?: number; back?: [number, number] }   // back: seconds until the next one, between these (a dragon's lair)
+export interface SpawnerDef { key: string; type: string; x: number; y: number; r: number; max: number; nightMax?: number; pack?: number; region?: string; camp?: string; boss?: boolean; delay?: number; back?: [number, number]; herd?: boolean }   // herd: a tamers' herd (src/wilds.js HERDS); back: seconds until the next one, between these (a dragon's lair)
 /* MP-04-04a: a camp (src/ecology.js ecoGenerate): members when full, seconds a cleared camp stays silent, seconds between returns after */
 export interface CampDef { id: string; name: string; x: number; y: number; cap: number; recover: number; trickle: number; kind?: string; trips?: Record<string, TripDef>; raids?: boolean }
 /* MP-04-04b: a kind of trip a camp makes (src/online.js onCampTrips): the road routes the game would pick ([x, y] waypoints, one per
@@ -221,6 +221,7 @@ export interface Creature {
   /* MP-05-07 (server/src/world/pets.ts): a tamed creature's master and orders (a pet never thinks like the wild: petAct), and until
      when a creature being tamed holds still (game.js m.taming). Pets are saved with their owner, never with the population. */
   pet?: PetState; held?: number;
+  spurned?: number;   // until when a failed taming attempt keeps it too angry to try again (World.tameStep)
   /* owner 12-19 (shared/rarehues.js): a rare coat, rolled at a respawn or given by a Game Master; saved with the population and on the pet row */
   hue?: string;
   /* owner 12-19 (SK.PET_QUALITY): a tameable animal's quality grade 0-7, born with it; saved with the population and on the pet row */
@@ -597,7 +598,7 @@ export class Population {
          object shape; added one by one in any order they made ~75 shapes, and every look at a creature in the step went the slow way */
       ghStruck: undefined, ghTold: undefined, discord: undefined, crowd: undefined, retNav: undefined, petNav: undefined, chaseNav: undefined, side: undefined, led: undefined, wfx: undefined, ccr: undefined,
       rootUntil: undefined, pinUntil: undefined, slowUntil: undefined, pcd: undefined, movedAt: undefined, poison: undefined, mg: undefined,
-      q: undefined, hue: undefined, jumped: undefined, fleeSide: undefined, fleeSideT: undefined, fleeProg: undefined, cornerUntil: undefined, passing: undefined, gm: undefined, pacified: undefined, provoked: undefined, bag: undefined, lure: undefined, aloft: undefined, calmAt: -1e9, fightAt: -99 };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
+      q: undefined, hue: undefined, jumped: undefined, fleeSide: undefined, fleeSideT: undefined, fleeProg: undefined, cornerUntil: undefined, passing: undefined, gm: undefined, pacified: undefined, provoked: undefined, bag: undefined, lure: undefined, aloft: undefined, calmAt: -1e9, fightAt: -99, spurned: undefined };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
     if (leader) leader.led = true;
     this.creatures.add(c); this.byNid.set(c.nid, c); this.host.place(c); s.n++; return c;
   }
