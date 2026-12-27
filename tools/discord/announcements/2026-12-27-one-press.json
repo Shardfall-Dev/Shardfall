@@ -1,0 +1,10 @@
+{
+ "channel": "announcements",
+ "embeds": [
+  {
+   "title": "🎒  Gear sets, macros and the road to the king",
+   "url": "{site}news/2026-12-27-one-press-and-the-road-to-the-king.html",
+   "description": "A new update is in the open beta.\n\n🛡️  **Gear sets**: save what you wear and put it on with one press\n🏦  **Restock**: beside a banker, one press fills your backpack from your list\n⌨️  **Macros**: your own, one press does one step, on keys, controller or phone\n👑  **New players**: the golden arrow leads all the way to the king, with a bigger rat and a reward on the way\n⚔️  **Fair play**: swapping weapons no longer speeds up swings, and Abeerdoom's guards come from farther away\n📜  **Winter Ledger**: chapter 4 is easier for now\n🔧  **Fixes**: pets, entering the world, signposts, shrines and much more\n\n▶  **[Play now](https://test.anniabreen.com/)**  ·  **[Read the news]({site}news/2026-12-27-one-press-and-the-road-to-the-king.html)**"
+  }
+ ]
+}
