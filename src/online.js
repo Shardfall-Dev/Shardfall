@@ -1332,7 +1332,14 @@ function onWatchSource() {
   for (const t of new Set(posts.map(p => p[2]))) { const G = lifeTownGeo(t);
     if (G.jur === ablJur) jur[t] = { box: AB_PLAN.box.slice(), k: 6, holes: [AB_PLAN.grave.slice()] };   // a hole holds whole tiles (abIn on the tile)
     else jur[t] = { c: [r(G.center.x), r(G.center.y)], r: NPC_JURISDICTION }; }
-  return Object.assign({ posts, jur, sight: NPC_GUARD_SIGHT, call: NPC_CALL_RANGE, wide: NPC_CALL_WIDE, witness: LAW_WITNESS }, onShiftSource(posts));
+  /* 2026-12-27: the shift guards' round stops on the very spots where the standing guards have their posts, and one stood inside the other a
+     good part of the day: a standing guard keeps a step aside, on the free side farthest from the round */
+  const sh = onShiftSource(posts), walkers = new Set((sh.shifts || []).map(q => q.i)), legs = (sh.sites || []).flatMap(q => q.legs), stops = (sh.sites || []).flatMap(q => q.route);
+  const off = (x, y) => { let m = 1e9; for (const l of legs) for (let i = 1; i < l.length; i++) { const [ax, ay] = l[i - 1], bx = l[i][0] - ax, by = l[i][1] - ay, k = Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1))); m = Math.min(m, Math.hypot(ax + bx * k - x, ay + by * k - y)); } return m; };
+  posts.forEach((p, i) => { if (walkers.has(i) || !stops.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < .6)) return; let best = null, bd = .3;
+    for (let k = 0; k < 16; k++) { const x = r(p[0] + Math.cos(k / 8 * Math.PI) * .95), y = r(p[1] + Math.sin(k / 8 * Math.PI) * .95); if (!free(x, y) || !free((x + p[0]) / 2, (y + p[1]) / 2)) continue; const d = off(x, y); if (d > bd + .01) { bd = d; best = [x, y]; } }
+    if (best) { p[0] = best[0]; p[1] = best[1]; } });
+  return Object.assign({ posts, jur, sight: NPC_GUARD_SIGHT, call: NPC_CALL_RANGE, wide: NPC_CALL_WIDE, witness: LAW_WITNESS }, sh);
 }
 /* MP-04-03c: Abeerdoom's shift guards (src/abeerdoom-life.js ABL_SITES, ablGuardThink) for the server. Each patrol site once: its name
    and route (the anchors, the first is the post where the shift changes) and every leg of the round, route[j] → route[j + 1], as a
