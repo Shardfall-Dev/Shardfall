@@ -47,8 +47,10 @@ def run(pg):
   # in town a guard can fell the rat at once, and a selection whose creature dies moves to its remains (seen on CI): keep them up
   ev("() => __SF.ents.forEach(e => { if (e.kind === 'mon') e.hp = e.max = 1e6; })")
   press(7); check(ev("() => !!__SF.P.sel && __SF.P.sel.kind === 'mon'"), 'RT picks the next target', ev("() => __SF.P.sel && __SF.P.sel.kind"))
+  # the rat may strike first and the game then arms the fight by itself, which the first press keeps (NPE-02): start unarmed, with this rat not answered by itself
+  ev("() => { const P = __SF.P; P.armed = false; P.armT = null; P.armAuto = null; P.calmOn = P.sel; }")
   ar0 = ev("() => JSON.stringify([__SF.P.armed, __SF.P.atk, __SF.P.sw && __SF.P.sw.armed])"); press(2); ar1 = ev("() => JSON.stringify([__SF.P.armed, __SF.P.atk, __SF.P.sw && __SF.P.sw.armed])")
-  check(ar0 != ar1, 'X arms swings (Space)', [ar0, ar1])
+  check(ar0 != ar1 and json.loads(ar1)[0] is True, 'X arms swings (Space)', [ar0, ar1])
   press(3); check(not ev("() => __SF.P.war"), 'Y again: Peace')
   press(1); press(1)
   # windows: LB, RB, B, and walking with a window open
