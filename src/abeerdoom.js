@@ -563,8 +563,13 @@ function abCourtWay(x, y) {
   return to(A.green, 'Castle gate');
 }
 /* the first audience's words: said over ten seconds while the arrow already points on, so the journal keeps them (new-player QA 2026-12-27, NPE-14) */
+const abKingLetter = 'A thief has taken a letter from our own table and fled by the North Gate. Sergeant Hale, in the barracks beside this hall, has the tale. Go to him if it please you. If not, walk our streets in peace, and make your own name.';
 const abKingWords = (late, who, where) => [(late ? 'The court has risen, but a newcomer is always heard. ' : '') + 'Welcome to Abeerdoom, traveller. We are Lord Scottish, and this city is the heart of Anniabreen.', 'Our banks on both sides of the river keep faith with every honest purse. Our docks reach Vespar. Our gates open east and west.',
-  who ? `Walk our streets in peace. The guard keeps it. ${who} has work for a newcomer${where ? ' ' + where : ''}. Go, and make your name.` : 'Walk our streets in peace. The guard keeps it. Beyond the walls, the realm is wild, and it is yours to make.'];
+  who === 'LT1' ? abKingLetter : who ? `Walk our streets in peace. The guard keeps it. ${who} has work for a newcomer${where ? ' ' + where : ''}. Go, and make your name.` : 'Walk our streets in peace. The guard keeps it. Beyond the walls, the realm is wild, and it is yours to make.'];
+/* where a newcomer goes from the king: the stolen letter (GQD.LT1, owner 2026-12-27) for every trade, then the work for the skills they chose */
+const abFirstLead = () => gqOpen('LT1') ? { q: 'LT1' } : (P.cx.recs || []).find(r => GQD[r.q] && gq(r.q).s === 'none');
+/* what became of his letter, said at a later audience. Words only */
+const abLetterWords = () => { const q = gq('LT1'); return q.s !== 'done' ? [] : [q.end === 'sell' ? 'A letter of ours was read aloud in Vespar before it was read here. Someone was paid for that. We wonder who.' : q.end === 'keep' ? 'We are still short of one letter. You have not seen it? No. Of course not.' : 'You brought our letter home with its seal whole, and asked for nothing. We do not forget it.']; };
 /* aud: online, which audience this is by the server's count (0: the court has risen); offline the page counts and keeps the hours */
 function abAudience(n, aud) {
   if (P.ghost) return say(n, 'Even the departed find the throne’s mercy. Seek a healer, and return to us whole.');
@@ -575,11 +580,11 @@ function abAudience(n, aud) {
   const kills = (P.kills || 0), towns = ['mynoc', 'vespar', 'skara', 'moonglen'].filter(t => (P.cx.seen || {})[t]).length;
   /* the first audience sends the newcomer on (2026-12-23): the king names whoever has work for the skills they chose and the arrow
      leads there. Before, the errand line emptied here and the next step was hidden in the journal behind a Track button. */
-  const rec = st.n === 1 ? (P.cx.recs || []).find(r => GQD[r.q] && gq(r.q).s === 'none') : null, recD = rec && GQD[rec.q], recN = recD && gqNpc(recD),
+  const rec = st.n === 1 ? abFirstLead() : null, recD = rec && GQD[rec.q], recN = recD && gqNpc(recD),
     recG = recD && GUILDS.find(g => g.k === recD.guild), recWho = recN ? recN.name.split(',')[0] : '';
-  const lines = st.n === 1 ? abKingWords(late, recN && recWho, recG && recG.where)
-    : st.n === 2 ? ['The crown remembers those who return. Tell us, where have your travels taken you?', towns ? 'You have seen ' + towns + ' of our towns. Mynoc’s forges, Vespar’s quays… the realm is wider than our walls.' : 'Mynoc for ore, Vespar for trade, Moonglen for learning, Brackenwold for the bow. See them, and come tell us.']
-    : [pick(['The cemetery north of the city troubles us. The dead do not rest there. Put them down, and the city sleeps easier.', 'Our smiths on Guild Street work Mynoc iron. Bring them ore, and they will make you a blade fit for the guard.',
+  const lines = st.n === 1 ? abKingWords(late, recN && (rec.q === 'LT1' ? 'LT1' : recWho), recG && recG.where)
+    : st.n === 2 ? [...abLetterWords(), 'The crown remembers those who return. Tell us, where have your travels taken you?', towns ? 'You have seen ' + towns + ' of our towns. Mynoc’s forges, Vespar’s quays… the realm is wider than our walls.' : 'Mynoc for ore, Vespar for trade, Moonglen for learning, Brackenwold for the bow. See them, and come tell us.']
+    : [pick([...abLetterWords(), 'The cemetery north of the city troubles us. The dead do not rest there. Put them down, and the city sleeps easier.', 'Our smiths on Guild Street work Mynoc iron. Bring them ore, and they will make you a blade fit for the guard.',
       'A crown is a promise kept every day. We keep ours. Keep yours.', kills > 50 ? 'They speak of your deeds in the Drawbridge tavern. The crown is pleased.' : 'Every great name in Anniabreen began as a stranger at our gate.'])];
   n.saying = performance.now() + lines.length * 3200;
   lines.forEach((t, i) => at(i * 3.2, () => say(n, t)));

@@ -55,10 +55,10 @@ const q = (a: Actor, id: string) => a.ch.quests[id];
 const ask = (w: World, a: Actor, k: any, quest: string, act: string) => w.counter(a.characterId, { op: 'quest', at: k.nid, quest, act });
 
 test('the build’s quests are all known here: every step has its rule, every giver keeps a post, the places are in the world', () => {
-  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BN1', 'BN2', 'BN3', 'BN4', 'BR1', 'BW1', 'CF1', 'CG1', 'CK1', 'CR1', 'DB1', 'DG1', 'DH1', 'DL1', 'DS1', 'DW1', 'ED1', 'ES1', 'FI1', 'FP1', 'FS1', 'FT1', 'GD1', 'HD1', 'HL1', 'HS1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'ML1', 'MO1', 'MO2', 'MO3', 'MY1', 'MY2', 'MY3', 'NB1', 'NT1', 'PT1', 'RD1', 'RM1', 'RM2', 'RP1', 'S1', 'ST1', 'TJ1', 'TM1', 'TM2', 'VD1', 'VS1', 'VS2', 'VS3', 'VS4', 'VY1', 'WL1', 'WL2', 'WL3', 'WL4', 'WL5', 'WL6C', 'WL6K', 'WL6T', 'WM1', 'LQ1']);
+  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BN1', 'BN2', 'BN3', 'BN4', 'BR1', 'BW1', 'CF1', 'CG1', 'CK1', 'CR1', 'DB1', 'DG1', 'DH1', 'DL1', 'DS1', 'DW1', 'ED1', 'ES1', 'FI1', 'FP1', 'FS1', 'FT1', 'GD1', 'HD1', 'HL1', 'HS1', 'HW1', 'HW2', 'HW3', 'LS1', 'LT1', 'LW1', 'M1', 'MG1', 'ML1', 'MO1', 'MO2', 'MO3', 'MY1', 'MY2', 'MY3', 'NB1', 'NT1', 'PT1', 'RD1', 'RM1', 'RM2', 'RP1', 'S1', 'ST1', 'TJ1', 'TM1', 'TM2', 'VD1', 'VS1', 'VS2', 'VS3', 'VS4', 'VY1', 'WL1', 'WL2', 'WL3', 'WL4', 'WL5', 'WL6C', 'WL6K', 'WL6T', 'WM1', 'LQ1']);
   assert.deepEqual(unknownSteps(B), [], 'a step the server does not know');
   for (const d of B.D.quests) if (!d.auto) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
-  assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1', 'FT1', 'LW1', 'PT1', 'WM1']);
+  assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1', 'FT1', 'LT1', 'LW1', 'PT1', 'WM1']);
   assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Ranger-captain Hale'))!), ['BN2'], 'the ranger-captain is another Hale, with his own work');
   assert.ok(inMine(B, 591, 845) || inMine(B, 592, 816), 'the King\'s Mine'); assert.equal(inMine(B, 100, 100), false);
   assert.ok(isAnvil(B, 567, 853)); assert.equal(isAnvil(B, 28, 1430), false, 'a Quay anvil is not Abeerdoom\'s');
@@ -205,7 +205,7 @@ test('Rats at the Market: a newcomer takes it from nobody, the rats come at them
 /* new-player QA 2026-12-27 (NPE-06, 10, 15) */
 test('the opening drills: only as many as the errand still asks for, as tough as the hand is skilled, and a full pack keeps the reward until there is room', () => {
   const { w, out, p } = world(), yard = B.D.practice.find(x => x.key === 'yard')!, market = B.D.practice.find(x => x.key === 'market')!, live = (o: Actor) => [...p.creatures].filter(c => c.practice?.owner === o.characterId && !c.dead);
-  assert.deepEqual(B.D.practice.filter(x => x.ease).map(x => x.key).sort(), ['lane', 'market', 'yard']); assert.deepEqual([0, 15, 30, 100].map(v => SF.practiceHp(14, v)), [6, 10, 14, 14]);
+  assert.deepEqual(B.D.practice.filter(x => x.ease).map(x => x.key).sort(), ['lane', 'letter', 'market', 'yard']); assert.deepEqual([0, 15, 30, 100].map(v => SF.practiceHp(14, v)), [6, 10, 14, 14]);
   const a = join(w, 'Wren', yard.x + 4, yard.y); a.ch.quests = { BW1: { s: 'active', p: [1, 0], at: 1 } }; a.ch.equip.weapon = a.ch.equip.weapon || SF.newItem('sword', 1);
   ticks(w, 1.2); assert.equal(live(a).length, 2); const one = live(a)[0]; (w as any).questHappened(a, { type: 'kill', mon: 'rat', practice: 'yard', wskill: 'swordsmanship', ranged: false }); p.banish(one);
   ticks(w, yard.every + 1.2); assert.equal(live(a).length, 1, 'one of two down: one is left, no third'); live(a)[0].target = a.nid;
@@ -751,4 +751,48 @@ test('The last blow by a spell counts for the Winter Ledger and not where a ques
   falls(c => (w as any).spellOnCreature(a, SF.MAGERY.SPELL['magery.05'], p, c, 999, 100, 0));
   assert.deepEqual([q(a, 'WL1').p[1], q(a, 'DB1').p[0]], [1, 0], 'a spell: the story moves, Salt Hanna’s own-weapon work does not');
   for (const [n, why] of [[1, 'bleed'], [2, 'proc']] as const) { falls(c => (w as any).woundCreature(a, p, c, 5, why)); assert.deepEqual([q(a, 'WL1').p[1], q(a, 'DB1').p[0]], [1 + n, n], why); }
+});
+
+/* The Stolen Letter (LT1, docs/design/STOLEN_LETTER.md): one thief with something on him, three endings, each paid once */
+const letterRun = (name: string, ch = recruit()) => {
+  const { w, out, p } = world(); const { a, k } = beside(w, name, 'Sergeant-at-arms Roderic Hale', ch); (w as any).crng = () => .01; a.war = true;
+  assert.equal(ask(w, a, k, 'LT1', 'accept'), null); const at = B.D.practice.find(x => x.key === 'letter')!;
+  const goto = (x: number, y: number) => { const s = COL.nearestStand(T.world, x, y, 6)!; a.s.x = s.x; a.s.y = s.y; };
+  const thief = () => [...p.creatures].find(c => c.practice && c.practice.key === 'letter' && !c.dead);
+  const strike = (who: Actor, c: Creature) => { for (let i = 0; i < 600 && !c.dead; i++) { who.armed = c.nid; who.sw.ready = true; who.sw.t = -1e9; who.hp = 60; c.s.x = who.s.x + .6; c.s.y = who.s.y; w.step(); } assert.ok(c.dead, 'he went down'); };
+  const body = () => [...w.remains.values()].filter(r => r.name === 'letter thief remains').pop()!;
+  const fell = () => { goto(at.x + 3, at.y + 3); ticks(w, 1.2); const c = thief()!; assert.ok(c, 'the thief is there'); strike(a, c); return body(); };
+  const n = (id: string, who = a) => SF.count(who.ch.pack, id), loot = (r: any, who = a) => { who.s.x = r.s.x; who.s.y = r.s.y + .5; ticks(w, .5); return w.item(who.characterId, { op: 'takeall', from: r.nid }); };
+  return { w, out, p, a, k, at, goto, thief, strike, body, fell, n, loot, nell: keeper(w, 'Nell Cutter'), toHale: () => goto(k.s.x, k.s.y + 1.2) };
+};
+test('The Stolen Letter: the thief falls once for each character, with the letter and his own small loot on him; returned to Hale it pays once', () => {
+  const R = letterRun('Lena'), { w, a, k, n } = R; const g0 = n('gold'), b0 = n('bandage'); assert.ok(!R.p.prot(R.at.x, R.at.y), 'he stands off guarded ground');
+  /* someone who is not on the errand puts him down first: nothing on the body, and he comes back */
+  const other = join(w, 'Otto', R.at.x, R.at.y); other.ch.quests = {}; other.war = true; R.goto(R.at.x + 6, R.at.y + 3); ticks(w, 1.2); R.strike(other, R.thief()!);
+  assert.equal(R.body().cont.items.length, 0, 'an empty body for one without the errand'); assert.equal(q(a, 'LT1').p[0] || 0, 0); ticks(w, R.at.every + 1.2);
+  const r = R.fell(); assert.deepEqual(r.cont.items.map((i: any) => i.id).sort(), ['bandage', 'gold', 'leather_leggings', 'royal_letter']); assert.equal(q(a, 'LT1').p[0], 1);
+  assert.match(ask(w, a, k, 'LT1', 'keep') || '', /not finished/, 'not before the letter is in hand');
+  other.gh = null as any; r.kg = false; const L = r.cont.items.find((i: any) => i.id === 'royal_letter'); other.s.x = r.s.x; other.s.y = r.s.y; ticks(w, .3);
+  assert.match(w.item('Otto', { op: 'take', from: r.nid, item: L.sid }) || '', /no use to you/, 'the letter is for someone on the errand');
+  assert.equal(R.loot(r), null); assert.equal(n('royal_letter'), 1); assert.equal(n('gold'), g0 + 18); assert.equal(n('bandage'), b0 + 4);
+  assert.ok(w.item('Lena', { op: 'drop', item: a.ch.pack.items.find((i: any) => i.id === 'royal_letter').sid }), 'it cannot be thrown away');
+  ticks(w, R.at.every + 1.5); assert.equal(R.thief(), undefined, 'he does not come back');
+  R.toHale(); assert.match(ask(w, a, k, 'LT1', 'sell')!, /no such work/, 'Hale does not buy it'); assert.equal(ask(w, a, k, 'LT1', 'claim'), null);
+  assert.equal(n('gold'), g0 + 18 + 35); assert.equal(n('bandage'), b0 + 9); assert.equal(n('royal_letter'), 0); assert.equal(q(a, 'LT1').s, 'done'); assert.equal(q(a, 'LT1').end, undefined);
+  for (const act of ['claim', 'keep', 'accept', 'more']) assert.ok(ask(w, a, k, 'LT1', act), act + ' again is refused'); assert.equal(n('gold'), g0 + 53);
+});
+test('The Stolen Letter: sold to Nell Cutter, or kept with the seal broken; the ending is remembered and shuts the other two', () => {
+  { const { w, a, k, n, loot, fell, goto, nell, toHale } = letterRun('Sela'); assert.equal(loot(fell()), null); const g0 = n('gold'); assert.match(ask(w, a, nell, 'LT1', 'sell')!, /no longer at the counter/, 'not from afar');
+    goto(nell.s.x, nell.s.y + 1.2); assert.match(ask(w, a, nell, 'LT1', 'claim')!, /no such work/); assert.equal(ask(w, a, nell, 'LT1', 'sell'), null); assert.equal(n('gold'), g0 + 50); assert.equal(n('royal_letter'), 0); assert.equal(q(a, 'LT1').end, 'sell');
+    assert.match(ask(w, a, nell, 'LT1', 'sell')!, /done and paid/); toHale(); assert.match(ask(w, a, k, 'LT1', 'claim')!, /done and paid/); assert.equal(n('gold'), g0 + 50);
+    assert.equal(cleanQuests(B, JSON.parse(JSON.stringify(a.ch.quests))).LT1.end, 'sell', 'saved and read back'); assert.equal(cleanQuests(B, { LT1: { s: 'done', p: [1], end: 'constructor' } }).LT1.end, undefined); }
+  { const { w, a, k, n, loot, fell } = letterRun('Kit'); assert.equal(loot(fell()), null); const g0 = n('gold'); assert.equal(w.counter('Kit', { op: 'quest', at: a.nid, quest: 'LT1', act: 'keep' }), null, 'no one needs to be there');
+    assert.equal(n('royal_letter'), 0); assert.equal(n('royal_letter_open'), 1); assert.equal(n('gold'), g0); assert.equal(q(a, 'LT1').end, 'keep'); assert.ok(ask(w, a, k, 'LT1', 'keep')); assert.equal(n('royal_letter_open'), 1);
+    assert.ok(w.counter('Kit', { op: 'quest', at: a.nid, quest: 'BW1', act: 'keep' }), 'only work with such an ending'); }
+});
+test('The Stolen Letter: a letter lost with the body comes back from Hale, never a second one; the pay can not be had twice', () => {
+  const { w, a, k, n, fell, loot, toHale } = letterRun('Lost'); assert.ok(ask(w, a, k, 'LT1', 'more'), 'nothing is lost yet'); const r = fell();
+  toHale(); assert.equal(ask(w, a, k, 'LT1', 'more'), null); assert.equal(n('royal_letter'), 1); assert.match(ask(w, a, k, 'LT1', 'more')!, /nothing more/);
+  loot(r); assert.equal(n('royal_letter'), 1, 'the one on the body stays there'); toHale(); assert.equal(ask(w, a, k, 'LT1', 'claim'), null); assert.equal(n('royal_letter'), 0);
+  loot(r); assert.equal(n('royal_letter'), 0, 'and is no use to anyone after');
 });

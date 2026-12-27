@@ -550,3 +550,9 @@ within 10 seconds of a fight, never takes another item of the same kind, and onl
 step, the next press the next. No loops, no timers, no runs that go on by themselves, and the server must not be a way round it. A step
 goes through the same checks as pressing its own button. `docs/design/MACROS.md`. This stands beside the ruling of 2026-12-18 that
 macroing is allowed: it says what the game itself offers.
+
+## The stolen royal letter (owner, 2026-12-27)
+
+Asked what a new player's first real adventure after the king should be, the owner chose "The stolen royal letter": a thief outside the
+gate with a letter and his own small loot; return it, sell it or keep it; optional, one new errand, no new land. The king sends newcomers
+to it before their trade's first errand, as a suggestion. `docs/design/STOLEN_LETTER.md`.

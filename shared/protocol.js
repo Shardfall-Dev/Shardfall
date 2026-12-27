@@ -565,7 +565,7 @@
   P.ORDER_ACTS = ['take', 'fill'];   // SBX-3: counter { op: 'order', at, act: 'take' } at a crafting keeper; act 'fill' with item (the work order)
   P.HERALD_ACTS = ['hire', 'cancel']; P.HERALD_TEXT_MAX = 300;   // SBX-7: counter { op: 'herald', at, act, text?, hours?, id? } at a bank; the rules cut the text to 90
   P.ESCORT_ACTS = ['take', 'claim', 'drop'];   // UOR-1d: counter { op: 'escort', at, act, offer? } at a bank
-  P.QUEST_ACTS = ['accept', 'claim', 'more'];   // MP-05-10: counter { op: 'quest', at, quest, act } at the quest's giver
+  P.QUEST_ACTS = ['accept', 'claim', 'more', 'sell', 'keep'];   // sell, keep: the other endings of a quest that has them (LT1): sell at the one who buys, keep at no one   // MP-05-10: counter { op: 'quest', at, quest, act } at the quest's giver
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.BOOK_PAGES = 12; P.BOOK_TEXT_MAX = 2000;   // UOR-9b: SF.BOOK.PAGES, and the longest text one write may send (the server cuts it to SF.BOOK.PAGE_CHARS)

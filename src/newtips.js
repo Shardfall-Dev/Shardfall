@@ -39,14 +39,14 @@ function tipInteract() {
   if (o) { const nm = tgtActName(o); return o.kind === 'corpse' ? `${e}: loot the ${nm}` : los(P, o) ? `${e}: talk to ${nm}` : `${nm} is out of sight: walk round to them.`; }
   const d = nearDoor(); return d && !nearerThanDoor(d, doorDist(d)) ? `${e}: ${d.open ? 'close' : 'open'} the door` : '';
 }
-const TIP_WEAR = ['leather_cap', 'leather_gloves'];
+const TIP_WEAR = ['leather_cap', 'leather_gloves', 'leather_leggings'];
 const tipWear = i => !!i && TIP_WEAR.includes(i.id) && !P.equip[SF.ITEMS[i.id].slot];
 function newTip() {
   if (!P || LEAD.off || !ghActive()) return ''; const touch = tipTouch(), foe = drillAbout();
   if (P.ghost) { const r = nearestRes(), e = touch ? 'Interact' : tipBtn('act:interact', 'e', 'A'); return !r || !e ? '' : Math.hypot(r.x - P.x, r.y - P.y) <= 2.5 ? `Press ${e} to live again.` : `Follow the golden arrow, then press ${e} there to live again.`; }
   if (foe) {
     if (P.hp < SF.maxHp(P) * .5 && SF.count(P.pack, 'bandage')) return P.bandage ? 'The bandage is going on. It takes a few seconds.' : touch ? 'Hurt? Tap Bandage on your bar.' : `Hurt? Press ${tipBtn('act:firstaid', 'f', '▼')} to bandage yourself.`;
-    const s = tipSpell(); if (s && (s.ready || P.prep || P.held)) return P.prep ? `${s.n} is coming...` : P.held ? (touch ? 'Now tap the rat.' : tipPad() ? `${tipBtn('tgt:current', '', '') || s.key} throws it at the one you picked.` : P.sel && P.sel.kind === 'mon' ? `${s.key} again throws it.` : `${tipKey('act:cycle', 'q')} picks a rat.`) : newFight(touch);
+    const s = tipSpell(); if (s && (s.ready || P.prep || P.held)) return P.prep ? `${s.n} is coming...` : P.held ? (touch ? `Now tap the ${foe.type === 'rat' ? 'rat' : 'thief'}.` : tipPad() ? `${tipBtn('tgt:current', '', '') || s.key} throws it at the one you picked.` : P.sel && P.sel.kind === 'mon' ? `${s.key} again throws it.` : `${tipKey('act:cycle', 'q')} picks a ${foe.type === 'rat' ? 'rat' : 'target'}.`) : newFight(touch);
     if (P.armed) { const t = P.armT || P.sel, w = wDef(); return t && dist(t, P) > (w.reach || 1) + .3 ? 'Attack is on. Walk up to it.' : 'You strike by yourself. Stay beside it.'; }
     return newFight(touch);
   }

@@ -2693,6 +2693,65 @@
     ]
    },
    {
+    "id": "LT1",
+    "n": "The Stolen Letter",
+    "npc": "trainer",
+    "town": "abeerdoom",
+    "giver": "Sergeant-at-arms Roderic Hale",
+    "skill": "tactics",
+    "min": 0,
+    "after": null,
+    "season": null,
+    "not": [],
+    "grant": [],
+    "reward": {
+     "gold": 35,
+     "items": [
+      {
+       "id": "bandage",
+       "qty": 5
+      }
+     ]
+    },
+    "ends": {
+     "sell": {
+      "npc": "rogue",
+      "town": "abeerdoom",
+      "giver": "Nell Cutter",
+      "reward": {
+       "gold": 50,
+       "items": []
+      }
+     },
+     "keep": {
+      "npc": null,
+      "town": null,
+      "giver": null,
+      "reward": {
+       "gold": 0,
+       "items": [
+        {
+         "id": "royal_letter_open",
+         "qty": 1
+        }
+       ]
+      }
+     }
+    },
+    "steps": [
+     {
+      "need": 1
+     },
+     {
+      "deliver": {
+       "id": "royal_letter",
+       "n": 1,
+       "all": true
+      }
+     }
+    ]
+   },
+   {
     "id": "LW1",
     "n": "The King\u2019s Peace",
     "npc": "trainer",
@@ -3861,6 +3920,43 @@
     "ease": true
    },
    {
+    "key": "letter",
+    "q": "LT1",
+    "step": 0,
+    "type": "footpad",
+    "n": 1,
+    "name": "letter thief",
+    "hp": 36,
+    "soft": [
+     3,
+     6
+    ],
+    "near": 34,
+    "every": 20,
+    "x": 336.5,
+    "y": 901.5,
+    "ease": true,
+    "loot": [
+     {
+      "id": "royal_letter",
+      "qty": 1
+     },
+     {
+      "id": "gold",
+      "qty": 18
+     },
+     {
+      "id": "bandage",
+      "qty": 4
+     },
+     {
+      "id": "leather_leggings",
+      "qty": 1,
+      "pct": 60
+     }
+    ]
+   },
+   {
     "key": "market",
     "q": "RM1",
     "step": 0,
@@ -3929,6 +4025,12 @@
     {
      "id": "strap",
      "qty": 2
+    }
+   ],
+   "LT1": [
+    {
+     "id": "royal_letter",
+     "qty": 1
     }
    ],
    "LQ1": [

@@ -22566,6 +22566,14 @@
    "max": 0
   },
   {
+   "key": "tut:letter",
+   "type": "footpad",
+   "x": 336.5,
+   "y": 901.5,
+   "r": 1,
+   "max": 0
+  },
+  {
    "key": "tut:market",
    "type": "rat",
    "x": 406.5,

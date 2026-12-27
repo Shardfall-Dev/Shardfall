@@ -494,6 +494,10 @@ SF.ITEMS = {
   /* Hearthwake (winter launch event, shared/hearthwake.js): the keepsake of its last quest. No price: no counter buys it, so it is never a gold source */
   hearthstar: { n: 'Hearthwake star', kg: .2, cat: 'keepsake', trade: true, flavor: 'A carved and gilded star, hung in a window on the longest night so that the lost find their way home. A keepsake of Hearthwake.' },
   wick:       { n: 'Dry wick', kg: .05, stack: 1, cat: 'quest', trade: false },   // A Light for the Quay (game.js); here since MP-05-10c, so the server knows it
+  /* the stolen royal letter (quest LT1, docs/design/STOLEN_LETTER.md). quest: only someone on that errand, without one already, may pick it up.
+     No price and nosell: selling it is an ending of the errand (GQD.LT1.ends), paid once, never a shop good */
+  royal_letter: { n: 'Sealed royal letter', kg: .05, cat: 'quest', trade: false, nosell: true, quest: 'LT1', icon: 'bank_note', flavor: 'The king’s seal, still whole. Sergeant Hale at the barracks wants it back. Nell Cutter at the docks pays for what others want back. Break the seal and it is yours, and no one will take it any more.' },
+  royal_letter_open: { n: 'The king’s letter, opened', kg: .05, cat: 'keepsake', trade: true, nosell: true, icon: 'blankscroll', flavor: '“To Captain Wavecrest, by hand. The bell rang again on Tuesday, from under the water by the West Gate shore. If your men heard it, it was the wind. You and I were boys when it last rang, and we both know whose hand was on the rope. Burn this. S.”' },
   /* trade goods (shared/towntrade.js CARGO, docs/design/TOWN_TRADE.md): bought where they are made, carried to the towns that want them.
      Heavy on purpose: a back carries a few, a pack beast or a ship's hold a load. icon: an existing backpack icon until their own art */
   tg_saltfish: { n: 'Barrel of salt fish', kg: 20, stack: 1, cat: 'cargo', icon: 'fish' },

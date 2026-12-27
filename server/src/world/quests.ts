@@ -19,11 +19,13 @@ import { weaponOf } from './combat';
 import HEARTHWAKE = require('../../../shared/hearthwake');   // the winter event (season 'hearthwake')
 
 export interface Grant { id: string; qty: number; starter?: boolean; ifNone?: boolean; worn?: number }
-export interface Deliver { id: string; mat?: string; n: number; fresh?: boolean; own?: string }
+export interface Deliver { id: string; mat?: string; n: number; fresh?: boolean; own?: string; all?: boolean }   // all: every one carried goes, not only n
+/* another way a quest can finish, once, instead of the claim at its giver (LT1): paid by someone else (npc, town, giver), or by nobody (npc null: kept) */
+export interface Ending { npc: string | null; town: string | null; giver: string | null; reward: { gold: number; items: Grant[] } }
 export interface StepDef { need?: number; deliver?: Deliver; have?: true; show?: true }
 /* auto (RM1 and RM2, the first two errands): no giver; a new character's page asks for it and for its pay, from anywhere (World.questCounter) */
-export interface QuestDef { id: string; n: string; auto?: boolean; npc: string | null; town: string | null; giver: string | null; skill: string | null; min: number; after: string | null; season?: string | null; not?: string[]; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[] }
-export interface Practice { key: string; q: string; step: number; type: string; n: number; name: string; hp: number; soft: [number, number]; near: number; every: number; x: number; y: number; bold?: boolean; ease?: boolean }
+export interface QuestDef { id: string; n: string; auto?: boolean; npc: string | null; town: string | null; giver: string | null; skill: string | null; min: number; after: string | null; season?: string | null; not?: string[]; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[]; ends?: Record<string, Ending> }
+export interface Practice { key: string; q: string; step: number; type: string; n: number; name: string; hp: number; soft: [number, number]; near: number; every: number; x: number; y: number; bold?: boolean; ease?: boolean; loot?: { id: string; qty: number; pct?: number }[] }   // loot: what it carries for the character whose step its fall moves
 /* MP-05-10b: the Quay's marked faces (game.js QUAY_ROCKS: Dena lends a pick there while pick's quests are active) and Mara's anvil
    (game.js QUAY_ANVIL: she lends tongs there while tongs' quests are active) */
 export interface QuayData { faces: [number, number][]; anvil: [number, number] | null; pick: string[]; tongs: string[] }
@@ -32,7 +34,7 @@ export interface BeaconData { x: number; y: number; r: number }
 export interface QuestData { quests: QuestDef[]; mine: { rect: [number, number, number, number]; mask: string } | null; anvils: [number, number][]; practice: Practice[]; melee: string[]; more: Record<string, Grant[]>; quay?: QuayData | null; beacon?: BeaconData | null }
 /* one quest's state on the character (the offline Q().guild entry): s, the count of each counting step (p), when it was
    accepted (at, seconds since the epoch), the pieces made for it (own: server item ids), the top-up taken (more) */
-export interface QState { s: 'active' | 'done'; p: number[]; at?: number; own?: string[]; more?: 1 }
+export interface QState { s: 'active' | 'done'; p: number[]; at?: number; own?: string[]; more?: 1; end?: string }   // end: which of the quest's endings it was (QuestDef.ends); none: the giver's own
 export type Quests = Record<string, QState>;
 export type QEvent =
   | { type: 'harvest'; skill: string; mat: string | null; qty: number; x: number; y: number }
@@ -87,10 +89,10 @@ export const meleeOk = (B: QuestBook, w: any) => !!w && B.D.melee.includes(w.ski
 type Rule = (e: QEvent, B: QuestBook) => number;
 /* steps that do not ask for your own weapon (game.js steps[].any): a spell's kill counts too. Played as a mage (2026-12-26): the Winter Ledger is
    offered to every trade, and nothing a mage killed for it ever counted */
-export const ANY_KILL = new Set(['RM1.0', 'RM2.0', 'LQ1.0', 'FT1.0', 'WL1.1', 'WL2.0', 'WL3.0', 'WL4.0', 'WL5.0', 'WL6K.1', 'WL6T.2']);
+export const ANY_KILL = new Set(['LT1.0', 'RM1.0', 'RM2.0', 'LQ1.0', 'FT1.0', 'WL1.1', 'WL2.0', 'WL3.0', 'WL4.0', 'WL5.0', 'WL6K.1', 'WL6T.2']);
 /* the Winter Ledger's dungeon steps: a party member's kill beside you counts for you too (2026-12-26, docs/design/QUEST_DIFFICULTY.md). Each
    giver says "or for company", and three friends needed three times the kills. So does your own pet's or summon's: a tamer could not play the story */
-export const PARTY_KILL = new Set(['WL1.1', 'WL2.0', 'WL3.0', 'WL4.0', 'WL5.0', 'WL6K.1', 'WL6T.2']);
+export const PARTY_KILL = new Set(['LT1.0', 'WL1.1', 'WL2.0', 'WL3.0', 'WL4.0', 'WL5.0', 'WL6K.1', 'WL6T.2']);
 export const STEP_RULES: Record<string, Rule> = {
   'RM1.0': e => e.type === 'kill' && e.mon === 'rat' && e.practice === 'market' ? 1 : 0,   // Rats at the Market: any kill of yours, a spell too
   'FI1.0': (e, B) => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' && inMine(B, e.x, e.y) ? e.qty : 0,
@@ -101,6 +103,7 @@ export const STEP_RULES: Record<string, Rule> = {
   'RM2.0': e => e.type === 'kill' && e.mon === 'rat' && e.practice === 'lane' ? 1 : 0,   // The Big One
   'BW1.1': (e, B) => e.type === 'kill' && e.mon === 'rat' && e.practice === 'yard' && B.D.melee.includes(e.wskill) && !e.ranged ? 1 : 0,
   'CG1.0': (e, B) => e.type === 'kill' && e.mon === 'skeleton' && e.practice === 'grave' && B.D.melee.includes(e.wskill) && !e.ranged ? 1 : 0,
+  'LT1.0': e => e.type === 'kill' && e.practice === 'letter' ? 1 : 0,   // The Stolen Letter: the thief, by blade, spell or pet
   'BK1.0': e => e.type === 'trade' && e.op === 'deposit' && (e.gold ?? 0) > 0 ? 1 : 0,   // Stage 4: A Safe Place for Gold (Aldous Penwright)
   'BK1.1': e => e.type === 'trade' && e.op === 'withdraw' ? 1 : 0,
   'FP1.0': e => e.type === 'trade' && e.op === 'buy' ? 1 : 0,   // A Fair Price (Hal Brightwater)
@@ -244,6 +247,7 @@ export function cleanQuests(B: QuestBook | null, raw: unknown): Quests {
     const q: QState = { s: v.s, p }; if (Number.isFinite(v.at)) q.at = v.at;
     if (Array.isArray(v.own)) q.own = v.own.filter((x: unknown) => typeof x === 'string').slice(-QUESTS.maxOwn);
     if (v.more === 1) q.more = 1;
+    if (v.s === 'done' && typeof v.end === 'string' && d.ends && Object.hasOwn(d.ends, v.end)) q.end = v.end;
     out[id] = q;
   }
   return out;
@@ -253,6 +257,10 @@ const stateOf = (ch: any, id: string): QState | { s: 'none' } => questsOf(ch)[id
 
 /* the giver (game.js gqGiver): role and town, and the name when the quest names one (two smiths work in Abeerdoom) */
 export const givesAt = (d: QuestDef, post: { role: string; town: string | null; name: string }) => !d.auto && post.role === d.npc && post.town === d.town && (!d.giver || post.name.startsWith(d.giver));
+/* the one who takes the quest's thing instead of its giver (game.js gqEndHere) */
+export const endsAt = (d: QuestDef, end: string, post: { role: string; town: string | null; name: string }) => { const E = d.ends && Object.hasOwn(d.ends, end) ? d.ends[end] : null; return !!E && !!E.npc && post.role === E.npc && post.town === E.town && (!E.giver || post.name.startsWith(E.giver)); };
+/* a quest's own thing (SF.ITEMS[id].quest) is picked up only by someone on that errand who has none (game.js questHold): it can be neither dropped nor sold */
+export const questHold = (SF: any, ch: any, it: any) => { const k = SF.ITEMS[it.id] && SF.ITEMS[it.id].quest; return !!k && (stateOf(ch, k).s !== 'active' || SF.count(ch.pack, it.id) > 0); };
 export const questsAt = (B: QuestBook, post: { role: string; town: string | null; name: string }) => B.D.quests.filter(d => givesAt(d, post)).map(d => d.id);
 
 /* game.js dlvOk / dlvCount: the pieces that count for a delivery */
@@ -313,14 +321,16 @@ export function accept(SF: any, B: QuestBook, ch: any, id: string, now: number, 
   return { ok: true, msg: `Quest accepted: ${d.n}.`, given: L, taken: [], gold: 0 };
 }
 /* game.js gqClaim + payPending, all at once: deliveries out, reward in, the quest done; or nothing changes */
-export function claim(SF: any, B: QuestBook, ch: any, id: string): QResult {
+export function claim(SF: any, B: QuestBook, ch: any, id: string, end?: string): QResult {
   const d = B.byId.get(id), q = questsOf(ch)[id]; if (!d) return { ok: false, reason: 'There is no such work here.' };
   if (!q || q.s !== 'active') return { ok: false, reason: q && q.s === 'done' ? 'That work is done and paid.' : 'You have not taken that work.' };
   if (currentStep(SF, B, ch, id) < d.steps.length) return { ok: false, reason: 'The work is not finished yet.' };
+  if (end !== undefined && !(d.ends && Object.hasOwn(d.ends, end))) return { ok: false, reason: 'There is no such work here.' };
+  const R = end === undefined ? d.reward : d.ends![end].reward;
   const c0 = ch.pack, snap: [any, number][] = c0.items.map((it: any) => [it, it.qty]), put = () => { c0.items.length = 0; for (const [o, n] of snap) { o.qty = n; c0.items.push(o); } c0.ver++; };
   const taken: { def: string; qty: number; sid?: string }[] = [];
   for (const s of d.steps) {
-    if (!s.deliver) continue; let n = s.deliver.n;
+    if (!s.deliver) continue; let n = s.deliver.all ? Math.max(s.deliver.n, dlvCount(SF, ch, s.deliver, q)) : s.deliver.n;
     for (let i = c0.items.length - 1; i >= 0 && n > 0; i--) {   // game.js dlvTake
       const it = c0.items[i]; if (!dlvOk(SF, s.deliver, q, it)) continue;
       const t = Math.min(n, it.qty); it.qty -= t; n -= t; taken.push({ def: it.id, qty: t, sid: it.sid }); if (it.qty <= 0) c0.items.splice(i, 1);
@@ -328,11 +338,12 @@ export function claim(SF: any, B: QuestBook, ch: any, id: string): QResult {
     if (n > 0) { put(); return { ok: false, reason: 'You no longer have what was asked for.' }; }
   }
   c0.ver++;
-  const L = d.reward.items.slice(); if (d.reward.gold) L.push({ id: 'gold', qty: d.reward.gold });
-  const g = grantAll(SF, ch, d.reward.items.slice());   // the goods must fit; the purse never blocks a claim (QA 12-17 F3: coins past the limit go to the bank)
+  const L = R.items.slice(); if (R.gold) L.push({ id: 'gold', qty: R.gold });
+  const g = grantAll(SF, ch, R.items.slice());   // the goods must fit; the purse never blocks a claim (QA 12-17 F3: coins past the limit go to the bank)
   if (!g.ok) { put(); return { ok: false, reason: 'Your pack is too full for the reward. Make room, then claim it.' }; }
-  if (d.reward.gold) SF.EQ.payFound(ch, d.reward.gold);
-  q.s = 'done'; q.p = q.p.slice(); delete q.own; delete q.more;
+  if (R.gold) SF.EQ.payFound(ch, R.gold);
+  q.s = 'done'; if (end !== undefined) q.end = end; q.p = q.p.slice(); delete q.own; delete q.more;
+  if (end !== undefined) return { ok: true, msg: `Quest complete: ${d.n}.${R.gold ? ` +${R.gold} gold.` : ''}${R.items.length ? ` You have ${R.items.map(i => SF.ITEMS[i.id].n).join(' and ')}.` : ''}`, given: L, taken, gold: R.gold };
   const what = d.reward.items.map(i => ' and ' + (i.qty > 1 ? i.qty + ' ' + SF.ITEMS[i.id].n.toLowerCase() + 's' : (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase()));
   return { ok: true, msg: `Quest complete: ${d.n}. +${d.reward.gold} gold${what.join('')}.`, given: L, taken, gold: d.reward.gold };
 }
@@ -340,12 +351,14 @@ export function claim(SF: any, B: QuestBook, ch: any, id: string): QResult {
    MP-05-10c: Brann's spare wick (game.js qwick), as often as one is lost, while the beacon is still to be lit */
 export function moreOk(SF: any, B: QuestBook, ch: any, id: string) {
   const q = questsOf(ch)[id]; if (!B.D.more[id] || !q || q.s !== 'active') return false;
+  if (id === 'LT1') return currentStep(SF, B, ch, id) === 1 && SF.count(ch.pack, 'royal_letter') < 1;   // the letter lost with the thief's body
   if (id === 'LQ1') return currentStep(SF, B, ch, id) <= 1 && SF.count(ch.pack, 'wick') < 1;
   return currentStep(SF, B, ch, id) === 0 && !q.more && (SF.count(ch.pack, 'ironbar') < 1 || SF.count(ch.pack, 'strap') < 1);
 }
 export function more(SF: any, B: QuestBook, ch: any, id: string): QResult {
   if (!moreOk(SF, B, ch, id)) return { ok: false, reason: 'There is nothing more to give you now.' };
   const L = B.D.more[id], g = grantAll(SF, ch, L); if (!g.ok) return { ok: false, reason: id === 'LQ1' ? 'You have no room for the wick.' : 'Make room in your pack first.' };
+  if (id === 'LT1') return { ok: true, msg: 'The sergeant’s man picked the letter up beside the body. It is in your pack again.', given: L, taken: [], gold: 0 };
   if (id === 'LQ1') return { ok: true, msg: 'The Quaywarden hands you another wick.', given: L, taken: [], gold: 0 };
   questsOf(ch)[id].more = 1;
   return { ok: true, msg: 'Two more. Steady hands this time.', given: L, taken: [], gold: 0 };

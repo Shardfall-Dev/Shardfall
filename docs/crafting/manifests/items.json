@@ -1878,6 +1878,53 @@
    ]
   },
   {
+   "id": "royal_letter",
+   "n": "Sealed royal letter",
+   "cat": "quest",
+   "stack": false,
+   "kg": 0.05,
+   "trade": false,
+   "nosell": true,
+   "price": null,
+   "recipes": [],
+   "routes": [
+    "quest"
+   ],
+   "soldBy": [],
+   "mentions": [
+    "quest"
+   ],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "quest"
+   ]
+  },
+  {
+   "id": "royal_letter_open",
+   "n": "The king’s letter, opened",
+   "cat": "keepsake",
+   "stack": false,
+   "kg": 0.05,
+   "trade": true,
+   "nosell": true,
+   "price": null,
+   "recipes": [],
+   "routes": [
+    "quest",
+    "player-trade"
+   ],
+   "soldBy": [],
+   "mentions": [
+    "quest"
+   ],
+   "noProductionRoute": true,
+   "note": null,
+   "acquisition": [
+    "quest"
+   ]
+  },
+  {
    "id": "tg_saltfish",
    "n": "Barrel of salt fish",
    "cat": "cargo",
@@ -7309,18 +7356,22 @@
    "routes": [
     "craftable",
     "npc",
+    "quest",
     "player-trade"
    ],
    "soldBy": [
     "tailor",
     "tanner"
    ],
-   "mentions": [],
+   "mentions": [
+    "quest"
+   ],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
     "craftable",
-    "npc"
+    "npc",
+    "quest"
    ]
   },
   {

@@ -79,7 +79,7 @@ function capitalJournal() {
   const aud = ((P.cx || {}).abAud || {}).n > 0;
   let h = '<h3>Abeerdoom, the royal capital</h3><p class="note">Every newcomer to the capital presents themselves to the king first. After that the city sets you no errand: the realm is yours to make.</p>';
   h += `<ol class="steps"><li class="${aud ? 'ok' : 'cur'}">Present yourself at court: speak to Lord Scottish in the Great Hall, through the castle gate west of Crown Green</li></ol>`;
-  if (aud) h += `<p>You have been received at court (it sits from nine bells to six, if you wish to return). What the king told you: “${esc(abKingWords().join(' '))}”</p><p>From here: take work in the city (see All work), learn a trade from the keepers, or leave by the east or west gate into the Crownlands to hunt.</p>`;
+  if (aud) h += `<p>You have been received at court (it sits from nine bells to six, if you wish to return). What the king told you: “${esc(abKingWords(false, 'LT1').join(' '))}”</p><p>From here: take work in the city (see All work), learn a trade from the keepers, or leave by the east or west gate into the Crownlands to hunt.</p>`;
   h += gqRecHtml();
   h += '<div class="jbox"><b>Where the guard protects you</b><p>Protected: Abeerdoom’s streets, squares, castle and docks. The guard keeps the peace there, and if you fall you keep your belongings. Unguarded: the cemetery north of the city. Outside the walls and gates (the outskirts and the Crownlands) is full-loot wilderness: die there and everything you carry stays on your body. The place name beside your character’s name always says which you are in.</p></div>';
   return h;
