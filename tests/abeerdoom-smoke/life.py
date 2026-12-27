@@ -73,6 +73,15 @@ with sync_playwright() as p:
       let hit = null; for (let t = 0; t < 40 && !hit; t += .1) { S.update(.1); const g = S.LIFE.npcs.find(g => g.role === 'guard' && g.foe === P); if (g) hit = [g.name, Math.round(Math.hypot(g.x - px, g.y - py)), t.toFixed(1)]; }
       return { noto: n0, hit, region: S.lawRegion(px, py) }; }""", [px, py])
     check(r['noto'] == 'criminal' and r['region'] == 'abeerdoom' and r['hit'] is not None, f"a crime at {label} brings the watch after the offender ({r['hit']})", r)
+  # 5f. (owner, 2026-12-27) a guard who answers from far down a street comes all the way; he used to give up at once from over 24 m
+  r = pq.evaluate("""() => { const S = __SF, P = S.P, J = S.LIFE.towns.abeerdoom, G = S.LIFE.npcs.filter(g => g.npcFight && g.npcFight.fights && g.life.town === 'abeerdoom' && g.life.fixed), D = (g, x, y) => Math.hypot(g.x - x, g.y - y); let best = null;
+    for (let x = J.center.x - 170; x < J.center.x + 230; x += 4) for (let y = J.center.y - 170; y < J.center.y + 170; y += 4) { const X = Math.floor(x) + .5, Y = Math.floor(y) + .5; if (S.lawRegion(X, Y) !== 'abeerdoom' || !S.canStand(P, X, Y)) continue;
+      const near = Math.min(...G.map(g => D(g, X, Y))); if (near < 32 || near <= (best ? best.d : 0)) continue; const g = G.find(g => D(g, X, Y) < 100 && S.ablClearLine(g, { x: X, y: Y })); if (g) best = { x: X, y: Y, d: near }; }
+    if (!best) return { best }; for (const g of S.LIFE.npcs) if (g.role === 'guard') { g.foe = null; g.hp = g.max; }
+    P.x = best.x; P.y = best.y; P.hidden = false; P.hp = S.SF.maxHp(P) * 100; S.lawCrime(P, null, 'attack'); S.npcCallGuards(P, P); const c = S.LIFE.npcs.filter(g => g.foe === P), from = c.map(g => Math.round(D(g, P.x, P.y))); let t = 0, close = 1e9;
+    for (; t < 90 && close > 3; t += .1) { S.update(.1); P.x = best.x; P.y = best.y; P.hp = S.SF.maxHp(P) * 100; if (S.notoOf(P) === 'innocent') S.lawCrime(P, null, 'attack'); close = Math.min(...c.map(g => g.foe === P ? D(g, P.x, P.y) : 1e9)); }
+    return { best, from, t: +t.toFixed(1), close }; }""")
+  check(r['best'] and r['from'] and min(r['from']) > 30 and r['close'] <= 3, f"guards called from {r.get('from')} m off come all the way ({r.get('t')} s)", r)
   r = pq.evaluate("""() => { const S = __SF, P = S.P; const n0 = S.LAWF.cries || 0; P.x = 288.5; P.y = 1120; for (const g of S.LIFE.npcs) g.foe = null; S.lawCallOut(); return { cries: (S.LAWF.cries || 0) - n0, log: S.LOG.slice(-1)[0] && (S.LOG.slice(-1)[0].t || S.LOG.slice(-1)[0]) }; }""")
   check(r['cries'] == 0, 'saying "Guards!" with no criminal in sight summons nobody', r)
   pq.close()

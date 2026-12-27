@@ -131,3 +131,19 @@ test('your own body with your things in it comes before the chest you fell besid
   ents.push(own); assert.equal(near(), own); P.sel = wolf; assert.equal(near(), null, 'a body chosen by hand stays chosen');
   const act = online.slice(online.indexOf('function owInteract(')); assert.ok(act.indexOf('ownBodyNear()') < act.indexOf('owDevice()'));
 });
+
+/* new-player QA 2026-12-27 (NPE-02): Attack stood down a fight the game itself had armed, and Q then Attack stood down instead of moving on */
+test('Attack never stands down a blow the game armed for you, and goes to another creature you selected', () => {
+  const game = fs.readFileSync(path.join(SRC, 'game.js'), 'utf8'), a = game.indexOf('function armMash()'), src = game.slice(a, game.indexOf('\n}', a) + 2);
+  const rat = { kind: 'mon', name: 'one', hp: 5 }, two = { kind: 'mon', name: 'two', hp: 5 };
+  for (const net of [false, true]) {
+    const press = (P, now = 100) => { let to = null; const r = new Function('P', 'performance', 'tgtOnline', 'tgtAttack', 'armNext', 'armedLine', 'log', 'isAlly', 'const ARM_MASH = 1.2; let armPressAt = -9; ' + src + '; return armMash();')(P, { now: () => now * 1000 }, () => net, t => { to = t; }, () => null, () => '', () => { }, e => !!e.ally); return [r, to]; };
+    let P = { armed: true, armT: rat, sel: rat, armAuto: rat };
+    assert.deepStrictEqual(press(P), [true, null], 'the first press keeps the attack war mode began'); assert.deepStrictEqual(press(P), [false, null], 'the next press, after a pause, stands it down as before');
+    P = { armed: true, armT: net ? null : rat, sel: rat, armAuto: rat }; assert.deepStrictEqual(press(P), [true, null], 'also before the server has answered');
+    assert.deepStrictEqual(press({ armed: true, armT: rat, sel: two }), [true, two], 'the one you selected');
+    assert.deepStrictEqual(press({ armed: true, armT: rat, sel: rat }), [false, null], 'your own attack: one press stands it down');
+    for (const no of [{ kind: 'npc', hp: 9 }, { kind: 'remote', hp: 9 }, { ...two, ownedBy: 'x' }, { ...two, ally: 1 }, { ...two, hp: 0 }, { ...two, hidden: true }]) assert.deepStrictEqual(press({ armed: true, armT: rat, sel: no }), [false, null], 'never a person, a pet, an ally, the dead or the hidden');
+    assert.deepStrictEqual(press({ armed: false, sel: rat }), [false, null]);
+  }
+});

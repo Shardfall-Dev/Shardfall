@@ -8,7 +8,24 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 - **For the realm's owner:** the morning post and the Game Master page now say how each new player's visit ended (pressed Leave, closed the page, lost the line, after an error, server restart), how long they had played, which errand they stood before, how many were back after a break, and how many came back on a later day. Day totals only, no names (`docs/server/NEWCOMER_STEPS.md`).
 
-## vNEXT — The way to the king
+## vNEXT — The first fight, and help that stays
+
+From the new-player report of 27 December (`docs/audits/2026-12-27-new-player-retention-v0353.md`, notes in `docs/design/NEWCOMER_TIPS.md`).
+
+- **One line of help under your errand**, for a Greenhand: how your own character fights (a mage is told about the spell, not the fists), when to bandage, how to put on the first cap, which button talks or opens the door, how a ghost comes back. It names your keys, your thumb buttons or your controller's buttons, and goes with "Stop tracking".
+- **The first rats suit the hand that fights them.** With little fighting skill the practice creatures of the opening have fewer hit points; from 30.0 they are as before.
+- **Attack does what you meant.** The first press no longer stands down a fight that began by itself, and with another creature picked it goes to that one. Never to a person, a pet or a friend.
+- **A full pack keeps the reward.** The opening errands pay as soon as there is room, once, and the journal shows what is waiting with a Claim button.
+- **The journal** counts the opening errands, keeps what the king said, and shows other ways to go once you have done three.
+- **Easier to see:** a tree or lamp in front of you fades, names stand back while a practice creature is near you, and Talk waits until you can see the person.
+- **Practice creatures** leave no empty window to loot, and the yard sends only as many rats as you still need.
+
+## v0.354 — Weapon changes, the capital's watch, the Winter Ledger's fourth chapter, the way to the king, and a new-player opening
+
+- **Changing weapons** between blows no longer brings a slow weapon round sooner: a weapon put on is ready once its own delay has passed since your last blow. Changing after that costs nothing, as before. Game and server alike (`SF.swingEquip`).
+- **Abeerdoom's guards** come when they are called from far down a street. The capital's watch was meant to answer from 120 m, but a guard more than 24 m away gave up as soon as he set out (`server/src/world/watch.ts`, `src/npcfight.js`).
+- **The Winter Ledger: By the Maw** is easier for now. Quill gives you five antidotes against the serpents' poison, and two giant serpents are enough instead of three. Measured in `docs/design/QUEST_DIFFICULTY.md`.
+- Tests: `tests/combat.test.js`, `tests/combat-smoke/swaps.js`, `tests/abeerdoom-smoke/life.py`, and in `tests/server/unit/` `watch`, `procs` and `quests`.
 
 The first walk of the game, from the rats at the market to Lord Scottish, is easier to follow and has something on it.
 

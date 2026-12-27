@@ -23,7 +23,7 @@ export interface Deliver { id: string; mat?: string; n: number; fresh?: boolean;
 export interface StepDef { need?: number; deliver?: Deliver; have?: true; show?: true }
 /* auto (RM1 and RM2, the first two errands): no giver; a new character's page asks for it and for its pay, from anywhere (World.questCounter) */
 export interface QuestDef { id: string; n: string; auto?: boolean; npc: string | null; town: string | null; giver: string | null; skill: string | null; min: number; after: string | null; season?: string | null; not?: string[]; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[] }
-export interface Practice { key: string; q: string; step: number; type: string; n: number; name: string; hp: number; soft: [number, number]; near: number; every: number; x: number; y: number; bold?: boolean }
+export interface Practice { key: string; q: string; step: number; type: string; n: number; name: string; hp: number; soft: [number, number]; near: number; every: number; x: number; y: number; bold?: boolean; ease?: boolean }
 /* MP-05-10b: the Quay's marked faces (game.js QUAY_ROCKS: Dena lends a pick there while pick's quests are active) and Mara's anvil
    (game.js QUAY_ANVIL: she lends tongs there while tongs' quests are active) */
 export interface QuayData { faces: [number, number][]; anvil: [number, number] | null; pick: string[]; tongs: string[] }
@@ -190,7 +190,7 @@ export const STEP_RULES: Record<string, Rule> = {
   'WL2.1': e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0,
   'WL3.0': e => e.type === 'kill' ? (e.mon === 'hollow_mother' ? 3 : e.mon === 'earth_elemental' ? 1 : 0) : 0,
   'WL3.1': e => e.type === 'talk' && e.npc.startsWith('Bess Kettleby') ? 1 : 0,
-  'WL4.0': e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 3 : e.mon === 'giant_serpent' ? 1 : 0) : 0,
+  'WL4.0': e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 2 : e.mon === 'giant_serpent' ? 1 : 0) : 0,
   'WL4.1': e => e.type === 'talk' && e.npc.startsWith('Old Cray') ? 1 : 0,
   'WL5.0': e => e.type === 'kill' ? (e.mon === 'sorrow_lich' || e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0,
   'WL5.1': e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0,

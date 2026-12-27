@@ -745,6 +745,9 @@ SF.MAGIC_LOOT = ML;
    species carries `kit` (the footpads of Abeerdoom's outer fields, src/wilds.js wildsBand) leaves one worn piece of plain leather,
    now and then studded, with that chance, so a new character can kit up after the starter lessons. One table for the game
    (game.js killMon) and the server (server/src/world/items.ts rollLoot): [item id, weight]. Plain material, no magic, worn. */
+/* a practice creature of the opening errands is as tough as the hand that must put it down is skilled (new-player QA 2026-12-27, NPE-10): the
+   full hit points from skill 30 on, a little under half with none. Three rats took a swordsman 13 s, a smith or a bard over 45 */
+SF.practiceHp = (hp, skill) => Math.max(1, Math.round(hp * Math.min(1, .45 + .55 * Math.max(0, +skill || 0) / 30)));
 SF.STARTER_KIT = { pieces: [['leather_cap', 4], ['leather_gloves', 4], ['leather_gorget', 3], ['leather_sleeves', 3], ['leather_leggings', 3], ['leather_tunic', 2],
   ['studded_gloves', 1], ['studded_gorget', 1], ['studded_sleeves', .5], ['studded_leggings', .5], ['studded_tunic', .25]], cond: [35, 80],
   pick(rng) { const L = SF.STARTER_KIT.pieces; let t = 0; for (const p of L) t += p[1]; let r = rng() * t; for (const p of L) { r -= p[1]; if (r < 0) return p[0]; } return L[0][0]; },

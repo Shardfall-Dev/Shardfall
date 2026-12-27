@@ -1,8 +1,8 @@
 /* How hard the dungeon quests are for whoever they are offered to (docs/design/QUEST_DIFFICULTY.md). Swordsmen of the Tactics a quest is made for walk
    from the dungeon's stair to what the quest asks for, in the real server world: its creatures at full strength, its stairs, its rules. They walk with
    real movement input, fight what comes for them, bandage at 85 %, back off below half health and rest between fights. A careful but plain
-   player: no potions, no magic, no pets, no luring one at a time. Counts who finished and who died; tunes nothing.
-   usage: node --import tsx tools/combat/quest_walk.ts <quest> <shop|made|plate> [runs] [1: tell the story] [Tactics above what the quest names] [company 1-3]
+   player: no potions but antidotes when some are given, no magic, no pets, no luring one at a time. Counts who finished and who died; tunes nothing.
+   usage: node --import tsx tools/combat/quest_walk.ts <quest> <shop|made|plate> [runs] [1: tell the story] [Tactics above what the quest names] [company 1-3] [antidotes carried]
      shop: what the shops sell (Poor studded leather, bascinet, metal shield) · made: a smith's iron chain · plate: a smith's iron plate */
 import path = require('node:path');
 import COL = require('../../shared/collision'); import MV = require('../../shared/movement');
@@ -47,7 +47,7 @@ export function run(o: any) {
   let got = 0, t = 0, deepest = 'surface', noWay = 0, killer = '', cost0 = 0; const kills: any = {}, foes = new Map<number, any>(), told = new Set<number>(), types = Object.keys(o.types);
   const M: any[] = []; const a0 = COL.nearestStand(W, o.door[0] + 2, o.door[1] + 2, 8)!;
   for (let i = 0; i < N; i++) { const { ch, cost } = person(o.t, o.kit); cost0 = cost; const id = '00000000-0000-4000-9000-' + String(++uid).padStart(12, '0');
-    for (const it of ch.pack.items.filter((i: any) => i.id === 'bandage')) ch.pack.items.splice(ch.pack.items.indexOf(it), 1); const bd = SF.newItem('bandage', o.bands ?? 60); if (!SF.addItem(ch.pack, bd)) ch.pack.items.push(bd); for (const it of ch.pack.items) if (!it.sid) it.sid = '00000000-0000-4000-8000-' + String(++n).padStart(12, '0');
+    for (const it of ch.pack.items.filter((i: any) => i.id === 'bandage')) ch.pack.items.splice(ch.pack.items.indexOf(it), 1); const bd = SF.newItem('bandage', o.bands ?? 60); if (!SF.addItem(ch.pack, bd)) ch.pack.items.push(bd); if (o.cure) ch.pack.items.push(SF.newItem('antidote', o.cure)); for (const it of ch.pack.items) if (!it.sid) it.sid = '00000000-0000-4000-8000-' + String(++n).padStart(12, '0');
     const a = w.add({ characterId: id, accountId: 'acc-' + id, realmId: 'realm', greenhand: null, info: { characterId: id, name: 'Tess' + i, body: 'male', appearance: {}, title: null, town: 'quay', equip: {} }, position: a0, stam: SF.maxStam(ch), ctx: MV.ctxFor(SF, ch), ch, bound: 'quay' }).actor;
     a.s.x = a0.x + i * .4; a.s.y = a0.y; a.viewing = true; M.push({ id, a, ch, wp: [], wi: 0, planAt: -9, goalK: '', fl: 0, stuck: 0, lx: a.s.x, ly: a.s.y, sip: -9, rest: false, fleeN: 0, bl: o.bands ?? 60, i }); }
   if (N > 1) for (const m of M.slice(1)) { w.party(M[0].id, { op: 'invite', nid: m.a.nid }); w.party(m.id, { op: 'accept' }); for (let k = 0; k < 90; k++) w.step(); }
@@ -67,6 +67,7 @@ export function run(o: any) {
       if (thr) td = Math.hypot(thr.s.x - a.s.x, thr.s.y - a.s.y);
       const f = a.hp / max, U = w.uses.get(id), busy = U && U.band;
       if (f < (thr ? .85 : .99) && !busy && t - m.sip > .5) { m.sip = t; const b = ch.pack.items.find((i: any) => i.id === 'bandage'); if (b) w.item(id, { op: 'use', item: b.sid }); }
+      if (U && U.poison && !(t < m.cureAt)) { const v = ch.pack.items.find((i: any) => i.id === 'antidote'); if (v) { w.item(id, { op: 'use', item: v.sid }); m.cureAt = t + 10; } }
       if (m.fl > t && f > .85) m.fl = 0; if (thr && f < .5 && m.fl < t && m.fleeN < 40) { m.fl = t + 25; m.fleeN++; say(m, 'flees from', thr.type, 'x' + nthr); }
       if (m.fl > t && thr) { const back = pk === 'surface' ? null : nextStair(pk, new Set(['surface'])); if (a.war) w.setWar(id, false); if (back) mv = go(m, back[0] + .5, back[1] + .5, 0); }
       else if (thr) { m.rest = f < .9; if (a.armed !== thr.nid) { w.setWar(id, true); w.target(id, thr.nid); if (!foes.has(thr.nid)) { foes.set(thr.nid, thr); if (!told.has(thr.nid)) say(m, 'fights', thr.type, 'hp', thr.hp); told.add(thr.nid); killer = thr.type; } }
@@ -86,9 +87,9 @@ export function run(o: any) {
 const Q: any = {
   DB1: { t: 40, types: { sentinel: 1, captain: 2 }, need: 2, door: [244.5, 1165] }, WL1: { t: 40, types: { sentinel: 1, captain: 2, bellkeeper: 3 }, need: 3, door: [244.5, 1165] },
   WL2: { t: 45, types: { mummy: 1, false_king: 3 }, need: 3, door: [2348.5, 597.5] }, WL3: { t: 55, types: { earth_elemental: 1, hollow_mother: 3 }, need: 3, door: [1699.5, 260.5] },
-  WL4: { t: 65, types: { giant_serpent: 1, gilded_wyrm: 3 }, need: 3, door: [1923.5, 606.5] }, WL5: { t: 70, types: { pale_wraith: 1, grave_knight: 2, sorrow_lich: 2 }, need: 2, door: [842.5, 1428.5] },
+  WL4: { t: 65, types: { giant_serpent: 1, gilded_wyrm: 2 }, need: 2, door: [1923.5, 606.5] }, WL5: { t: 70, types: { pale_wraith: 1, grave_knight: 2, sorrow_lich: 2 }, need: 2, door: [842.5, 1428.5] },
   WL6K: { t: 80, types: { tithe_acolyte: 1, tithe_flayer: 1, tithe_priest: 2, tithe_high_priest: 4, archdaemon: 5 }, need: 5, door: [1985.5, 1206.5] }, WL6T: { t: 80, types: { tithe_acolyte: 1, tithe_flayer: 1, tithe_priest: 1, tithe_high_priest: 1, archdaemon: 1 }, need: 2, door: [1985.5, 1206.5] } };
-const [q, kit = 'plate', seeds, log, dt, pty] = process.argv.slice(2); const N = +(seeds || 1);
+const [q, kit = 'plate', seeds, log, dt, pty, cure] = process.argv.slice(2); const N = +(seeds || 1);
 if (!Q[q]) { console.log('quests: ' + Object.keys(Q).join(' ')); process.exit(2); }
-let won = 0, died = 0; for (let s = 1; s <= N; s++) { const r = run({ ...Q[q], t: Q[q].t + +(dt || 0), kit, seed: s, party: +(pty || 1), log: log === '1' }); won += +r.ok; died += r.deaths; console.log(`${q} Tactics ${Q[q].t + +(dt || 0)} ${kit} company ${pty || 1} run ${s}: ${JSON.stringify(r)}`); }
+let won = 0, died = 0; for (let s = 1; s <= N; s++) { const r = run({ ...Q[q], t: Q[q].t + +(dt || 0), kit, seed: s, party: +(pty || 1), cure: +(cure || 0), log: log === '1' }); won += +r.ok; died += r.deaths; console.log(`${q} Tactics ${Q[q].t + +(dt || 0)} ${kit} company ${pty || 1} run ${s}: ${JSON.stringify(r)}`); }
 console.log(`${won} of ${N} finished, ${died} deaths`);

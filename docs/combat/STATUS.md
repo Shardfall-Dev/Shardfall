@@ -61,7 +61,8 @@ The pack and character screens show each weapon's skill.
 4. **Bashing weapons** (mace, war hammer): a hit drains 3–5 stamina and wears the armor that absorbed it by half the absorbed amount. A miss does neither.
 5. **Swing timer**: 15000 / ((stamina + 100) × speed) s, floored to 0.25 s, within 1.25–10 s. Stamina 100: mace 2.50, bow 3.75, heavy crossbow 7.50.
    One readiness state per fighter: once ready it stays ready through unequipping, a new target or a held spell. Equipping during recovery
-   restarts the timer for the new weapon (no free swing per equip); a ready swing carries over, so T2A weapon cycling works.
+   restarts the timer for the new weapon (no free swing per equip). A ready swing carries over only once the new weapon's own delay has
+   passed since the timer started (owner, 2026-12-27), so changing weapons never brings a slow one round sooner.
    A ready melee hit lands on the tick it is in reach; the animation only presents it.
 6. **Archery**: the reload runs while you move, but a shot needs 0.5 s standing still. Range, sight and ammunition are checked at release;
    exactly one arrow or bolt is spent per release. Damage lands 1 s later if you have not moved and the target is still alive, in range and in sight
