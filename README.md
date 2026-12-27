@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Quests done in the other order
+
+- Friends who formed a party before asking for **Shoulder to Shoulder** or **Nobody Walks Alone** had to leave it and join again. A party you are already in now counts.
+- So does a traveller you took on before asking for **Safe Passage** or **Nobody Walks Alone**.
+- A giver waiting for something that is in your hand now says to put it in your pack. Tobias says to forge another if your dagger is gone.
+- Test: `tests/server/road-quests.test.ts`.
+
 ## v0.351 — Gear sets, the bank restock, a live page of who is playing, and macros
 
 - **Macros.** Eight per character, up to twelve steps each: spells, skills, items, targets, pet orders, gear sets, one exact weapon. Press Record and play, or pick the steps from a list; name them, move them, take one out.
