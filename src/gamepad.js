@@ -146,7 +146,7 @@ function gpIntent() {
    (pointer-events none) and stays off a touch screen with no controller. */
 for (const t of ['keydown', 'pointerdown']) document.addEventListener(t, e => { if (e.isTrusted && !(t === 'pointerdown' && e.pointerType === 'touch')) GP.mode = 'kb'; }, true);
 const gpEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const gpKeyName = k => !k ? '' : k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k;
+const gpKeyName = k => !k ? '' : typeof kbLabel === 'function' ? kbLabel(k) : k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k;   // kbLabel: a chord reads 'Shift+E', not 'shift+e'
 function gpHintRows(pad) {   // [[glyph, what]]
   if (pad && gpLayered()) {   // controls C10: the diamonds show the actions; the hint only says how to reach them
     const kind = typeof PANEL !== 'undefined' ? PANEL : null, open = document.getElementById('panel') && !document.getElementById('panel').hidden && kind;

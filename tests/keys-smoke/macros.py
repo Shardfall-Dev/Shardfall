@@ -40,6 +40,10 @@ with sync_playwright() as p:
     ev("() => { const S = __SF; S.P.hotbar[7] = { k: 'act', id: 'hide' }; S.P.hotbar[8] = { k: 'act', id: 'macro_2' }; S.refreshHud(); }"); pg.wait_for_timeout(300)
     press('8'); press('Shift+q'); click('.abs[data-i="7"]'); press('b'); press('Escape'); press('9')
     r = ev("() => __SF.MAC.rec.s"); check(r == ['act:hide', 'tgt:prevhostile', 'act:hide'], 'a slot key, an action key and a bar click are one step each; windows and other macros are not steps', r)
+    # the online bar stands at the top of the screen and lay over the strip: Stop could not be pressed
+    ev("() => { const b = document.createElement('div'); b.id = 'owbar'; b.style.cssText = 'position:fixed;left:50%;top:8px;width:600px;height:46px;transform:translateX(-50%);z-index:40'; document.body.appendChild(b); }"); pg.wait_for_timeout(500)
+    at = ev("() => { const b = document.querySelector('#macrec [data-a=macstop]'), r = b.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return [b.contains(t), r.y]; }"); check(at[0] and at[1] >= 54, 'Stop stands clear of the online bar', at)
+    ev("() => document.querySelector('#owbar').remove()"); pg.wait_for_timeout(500)
     if shots: pg.screenshot(path=os.path.join(shots, 'macro-recording.png'))
     click('#macrec [data-a=macstop]'); check(mac(0) == {'n': '', 's': r} and ev("() => document.querySelector('#panel').dataset.kind") == 'macros', 'Stop keeps the steps and shows them', mac(0))
     click('#panel [data-a=macrec]'); check(ev("() => !__SF.MAC.rec"), 'recording over a macro asks once more'); click('#panel [data-a=macrec]'); check(ev("() => !!__SF.MAC.rec"), 'the second press records'); click('#macrec [data-a=macdrop]'); check(mac(0)['s'] == r, 'Cancel keeps the old steps')

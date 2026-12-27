@@ -53,6 +53,14 @@ function macStrip() {   // the small bar at the top while recording
   kitCss(); let el = MAC.el; if (!el) { el = MAC.el = document.createElement('div'); el.id = 'macrec'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   const r = MAC.rec; el.hidden = !r; if (!r) return;
   el.innerHTML = `<b>● Recording</b><span>${r.s.length ? r.s.length + ': ' + esc(macStep(r.s[r.s.length - 1]).n) : 'press what the macro should do'}</span>${btn('macstop', 'Stop', {}, 'ac')}${btn('macdrop', 'Cancel')}`;
+  macPlace();
+}
+/* the strip stands under whatever else holds the top of the screen: the online bar lay over it, and Stop could not be pressed.
+   Placed again by the HUD's own round (src/hudfit.js), as the target card comes and goes while recording */
+function macPlace() {
+  const el = MAC.el; if (!el || el.hidden) return; el.style.top = ''; const me = el.getBoundingClientRect(), home = me.top;
+  const q = hfRoom(me.left, me.right, home, innerHeight, ['#me', '#topr', '#owbar', '#tgt', '#chips', '#ghost', '#obj'].map(hfRect));
+  if (q.top > home) el.style.top = Math.round(q.top) + 'px';
 }
 /* ---- the window ---- */
 function macChanged(i) { MAC.t[i] = undefined; kitChanged(); }   // an edited macro starts at its first step

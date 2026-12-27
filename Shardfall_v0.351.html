@@ -35982,7 +35982,7 @@ function hfSig() {
   const log = document.getElementById('log'); return [innerWidth, innerHeight, document.body.className, log ? [log._h, log.childElementCount, log.scrollHeight, log.className, log.style.cssText].join() : '', playerKeepOut().top | 0,
     ...[...HF_ABOVE, ...HF_BELOW, '#owbar'].map(s => { const r = hfRect(s); return r ? [r.left | 0, r.top | 0, r.right | 0, r.bottom | 0].join() : '-'; })].join(';');
 }
-function hfTick() { if (++HF.n % 13 && hfSig() === HF.sig) return; hudFit(); HF.sig = hfSig(); }
+function hfTick() { if (typeof macPlace === 'function') macPlace(); if (++HF.n % 13 && hfSig() === HF.sig) return; hudFit(); HF.sig = hfSig(); }
 /* the errand line stands at a fixed height, and a second line of effects in the player frame (poisoned, a boon, a disguise) ran
    behind it: when the frame grows past that height, the line goes down with it */
 function hfObj() {
@@ -37871,7 +37871,7 @@ function gpIntent() {
    (pointer-events none) and stays off a touch screen with no controller. */
 for (const t of ['keydown', 'pointerdown']) document.addEventListener(t, e => { if (e.isTrusted && !(t === 'pointerdown' && e.pointerType === 'touch')) GP.mode = 'kb'; }, true);
 const gpEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const gpKeyName = k => !k ? '' : k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k;
+const gpKeyName = k => !k ? '' : typeof kbLabel === 'function' ? kbLabel(k) : k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k;   // kbLabel: a chord reads 'Shift+E', not 'shift+e'
 function gpHintRows(pad) {   // [[glyph, what]]
   if (pad && gpLayered()) {   // controls C10: the diamonds show the actions; the hint only says how to reach them
     const kind = typeof PANEL !== 'undefined' ? PANEL : null, open = document.getElementById('panel') && !document.getElementById('panel').hidden && kind;
@@ -39084,6 +39084,14 @@ function macStrip() {   // the small bar at the top while recording
   kitCss(); let el = MAC.el; if (!el) { el = MAC.el = document.createElement('div'); el.id = 'macrec'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   const r = MAC.rec; el.hidden = !r; if (!r) return;
   el.innerHTML = `<b>● Recording</b><span>${r.s.length ? r.s.length + ': ' + esc(macStep(r.s[r.s.length - 1]).n) : 'press what the macro should do'}</span>${btn('macstop', 'Stop', {}, 'ac')}${btn('macdrop', 'Cancel')}`;
+  macPlace();
+}
+/* the strip stands under whatever else holds the top of the screen: the online bar lay over it, and Stop could not be pressed.
+   Placed again by the HUD's own round (src/hudfit.js), as the target card comes and goes while recording */
+function macPlace() {
+  const el = MAC.el; if (!el || el.hidden) return; el.style.top = ''; const me = el.getBoundingClientRect(), home = me.top;
+  const q = hfRoom(me.left, me.right, home, innerHeight, ['#me', '#topr', '#owbar', '#tgt', '#chips', '#ghost', '#obj'].map(hfRect));
+  if (q.top > home) el.style.top = Math.round(q.top) + 'px';
 }
 /* ---- the window ---- */
 function macChanged(i) { MAC.t[i] = undefined; kitChanged(); }   // an edited macro starts at its first step
