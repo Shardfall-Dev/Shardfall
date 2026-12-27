@@ -388,7 +388,7 @@ function abPageShow() {
 /* ---------- input ---------- */
 function abWire(el) {
   el.addEventListener('click', e => {
-    if (performance.now() < ABX.kill || e.target.closest('.abmv')) { e.preventDefault(); return; }
+    if (performance.now() < ABX.kill || ABX.held || e.target.closest('.abmv')) { e.preventDefault(); return; }   // held: the finger of a long press lifting, however long it stayed
     if (e.target.closest('.cfg')) return abSettings();
     if (e.target.closest('.flip')) { ABX.page = ABX.page ? 0 : 1; abPageShow(); return; }
     const b = e.target.closest('.abs'); if (!b) return; const i = +b.dataset.i;
