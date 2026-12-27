@@ -207,6 +207,7 @@ export interface Actor {
   /* MP-08a: the characters whose speech this one does not hear (server/src/world/ignore.ts); written with the position save */
   ignores?: Ignored[];
   /* MP-05-07: the character's pets as saved (server/src/world/pets.ts PetRow), refreshed from the live ones (petRows) */
+  petSlotSig?: string;   // the control slots its page was last told (petSlotsStep)
   pets?: PetRow[];
   /* UOR-5a: the pets it keeps at the stables (pets.ts StabledRow), saved in the same column as the pets, with the items at a stable */
   stabled?: StabledRow[];
@@ -1090,6 +1091,7 @@ export class World {
       // 1a'''. pet treatments finish, pets grow hungry (MP-05-07b)
       if (this.vets.size) for (const a of this.actors.values()) if (this.vets.has(a.characterId)) this.guard('vet', () => this.vetStep(a), () => { this.vets.delete(a.characterId); });
       if (this.petLive.size && this.tick % 20 === 15) this.guard('loyalty', () => this.loyaltyStep());
+      if (this.tick % 20 === 15) this.guard('petslots', () => this.petSlotsStep());   // the Pets window's count of control slots
       if (this.revives.size) for (const a of this.actors.values()) if (this.revives.has(a.characterId)) this.guard('revive', () => this.reviveStep(a), () => { this.revives.delete(a.characterId); });   // SBX-14
       // 1b. creatures
       if (this.populations.size) { const c0 = performance.now(); let act = 0; for (const p of this.populations.values()) { this.guard('creatures', () => p.step()); act += p.stats.active; } this.stats.creaturesActive = act; this.stats.creatures = this.creatureCount(); this.stats.creatureMs += performance.now() - c0; }
@@ -4590,7 +4592,7 @@ export class World {
      works on it is told again, because the news went to a page that is gone: boons, hexes, wards, night sight, a borrowed name or shape
      (the status), the poison in it, and a spell being prepared or held with the seconds it has left */
   welcomeBack(characterId: string) {
-    const a = this.actors.get(characterId); if (!a || !a.ch) return; const g = a.mg, u = this.uses.get(characterId), sp = (id: string) => ({ k: 'spell', id });
+    const a = this.actors.get(characterId); if (!a || !a.ch) return; a.petSlotSig = undefined; const g = a.mg, u = this.uses.get(characterId), sp = (id: string) => ({ k: 'spell', id });
     this.restat(a, true); if (a.report && this.now - a.report.at <= LAWRULE.reportSeconds) this.sink(a, 'combat', { k: 'law', ph: 'report', list: a.report.list });   // a murder still to report
     if (a.ghost) return;
     if (u && u.poison) this.sink(a, 'combat', { k: 'use', id: 'poison', ph: 'poisoned', tier: u.poison.tier });
@@ -5202,6 +5204,20 @@ export class World {
       this.packDrop(a, c); this.petLive.delete(nid); a.pets = a.pets.filter(r => r.id !== pt.row); this.stats.petsWild++;   // UOR-5b: it sheds its pack
       if (!p || !p.unadopt(c)) c.dead = true;
       this.sink(a, 'combat', { k: 'pet', ph: 'wild', t: nid, type });
+    }
+  }
+  /* once a second: a character whose filled control slots changed hears it ({ k: 'pet', ph: 'slots', used, off }), for the Pets window.
+     off: its followers that are not standing in the world, which the page cannot see: 'spirit' (a bonded pet that died), 'ridden',
+     or 'away' (one that found no room to stand and comes back later). The page's first look is after it entered (welcomeBack). */
+  private petSlotsStep() {
+    let live: Set<string> | null = null;
+    for (const a of this.actors.values()) {
+      if (!a.viewing || !a.pets || (!a.pets.length && !a.petSlotSig)) continue;
+      if (!live) { live = new Set(); for (const c of this.petLive.values()) live.add(c.pet!.owner + '|' + c.pet!.row); }
+      const used = followerSlots(this.SF, a.pets), off: { type: string; why: string }[] = [];
+      for (const r of a.pets) { const why = r.gh ? 'spirit' : r.rd ? 'ridden' : live.has(a.characterId + '|' + r.id) ? '' : 'away'; if (why) off.push({ type: r.type, why }); }
+      const sig = used + '|' + off.map(o => o.type + ':' + o.why).join(','); if (sig === a.petSlotSig) continue;
+      a.petSlotSig = sig; this.sink(a, 'combat', { k: 'pet', ph: 'slots', used, off });
     }
   }
   /* a creature's blow at a pet (game.js strikeOne on a pet): the species against the species; a pet at 0 is gone (killMon: no remains) */

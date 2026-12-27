@@ -87,7 +87,7 @@ function townScene() {
 test('control slots: kinds fill 1-4 slots of five; a new pet must fit; pets kept from before stay', () => {
   assert.deepEqual(['rat', 'horse', 'hound', 'spider', 'snapper', 'dire_wolf', 'dread_spider'].map(t => SF.SK.petSlots(t)), [1, 1, 2, 2, 2, 3, 4]);
   assert.deepEqual(['alligator', 'bear', 'grizzly_bear', 'black_bear', 'boar'].map(t => SF.SK.petSlots(t)), [3, 3, 3, 2, 2]);
-  assert.equal(SF.SK.slotRefusal(2, 'dire_wolf'), null); assert.match(SF.SK.slotRefusal(3, 'dire_wolf'), /too many followers.*3 of 5 control slots; 2 free/);
+  assert.equal(SF.SK.slotRefusal(2, 'dire_wolf'), null); assert.match(SF.SK.slotRefusal(3, 'dire_wolf'), /too many followers.*needs 3 control slots and you have 2 free \(yours fill 3 of 5\)/);
   const { w, a, beast } = townScene();
   const wolf = beast('dire_wolf', 1.5); checks(true, () => { assert.equal(w.pet('Dorna', { op: 'tame', nid: wolf.nid }), null); ticks(w, SF.TAME.time + .2); }); assert.ok(wolf.pet, 'a dire wolf: 3 slots');
   ticks(w, 10.5);
