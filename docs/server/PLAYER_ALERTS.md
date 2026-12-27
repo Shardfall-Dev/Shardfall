@@ -13,6 +13,8 @@ In the private channel `#player-alerts`, with a mention of the Discord server's 
 
 No address or account is ever in it, and nothing finer than the country.
 
+- `Who is playing, live`, once, with the address and password of the owner's live page (LIVE_PAGE.md); the morning post repeats them.
+
 ## When it stays quiet
 
 - The same account back within 30 minutes of last playing (reconnects, deploys, switching characters).

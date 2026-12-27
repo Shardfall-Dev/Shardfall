@@ -117,6 +117,7 @@ jobs:
           OAUTH_DISCORD_ENABLED: ${{ vars.OAUTH_DISCORD_ENABLED }}
           # PLAYER_ALERT_WEBHOOK and PLAYER_ALERT_MENTION come from the step above. Never ping for these: the owner's own account
           PLAYER_ALERT_SKIP: ${{ vars.PLAYER_ALERT_SKIP || 'f8e26829-d85d-42db-97b3-83e61a8cbc0a' }}
+          PLAYERS_PAGE_PASSWORD: ${{ secrets.PLAYERS_PAGE_PASSWORD }}   # optional: the owner's own password for /players (docs/server/LIVE_PAGE.md)
         run: server/deploy/deploy.sh sync "${{ inputs.target }}"
       - name: Deploy
         env:

@@ -516,6 +516,13 @@ tick, e-mail confirmation and the account and online limits stay. This replaces 
 
 - No player counter (owner, 2026-12-25: "We should delete this online player counter Ingame. Makes people run away."): players are never shown how many people are online or nearby, Greenhand guides included. Game Master tools and server monitoring keep the number.
 
+## The owner's live page (owner, 2026-12-26)
+
+"Can we check who is playing on what and make live webpage with simple password for me to check? Who where when from where etc." One page
+on the realm, `/players`, for the owner alone: who is in the world, where, since when, playing or idle, quests, site, country and device,
+and the day totals. Never an email or an address, never open without the password, never the password in the repository. Players still see
+no numbers. `docs/server/LIVE_PAGE.md`.
+
 ## Guests may play before signing up (owner, 2026-12-25)
 
 "Yes, guests can play first." One press puts a stranger in the online world; the guest character is deleted after 7 days unless they add
@@ -528,3 +535,18 @@ On "what should players keep after the wipe before launch?" the owner chose "Nam
 keeps the names of the characters they played and gets a beta cape and a title at launch. No gold, no other items, no power. Who counts:
 a confirmed e-mail address and a character that has been in the world; no minimum time. The list travels to the launch realm before its
 doors open. The names were not limited further: an account has five character slots. `docs/server/BETA_KEEPSAKE.md`.
+
+## Gear sets and restocking (owner, 2026-12-23 and 2026-12-26)
+
+From the audit against the classic assistants the owner chose the helpers: gear sets and restocking from the bank ("All yes",
+2026-12-23), and gave the go to build them on 2026-12-26 ("Ok"). One press puts on a saved set of your own exact pieces, or tops the
+backpack up from the bank to the amounts on a list. Both are ordinary actions for keys, mouse, controller and phone. A set never works
+within 10 seconds of a fight, never takes another item of the same kind, and online every piece and unit is checked by the server.
+`docs/design/GEAR_SETS.md`.
+
+## Macros (owner, 2026-12-26)
+
+"Do macros." The owner was offered macros in the style of the classic assistants with one limit and took them: each key press runs one
+step, the next press the next. No loops, no timers, no runs that go on by themselves, and the server must not be a way round it. A step
+goes through the same checks as pressing its own button. `docs/design/MACROS.md`. This stands beside the ruling of 2026-12-18 that
+macroing is allowed: it says what the game itself offers.

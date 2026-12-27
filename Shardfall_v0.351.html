@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.350</title>
+<title>Anniabreen Online v0.351</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -11705,6 +11705,107 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   };
   return PO;
 });
+/* Gear sets and restocking (SF_LOADOUT, Asmax 2026-12-23 and 2026-12-26; docs/design/GEAR_SETS.md): the dress and restock helpers
+   an old-school player knows from the assistants, built in. One set of rules for the game (src/loadout.js) and the server
+   (server/src/world/world.ts): what a saved list may hold, dressing a set and topping up from the bank. Helpers only: one press does
+   one of these once; nothing here repeats, waits, attacks, heals or picks a target.
+     · a gear set is up to one real item per slot, each by its own id (the server's item id online, the save's uid offline), never
+       "a sword like that one". Only what is in the backpack goes on; a piece that is gone, broken, too heavy or not allowed is left
+       out and named. Slots the set does not mention keep what they wear.
+     · sets do not work within FIGHT seconds of a fight, so armour cannot be swapped in the middle of one.
+     · the restock list is up to STOCK_MAX kinds with an amount to carry. At a bank each kind is topped up to its amount from the bank
+       box, in the order of the list, as far as the bank and the carrying limit allow. It never puts anything away.
+   Pure: no DOM, no network, no clock of its own. SF: the game's rules (src/rules.js + src/equipment.js). */
+(function (root, factory) {
+  const R = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = R; else root.SF_LOADOUT = R;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
+  const REF = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[1-9]\d{0,15})$/;
+  const L = {
+    SETS: 5, MACROS: 8, STEPS: 12, STOCK_MAX: 24, QTY_MAX: 5000, NAME_MAX: 20, FIGHT: 10,
+    LINES: { fight: 'Not so soon after a fight: gear sets need 10 seconds of peace.', bank: 'Stand by a banker to restock.', none: 'Your restock list is empty.' },
+    empty: () => ({ sets: [null, null, null, null, null], stock: [], macros: [null, null, null, null, null, null, null, null] }),
+    refOk: r => typeof r === 'string' && REF.test(r),
+    /* what a restock list may name: things that stack and can be traded (reagents, bandages, arrows, food, potions, gold, materials) */
+    canStock: (SF, id) => typeof id === 'string' && own(SF.ITEMS, id) && !!SF.ITEMS[id].stack && !!SF.ITEMS[id].trade && !SF.ITEMS[id].nosell,
+    name: n => String(n === undefined || n === null ? '' : n).replace(/[^\p{L}\p{N} .,'+&-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, L.NAME_MAX).trim(),
+    /* what a macro's step may be (src/macros.js, docs/design/MACROS.md): one ordinary action by its id. Never another macro (one press is one
+       step), a bar slot (it could hold a macro), walking, a window, or letting a pet go for good */
+    canStep: id => typeof id === 'string' && /^(act|spell|tgt|eq):[\w.-]{1,40}$/.test(id) && !/^act:(macro_|ui_|pet_dismiss$)/.test(id),
+    /* any saved or received value → a well-formed one; whatever is not understood is dropped. Never throws */
+    clean(SF, v) {
+      const out = L.empty(); if (!isObj(v)) return out;
+      if (Array.isArray(v.sets)) for (let i = 0; i < L.SETS; i++) {
+        const s = v.sets[i]; if (!isObj(s) || !isObj(s.it)) continue; const it = {}, seen = new Set();
+        for (const slot of SF.EQ.SLOT_IDS) { const p = own(s.it, slot) ? s.it[slot] : null;
+          if (Array.isArray(p) && typeof p[0] === 'string' && own(SF.ITEMS, p[0]) && SF.ITEMS[p[0]].slot === slot && L.refOk(p[1]) && !seen.has(p[1])) { seen.add(p[1]); it[slot] = [p[0], p[1]]; } }
+        if (Object.keys(it).length) out.sets[i] = { n: L.name(s.n), it };
+      }
+      if (Array.isArray(v.stock)) { const seen = new Set(); for (const r of v.stock.slice(0, 200)) {
+        if (out.stock.length >= L.STOCK_MAX) break;
+        if (!Array.isArray(r) || !L.canStock(SF, r[0]) || seen.has(r[0]) || !Number.isSafeInteger(r[1]) || r[1] < 1) continue;
+        seen.add(r[0]); out.stock.push([r[0], Math.min(L.QTY_MAX, r[1])]); } }
+      if (Array.isArray(v.macros)) for (let i = 0; i < L.MACROS; i++) { const m = v.macros[i]; if (!isObj(m) || !Array.isArray(m.s)) continue; const s = m.s.slice(0, L.STEPS).filter(L.canStep); if (s.length) out.macros[i] = { n: L.name(m.n), s }; }
+      return out;
+    },
+    fighting: (lastCombat, now) => now - lastCombat < L.FIGHT,
+    /* put a set on. items: the pieces themselves, found by the caller in this character's own things (null: not there). Each piece is
+       one equipItem, with every check of dressing by hand and all or nothing by itself. may(it, slot): a further refusal or null (the
+       server's sworn gear). Returns { on: [item], worn, gone, refused: [{ item, why }] } */
+    dress(SF, ch, items, may) {
+      const EQ = SF.EQ, out = { on: [], worn: 0, gone: 0, refused: [] };
+      for (const it of items) {
+        if (!it) { out.gone++; continue; }
+        const slot = SF.ITEMS[it.id] && SF.ITEMS[it.id].slot;
+        if (slot && ch.equip[slot] === it) { out.worn++; continue; }
+        if (!ch.pack.items.includes(it)) { out.gone++; continue; }
+        const no = EQ.broken && EQ.broken(it) ? 'it is broken' : may ? may(it, slot) : null;
+        const r = no ? { ok: false, reason: no } : EQ.equipItem(ch, { uid: it.uid, slot });
+        if (r.ok) out.on.push(it); else out.refused.push({ item: it, why: String(r.reason || 'not possible').replace(/\.$/, '') });
+      }
+      return out;
+    },
+    dressLine(SF, name, r) {
+      const nm = it => SF.ITEMS[it.id].n, parts = [];
+      if (r.on.length) parts.push(r.on.length === 1 ? 'You put on ' + (name ? name + ': ' : '') + nm(r.on[0]).toLowerCase() + '.' : 'You put on ' + (name || 'your gear') + ': ' + r.on.length + ' pieces.');
+      else if (r.worn && !r.refused.length && !r.gone) parts.push('You already wear ' + (name || 'that') + '.');
+      for (const x of r.refused) parts.push(nm(x.item) + ' stays in your backpack: ' + x.why + '.');
+      if (r.gone) parts.push(r.gone === 1 ? 'One piece is not in your backpack.' : r.gone + ' pieces are not in your backpack.');
+      return parts.join(' ') || 'Nothing to put on.';
+    },
+    /* a stack you know is tainted (poisoned and tasted) is neither counted nor taken; an untasted one is not given away */
+    tainted: it => !!(it && it.poison && it.tasted),
+    carried: (ch, id) => ch.pack.items.reduce((n, it) => n + (it.id === id && !L.tainted(it) ? it.qty : 0), 0),
+    /* top the backpack up from the bank box. Every move is SF.transfer: units are conserved, the carrying limit holds.
+       Returns { got: [[id, n]], short: [[id, n, 'bank' | 'heavy']], full: true when nothing was wanted } */
+    restock(SF, ch, list) {
+      const out = { got: [], short: [], full: true };
+      for (const [id, want] of list) {
+        if (!L.canStock(SF, id)) continue; let need = want - L.carried(ch, id), n = 0, heavy = false; if (need <= 0) continue; out.full = false;
+        for (const it of ch.bank.items.filter(i => i.id === id && !L.tainted(i))) {
+          if (need <= 0) break; const cap = SF.EQ.capFor(ch), ask = Math.min(need, it.qty), q = Math.min(ask, SF.fitQty(ch.pack, it, cap)); if (q < ask) heavy = true; if (q < 1) continue;
+          const r = SF.transfer(ch.bank, ch.pack, it.uid, q, { cap }); if (!r.ok) { heavy = true; continue; }
+          n += q; need -= q;
+        }
+        if (n) out.got.push([id, n]); if (need > 0) out.short.push([id, need, heavy ? 'heavy' : 'bank']);
+      }
+      return out;
+    },
+    restockLine(SF, r) {
+      if (r.full) return 'You already carry everything on your restock list.';
+      const say = (id, n) => n + ' ' + SF.ITEMS[id].n.toLowerCase(), some = a => a.length > 5 ? a.slice(0, 5).join(', ') + ' and ' + (a.length - 5) + ' more' : a.join(', ');
+      const heavy = r.short.filter(x => x[2] === 'heavy').map(x => say(x[0], x[1])), none = r.short.filter(x => x[2] === 'bank').map(x => say(x[0], x[1])), parts = [];
+      parts.push(r.got.length ? 'Restocked: ' + some(r.got.map(x => say(x[0], x[1]))) + '.' : 'Nothing restocked.');
+      if (heavy.length) parts.push('Too heavy to carry: ' + some(heavy) + '.');
+      if (none.length) parts.push('Not in your bank: ' + some(none) + '.');
+      return parts.join(' ');
+    },
+  };
+  return L;
+});
 /* Rare-coloured animals (SF_RAREHUES, owner Asmax 2026-12-19: "some rare colours of animal, very small chance to spawn after kill …
    could be good for trade"; "No its not pokemon, rare spawn"; design docs/design/RARE_HUES.md).
    When a spawner brings a tameable animal back into the world after one was killed or tamed (a respawn, never the boot fill or a
@@ -13111,17 +13212,17 @@ function cureActor(a, M, bonus, quiet) {
   if (R() < MG.cureChance(M, a.poison.tier, bonus)) { a.poison = null; if (a === P) P.poisonImmune = GT + 1; floater(a.x, a.y, 'cured', '#7ee08a'); if (sndOnce('cure', .4)) sndAt('magic.heal', a); }
   else { floater(a.x, a.y, 'cure fails', '#c8c8c8'); log('The poison holds.', '#ffb070'); }
 }
-function applyPoison(a, tier) {
+function applyPoison(a, tier, src) {   // src: whose poison it is, for the blame and the kill (poisonBy)
   if (tier <= 0) return false; if (a === P && P.poisonImmune > GT) return false;
   const np = SF.poisonOnto(a.poison, tier, GT); if (!np) return false;   // stronger replaces and keeps the pending tick; equal or weaker: unchanged
-  a.poison = np;
+  a.poison = np; a.poisonBy = src || null;
   floater(a.x, a.y, 'poisoned', '#5bd65b'); if (a === P) log('You are poisoned!', '#7be07b'); return true;
 }
 function poisonHit(sp, a, tier, ctx) {
   const ch = MG.resistChance(sp.circle, ctx.M, rOf(a)); const res = R() < ch; const t2 = res ? MG.poisonOnResist(tier) : tier;
   if (a !== P) aggro(a, ctx.src);
   if (!t2) { floater(a.x, a.y, 'resists', '#c8c8c8'); return; }
-  applyPoison(a, t2); log(`${sp.n} → ${nameOf(a)}: tier ${t2}${res ? ' (resisted from ' + tier + ')' : ''}`, '#7be07b', 'combat');
+  applyPoison(a, t2, ctx.src); log(`${sp.n} → ${nameOf(a)}: tier ${t2}${res ? ' (resisted from ' + tier + ')' : ''}`, '#7be07b', 'combat');
 }
 function manaSpell(sp, a, ctx) {
   const res = R() < MG.resistChance(sp.circle, ctx.M, rOf(a));
@@ -13215,7 +13316,7 @@ function fieldTick() {
       if (!st) { st = { inside: false, lastPulse: -99, enteredAt: GT, retried: false }; occ.set(key, st); }
       const fresh = !st.inside; if (fresh) { st.inside = true; st.enteredAt = GT; st.retried = false; }
       if (f0.kind === 'fire' && GT - st.lastPulse >= 1) { st.lastPulse = GT; const r = MG.resolveHit({ mode: 'half_only', base: 2, circle: 4, M: f0.M, E: f0.E, R: rOf(a) }, R); hurt(a, a.kind === 'mon' && f0.src === P ? r.applied * MG.VS_CREATURE : r.applied, f0.src, 'spell'); aggro(a, f0.src); }
-      if (f0.kind === 'venom' && (fresh || (!st.retried && GT - st.enteredAt >= 2 && !a.poison))) { if (!fresh) st.retried = true; const tier = MG.poisonTier(f0.M); const res = R() < MG.resistChance(5, f0.M, rOf(a)); applyPoison(a, res ? MG.poisonOnResist(tier) : tier); aggro(a, f0.src); }
+      if (f0.kind === 'venom' && (fresh || (!st.retried && GT - st.enteredAt >= 2 && !a.poison))) { if (!fresh) st.retried = true; const tier = MG.poisonTier(f0.M); const res = R() < MG.resistChance(5, f0.M, rOf(a)); applyPoison(a, res ? MG.poisonOnResist(tier) : tier, f0.src); aggro(a, f0.src); }
       if (f0.kind === 'bind' && fresh) { const g = mgOf(a); if (!(g.ctlImmune > GT) && !(g.bound && a.rooted > GT) && !(a.kind === 'mon' && MON[a.type].boss)) { a.rooted = GT + MG.ceilTick(MG.bindDuration(a === P, f0.M, rOf(a))); g.bound = true; floater(a.x, a.y, 'bound', '#5fe0d0'); aggro(a, f0.src); } }
     }
   }
@@ -13335,7 +13436,7 @@ const ACC = 60;                                                                 
 function summonMelee(p, t) {                                                          // a physical blow: the shared resolver (src/game.js)
   const s = p.summon; if (!fighterAlive(t)) return; const A = fighter(p), D = fighter(t);
   if (R() >= SF.hitChance(A.atk, D.def)) { missFx(t, p); return; }
-  const m = applyBlow(A, t); if (m && m.final > 0 && s.id === 'magery.58' && R() < .25) applyPoison(t, 2);
+  const m = applyBlow(A, t); if (m && m.final > 0 && s.id === 'magery.58' && R() < .25) applyPoison(t, 2, p);
 }
 function summonRanged(p, t) {
   if (!isLiving(t)) return; const s = p.summon; if (R() >= SF.hitChance(ACC, fighter(t).def)) { floater(t.x, t.y, 'miss', '#c8c8c8'); return; }   // the hit roll; the bolt itself is spell damage
@@ -23409,7 +23510,9 @@ const LEAD_WHY = { FT1: 'Your first fight outside the walls, and worn leather to
 const LEAD_TIP = { ED1: 'Tobias keeps bigger jobs too: open his Orders for a batch of work at one price.' };
 /* work that is mostly a fight, begun below the Tactics it is made for: nobody is stopped, but the giver says so and no lead points at it */
 const gqTooHard = id => !!(GQD[id] && GQD[id].fit > sv('tactics'));
-const gqHardText = d => `Hard fighting: made for Tactics ${d.fit} or more, or for company. You have ${sv('tactics').toFixed(1)}; it will wait for you.`;
+/* band: made for company at any skill; arms: a dungeon fight with a bar of its own. The numbers are measured: docs/design/QUEST_DIFFICULTY.md */
+const gqHardText = d => d.band ? 'Hard fighting: made for company of three or more, whatever your Tactics.' : `Hard fighting: made for Tactics ${d.fit} or more, or for company. You have ${sv('tactics').toFixed(1)}; it will wait for you.`;
+const gqWarnText = id => { const d = GQD[id]; return d && (d.fit || d.arms) ? (gqTooHard(id) || d.band ? gqHardText(d) + ' ' : '') + 'Go in armour a smith has made: what the shops sell will not hold down there.' : ''; };
 function gqOpen(id) { const d = GQD[id]; return !!d && !d.auto && gq(id).s === 'none' && !(d.after && gq(d.after).s !== 'done') && !gqShut(id) && !gqOnlineOnly(id) && !gqSeasonOff(id) && !gqTooHard(id) && (d.min || 0) <= sv(d.skill); }
 const leadSkills = () => Object.keys(P.skills).filter(k => P.skills[k] && P.skills[k].v > 0).sort((a, b) => P.skills[b].v - P.skills[a].v);
 const leadWho = id => gqOpen(id) ? jrGiver(GQD[id]) : null, leadFar = id => { const n = leadWho(id); return n ? jrFar(n.x, n.y).m : Infinity; };
@@ -24331,8 +24434,8 @@ function applyBlow(A, t, opt) {
   const hx = { w, area: !!opt.area, blocked: !!m.parried, ranged: !!opt.ranged };   // hx.w: the weapon that dealt this blow, whatever is in hand when it lands (B03-007)
   damageActor(t, m.final, 'phys', a, hx);
   // a loaded blade poisons through the wound only (SF.PROC.venomHit, shared with the simulator): a blow parried or absorbed to 0 spends no charge
-  if (live && a === P) { const it = A.it, vt = SF.PROC.venomHit(it && it.venom, w, m.final); if (vt) { if (fighterAlive(t)) applyPoison(t, vt); if (!it.venom.charges) { delete it.venom; log('The venom on your weapon is spent.'); } } }
-  if (live && !A.player && a.kind === 'mon') { const d = MON[a.type]; if (d && d.poison && R() < d.poison[1] && !(t === P && P.poisonImmune > GT)) applyPoison(t, d.poison[0]); }
+  if (live && a === P) { const it = A.it, vt = SF.PROC.venomHit(it && it.venom, w, m.final); if (vt) { if (fighterAlive(t)) applyPoison(t, vt, P); if (!it.venom.charges) { delete it.venom; log('The venom on your weapon is spent.'); } } }
+  if (live && !A.player && a.kind === 'mon') { const d = MON[a.type]; if (d && d.poison && R() < d.poison[1] && !(t === P && P.poisonImmune > GT)) applyPoison(t, d.poison[0], a); }
   // a creature whose blows open wounds (bleed: [total, chance, seconds], Wyrmhold's flayers): secondary damage over time, as a weapon's bleed
   if (live && !A.player && a.kind === 'mon') { const d = MON[a.type]; if (d && d.bleed && fighterAlive(t) && R() < d.bleed[1]) SF.PROC.addBleed(t, a, d.bleed[0], d.bleed[2] || 6, GT); }
   if (p) { if (p.def.pre) procFeedback(a, t, p.def, ''); else if (fighterAlive(t) || p.id === 'cleave') applyProcEffects(A, t, p, m, v, pvp); }
@@ -24493,7 +24596,8 @@ function killMon(m, src, hx) {
   const kw = hx && hx.w;   // B03-007: the weapon that dealt the killing blow (a bow whose arrow lands after a swap to a sword is still the bow), never the one in hand now
   if (src === P && m._kind === 'phys' && kw && kw.skill) questEvent({ type: 'kill', mon: m.type, practice: m.quest || null, wskill: kw.skill, ranged: !!(kw.ammo || hx.ranged) });
   else if (src === P) questEvent({ type: 'kill', mon: m.type, practice: m.quest || null, wskill: '', ranged: true, by: ['bleed', 'poison'].includes(m._kind) ? 'wound' : 'spell' });   // a spell counts where the step does not ask for your own weapon (steps[].any)
-  // a guard's or a pet's kill teaches nothing here
+  else if (src && src.kind === 'pet' && !P.ghost && dist(m, P) <= 20) questEvent({ type: 'kill', mon: m.type, practice: m.quest || null, wskill: '', ranged: true, by: 'pet' });   // your pet or summon beside you: only where the step says so (steps[].pet)
+  // a guard's kill teaches nothing here
   const cont = SF.newContainer('corpse'); const drill = typeof m.quest === 'string';   // a tutorial's practice creature leaves an empty body with nothing to carve, under its own name, whoever killed it: a drill that comes back must not farm loot, hides or meat (Codex QA 12-23)
   if (drill) { /* no loot, rare drop, map or purse */ } else if (m.pack2) cont.items.push(...m.pack2.items); else for (const k in d.loot) { const q = rnd(d.loot[k][0], d.loot[k][1]); if (q > 0) cont.items.push(lootItem(k, q, 100)); }   // a pack that was snooped or robbed is what the body holds: nothing stolen comes back
   for (const [id, ch] of drill ? [] : d.rare || []) if (R() < ch) cont.items.push(magicLoot(lootItem(id, 1, rnd(60, 100)), d.boss ? 5 : 3, d.boss ? 1 : .35));
@@ -24891,7 +24995,7 @@ function useEntry(s) {   // one hotbar-style entry {k, id}: also what a bound ke
   if (s.k === 'act') return ({ hide, track, meditate, brace: () => log('Braced Guard is retired: Anniabreen has no pressed combat abilities (Weapon System V1.1). Parries and Riposte happen on their own.', '#ffb070') }[s.id] || (() => { }))();
   if (s.k === 'item') { if (s.id === 'bandage') return firstAid(P); if (SF.CONSUMABLES[s.id]) return useConsumable(s.id); if (SF.ITEMS[s.id].use === 'eat') return eat(s.id); }
 }
-function slotLabel(s) { if (!s) return ['+', 'empty']; if (s.k === 'eq') { const f = eqFind(s.ref); return [f.it ? SF.itemName(f.it) : (SF.ITEMS[s.id] || { n: '?' }).n, f.where === 'equip' ? 'worn' : f.where === 'pack' ? '' : 'missing']; } if (s.k === 'spell') return [SF.SPELL[s.id].n, SF.SPELL[s.id].mp + ' mp']; if (s.k === 'act') return [ABIL[s.id] ? ABIL[s.id].n : { hide: 'Hide', track: 'Track', meditate: 'Meditate', brace: 'Brace' }[s.id], ABIL[s.id] && ABIL[s.id].cd && P.cdA && P.cdA[s.id] > GT ? Math.ceil(P.cdA[s.id] - GT) + 's' : '']; return [s.id === 'bandage' ? 'Bandage self' : SF.ITEMS[s.id].n.replace('Healing draught', 'Draught'), '×' + SF.count(P.pack, s.id)]; }
+function slotLabel(s) { if (!s) return ['+', 'empty']; if (s.k === 'eq') { const f = eqFind(s.ref); return [f.it ? SF.itemName(f.it) : (SF.ITEMS[s.id] || { n: '?' }).n, f.where === 'equip' ? 'worn' : f.where === 'pack' ? '' : 'missing']; } if (s.k === 'spell') return [SF.SPELL[s.id].n, SF.SPELL[s.id].mp + ' mp']; if (s.k === 'act') return [ABIL[s.id] ? ABIL[s.id].n : ({ hide: 'Hide', track: 'Track', meditate: 'Meditate', brace: 'Brace' }[s.id] || (actionOfBar(s) || { n: s.id }).n), ABIL[s.id] && ABIL[s.id].cd && P.cdA && P.cdA[s.id] > GT ? Math.ceil(P.cdA[s.id] - GT) + 's' : '']; return [s.id === 'bandage' ? 'Bandage self' : SF.ITEMS[s.id].n.replace('Healing draught', 'Draught'), '×' + SF.count(P.pack, s.id)]; }
 
 /* ---------- world interaction: gather, skin, fish, loot, NPCs, shrines, stations ---------- */
 function nodeAt(x, y) { const t = tAt(x, y); return NODE[t] ? { kind: 'node', x, y, t, skill: NODE[t], name: NODE_NAME[t] } : abMineNode(x, y, t); }   // v0.77: the King's Mine is mined UO-style, mountain and floor (src/abeerdoom.js)
@@ -25143,7 +25247,7 @@ function monPaceSkip(e, dt) {
 function monsterTick(e, dt) {
   if (e._paceDt) { dt = Math.min(dt + e._paceDt, MON_PACE.calm * .05 + .05); e._paceDt = 0; }
   if (e.stam !== undefined && GT - (e.hitT || -9) > .75) e.stam = Math.min(monT2A(MON[e.type]).dex, e.stam + 3 * dt); const s0 = e.state; aiMon(e, dt); if (e.state !== s0) monSound(e, s0); ecoSoundTick(e);
-  if (e.poison && GT >= e.poison.next) { e.poison.next = GT + SF.POISON_GAP; damageMon(e, SF.POISON[e.poison.tier], 'poison'); if (e.poison && --e.poison.ticks <= 0) e.poison = null; }
+  if (e.poison && GT >= e.poison.next) { e.poison.next = GT + SF.POISON_GAP; damageMon(e, SF.POISON[e.poison.tier], 'poison', e.poisonBy); if (e.poison && --e.poison.ticks <= 0) e.poison = null; }
   const pace = monPace(e); if (pace) { e._paceLeft = e._paceLeft === undefined ? e.id % pace : pace - 1; e._paceSt = e.state; e._paceTg = e.target; e._paceLst = e.leader && e.leader.state; e._paceLtg = e.leader && e.leader.target; e._paceDt = 0; } else e._paceLeft = 0;
 }
 const CONTROL = { CivilianAI: (e, dt) => lifeTick(e, dt), MerchantAI: (e, dt) => lifeTick(e, dt), GuardAI: (e, dt) => lifeTick(e, dt), MonsterAI: monsterTick, AnimalAI: monsterTick, CriminalAI: monsterTick, PetAI: (e, dt) => petTick(e, dt), SummonAI: (e, dt) => petTick(e, dt), HirelingAI: (e, dt) => allyTick(e, dt), AdventurerAI: (e, dt) => advTick(e, dt) };   // AdventurerAI: v0.36 (src/adventurers.js)
@@ -28189,7 +28293,7 @@ const PANELS = {
       h += w ? btn('poisonapply', 'On ' + esc(SF.itemName(w)), { u: p.uid, t: 'weapon' }) : '<span class="note">No bladed or piercing weapon in hand.</span>';
       for (const f of foods.slice(0, 4)) h += btn('poisonapply', 'On ' + esc(SF.ITEMS[f.id].n), { u: p.uid, t: f.uid }); h += '</div>'; }
     return ['Poisoning', h]; },
-  assign: () => ['Choose a slot', `<p class="note">Assign ${esc(ASSIGN.k === 'spell' ? SF.SPELL[ASSIGN.id].n : ASSIGN.k === 'item' ? SF.ITEMS[ASSIGN.id].n : (ABIL[ASSIGN.id] ? ABIL[ASSIGN.id].n : ASSIGN.id))} to:</p><div class="grid2">${P.hotbar.map((_, i) => btn('setslot', 'Slot ' + (i + 1) + ': ' + esc(slotLabel(P.hotbar[i])[0]), { i })).join('')}</div>`],
+  assign: () => ['Choose a slot', `<p class="note">Assign ${esc(ASSIGN.k === 'spell' ? SF.SPELL[ASSIGN.id].n : ASSIGN.k === 'item' ? SF.ITEMS[ASSIGN.id].n : (ABIL[ASSIGN.id] ? ABIL[ASSIGN.id].n : (actionOfBar(ASSIGN) || { n: ASSIGN.id }).n))} to:</p><div class="grid2">${P.hotbar.map((_, i) => btn('setslot', 'Slot ' + (i + 1) + ': ' + esc(slotLabel(P.hotbar[i])[0]), { i })).join('')}</div>`],
   loot: () => { const c = P.lootOpen; if (!c || c.gone) return null; const ls = c.cont && Number.isFinite(c.cont.diedAt) ? SF.lootStatus(c.cont, P.id, GT) : { label: '' }; let h = `<div class="note">${c.mine ? 'Your body · ' : ''}${ls.label ? esc(ls.label) + ' · ' : ''}${c.kind === 'chest' ? 'relocks' : 'crumbles'} in ${Math.ceil((c.expires - GT) / 60)} min · carrying ${carriedText()}</div>`;
     if (dist(c, P) > 2) h += '<p class="note" style="color:#ffb070">Out of reach: move within 2 m to take anything.</p>';
     if (!c.cont.items.length) h += '<p class="note">Empty.</p>'; else h += btn('takeall', 'Take all', {}, 'ac');
@@ -28935,14 +29039,14 @@ const GQD = {
       { t: 'Bring the traveller safely to the bank of the town they asked for, then claim the fee there', short: 'Bring the traveller safely', need: 1, ev: e => e.type === 'escort' && e.op === 'done' ? 1 : 0, at: () => escortBank({ npc: 'banker', town: 'vespar', giver: 'Quill' }) }],
     reward: { gold: 35 }, done: '“Arrived with both boots. You would be surprised how seldom I hear that. Here, on top of their fee.”',
     next: 'Adda will ask for you by name.' },
-  DB1: { id: 'DB1', guild: 'abdocktavern', npc: 'innkeeper', town: 'abeerdoom', giver: 'Salt Hanna', skill: 'tactics', min: 40, n: 'The Bell Under the Boats',
+  DB1: { id: 'DB1', guild: 'abdocktavern', npc: 'innkeeper', town: 'abeerdoom', giver: 'Salt Hanna', arms: true, skill: 'tactics', min: 40, n: 'The Bell Under the Boats',
     say: '“My Coll heard the bell three nights running, and a man who hears it does not sail. He has not earned a coin since. The stair is on the shore south-west of the West Gate. Go down and quiet what guards it: two of the bell sentinels on the second floor, or one drowned captain below them if you are that sort. Then I can tell him it has stopped, and not be lying.”',
     grant: [],
     steps: [
       { t: 'In the Sunken Bell, defeat 2 bell sentinels, or 1 drowned captain instead, with your own weapon', short: 'Quiet the bell’s guard', need: 2, ev: e => e.type === 'kill' ? (e.mon === 'captain' ? 2 : e.mon === 'sentinel' ? 1 : 0) : 0, at: () => delve(['sentinel', 'captain'], 244.5, 1165) }],
     reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“He slept. Snored, even. I had forgotten how loud he is. Bless you, and take these for your own bruises.”',
     next: 'The boats go out tomorrow.' },
-  DL1: { id: 'DL1', guild: 'mglibrary', npc: 'scholar', town: 'moonglen', giver: 'Archivist Venn', skill: 'tactics', min: 45, n: 'Mind the Mirrors',
+  DL1: { id: 'DL1', guild: 'mglibrary', npc: 'scholar', town: 'moonglen', giver: 'Archivist Venn', arms: true, skill: 'tactics', min: 45, n: 'Mind the Mirrors',
     say: '“The founders sealed a man in that tower who called himself King of Anniabreen, and we have kept the key ever since. Lately the pages about him turn themselves. Go to Liar’s Keep, at the north tip, and put down three of the wrapped dead on the mirror stair. Do not believe anything said to you there. Then tell Astronomer Iska what you saw; she doubts me.”',
     grant: [],
     steps: [
@@ -28950,7 +29054,7 @@ const GQD = {
       { t: 'Tell Astronomer Iska what you saw', short: 'Speak to Iska', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0, at: () => gqNpc({ npc: 'scholar', town: 'moonglen', giver: 'Astronomer Iska' }) }],
     reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“She believes it, coming from you. That is mildly insulting. The pages have stopped, for now.”',
     next: 'The key stays with the college.' },
-  DH1: { id: 'DH1', guild: 'myward', npc: 'healer', town: 'mynoc', giver: 'Sister Ewe', skill: 'tactics', min: 55, n: 'The Lantern That Came Back',
+  DH1: { id: 'DH1', guild: 'myward', npc: 'healer', town: 'mynoc', giver: 'Sister Ewe', arms: true, skill: 'tactics', min: 55, n: 'The Lantern That Came Back',
     say: '“Twelve went down Hollowdeep to learn why the ore moved, and the lantern came up the shaft alone. My grandmother held it. I would have someone answer for them. Break two of the earth elementals, the ones that walk like the hill got up, then tell Tollin at the mine stores. He keeps the ledger and there is a line in it still open.”',
     grant: [],
     steps: [
@@ -28958,7 +29062,7 @@ const GQD = {
       { t: 'Tell Tollin at the Mynoc mine stores, for his ledger', short: 'Speak to Tollin', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Tollin') ? 1 : 0, at: () => gqNpc({ npc: 'miner', town: 'mynoc', giver: 'Tollin' }) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“He drew the line through. Then he sat a long while. So did I.”',
     next: 'Mynoc will not forget it.' },
-  DG1: { id: 'DG1', guild: 'vsbank', npc: 'banker', town: 'vespar', giver: 'Quill', skill: 'tactics', min: 65, n: 'Count What You Take',
+  DG1: { id: 'DG1', guild: 'vsbank', npc: 'banker', town: 'vespar', giver: 'Quill', arms: true, skill: 'tactics', min: 65, n: 'Count What You Take',
     say: '“My family’s strongroom went into the Maw with half of Vespar’s. I do not ask for it back; we swear by it now. I ask that the nest be thinned before it comes up the road. Alligators and great serpents, in the cliffs north-east of town. Serpents count double. Whatever you carry out, count it, and put some in the bank where I can see it.”',
     grant: [],
     steps: [
@@ -28966,7 +29070,7 @@ const GQD = {
       { t: 'Deposit gold at any bank', short: 'Deposit gold', need: 1, ev: e => e.type === 'trade' && e.op === 'deposit' && e.gold > 0 ? 1 : 0, at: () => gqNpc(GQD.DG1) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Counted, entered and witnessed. A man who takes one heap is lucky. You seem to have taken none you cannot account for.”',
     next: 'The bank remembers its friends.' },
-  DS1: { id: 'DS1', guild: 'abmercy', npc: 'healer', town: 'abeerdoom', giver: 'Sister Ilse', skill: 'tactics', min: 70, n: 'Names in the Keeper’s Book',
+  DS1: { id: 'DS1', guild: 'abmercy', npc: 'healer', town: 'abeerdoom', giver: 'Sister Ilse', arms: true, skill: 'tactics', min: 70, n: 'Names in the Keeper’s Book',
     say: '“A woman came to me with a dream and a name her family had not said in a hundred years. It is written in Sorrowstone, they say, with those who wronged the dead. Go to the crypt in Mirefen. Lay three of its mourners to rest: a pale wraith counts once, a grave knight twice. Rob no tomb. Then ask Brother Cael to light a candle for her.”',
     grant: [],
     steps: [
@@ -28974,7 +29078,7 @@ const GQD = {
       { t: 'Ask Brother Cael to light a candle', short: 'Speak to Brother Cael', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Brother Cael') ? 1 : 0, at: () => gqNpc({ npc: 'healer', town: 'abeerdoom', giver: 'Brother Cael' }) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“She says she did not dream last night. I did not ask what that means to her. Bind yourself; you look as if you carried it back.”',
     next: 'The candle is still burning.' },
-  DW1: { id: 'DW1', guild: 'mgheal', npc: 'healer', town: 'moonglen', giver: 'Sister Moira', skill: 'tactics', min: 80, n: 'Those Who Asked for Bread',
+  DW1: { id: 'DW1', guild: 'mgheal', npc: 'healer', town: 'moonglen', giver: 'Sister Moira', arms: true, skill: 'tactics', min: 80, n: 'Those Who Asked for Bread',
     say: '“Two students went east to the old fortress in Greyspine because someone told them it feeds the hungry. It does, and it takes a tithe for it. I cannot swear to either banner, but I can ask you. Break three of the Tithe, acolytes or worse. Bring bandages: bind three wounds, yours or anyone’s you find.”',
     grant: [],
     steps: [
@@ -28990,14 +29094,14 @@ const GQD = {
     grant: [],
     steps: [
       { t: 'Ask Aldous Penwright at the West Bank about the Winter Ledger', short: 'Speak to Aldous Penwright', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Aldous Penwright') ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright' }) },
-      { t: 'In the Sunken Bell, quiet the bell’s guard so the drowned can speak: a bell sentinel counts 1, a drowned captain 2, the Bellkeeper 3 (the last blow must be yours or that of a party member beside you: blade, arrow or spell)', short: 'Quiet the bell’s guard', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'bellkeeper' ? 3 : e.mon === 'captain' ? 2 : e.mon === 'sentinel' ? 1 : 0) : 0, at: () => delve(['sentinel', 'captain', 'bellkeeper'], 244.5, 1165) }],
+      { t: 'In the Sunken Bell, quiet the bell’s guard so the drowned can speak: a bell sentinel counts 1, a drowned captain 2, the Bellkeeper 3 (the last blow must be yours, your pet’s or that of a party member beside you)', short: 'Quiet the bell’s guard', need: 3, any: true, pet: true, ev: e => e.type === 'kill' ? (e.mon === 'bellkeeper' ? 3 : e.mon === 'captain' ? 2 : e.mon === 'sentinel' ? 1 : 0) : 0, at: () => delve(['sentinel', 'captain', 'bellkeeper'], 244.5, 1165) }],
     reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Penwright told you a leaf is cut from the book, then. He has known for years and asked nobody. And Padrig kept the ring; I heard him say so. It is no clerk’s ring. The face is cut backwards, like a thing copied in a glass. I know one place that ever dealt in such work, and the college keeps its key.”',
     next: 'Next chapter: Archivist Venn, at the Moonglen tower library.' },
-  WL2: { id: 'WL2', guild: 'mglibrary', npc: 'scholar', town: 'moonglen', giver: 'Archivist Venn', after: 'WL1', skill: 'tactics', min: 0, fit: 45, plain: true, n: 'The Winter Ledger: A Seal Seen in a Glass',
+  WL2: { id: 'WL2', guild: 'mglibrary', npc: 'scholar', town: 'moonglen', giver: 'Archivist Venn', after: 'WL1', skill: 'tactics', min: 0, fit: 75, plain: true, n: 'The Winter Ledger: A Seal Seen in a Glass',
     say: '“A backwards seal. Yes. The man in the tower had a seal-cutter, and it is written that no writ under his seal was ever doubted, whoever’s name it carried. A clerk from Abeerdoom came to read those pages the spring after the Long Winter. I let him. I let anyone. Go up the mirror stair in Liar’s Keep and see what he saw; the wrapped dead will object. Then take the date on the clerk’s writ to Astronomer Iska. She will know what the sky was doing that night, and she will not care what it means.”',
     grant: [],
     steps: [
-      { t: 'In Liar’s Keep, at Moonglen’s north tip, clear the mirror stair: a mummy counts 1, the False King 3 (the last blow must be yours or that of a party member beside you: blade, arrow or spell)', short: 'Clear the mirror stair', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'false_king' ? 3 : e.mon === 'mummy' ? 1 : 0) : 0, at: () => delve(['mummy', 'false_king'], 2348.5, 597.5) },
+      { t: 'In Liar’s Keep, at Moonglen’s north tip, clear the mirror stair: a mummy counts 1, the False King 3 (the last blow must be yours, your pet’s or that of a party member beside you)', short: 'Clear the mirror stair', need: 3, any: true, pet: true, ev: e => e.type === 'kill' ? (e.mon === 'false_king' ? 3 : e.mon === 'mummy' ? 1 : 0) : 0, at: () => delve(['mummy', 'false_king'], 2348.5, 597.5) },
       { t: 'Ask Astronomer Iska about the night the writ was sealed (she keeps the stars’ hours)', short: 'Speak to Iska', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0, at: () => gqNpc({ npc: 'scholar', town: 'moonglen', giver: 'Astronomer Iska' }) }],
     reward: { gold: 40, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“So he copied the levy seal in a mirror and wrote himself a second weighing. And Iska says the causeway ice broke three nights before the date on his writ. I do not know what to do with that, so I shall file it. The writ was false. The carts it moved were real, and Mynoc’s ore went first. Tollin weighs every cart that leaves the hill.”',
     next: 'Next chapter: Tollin, at the Mynoc mine stores.' },
@@ -29005,32 +29109,32 @@ const GQD = {
     say: '“The Winter Levy. Mynoc paid in ore, and I have the receipt from the Exchange, every cart. Then there is the second weighing, every season since, under the same seal. No receipt. My father marked those carts ‘for the hill’ and would not say which hill. Paper was dear, so the carters’ tallies are cut in the wall of the old camp in Hollowdeep, down the first stair. The hill does not like being read. And ask Bess Kettleby where those carters went when they had drunk their pay. She forgets nothing that owes her.”',
     grant: [],
     steps: [
-      { t: 'In Hollowdeep, under the Northern Ridge, break what guards the old camp: an earth elemental counts 1, the Hollow Mother 3 (the last blow must be yours or that of a party member beside you: blade, arrow or spell)', short: 'Reach the camp wall', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'hollow_mother' ? 3 : e.mon === 'earth_elemental' ? 1 : 0) : 0, at: () => delve(['earth_elemental', 'hollow_mother'], 1699.5, 260.5) },
+      { t: 'In Hollowdeep, under the Northern Ridge, break what guards the old camp: an earth elemental counts 1, the Hollow Mother 3 (the last blow must be yours, your pet’s or that of a party member beside you)', short: 'Reach the camp wall', need: 3, any: true, pet: true, ev: e => e.type === 'kill' ? (e.mon === 'hollow_mother' ? 3 : e.mon === 'earth_elemental' ? 1 : 0) : 0, at: () => delve(['earth_elemental', 'hollow_mother'], 1699.5, 260.5) },
       { t: 'Ask Bess Kettleby at the Mynoc inn about the carters', short: 'Speak to Bess Kettleby', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Bess Kettleby') ? 1 : 0, at: () => gqNpc({ npc: 'innkeeper', town: 'mynoc', giver: 'Bess Kettleby' }) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“East. The tallies say east and Bess says east, by Vespar, with a factor’s man riding the tailboard. Ore does not go east. There is nothing east but Greyspine and what sits in it. We dug that out of the hill and sent it there, and never asked, because the seal was good. Quill at the Vespar bank knows every factor’s house and what it swears by.”',
     next: 'Next chapter: Quill, at the Vespar bank.' },
-  WL4: { id: 'WL4', guild: 'vsbank', npc: 'banker', town: 'vespar', giver: 'Quill', after: 'WL3', skill: 'tactics', min: 0, fit: 65, plain: true, n: 'The Winter Ledger: By the Maw',
+  WL4: { id: 'WL4', guild: 'vsbank', npc: 'banker', town: 'vespar', giver: 'Quill', after: 'WL3', skill: 'tactics', min: 0, fit: 95, plain: true, n: 'The Winter Ledger: By the Maw',
     say: '“A house that carries for a forged seal keeps two sets of books, and the old families kept their second books where they kept their gold: in the counting rooms, in the cliff. The house is gone into the Maw with the rest. The books may not be. Thin the serpents on the way down and read what you can; I want the account, not the gold. Then ask Old Cray at the fish hall what the bargemen say. A factor lies in ink. A bargeman only lies about fish.”',
     grant: [],
     steps: [
-      { t: 'In the Gilt Maw, in the cliffs north-east of Vespar, reach the counting rooms’ books: a giant serpent counts 1, the Gilded Wyrm 3 (the last blow must be yours or that of a party member beside you: blade, arrow or spell)', short: 'Reach the second books', need: 3, any: true, ev: e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 3 : e.mon === 'giant_serpent' ? 1 : 0) : 0, at: () => delve(['giant_serpent', 'gilded_wyrm'], 1923.5, 606.5) },
+      { t: 'In the Gilt Maw, in the cliffs north-east of Vespar, reach the counting rooms’ books: a giant serpent counts 1, the Gilded Wyrm 3 (the last blow must be yours, your pet’s or that of a party member beside you)', short: 'Reach the second books', need: 3, any: true, pet: true, ev: e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 3 : e.mon === 'giant_serpent' ? 1 : 0) : 0, at: () => delve(['giant_serpent', 'gilded_wyrm'], 1923.5, 606.5) },
       { t: 'Ask Old Cray at the Vespar fish hall what the bargemen say', short: 'Speak to Old Cray', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Old Cray') ? 1 : 0, at: () => gqNpc({ npc: 'fishmonger', town: 'vespar', giver: 'Old Cray' }) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Every season: ore sold here for coin, coin by barge to the east landing, a cart into Greyspine. And the entry, in a Vespar hand, is one word. Tithe. No house of ours writes that word unless it is the plain truth and they are afraid to write another. The surety on the account is a Brackenwold name. Hewett. Go and ask the island who the Hewetts were.”',
     next: 'Next chapter: Old Rowan, the healer at Brackenwold.' },
-  WL5: { id: 'WL5', guild: 'brheal', npc: 'healer', town: 'skara', giver: 'Old Rowan', after: 'WL4', skill: 'tactics', min: 0, fit: 70, plain: true, n: 'The Winter Ledger: The Name She Wrote',
+  WL5: { id: 'WL5', guild: 'brheal', npc: 'healer', town: 'skara', giver: 'Old Rowan', after: 'WL4', skill: 'tactics', min: 0, fit: 100, band: true, plain: true, n: 'The Winter Ledger: The Name She Wrote',
     say: '“I buried the Hewetts. Mother and daughter, in the Long Winter, with the strait frozen and the king’s sledges not yet come. They came, mind. Four days after. Eustace was clerking in the city and walked in at the thaw with a sack of grain on his back and nobody left to eat it. We kept the old custom: the daughter was buried with the name of the one who wronged her, and such names go to the keeper in Mirefen. I never asked whose she wrote. Go down into Sorrowstone and find out. Rob nothing. And Maeve has a letter he left at the inn, for whoever came asking.”',
     grant: [],
     steps: [
-      { t: 'In Sorrowstone, in Mirefen, lay its mourners to rest until the keeper’s book lies open: a pale wraith counts 1, a grave knight or the Lich of Sorrowstone 2 (the last blow must be yours or that of a party member beside you: blade, arrow or spell)', short: 'Read the keeper’s book', need: 2, any: true, ev: e => e.type === 'kill' ? (e.mon === 'sorrow_lich' || e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0, at: () => delve(['pale_wraith', 'grave_knight', 'sorrow_lich'], 842.5, 1428.5) },
+      { t: 'In Sorrowstone, in Mirefen, lay its mourners to rest until the keeper’s book lies open: a pale wraith counts 1, a grave knight or the Lich of Sorrowstone 2 (the last blow must be yours, your pet’s or that of a party member beside you)', short: 'Read the keeper’s book', need: 2, any: true, pet: true, ev: e => e.type === 'kill' ? (e.mon === 'sorrow_lich' || e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0, at: () => delve(['pale_wraith', 'grave_knight', 'sorrow_lich'], 842.5, 1428.5) },
       { t: 'Ask Maeve at the Brackenwold inn for the letter Eustace Hewett left', short: 'Speak to Maeve', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0, at: () => gqNpc({ npc: 'innkeeper', town: 'skara', giver: 'Maeve' }) }],
     reward: { gold: 50, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“She wrote his. Eustace. For leaving. And here is his own hand: that winter, not knowing they were dead, he walked to Greyspine and asked the Red Altar to lift the snow. It said yes. It named a tithe. He would not pay in blood, so he forged the second weighing and paid in the towns’ coin, every season since, for a thaw the astronomer says had already begun. Now he is dead, the coin has stopped, and the Tithe is taking its due off the eastern road the way it always has. The cut leaf is folded in the letter. It is yours now, and so is what becomes of it.”',
     next: 'Three people will take the leaf, and you can give it to only one. Aldous Penwright at the West Bank would put it before the crown. Tollin at Mynoc would read it to the charter towns. Sister Ilse at Mercy House would burn it.' },
-  WL6K: { id: 'WL6K', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', after: 'WL5', not: ['WL6T', 'WL6C'], skill: 'tactics', min: 0, fit: 80, plain: true, n: 'The Winter Ledger: The Crown’s Leaf',
+  WL6K: { id: 'WL6K', guild: 'abbank', npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright', after: 'WL5', not: ['WL6T', 'WL6C'], skill: 'tactics', min: 0, fit: 100, band: true, plain: true, n: 'The Winter Ledger: The Crown’s Leaf',
     say: '“So that is what was cut out of my book. A leaf of the Winter Ledger belongs in the ledger, and the ledger is the crown’s. Take it up to Chamberlain Aldric Vane in the Great Hall. The king will strike the second weighing, and he will do it quietly; the towns need never learn their coin went to Greyspine, and the song about the Long Winter can stay as it is. Then the crown will want the Tithe’s collectors answered. If you choose this, you choose it for good: the towns will not hear it from you, and the leaf will not burn.”',
     grant: [],
     steps: [
       { t: 'Bring the leaf to Chamberlain Aldric Vane in the Great Hall (the court sits from nine bells until six)', short: 'Speak to the Chamberlain', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Chamberlain Aldric Vane') ? 1 : 0, at: () => gqNpc({ npc: 'chamberlain', town: 'abeerdoom', giver: 'Chamberlain Aldric Vane' }) },
-      { t: 'In Wyrmhold, in Greyspine, answer the Tithe’s collectors in the king’s name: an acolyte or flayer counts 1, a priest 2, the high priest 4, the Archdaemon 5 (the last blow must be yours or that of a party member beside you: blade, arrow or spell)', short: 'Answer the Tithe’s collectors', need: 5, any: true, ev: e => e.type === 'kill' ? (e.mon === 'archdaemon' ? 5 : e.mon === 'tithe_high_priest' ? 4 : e.mon === 'tithe_priest' ? 2 : e.mon.startsWith('tithe_') ? 1 : 0) : 0, at: () => delve(TITHE, 1985.5, 1206.5) }],
+      { t: 'In Wyrmhold, in Greyspine, answer the Tithe’s collectors in the king’s name: an acolyte or flayer counts 1, a priest 2, the high priest 4, the Archdaemon 5 (the last blow must be yours, your pet’s or that of a party member beside you)', short: 'Answer the Tithe’s collectors', need: 5, any: true, pet: true, ev: e => e.type === 'kill' ? (e.mon === 'archdaemon' ? 5 : e.mon === 'tithe_high_priest' ? 4 : e.mon === 'tithe_priest' ? 2 : e.mon.startsWith('tithe_') ? 1 : 0) : 0, at: () => delve(TITHE, 1985.5, 1206.5) }],
     reward: { gold: 60, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“The leaf is back in the book, under the royal seal this time, the right way round. The second weighing is struck from the rolls and no reason given. The towns will find the next levy lighter and thank the weather. The Chamberlain asked your name and wrote it down himself. He said only what the king says: a crown is a promise kept every day. This one was a long time late, and it was kept.”',
     next: 'The crown remembers. Nobody else will ever know what for.' },
   WL6T: { id: 'WL6T', guild: 'mystores', npc: 'miner', town: 'mynoc', giver: 'Tollin', after: 'WL5', not: ['WL6K', 'WL6C'], skill: 'tactics', min: 0, fit: 80, plain: true, n: 'The Winter Ledger: Read at the Charter Hall',
@@ -29039,7 +29143,7 @@ const GQD = {
     steps: [
       { t: 'Carry word to Quill at the Vespar bank', short: 'Speak to Quill', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Quill') ? 1 : 0, at: () => gqNpc({ npc: 'banker', town: 'vespar', giver: 'Quill' }) },
       { t: 'Carry word to Maeve at the Brackenwold inn', short: 'Speak to Maeve', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0, at: () => gqNpc({ npc: 'innkeeper', town: 'skara', giver: 'Maeve' }) },
-      { t: 'In Wyrmhold, in Greyspine, break 2 of the Crimson Tithe to reach the cages (the last blow must be yours or that of a party member beside you: blade, arrow or spell)', short: 'Break 2 of the Tithe', need: 2, any: true, ev: e => e.type === 'kill' && (e.mon.startsWith('tithe_') || e.mon === 'archdaemon') ? 1 : 0, at: () => delve(TITHE, 1985.5, 1206.5) },
+      { t: 'In Wyrmhold, in Greyspine, break 2 of the Crimson Tithe to reach the cages (the last blow must be yours, your pet’s or that of a party member beside you)', short: 'Break 2 of the Tithe', need: 2, any: true, pet: true, ev: e => e.type === 'kill' && (e.mon.startsWith('tithe_') || e.mon === 'archdaemon') ? 1 : 0, at: () => delve(TITHE, 1985.5, 1206.5) },
       { t: 'Bind 3 wounds with bandages, the captives’ or your own', short: 'Bind 3 wounds', need: 3, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => ({ x: 1985.5, y: 1206.5 }) }],
     reward: { gold: 45, items: [{ id: 'arrow', qty: 20, n: '20 arrows' }] }, done: '“Read out in four towns on one day. Vespar wants its tolls back, Brackenwold its timber, and nobody sang about the Long Winter in Bess’s tonight. The crown has struck the second weighing; it could hardly do less. I am told the king read the leaf twice and asked who brought it, and was not angry. The shift passed a hat for you. It is not much. It is ours, and for once we know where it is going.”',
     next: 'The charter towns know what they paid, and who told them.' },
@@ -29147,7 +29251,7 @@ function questEvent(e) {
   P.cx.eid = (P.cx.eid || 0) + 1; e.eid = P.cx.eid;
   if (e.type === 'kill' && !e.practice && e.wskill && typeof bdTfKill === 'function') bdTfKill(e.mon);   // SBX-4: the townsfolk's hunts taken up at a board
   for (const id in GQD) { const q = gq(id); if (q.s !== 'active') continue; const d = GQD[id]; let moved = false;
-    d.steps.forEach((s, i) => { if (!s.ev || e.by === 'spell' && !s.any) return; const add = s.ev(e); if (!add) return; if (s.own && e.uid) (q.own = q.own || []).push(e.uid); const before = q.p[i] || 0; q.p[i] = Math.min(s.need, before + add); if (q.p[i] !== before) { moved = true; if (q.p[i] >= s.need && before < s.need) log(`${d.n}: ${stepShort(s)} — done.`, '#ffe08a'); } });
+    d.steps.forEach((s, i) => { if (!s.ev || e.by === 'spell' && !s.any || e.by === 'pet' && !s.pet) return; const add = s.ev(e); if (!add) return; if (s.own && e.uid) (q.own = q.own || []).push(e.uid); const before = q.p[i] || 0; q.p[i] = Math.min(s.need, before + add); if (q.p[i] !== before) { moved = true; if (q.p[i] >= s.need && before < s.need) log(`${d.n}: ${stepShort(s)} — done.`, '#ffe08a'); } });
     if (moved && !d.auto && gqReady(id)) log(`${d.n}: return to ${GUILDS.find(g => g.k === d.guild).who.split(',')[0]}.`, '#ffe08a'); }
 }
 /* a guild quest's buttons act only beside its giver (the same rule as Brann's and the shop counters) */
@@ -29212,7 +29316,7 @@ function gqBlock(id) {
   const d = GQD[id], q = gq(id); let h = `<div class="sec">${esc(d.n)}${d.plain ? '' : ` <span class="note">· ${gqSkillText(d)}</span>`}</div>`;
   if (q.s === 'none' && d.after && gq(d.after).s !== 'done') return h + `<p class="note">After ${esc(GQD[d.after].n)}.</p>`;
   if (q.s === 'none' && gqShut(id)) return h + `<p class="note">${esc(gqShutText(id))}</p>`;
-  if (q.s === 'none') { h += `<p>${d.say}</p>`; if (d.town) h += `<p class="note">Steps: ${d.steps.map(s => esc(stepShort(s))).join('; ')}. Reward: ${esc(gqRewardText(d))}.</p>`; if (gqTooHard(id)) h += `<p class="warn">${esc(gqHardText(d))}</p>`; h += gqOnlineOnly(id) ? `<p class="note">${esc(GQ_ONLINE_ONLY)}</p>` : sv(d.skill) >= d.min ? `<div class="row">${btn('gqacc', 'Accept: ' + d.n, { q: id }, 'ac')}</div>` : `<p class="note">${d.under ? esc(d.under) + ' ' : ''}Come back at ${SF.SKILL[d.skill].n} ${d.min} (you have ${sv(d.skill).toFixed(1)}).</p>`; }
+  if (q.s === 'none') { h += `<p>${d.say}</p>`; if (d.town) h += `<p class="note">Steps: ${d.steps.map(s => esc(stepShort(s))).join('; ')}. Reward: ${esc(gqRewardText(d))}.</p>`; if (gqWarnText(id)) h += `<p class="warn">${esc(gqWarnText(id))}</p>`; h += gqOnlineOnly(id) ? `<p class="note">${esc(GQ_ONLINE_ONLY)}</p>` : sv(d.skill) >= d.min ? `<div class="row">${btn('gqacc', 'Accept: ' + d.n, { q: id }, 'ac')}</div>` : `<p class="note">${d.under ? esc(d.under) + ' ' : ''}Come back at ${SF.SKILL[d.skill].n} ${d.min} (you have ${sv(d.skill).toFixed(1)}).</p>`; }
   else if (q.s === 'active') { h += stepList(id); h += gqReady(id) ? `<div class="row">${btn('gqclaim', d.steps.some(s => s.deliver) ? 'Hand over and claim' : 'Show and claim', { q: id }, 'ac')}</div>` : `<p class="note">${esc(npcTip(id))}</p>`; if (gqMoreOk(id)) h += `<div class="row">${btn('gqmore', 'Ask for more practice iron', { q: id })}</div>`; }
   else { h += `<p>${d.done}</p>`; if (gqOwed(id)) h += `<div class="row">${btn('gqpay', 'Collect ' + (q.pending ? q.pending + ' gold' : 'your reward') + ((q.pendingItems || []).length ? ' and ' + q.pendingItems.map(i => i.n || SF.ITEMS[i.id].n.toLowerCase()).join(', ') : ''), { q: id }, 'ac')}</div>`; h += `<p class="note">${esc(d.next)}</p>`; if (LEAD.last === id) h += leadCard(); }
   return h;
@@ -29686,7 +29790,7 @@ function wipeRefused() {
 function saveExportNow() { if (!P || ONW) return;   /* online the server holds the character: no local export (it would carry server item ids) */ try { exportSave(JSON.stringify(saveData()), 'Anniabreen_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
 function saveData() {
   {
-    const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report', 'deathSafe', 'greenhand', 'stabled', 'mount']) c[k] = P[k];   // stabled: UOR-5a, pets kept at the stables (src/stables.js)
+    const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report', 'deathSafe', 'greenhand', 'stabled', 'mount', 'kit']) c[k] = P[k];   // kit: gear sets and the restock list (src/loadout.js); an older save has none and starts with empty lists   // stabled: UOR-5a, pets kept at the stables (src/stables.js)
     c.cx = Object.assign({}, P.cx, { tchests: treasureSave() }); delete c.cx.tchest;   // v0.61.3: every dug treasure chest
     if (typeof shipsSave === 'function') c.cx.ships = shipsSave();   // UOR-6: player ships and their holds (src/ships.js)
     c.bandage = bandageSave();
@@ -29762,7 +29866,7 @@ function statusLoad(c) {
 function sanitizeChar() {
   const fin = (v, d) => Number.isFinite(v) ? v : d;
   P.hp = Math.min(SF.maxHp(P), Math.max(0, fin(P.hp, SF.maxHp(P)))); P.stam = Math.min(SF.maxStam(P), Math.max(0, fin(P.stam, SF.maxStam(P)))); P.mana = Math.min(SF.maxMana(P), Math.max(0, fin(P.mana, SF.maxMana(P))));
-  if (!Array.isArray(P.hotbar)) P.hotbar = []; hotbarFill(P); P.freeLessons = fin(P.freeLessons, 0); P.skillPool = fin(P.skillPool, 0);
+  if (!Array.isArray(P.hotbar)) P.hotbar = []; hotbarFill(P); P.kit = SF_LOADOUT.clean(SF, P.kit); P.freeLessons = fin(P.freeLessons, 0); P.skillPool = fin(P.skillPool, 0);
 }
 
 /* ---------- boot ---------- (the character creator and the title screen are src/creation-ui.js) */
@@ -29907,7 +30011,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { BDS, gqLead, gqNextLead, placeWay, patch, errandNode, errandHere, doorYields, gqChoices, leadCard, giverWay, haunt, grounds, delve, workplace, crossing, gqTooHard, gqAll, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, surfaceOf, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { BDS, gqLead, gqNextLead, placeWay, patch, errandNode, errandHere, doorYields, gqChoices, leadCard, giverWay, haunt, grounds, delve, workplace, crossing, gqTooHard, gqWarnText, gqAll, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, surfaceOf, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)
@@ -30229,7 +30333,7 @@ function jrRow(w, rec) {
     : st === 'done' ? '' : `${st === 'offer' ? 'Speak to ' : ''}${who}${G.where ? ' ' + esc(G.where) : ''}${far ? ' · ' + far.t : ''}`;
   let h = `<div class="jq ${st}${tr ? ' trk' : ''}"><div class="jq-h"><b>${esc(d.n)}</b>${tag}${tb}</div>`;
   if (meta) h += `<div class="jq-m">${rec && rec.skills.length ? 'You chose ' + esc(rec.skills.join(' and ')) + ': ' : ''}${meta}</div>`;
-  if (st === 'offer' || st === 'skill') h += `<div class="jq-r">${d.plain || st === 'skill' ? '' : gqSkillText(d) + ' · '}Reward: ${esc(gqRewardText(d))}</div>${gqTooHard(id) ? `<div class="jq-r">${esc(gqHardText(d))}</div>` : ''}`;
+  if (st === 'offer' || st === 'skill') h += `<div class="jq-r">${d.plain || st === 'skill' ? '' : gqSkillText(d) + ' · '}Reward: ${esc(gqRewardText(d))}</div>${gqWarnText(id) ? `<div class="jq-r">${esc(gqWarnText(id))}</div>` : ''}`;
   if (st === 'active' || st === 'ready') h += stepList(id);
   if (st === 'done' && d.next) h += `<div class="jq-m">${esc(d.next)}</div>`;
   return h + '</div>';
@@ -36415,6 +36519,7 @@ function actionAvail(id) {
   if (a.item) { if (!SF.count(P.pack, a.item)) return 'You have none.'; if (ONW && !ONW.items) return 'Not available on this server.'; return ''; }
   if (a.kind === 'station') { if (ONW && !ONW.craft) return 'Not available on this server.'; return nearestStation(actStations(a.skill)) ? '' : 'Needs ' + actStations(a.skill).map(k => ACT_STN_N[k] || k).join(' or ') + ' beside you.'; }
   if (a.kind === 'gather') { if (ONW && !ONW.gather) return 'Not available on this server.'; const g = ACT_GATHER.find(x => x[0] === a.skill); if (g[2] && !actHas(g[2])) return 'Needs a ' + SF.ITEMS[g[2]].n.toLowerCase() + '.'; return ''; }
+  if (a.avail) return a.avail();   // an action that knows its own reason (gear sets and restocking, src/loadout.js)
   if (/^act:pet_/.test(id)) return actPetsHere() ? '' : 'You have no pets here.';
   if (id === 'act:firstaid' || id === 'act:bandother') return SF.count(P.pack, 'bandage') ? '' : 'You have no bandages.';
   if (a.abil && a.cd && P.cdA && P.cdA[a.abil] > GT) return 'Ready in ' + Math.ceil(P.cdA[a.abil] - GT) + ' s.';
@@ -38761,6 +38866,277 @@ setInterval(() => { try { pwTick(); } catch (x) { console.error(x); } }, 250);
 { const base = inputUi; inputUi = function (id, what) { if (what === 'pets') { if (typeof SCREEN !== 'undefined' && SCREEN) return; return pwToggle(); } return base.apply(this, arguments); }; }   // eslint-disable-line no-func-assign
 ACT.pwopen = () => pwOpen();
 if (window.__SF) Object.assign(window.__SF, { PW, pwOpen, pwClose, pwToggle, pwRender, pwPets, pwTop: () => winTop(), petCommand: typeof petCommand === 'function' ? petCommand : undefined, PO: SF_PETORDERS });
+/* ---------- gear sets and restocking (Asmax 2026-12-23 / 12-26; docs/design/GEAR_SETS.md) ----------
+   The dress and restock helpers an old-school player knows from the assistants, as part of the game. A gear set is a list of your own
+   real pieces: one press puts on the ones that are in your backpack and names what it left out. The restock list is an amount to carry
+   of each thing; one press beside a banker tops the backpack up. The rules are shared/loadout.js (SF_LOADOUT), the same for this page
+   and the server. Offline they run here; online the page only asks (item { op: 'dress' }, counter { op: 'restock' }) and the server
+   checks every piece and every unit, then answers combat { k: 'kit' }.
+   The lists are P.kit (saved with the character; online the server keeps them, kitSync). Actions act:set_1 .. act:set_5, act:restock and
+   the window ui:kit are ordinary entries of the action catalogue, so a key, a mouse button, a bar slot, a controller position and a
+   phone button all run them, and Quick Bind finds them under the window's own buttons. Nothing here repeats by itself. */
+const KITUI = { sure: null, last: null, holdT: 0, quiet: 0, asked: null };
+const KIT_CATS = ['medic', 'ammo', 'reagent', 'potion', 'food'];   // what "add what I carry" takes: what a fight or a trip uses up
+const KIT_BASICS = ['bandage', 'arrow', 'bolt'];   // always on offer, even with none in the backpack or the bank
+function kitOf() { if (!P) return SF_LOADOUT.empty(); if (!P.kit || !Array.isArray(P.kit.sets) || !Array.isArray(P.kit.stock) || !Array.isArray(P.kit.macros)) P.kit = SF_LOADOUT.clean(SF, P.kit); return P.kit; }
+const kitName = i => { const s = kitOf().sets[i]; return s && s.n ? s.n : 'Gear set ' + (i + 1); };
+const kitLess = () => !!(typeof ONW !== 'undefined' && ONW && !ONW.kit);   // online on a server without the helpers
+/* a list changed: the catalogue's names and the bar's pictures follow, and it is kept (offline the save, online kitSync within a second) */
+function kitChanged() { ACTC.list = null; if (typeof ABX !== 'undefined') ABX.sig = []; if (!ONW) { try { save(); } catch (_) { } } renderPanel(); refreshHud(); }
+const kitLow = it => eqName(it).toLowerCase();
+/* the pieces of a set and where each is now */
+function kitPieces(s) { return Object.entries(s.it).map(([slot, [id, ref]]) => { const f = eqFind(ref); return { slot, id, ref, it: f.it && f.it.id === id ? f.it : null, where: f.it && f.it.id === id ? f.where : null }; }); }
+const kitWhere = p => p.where === 'bank' ? 'in your bank' : p.where === 'remains' ? 'with your remains' : 'no longer with you';
+function kitWear(i) {
+  const s = kitOf().sets[i]; if (!s) return log('Gear set ' + (i + 1) + ' is empty. Open Gear sets and press Save what I wear.', '#ffb070');
+  if (P.ghost) return log('Ghosts cannot handle equipment.', '#ffb070'); if (kitLess()) return actNoOnline('Gear sets');
+  if (!ONW && SF_LOADOUT.fighting(P.lastCombat || -99, GT)) return log(SF_LOADOUT.LINES.fight, '#ffb070');
+  const all = kitPieces(s), have = all.filter(p => p.where === 'pack'), lost = all.filter(p => p.where !== 'pack' && p.where !== 'equip');
+  const miss = () => { if (lost.length) log('Left out: ' + lost.map(p => (p.it ? kitLow(p.it) : eqDefName(p.id).toLowerCase()) + ' (' + kitWhere(p) + ')').join(', ') + '.', '#ffb070'); };
+  if (!have.length) { if (all.length > lost.length) log('You already wear ' + (lost.length ? 'the rest of ' : '') + kitName(i) + '.'); return miss(); }
+  if (ONW) { KITUI.asked = i; if (owItemCmd('dress', { items: have.map(p => p.ref) })) miss(); return; }
+  const r = SF_LOADOUT.dress(SF, P, have.map(p => p.it));
+  if (r.on.length) { try { snd('item.equip'); } catch (_) { } if (r.on.some(it => SF.ITEMS[it.id].slot === 'weapon')) weaponChanged(); eqChanged(); save(); }
+  log(SF_LOADOUT.dressLine(SF, kitName(i), r), r.on.length ? '#ffe08a' : '#ffb070'); miss(); renderPanel(); refreshHud();
+}
+/* what you wear now becomes set i; taking the place of another set, and clearing one, ask once more */
+function kitSure(k, line) { if (KITUI.sure && KITUI.sure.k === k && GT < KITUI.sure.until) { KITUI.sure = null; return true; } KITUI.sure = { k, until: GT + 4 }; log(line, '#ffb070'); renderPanel(); return false; }
+const kitAsked = k => !!(KITUI.sure && KITUI.sure.k === k && GT < KITUI.sure.until);
+function kitStore(i) {
+  const it = {}; for (const slot of SF.EQ.SLOT_IDS) { const w = P.equip[slot], ref = w && eqRefOf(w); if (ref) it[slot] = [w.id, ref]; }
+  if (!Object.keys(it).length) return log('You are not wearing anything to save.', '#ffb070');
+  const old = kitOf().sets[i]; if (old && !kitSure('save' + i, 'Press again to replace ' + kitName(i) + ' with what you wear now.')) return;
+  kitOf().sets[i] = { n: old ? old.n : '', it }; log(kitName(i) + ' saved: ' + Object.keys(it).length + (Object.keys(it).length === 1 ? ' piece.' : ' pieces.'), '#ffe08a'); kitChanged();
+}
+function kitClear(i) { if (!kitOf().sets[i] || !kitSure('clear' + i, 'Press again to clear ' + kitName(i) + '. Your gear stays where it is.')) return; const n = kitName(i); kitOf().sets[i] = null; log(n + ' cleared.'); kitChanged(); }
+/* the nearest banker you can use right now (or a camp's strongbox), without its window being open */
+function kitBanker() {
+  if (!P) return null; let best = null, bd = 4;
+  if (ONW) { for (const e of ONW.remotes.values()) if (e.kind === 'npc' && e.counter === 'bank' && !e.gone && dist(e, P) <= bd) { best = e; bd = dist(e, P); } return best; }
+  for (const e of ents) if (e.kind === 'npc' && MERCHANT_ROLES[e.role] && npcAvail(e) && dist(e, P) <= bd) { best = e; bd = dist(e, P); } return best;
+}
+function kitRestock() {
+  if (P.ghost) return log('The keeper cannot see you.', '#ffb070'); if (kitLess()) return actNoOnline('Restocking');
+  const stock = kitOf().stock; if (!stock.length) return log(SF_LOADOUT.LINES.none + ' Open Gear sets and restock to fill it.', '#ffb070');
+  const n = kitBanker(); if (!n) return log(SF_LOADOUT.LINES.bank, '#ffb070');
+  if (ONW) { if (PANEL !== 'bank') KITUI.quiet = performance.now() + 3000; return void owSend('counter', { op: 'restock', at: n.nid, stock }); }
+  const r = SF_LOADOUT.restock(SF, P, stock);
+  if (r.got.length) { questEvent({ type: 'trade', op: 'withdraw' }); try { snd('loot.rummage'); } catch (_) { } save(); }
+  log(SF_LOADOUT.restockLine(SF, r), r.got.length || r.full ? '#ffe08a' : '#ffb070'); renderPanel(); refreshHud();
+}
+/* ---- the restock list ---- */
+const kitCarry = id => SF_LOADOUT.carried(P, id);
+const kitBank = id => P.bank.items.reduce((n, it) => n + (it.id === id && !SF_LOADOUT.tainted(it) ? it.qty : 0), 0);
+function kitOffers() {   // what can still be put on the list: the basics and whatever stacks in the backpack or the bank
+  const have = new Set(kitOf().stock.map(r => r[0])), ids = new Set(KIT_BASICS); for (const it of [...P.pack.items, ...P.bank.items]) ids.add(it.id);
+  return [...ids].filter(id => !have.has(id) && SF_LOADOUT.canStock(SF, id)).sort((a, b) => SF.ITEMS[a].n.localeCompare(SF.ITEMS[b].n));
+}
+const kitQty = v => Math.max(1, Math.min(SF_LOADOUT.QTY_MAX, Math.floor(+v) || 1));
+const kitStep = n => n < 10 ? 1 : n < 100 ? 10 : 50;   // + and − : small steps for small amounts, so a phone or a controller can set them
+const kitFull = () => { if (kitOf().stock.length < SF_LOADOUT.STOCK_MAX) return false; log('Your restock list is full (' + SF_LOADOUT.STOCK_MAX + ' kinds).', '#ffb070'); return true; };
+Object.assign(ACT, {
+  kitopen: () => { if (PANEL === 'kit') return closePanel(); uiOpen('kit'); },
+  kitwear: d => inputRun('act:set_' + (+d.i + 1), 'window'), kitstore: d => kitStore(+d.i), kitclear: d => kitClear(+d.i), kitrestock: () => inputRun('act:restock', 'window'),
+  kitstep: d => { const r = kitOf().stock.find(x => x[0] === d.id); if (!r) return; const down = +d.d < 0; r[1] = kitQty(down ? r[1] - kitStep(r[1] - 1) : r[1] + kitStep(r[1])); KITUI.holdT = 0; kitChanged(); },
+  kitdrop: d => { const k = kitOf(); k.stock = k.stock.filter(x => x[0] !== d.id); kitChanged(); },
+  kitadd: () => { const s = document.getElementById('kitpick'), q = document.getElementById('kitqty'); if (!s || !SF_LOADOUT.canStock(SF, s.value) || kitFull() || kitOf().stock.some(r => r[0] === s.value)) return; kitOf().stock.push([s.value, kitQty(q ? q.value : 1)]); kitChanged(); },
+  kitcarry: () => { let n = 0; for (const it of P.pack.items) { const id = it.id; if (!KIT_CATS.includes(SF.ITEMS[id].cat) || !SF_LOADOUT.canStock(SF, id) || kitOf().stock.some(r => r[0] === id)) continue; const q = kitCarry(id); if (!q) continue; if (kitFull()) break; kitOf().stock.push([id, kitQty(q)]); n++; }
+    log(n ? n + (n === 1 ? ' kind' : ' kinds') + ' added to your restock list, with the amounts you carry now.' : 'Nothing new to add: bandages, reagents, arrows, potions and food in your backpack are added with this.'); if (n) kitChanged(); },
+});
+/* a name or an amount typed in the window: kept at once, drawn again a moment later, so the press that left the field still lands */
+document.addEventListener('change', e => {
+  const t = e.target; if (!P || PANEL !== 'kit' || !t || !t.dataset) return;
+  if (t.dataset.kitname !== undefined) { const s = kitOf().sets[+t.dataset.kitname]; if (!s) return; s.n = SF_LOADOUT.name(t.value); t.value = s.n; }
+  else if (t.dataset.kitamt !== undefined) { const r = kitOf().stock.find(x => x[0] === t.dataset.kitamt); if (!r) return; r[1] = kitQty(t.value); t.value = r[1]; }
+  else return;
+  kitHold();
+});
+function kitHold() { KITUI.holdT = performance.now() + 400; kitChanged(); setTimeout(() => { if ((PANEL === 'kit' || PANEL === 'macros') && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#panel') && document.activeElement.matches('input,select'))) renderPanel(); }, 450); }
+function kitCss() {
+  if (document.getElementById('kitcss')) return; const st = document.createElement('style'); st.id = 'kitcss';
+  st.textContent = `.kitset{border:1px solid rgba(142,112,64,.55);border-radius:6px;padding:7px;margin:6px 0;background:rgba(0,0,0,.14)}
+.kitset .kth{display:flex;gap:6px;align-items:center}.kitset .kth b{min-width:16px;text-align:center}.kitset .kth input{flex:1;min-width:0;min-height:34px}
+.kitset .ktp{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0}.kitset .ktp span{position:relative;display:inline-flex;width:32px;height:32px;border:1px solid rgba(142,112,64,.4);border-radius:4px;align-items:center;justify-content:center;overflow:hidden}
+.kitset .ktp span.on{border-color:#a8d06a}.kitset .ktp span.off{opacity:.38;border-style:dashed}.kitset .ktb{display:flex;flex-wrap:wrap;gap:5px}.kitset .ktb .btn{flex:1 1 auto;min-height:38px}
+.kitrow{display:flex;align-items:center;gap:5px;min-height:40px}.kitrow .nm{flex:1;min-width:0;line-height:1.15}.kitrow .nm .note{display:block}.kitrow input{width:4.6em;text-align:right;min-height:34px}.kitrow .btn{min-width:34px;min-height:34px}
+.kitadd{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.kitadd select{flex:1 1 140px;min-width:0;min-height:36px}.kitadd input{width:5em;min-height:36px}
+.mactabs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.mactabs .btn{min-height:36px;min-width:36px}.mactabs .none{opacity:.6}.kitrow.next{background:rgba(168,208,106,.16);border-radius:4px}.kitrow>b{min-width:18px;text-align:center}
+#macrec{position:fixed;z-index:30;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 16px);padding:5px 8px;color:#efe2c4;background:rgba(43,16,12,.95);border:1px solid #c0644c;border-radius:7px;font:13px var(--wsans,sans-serif)}#macrec[hidden]{display:none}#macrec b{color:#ff9a7a;white-space:nowrap}#macrec span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#macrec .btn{min-height:36px}`;
+  document.head.appendChild(st);
+}
+/* the two windows of saved things, one press apart */
+const kitTabs = on => `<div class="tabs">${btn('open', 'Gear sets and restock', { p: 'kit' }, on === 'kit' ? 'ac' : '')}${btn('open', 'Macros', { p: 'macros' }, on === 'macros' ? 'ac' : '')}</div>`;
+function kitSetHtml(i) {
+  const s = kitOf().sets[i]; if (!s) return `<div class="kitset"><div class="kth"><b>${i + 1}</b><span class="note" style="flex:1">Empty</span>${btn('kitstore', 'Save what I wear', { i })}</div></div>`;
+  const ps = kitPieces(s), off = ps.filter(p => p.where !== 'pack' && p.where !== 'equip').length, key = pwKey('act:set_' + (i + 1));
+  const icons = ps.map(p => { const c = p.where === 'equip' ? 'on' : p.where === 'pack' ? '' : 'off', t = (p.it ? eqName(p.it) : eqDefName(p.id)) + (p.where === 'equip' ? ': worn' : p.where === 'pack' ? ': in your backpack' : ': ' + kitWhere(p)); return `<span class="${c}" role="img" title="${esc(t)}" aria-label="${esc(t)}">${bagIcon(p.it || { id: p.id }, 28)}</span>`; }).join('');
+  return `<div class="kitset"><div class="kth"><b>${i + 1}</b><input data-kitname="${i}" maxlength="${SF_LOADOUT.NAME_MAX}" value="${esc(s.n)}" placeholder="Gear set ${i + 1}" autocomplete="off" aria-label="Name of gear set ${i + 1}"></div><div class="ktp">${icons}</div>`
+    + (off ? `<p class="note">${off === 1 ? 'One piece is' : off + ' pieces are'} not with you and will be left out.</p>` : '')
+    + `<div class="ktb"><button class="btn sm ac" data-a="kitwear" data-i="${i}" data-qbid="act:set_${i + 1}">Put on${key ? ' (' + esc(key) + ')' : ''}</button>${btn('assign', 'Slot', { k: 'act', id: 'set_' + (i + 1) })}${btn('kitstore', kitAsked('save' + i) ? 'Sure?' : 'Save what I wear', { i })}${btn('kitclear', kitAsked('clear' + i) ? 'Sure?' : 'Clear', { i })}</div></div>`;
+}
+function kitStockRow([id, want]) {
+  const have = kitCarry(id), bank = kitBank(id), n = SF.ITEMS[id].n;
+  return `<div class="kitrow">${bagIcon({ id }, 26)}<span class="nm">${esc(n)}<span class="note">you carry ${have}, bank ${bank}</span></span>${btn('kitstep', '−', { id, d: -1 })}<input data-kitamt="${id}" type="number" inputmode="numeric" min="1" max="${SF_LOADOUT.QTY_MAX}" step="1" value="${want}" aria-label="How many ${esc(n)} to carry">${btn('kitstep', '+', { id, d: 1 })}${btn('kitdrop', '×', { id })}</div>`;
+}
+PANELS.kit = () => {
+  kitCss(); if (kitLess()) return ['Gear sets and restock', '<p class="note">Gear sets and restocking are not available on this server yet.</p>'];
+  if (KITUI.last && performance.now() < KITUI.holdT) return KITUI.last;
+  const st = kitOf().stock, offers = kitOffers(), key = pwKey('act:restock');
+  let h = kitTabs('kit') + '<p class="note">A gear set remembers the exact pieces you wear. Put them on again with one press; they have to be in your backpack. Sets do not work within 10 seconds of a fight.</p>' + kitOf().sets.map((_, i) => kitSetHtml(i)).join('');
+  h += `<div class="sec">Restock from the bank</div><p class="note">How much of each thing you want to carry. Beside a banker, one press tops your backpack up from your bank, as far as you can carry it.</p>`;
+  h += st.map(kitStockRow).join('') || '<p class="note">Nothing on the list yet.</p>';
+  if (offers.length) h += `<div class="kitadd"><select id="kitpick" aria-label="What to add">${offers.map(id => `<option value="${id}">${esc(SF.ITEMS[id].n)}</option>`).join('')}</select><input id="kitqty" type="number" inputmode="numeric" min="1" max="${SF_LOADOUT.QTY_MAX}" step="1" value="50" aria-label="How many">${btn('kitadd', 'Add')}</div>`;
+  h += `<p>${btn('kitcarry', 'Add what I carry')} <button class="btn sm ac" data-a="kitrestock" data-qbid="act:restock">Restock now${key ? ' (' + esc(key) + ')' : ''}</button> ${btn('assign', 'Slot', { k: 'act', id: 'restock' })}</p><p class="note">Give any of these a key with Bind keys: hover the button and press the key.</p>`;
+  return KITUI.last = ['Gear sets and restock', h];
+};
+/* the ways in: the bank window restocks, the backpack and the character window open the lists */
+{ const bankP = PANELS.bank; PANELS.bank = () => { const r = bankP(); if (!r || kitLess()) return r; const n = kitOf().stock.length;
+  return [r[0], `<div class="row"><span class="nm">Restock <span class="note">${n ? n + (n === 1 ? ' kind' : ' kinds') + ' on your list' : 'your list is empty'}</span></span>${n ? '<button class="btn sm ac" data-a="kitrestock" data-qbid="act:restock">Restock</button>' : ''}${btn('kitopen', n ? 'Edit list' : 'Make a list')}</div>` + r[1], ...r.slice(2)]; }; }
+/* in the backpack's own row of tools: a line of its own made the window taller, and at 1280x800 the character window then no longer fitted beside it */
+{ const bagP = PANELS.bag; PANELS.bag = () => { const r = bagP(); return r && !kitLess() ? [r[0], r[1].replace(/(<div class="bagtools">[\s\S]*?)<\/div>/, '$1<button class="btn sm" data-a="kitopen" data-qbid="ui:kit" title="Gear sets and restock" aria-label="Gear sets and restock">Sets</button></div>'), ...r.slice(2)] : r; }; }
+/* ---- the catalogue: keys, bar slots, controller positions and the phone's buttons all read it ---- */
+ACT_WIN.push(['kit', 'Gear sets and restock', 'Equipment']); KB_WIN.push(['ui:kit', 'Gear sets and restock', null]); KB_CAT_OF['ui:kit'] = 'Equipment'; KB_UIOPEN['ui:kit'] = 'kit';
+{ const base = actBuild; actBuild = function () {   // eslint-disable-line no-func-assign
+  base();
+  for (let i = 0; i < SF_LOADOUT.SETS; i++) { const s = kitOf().sets[i];
+    actAdd({ id: 'act:set_' + (i + 1), n: 'Gear set ' + (i + 1) + (s && s.n ? ': ' + s.n : ''), cat: 'Equipment', tgt: 'none', kind: 'direct', desc: 'Put on the saved pieces that are in your backpack. Not within 10 seconds of a fight.', icon: { item: kitFace(i) }, bar: { k: 'act', id: 'set_' + (i + 1) }, own: true,
+      avail: () => kitLess() ? 'Not available on this server.' : kitOf().sets[i] ? '' : 'Empty: save what you wear in Gear sets.', run: () => kitWear(i) }); }
+  actAdd({ id: 'act:restock', n: 'Restock from the bank', cat: 'Consumables', tgt: 'a banker beside you', kind: 'contextual', desc: 'Top your backpack up from the bank to the amounts on your restock list.', icon: { item: 'bandage' }, bar: { k: 'act', id: 'restock' }, own: true,
+    avail: () => kitLess() ? 'Not available on this server.' : !kitOf().stock.length ? 'Your restock list is empty.' : kitBanker() ? '' : 'Needs a banker beside you.', run: () => kitRestock() });
+  return ACTC.list;
+}; }
+/* a set's picture: the piece that tells sets apart best */
+function kitFace(i) { const s = kitOf().sets[i]; if (s) for (const slot of ['weapon', 'chest', 'robe', 'shield', ...Object.keys(s.it)]) if (s.it[slot]) return s.it[slot][0]; return 'ringmail_tunic'; }
+for (let i = 1; i <= SF_LOADOUT.SETS; i++) AB_ACT_MARK['set_' + i] = `<span class="abbd">${i}</span>`;
+AB_ACT_MARK.restock = '<span class="abbd">+</span>';
+/* ---- online ---- */
+/* the lists go to the server when they changed (beside the hotbar, once a second); it cleans them and keeps them with the character */
+const kitWire = () => ({ sets: kitOf().sets, stock: kitOf().stock, macros: kitOf().macros });
+function kitSync() { if (!ONW || !ONW.kit) return; const j = JSON.stringify(kitWire()); if (j !== ONW.kitSent && owSend('kit', kitWire())) ONW.kitSent = j; }
+{ const base = owHotbarSync; owHotbarSync = function () { base.apply(this, arguments); kitSync(); }; }   // eslint-disable-line no-func-assign
+/* combat { k: 'kit' }: what the server did with a press */
+function kitNews(p) {
+  if (p.op === 'dress') {
+    const byId = sid => [...P.pack.items, ...Object.values(P.equip)].find(it => it && it.sid === sid), name = KITUI.asked === null ? '' : kitName(KITUI.asked); KITUI.asked = null;
+    const r = { on: (p.on || []).map(byId).filter(Boolean), worn: p.worn | 0, gone: p.gone | 0, refused: (p.refused || []).map(x => ({ item: byId(x[0]), why: String(x[1]) })).filter(x => x.item) };
+    log(SF_LOADOUT.dressLine(SF, name, r), r.on.length ? '#ffe08a' : '#ffb070'); if (r.on.length) { try { snd('item.equip'); } catch (_) { } } return;
+  }
+  if (p.op === 'restock') {
+    const ok = r => Array.isArray(r) && SF.ITEMS[r[0]], r = { got: (p.got || []).filter(ok), short: (p.short || []).filter(ok), full: !!p.full }; if (!r.got.length) KITUI.quiet = 0;
+    log(SF_LOADOUT.restockLine(SF, r), r.got.length || r.full ? '#ffe08a' : '#ffb070'); if (r.got.length) { try { snd('loot.rummage'); } catch (_) { } }
+  }
+}
+/* the bank's contents after a restock pressed away from the bank window: taken in, the window stays shut */
+const kitQuiet = () => { const q = performance.now() < KITUI.quiet && PANEL !== 'bank'; KITUI.quiet = 0; return q; };
+if (window.__SF) Object.assign(window.__SF, { KITUI, kitOf, kitWear, kitRestock, kitBanker, kitSync, kitNews, kitPieces, kitChanged });   // tests/keys-smoke/loadout.py
+/* ---------- macros (Asmax 2026-12-26, "Do macros"; docs/design/MACROS.md) ----------
+   A macro is a named list of ordinary actions (spells, skills, items, targets, pet orders, gear) that a player records while playing or
+   builds from a list, and puts on one key. THE RULE: one press runs one step; the next press runs the next. Nothing here has a timer,
+   a loop, a pause or a condition, and no step starts another: without a press nothing happens. A step is an action id run through
+   src/keys.js inputRun, exactly what its own key would do, so every check of the game and, online, of the server applies to it. The
+   server never runs a macro: it only keeps the list (P.kit.macros, the kit message), and gets the same single commands as from a hand.
+   A press meant for a spell still being prepared (Target self and its like) says so and stays on that step, so a press is not lost.
+   After MACRO_IDLE seconds without a press a macro starts at its first step again. */
+const MACRO_IDLE = 30;
+const MAC = { at: [], t: [], open: 0, rec: null, depth: 0, el: null, ran: null };   // at / t: each macro's next step and its last press; rec: { i, s } while recording; ran: the last step run (tests)
+const macOf = i => kitOf().macros[i] || null;
+const macName = i => { const m = macOf(i); return m && m.n ? m.n : 'Macro ' + (i + 1); };
+/* the step the next press runs */
+function macAt(i) { const m = macOf(i); if (!m || GT - (MAC.t[i] === undefined ? -1e9 : MAC.t[i]) > MACRO_IDLE || GT < MAC.t[i]) return 0; return (MAC.at[i] || 0) % m.s.length; }
+/* what a step is called: { n, why } (why: it cannot be found any more) */
+function macStep(id) {
+  if (id.startsWith('eq:')) { const f = eqFind(id.slice(3)); return f.it ? { n: 'Equip ' + eqName(f.it) } : { n: 'Equip a missing item', why: 'That item is no longer with you.' }; }
+  const a = actionOf(id); return a ? { n: a.n } : { n: 'Unknown step', why: 'This action is no longer in the game.' };
+}
+const macWaits = id => /^tgt:(current|last|self)$/.test(id) && !!P.prep && !P.held;   // a release pressed while the spell is still being prepared
+function macRun(i) {
+  if (kitLess()) return actNoOnline('Macros'); if (MAC.rec) return log('Stop recording first.', '#ffb070');
+  const m = macOf(i); if (!m) return log('Macro ' + (i + 1) + ' is empty. Open Macros to record or build one.', '#ffb070');
+  const k = macAt(i), id = m.s[k], st = macStep(id), wait = macWaits(id);
+  MAC.t[i] = GT; MAC.at[i] = wait ? k : (k + 1) % m.s.length; MAC.ran = { i, k, id };
+  if (st.why) log(macName(i) + ', step ' + (k + 1) + ': ' + st.why, '#ffb070'); else inputRun(id, 'macro');   // the one step of this press
+  if (PANEL === 'macros') renderPanel();
+}
+/* ---- recording: what you do goes into the list as you do it; it all still happens ---- */
+/* the action id of a bar entry, or null when it cannot be a step */
+function macIdOf(s) { if (!s) return null; if (s.k === 'eq') return 'eq:' + s.ref; const a = actionOfBar(s); return a ? a.id : null; }
+function macNote(id) {
+  const r = MAC.rec; if (!r) return; if (/^(slot|vis):/.test(id || '')) { const n = +id.slice(id.indexOf(':') + 1); id = macIdOf(P.hotbar[id[0] === 'v' ? inputVis(n) : n - 1]); }
+  if (!id || !SF_LOADOUT.canStep(id) || macStep(id).why) return; r.s.push(id); if (r.s.length >= SF_LOADOUT.STEPS) { log('That is ' + SF_LOADOUT.STEPS + ' steps, the most a macro holds.', '#ffe08a'); return macStop(); } macStrip();
+}
+/* keys, mouse buttons, the controller and the windows come through inputRun; a tap on a bar slot or a spell sign does not. depth: only the
+   outermost counts (a key for a slot ends in useEntry too), so one press is one step */
+const macWrap = (fn, idOf) => function () { if (MAC.rec && !MAC.depth) macNote(idOf.apply(null, arguments)); MAC.depth++; try { return fn.apply(this, arguments); } finally { MAC.depth--; } };
+inputRun = macWrap(inputRun, id => id);   // eslint-disable-line no-func-assign
+useEntry = macWrap(useEntry, macIdOf);   // eslint-disable-line no-func-assign
+owRunEntry = macWrap(owRunEntry, macIdOf);   // eslint-disable-line no-func-assign
+castSlot = macWrap(castSlot, id => 'spell:' + id);   // eslint-disable-line no-func-assign
+function macRecord(i) {
+  if (macOf(i) && !kitSure('rec' + i, 'Press again to record over ' + macName(i) + '.')) return;
+  MAC.rec = { i, s: [] }; closePanel(); macStrip(); log('Recording. Do what the macro should do, in order; use the target keys (Target self, Last target) for targets. Then press Stop.', '#ffe08a');
+}
+function macStop(drop) {
+  const r = MAC.rec; if (!r) return; MAC.rec = null; macStrip(); MAC.open = r.i;
+  if (drop || !r.s.length) { if (!drop) log('Nothing was recorded.', '#ffb070'); } else { const old = macOf(r.i); kitOf().macros[r.i] = { n: old ? old.n : '', s: r.s }; MAC.t[r.i] = undefined; log(macName(r.i) + ' saved: ' + r.s.length + (r.s.length === 1 ? ' step.' : ' steps.'), '#ffe08a'); kitChanged(); }
+  uiOpen('macros');
+}
+function macStrip() {   // the small bar at the top while recording
+  kitCss(); let el = MAC.el; if (!el) { el = MAC.el = document.createElement('div'); el.id = 'macrec'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  const r = MAC.rec; el.hidden = !r; if (!r) return;
+  el.innerHTML = `<b>● Recording</b><span>${r.s.length ? r.s.length + ': ' + esc(macStep(r.s[r.s.length - 1]).n) : 'press what the macro should do'}</span>${btn('macstop', 'Stop', {}, 'ac')}${btn('macdrop', 'Cancel')}`;
+}
+/* ---- the window ---- */
+function macChanged(i) { MAC.t[i] = undefined; kitChanged(); }   // an edited macro starts at its first step
+function macPick() {   // every action that can be a step, by category
+  const g = new Map(), add = (c, id, n) => { if (!g.has(c)) g.set(c, []); g.get(c).push([id, n]); }; let known = null; try { known = knownSpells(); } catch (_) { }
+  for (const a of actionList()) if (SF_LOADOUT.canStep(a.id) && !(a.spell && known && !known.has(a.spell))) add(a.cat, a.id, a.n);
+  for (const d of eqDefs()) if (!/^Missing item/.test(d[1])) add('Equip one item', d[0], d[1]);
+  const cats = [...g.keys()].sort((x, y) => (ACT_CATS.indexOf(x) + 1 || 99) - (ACT_CATS.indexOf(y) + 1 || 99));
+  return `<select id="macpick" aria-label="Step to add">${cats.map(c => `<optgroup label="${esc(c)}">${g.get(c).sort((x, y) => x[1].localeCompare(y[1])).map(([id, n]) => `<option value="${esc(id)}"${id === MAC.last ? ' selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select>`;
+}
+PANELS.macros = () => {
+  kitCss(); if (kitLess()) return ['Macros', '<p class="note">Macros are not available on this server yet.</p>'];
+  if (KITUI.lastMac && performance.now() < KITUI.holdT) return KITUI.lastMac;
+  const i = MAC.open, m = macOf(i), at = macAt(i), key = pwKey('act:macro_' + (i + 1));
+  let h = kitTabs('macros') + '<p class="note">A macro is a list of actions on one key. Each press does the next step; nothing runs by itself.</p><div class="mactabs" role="group" aria-label="Macros">'
+    + kitOf().macros.map((x, k) => btn('macopen', (k + 1) + (x && x.n ? ' ' + esc(x.n) : ''), { i: k }, (k === i ? 'ac' : '') + (x ? '' : ' none'))).join('') + '</div><div class="kitset">';
+  if (m) {
+    h += `<div class="kth"><b>${i + 1}</b><input data-macname="${i}" maxlength="${SF_LOADOUT.NAME_MAX}" value="${esc(m.n)}" placeholder="Macro ${i + 1}" autocomplete="off" aria-label="Name of macro ${i + 1}"></div>`;
+    h += m.s.map((id, k) => { const s = macStep(id); return `<div class="kitrow${k === at ? ' next' : ''}"><b>${k + 1}</b><span class="nm">${esc(s.n)}${s.why ? `<span class="note">${esc(s.why)}</span>` : k === at ? '<span class="note">next press</span>' : ''}</span>${btn('macup', '▲', { k })}${btn('macdown', '▼', { k })}${btn('macdel', '×', { k })}</div>`; }).join('');
+    h += `<div class="ktb"><button class="btn sm ac" data-a="macgo" data-qbid="act:macro_${i + 1}">Next step${key ? ' (' + esc(key) + ')' : ''}</button>${btn('assign', 'Slot', { k: 'act', id: 'macro_' + (i + 1) })}${btn('macrec', kitAsked('rec' + i) ? 'Sure?' : 'Record again')}${btn('macclear', kitAsked('mac' + i) ? 'Sure?' : 'Clear')}</div>`;
+  } else h += `<div class="kth"><b>${i + 1}</b><span class="note" style="flex:1">Empty. Record what you do, or add steps one by one.</span>${btn('macrec', 'Record', {}, 'ac')}</div>`;
+  h += '</div>' + (m && m.s.length >= SF_LOADOUT.STEPS ? `<p class="note">${SF_LOADOUT.STEPS} steps, the most a macro holds.</p>` : `<div class="kitadd">${macPick()}${btn('macadd', 'Add step')}</div>`);
+  h += '<p class="note">Example: Lesser Mend, then Target self: one press prepares the spell, the next heals you. Give a macro a key with Bind keys: hover Next step and press the key.</p>';
+  return KITUI.lastMac = ['Macros', h];
+};
+const macMove = (k, d) => { const m = macOf(MAC.open), j = k + d; if (!m || j < 0 || j >= m.s.length) return; [m.s[k], m.s[j]] = [m.s[j], m.s[k]]; macChanged(MAC.open); };
+Object.assign(ACT, {
+  macopen: d => { MAC.open = Math.max(0, Math.min(SF_LOADOUT.MACROS - 1, +d.i || 0)); KITUI.holdT = 0; renderPanel(); }, macgo: () => inputRun('act:macro_' + (MAC.open + 1), 'window'),
+  macrec: () => macRecord(MAC.open), macstop: () => macStop(), macdrop: () => macStop(true), macup: d => macMove(+d.k, -1), macdown: d => macMove(+d.k, 1),
+  macdel: d => { const m = macOf(MAC.open); if (!m) return; m.s.splice(+d.k, 1); if (!m.s.length) kitOf().macros[MAC.open] = null; macChanged(MAC.open); },
+  macclear: () => { const i = MAC.open; if (!macOf(i) || !kitSure('mac' + i, 'Press again to clear ' + macName(i) + '.')) return; const n = macName(i); kitOf().macros[i] = null; log(n + ' cleared.'); macChanged(i); },
+  macadd: () => { const s = document.getElementById('macpick'), i = MAC.open; if (!s || !SF_LOADOUT.canStep(s.value)) return; const m = macOf(i) || (kitOf().macros[i] = { n: '', s: [] }); if (m.s.length >= SF_LOADOUT.STEPS) return; MAC.last = s.value; m.s.push(s.value); macChanged(i); },
+});
+document.addEventListener('change', e => { const t = e.target; if (!P || PANEL !== 'macros' || !t || !t.dataset || t.dataset.macname === undefined) return; const m = macOf(+t.dataset.macname); if (!m) return; m.n = SF_LOADOUT.name(t.value); t.value = m.n; kitHold(); });
+/* ---- the catalogue, the bar and the window's place ---- */
+ACT_CATS.splice(ACT_CATS.indexOf('Equipment'), 0, 'Macros'); KB_CATS.splice(KB_CATS.indexOf('Equipment'), 0, 'Macros');
+ACT_WIN.push(['macros', 'Macros', 'Macros']); KB_WIN.push(['ui:macros', 'Macros window', null]); KB_CAT_OF['ui:macros'] = 'Macros'; KB_UIOPEN['ui:macros'] = 'macros';
+{ const base = actBuild; actBuild = function () {   // eslint-disable-line no-func-assign
+  base();
+  for (let i = 0; i < SF_LOADOUT.MACROS; i++) { const m = macOf(i); actAdd({ id: 'act:macro_' + (i + 1), n: 'Macro ' + (i + 1) + (m && m.n ? ': ' + m.n : ''), cat: 'Macros', tgt: 'as its steps', kind: 'direct', desc: 'Runs the next step of this macro: one press, one step.', icon: { item: 'blankscroll' }, bar: { k: 'act', id: 'macro_' + (i + 1) }, own: true,
+    avail: () => kitLess() ? 'Not available on this server.' : macOf(i) ? '' : 'Empty: record or build it in Macros.', run: () => macRun(i) }); }
+  return ACTC.list;
+}; }
+for (let i = 1; i <= SF_LOADOUT.MACROS; i++) AB_ACT_MARK['macro_' + i] = `<span class="abbd">M${i}</span>`;
+/* a macro's slot shows its next step: that step's picture, what is left of it, and why it cannot run now */
+{ const base = abInfo; abInfo = function (s) {   // eslint-disable-line no-func-assign
+  const o = base.apply(this, arguments), g = s && s.k === 'act' && /^macro_(\d+)$/.exec(s.id); if (!g || !o) return o; const i = +g[1] - 1, m = macOf(i); if (!m) return o;
+  const k = macAt(i), id = m.s[k], a = actionOf(id), f = id.startsWith('eq:') ? eqFind(id.slice(3)) : null, x = a && a.bar ? abInfo(a.bar) : null;
+  o.name = macName(i) + ', step ' + (k + 1) + ' of ' + m.s.length + ': ' + macStep(id).n; o.sub = 'one press, one step';
+  if (f && f.it) o.iconItem = f.it.id; if (x) { o.qty = x.qty; o.cd = x.cd; o.cdMax = x.cdMax; o.flags = x.flags.slice(); if (x.url) { o.url = x.url; o.badge = 'M' + (i + 1); } else o.iconItem = a.bar.k === 'item' ? a.bar.id : x.iconItem || o.iconItem; }
+  return o;
+}; }
+if (window.__SF) Object.assign(window.__SF, { MAC, macRun, macAt, macRecord, macStop, macStep });   // tests/keys-smoke/macros.py
 /* ---------- Touch and phone helpers (controls overhaul stage C12, docs/controls/MOBILE.md) ----------
    Everything C1 to C11 added has to work with touch alone. The bar's own phone layout, its touch drag and the target strip live in
    src/actionbar.js; this file adds what reaches across windows:
@@ -39040,7 +39416,7 @@ const ACT_ICON = {
   'act:armslore': 'armslore', 'act:itemid': 'itemid', 'act:taste': 'taste',
 };
 const ACT_ICON_ITEM = {
-  'act:dig': 'tmap', 'ui:journal': 'journal', 'ui:map': 'map_world', 'ui:spells': 'spellbook', 'ui:help': 'book', 'ui:log': 'blankscroll',
+  'act:dig': 'tmap', 'ui:journal': 'journal', 'ui:map': 'map_world', 'ui:spells': 'spellbook', 'ui:help': 'book', 'ui:log': 'blankscroll', 'ui:kit': 'buckler', 'ui:macros': 'blankscroll',
   'act:feed': 'meat', 'act:vet': 'bandage', 'act:herd': 'crook', 'act:play': 'lute', 'act:poison': 'venom', 'act:picklock': 'lockpick',
   'act:trap': 'trapkit', 'act:camp': 'bedroll', 'act:draw': 'blankmap', 'act:scribe': 'scribepen', 'act:gather_forage': 'ginseng',
   'act:firstaid': 'bandage', 'act:bandother': 'bandage',
@@ -39992,6 +40368,14 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    with the character and comes back as character.hotbar in the welcome. Since build vNEXT it may carry locks { str, dex, int }
    (each 'raise' | 'hold' | 'lower'), the attribute locks, sent when the player changes one and given back as character.statLocks,
    and skills { <skill>: 'raise' | 'hold' | 'lower' }, the skill locks changed on the Skills window (kept in character.skills). Refusals: combat { k: 'refused', what: 'hotbar', reason }.
+   Since build vNEXT (gear sets and restocking, docs/design/GEAR_SETS.md; no version change; the welcome's authoritative.kit says
+   the server does it): kit { sets, stock } replaces the character's saved helpers (sets: at most P.KIT_SETS, each null or { n, it:
+   { slot: [item kind, item id] } }; stock: at most P.KIT_STOCK rows [item kind, amount]), kept with the character and given back as
+   character.kit. It is only a list: nothing happens until a press. It may carry macros (at most P.KIT_MACROS, each null or { n, s:
+   [action id] }, docs/design/MACROS.md): kept and given back, never run here; a press of one sends its one step's ordinary command. item { op: 'dress', items } puts those pieces (ids) on from the
+   backpack, each by the ordinary equip rules, refused within 10 s of a fight; the answer is combat { k: 'kit', op: 'dress', on: [ids],
+   worn, gone, refused: [[id, why]] } and inv. counter { op: 'restock', at, stock } at a bank tops the backpack up from the bank box:
+   combat { k: 'kit', op: 'restock', got: [[kind, n]], short: [[kind, n, 'bank' | 'heavy']], full }, then counter and inv.
    Since build vNEXT (MP-05-09b, dungeon chests, traps, mimics and levers; no version change; the welcome's
    authoritative.chests says the server does it): the world's chests (server/data/resources.json chests) are the realm's. A
    client beside one sends chest { op: 'open', x, y } (the chest's tile): a locked chest needs a lockpick and starts the pick
@@ -40388,7 +40772,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor', 'guide', 'contract', 'deed'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'kit', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor', 'guide', 'contract', 'deed'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel', 'pet', 'unpet', 'house', 'unhouse'];   // MP-08h-06: house / unhouse { id, house }, your house's title deed on your side   // UOR-3g: pet / unpet { id, pet }, one of your pets on your side   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke', 'discord'];   // SBX-15: Discordance { nid }, Enticement's second song (docs/server/BARD.md)
     // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
@@ -40424,7 +40808,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.HELP_STUCK_HOURS = 6;             // MP-08d: one self-help journey per account this often
   P.HOTBAR_SLOTS = 48;   // controls: the main bar's 12 and three more bars of 12 (owner, 2026-12-19, "like in WoW")   // MP-05-03b first kept 12
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
-  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair', 'order', 'herald', 'petdeed', 'petclaim'];   // petdeed / petclaim (owner 12-19): a stabled pet into a deed (row), the animal out of a deed in the backpack (item)   // order: crafting work orders (SBX-3)   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'restock', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair', 'order', 'herald', 'petdeed', 'petclaim'];   // petdeed / petclaim (owner 12-19): a stabled pet into a deed (row), the animal out of a deed in the backpack (item)   // order: crafting work orders (SBX-3)   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
   P.CONTRACT_OPS = ['post', 'cancel', 'take', 'drop', 'claim', 'deliver', 'collect'];   // SBX-4: contracts and bounties on a town's board (docs/server/CONTRACTS.md)
   P.BOARD_OPS = ['read', 'post', 'remove'];   // UOR-9b: the notice board at a town's bank (docs/design/BOARDS_AND_ESCORTS.md)
   P.BOARD_TITLE_MAX = 200; P.BOARD_TEXT_MAX = 1000;   // characters sent; the rules then cut a title to 40 and a notice to 240
@@ -40435,7 +40819,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.BOOK_PAGES = 12; P.BOOK_TEXT_MAX = 2000;   // UOR-9b: SF.BOOK.PAGES, and the longest text one write may send (the server cuts it to SF.BOOK.PAGE_CHARS)
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'bless', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign', 'stow', 'disguise', 'undisguise', 'kegfill', 'kegdraw'];   // kegfill / kegdraw (CRAFT-09): a potion stack poured into a keg (item: the stack, into: the keg), potions drawn out (item: the keg, qty?)   // disguise / undisguise (SBX-6): a use of a disguise kit (item: the kit), taking the disguise off (no fields)   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
+  P.KIT_SETS = 5; P.KIT_MACROS = 8; P.KIT_STEPS = 12; P.KIT_PIECES = 32; P.KIT_STOCK = 24; P.KIT_QTY = 5000;   // gear sets and the restock list (shared/loadout.js SETS, STOCK_MAX, QTY_MAX)
+  P.ITEM_OPS = ['equip', 'dress', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'bless', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign', 'stow', 'disguise', 'undisguise', 'kegfill', 'kegdraw'];   // kegfill / kegdraw (CRAFT-09): a potion stack poured into a keg (item: the stack, into: the keg), potions drawn out (item: the keg, qty?)   // disguise / undisguise (SBX-6): a use of a disguise kit (item: the kit), taking the disguise off (no fields)   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk', 'trade'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -40445,6 +40830,9 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const onlyKeys = (o, keys) => Object.keys(o).every(k => keys.includes(k));
 
+  /* a restock list: rows of [item kind, amount to carry]; null when well formed */
+  const stockWhy = st => !Array.isArray(st) || st.length > P.KIT_STOCK ? 'stock must be a list of at most ' + P.KIT_STOCK
+    : st.every(r => Array.isArray(r) && r.length === 2 && typeof r[0] === 'string' && /^[a-z0-9_.]{1,40}$/.test(r[0]) && Number.isSafeInteger(r[1]) && r[1] >= 1 && r[1] <= P.KIT_QTY) ? null : 'each stock row is an item kind and an amount from 1 to ' + P.KIT_QTY;
   /* payload validators for client messages: each returns null when valid, else a short reason */
   const V = {
     hello: p => !onlyKeys(p, ['characterId', 'lastSeq', 'release']) ? 'unexpected field' : !P.isUuid(p.characterId) ? 'characterId must be a UUID'
@@ -40455,6 +40843,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     resync: p => !onlyKeys(p, []) ? 'unexpected field' : null,
     target: p => !onlyKeys(p, ['nid']) || !has(p, 'nid') ? 'nid required' : p.nid === null || (Number.isSafeInteger(p.nid) && p.nid > 0) ? null : 'nid must be a positive whole number or null',
     item: p => {
+      if (p && p.op === 'dress') return !onlyKeys(p, ['op', 'items']) || !Array.isArray(p.items) || !p.items.length || p.items.length > P.KIT_PIECES || !p.items.every(P.isUuid) || new Set(p.items).size !== p.items.length ? 'dress takes items: 1 to ' + P.KIT_PIECES + ' different item ids' : null;   // a gear set
       if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from', 'on', 'x', 'y', 'entry', 'page', 'text']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
       if (has(p, 'entry') !== (p.op === 'tomeout')) return p.op === 'tomeout' ? 'tomeout needs entry' : 'entry is for tomeout';
       if (has(p, 'entry') && !(Number.isSafeInteger(p.entry) && p.entry >= 0 && p.entry < 64)) return 'entry must be a tome entry index';
@@ -40493,6 +40882,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     counter: p => {
+      if (p && p.op === 'restock') return !onlyKeys(p, ['op', 'at', 'stock']) || !(Number.isSafeInteger(p.at) && p.at > 0) ? 'restock takes at (the banker id) and stock' : stockWhy(p.stock) || (p.stock.length ? null : 'stock is empty');   // top up from the bank
       if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act', 'name', 'abbr', 'offer', 'pet', 'row', 'text', 'hours', 'id']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
       if (p.op === 'charter' ? !(typeof p.name === 'string' && p.name.length <= 64 && typeof p.abbr === 'string' && p.abbr.length <= 8) : has(p, 'name') || has(p, 'abbr')) return p.op === 'charter' ? 'charter needs name (at most 64) and abbr (at most 8)' : 'name and abbr are for charter';   // MP-08c
       if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
@@ -40764,6 +41154,15 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     fixture: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a fixture index' : null,   // MP-05-09d
+    kit: p => {   // gear sets and the restock list, saved with the character
+      if (!onlyKeys(p, ['sets', 'stock', 'macros']) || !Array.isArray(p.sets) || p.sets.length > P.KIT_SETS) return 'kit takes sets (at most ' + P.KIT_SETS + ') and stock';
+      if (p.macros !== undefined && (!Array.isArray(p.macros) || p.macros.length > P.KIT_MACROS || !p.macros.every(m => m === null || isObj(m) && onlyKeys(m, ['n', 's']) && typeof m.n === 'string' && m.n.length <= 40 && Array.isArray(m.s) && m.s.length >= 1 && m.s.length <= P.KIT_STEPS && m.s.every(s => typeof s === 'string' && /^(act|spell|tgt|eq):[\w.-]{1,40}$/.test(s))))) return 'macros are at most ' + P.KIT_MACROS + ', each { n, s: [action id] } of at most ' + P.KIT_STEPS + ' steps';
+      for (const s of p.sets) if (s !== null) {
+        if (!isObj(s) || !onlyKeys(s, ['n', 'it']) || typeof s.n !== 'string' || s.n.length > 80 || !isObj(s.it) || Object.keys(s.it).length > P.KIT_PIECES) return 'each set is null or { n, it }';
+        for (const k of Object.keys(s.it)) { const x = s.it[k]; if (!/^[a-z_]{1,20}$/.test(k) || !Array.isArray(x) || x.length !== 2 || typeof x[0] !== 'string' || !/^[a-z0-9_.]{1,40}$/.test(x[0]) || !P.isUuid(x[1])) return 'a set names, for each slot, an item kind and an item id'; }
+      }
+      return stockWhy(p.stock);
+    },
     lever: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a lever index' : null,
     hotbar: p => {   // MP-05-03b: the whole hotbar, saved with the character
       if (!onlyKeys(p, ['slots', 'locks', 'skills']) || !Array.isArray(p.slots) || p.slots.length > P.HOTBAR_SLOTS) return 'slots must be a list of at most ' + P.HOTBAR_SLOTS;
@@ -41442,7 +41841,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.350","protocol":8,"rules":"6903ecc8af7be00b79ddedc79eeb54db532f83dcf289c2f34faa08995ed02ad8"};
+const SF_RELEASE = {"build":"0.351","protocol":8,"rules":"1ac26af16f601ccf428800ddf1ac7d4ae31e51a3181dee5e32531effd29756fe"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -43000,7 +43399,9 @@ const OW_PAGE_ACTS = new Set(['padl', 'abbars', 'tusq', 'pf', 'speak', 'ctkind',
   'report', 'lock', 'open', 'self', 'pick',   // reporting a murderer (src/law.js), the skill locks (owHotbarSync sends them), a panel opened from another panel, tapping your own bars, choosing between things that overlap
   'dwear', 'deedpage',   // the title worn, and the way to the deeds (src/deeds-ui.js sends deed { op })
   'mcharm',   // UOR-7: a charged wand or charm (castSlot sends cast { op: 'prep', wand })
-  'ride', 'dismount']);   // UOR-5c: src/mounts.js sends pet { op: 'ride' | 'dismount' } itself
+  'ride', 'dismount',
+  'kitopen', 'kitwear', 'kitstore', 'kitclear', 'kitrestock', 'kitstep', 'kitdrop', 'kitadd', 'kitcarry',
+  'macopen', 'macgo', 'macrec', 'macstop', 'macdrop', 'macup', 'macdown', 'macdel', 'macclear', 'macadd']);   // gear sets and restocking: src/loadout.js keeps the lists and asks the server itself   // UOR-5c: src/mounts.js sends pet { op: 'ride' | 'dismount' } itself
 const OW_HOUSE_ACTS = new Set(['hsuse', 'hsdoor', 'hsname', 'hsdoors', 'hsrekey', 'hslist', 'hsunlist', 'hseject', 'hsstore', 'hsdown', 'hssecure', 'hsrelease', 'hsacc', 'hsput', 'hstake', 'hspay', 'hsprepay', 'hsdemolish', 'hsgive', 'hllook', 'hllookopen', 'hllookback', 'hluse', 'hlundo']);   // hl*: how the house looks (src/houselooks.js)   // MP-08h-06: demolish, give away   // MP-08h-05: the upkeep   // MP-08h-04: the storage window   // src/housing-ui.js: online-only, sent by hsGo / hsSend
 /* Options online (MP-05-09): only the settings that stay on this device (Reduced gore among them); saving, the character and keys stay offline */
 const OW_OPTIONS = new Set(['optgore', 'optfx', 'optdetail', 'names', 'zoom', 'mute', 'music', 'mirror', 'sprintt', 'optscale', 'opthint', 'optbag', 'optmove', 'optremember', 'optsnow', 'close']);
@@ -43023,7 +43424,7 @@ function owEnter(L, w) {
   for (const it of ch.items || []) { const o = Object.assign(SF.newItem(it.itemDef, it.qty), it.props || {}, { sid: it.id }); if (it.container === 'equip' && it.slot) P.equip[it.slot] = o; else if (it.container === 'bank') P.bank.items.push(o); else P.pack.items.push(o); }
   P.hp = ch.vitals.hp; P.mana = ch.vitals.mana; P.stam = you.stam; P.x = you.x; P.y = you.y; P.sect = you.sect || 0; SHIPV.list = SHIPV.list.filter(o => !o.online); SHIPV.bar = ''; shipOnSelf(you.sh);   // UOR-6: aboard after a login at sea
   P.charId = ch.id; P.online = true; P.honour = ch.honour || null; P.created = { v: SF.CREATION.VERSION, template: ch.template, town: ch.startingTown }; P.bound = ch.boundShrine;
-  P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; P.cx.deeds = ch.deeds; DEEDUI.facts = null; owQuestState(ch.quests || {}); owTrackAgain(); P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm); hotbarFill(P);   // MP-05-03b: the server's hotbar, all twelve (controls stage 1: the page kept only nine, and the next sync cut the server's tail)
+  P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; P.cx.deeds = ch.deeds; DEEDUI.facts = null; owQuestState(ch.quests || {}); owTrackAgain(); P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm); hotbarFill(P); P.kit = SF_LOADOUT.clean(SF, ch.kit);   // MP-05-03b: the server's hotbar, all twelve (controls stage 1: the page kept only nine, and the next sync cut the server's tail)
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
   if (typeof hwServer === 'function') hwServer(w.hearthwake || null);   // Hearthwake: the realm's mode (the server decides; src/hearthwake.js)
   wbReset();   // the warband (src/warband.js)
@@ -43039,6 +43440,7 @@ function owEnter(L, w) {
   ONW = { L, givers: Array.isArray(w.givers) ? w.givers : [], teachers: Array.isArray(w.teachers) ? w.teachers : [], ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), lore: !!(w.authoritative && w.authoritative.lore), track: !!(w.authoritative && w.authoritative.track), locks: !!(w.authoritative && w.authoritative.locks), bard: !!(w.authoritative && w.authoritative.bard), theft: !!(w.authoritative && w.authoritative.theft), trading: !!(w.authoritative && w.authoritative.trade), voyages: !!(w.authoritative && w.authoritative.voyages), partyOn: !!(w.authoritative && w.authoritative.party), guildOn: !!(w.authoritative && w.authoritative.guild), bannerOn: !!(w.authoritative && w.authoritative.banner), boardOn: !!(w.authoritative && w.authoritative.board), guild: null, ginv: null, gdir: null, party: null, pinv: null, pstat: new Map(), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.skSent = owSkillLocks();
+  ONW.kit = !!(w.authoritative && w.authoritative.kit); ONW.kitSent = JSON.stringify(kitWire());   // gear sets and restocking (src/loadout.js); false on a server without them
   ONW.hbSent = JSON.stringify(owHotbarSlots());   // MP-05-03b: what the server holds now
   hsSetAll(w.houses);   // MP-08h-02: the realm's houses, built from the town kit (src/housing-ui.js)
   SF_ART.cover(artMine);
@@ -43092,7 +43494,7 @@ function owResume(w) {   // a reconnect: the server's position replaces the pred
   if (W.unsure) { W.unsure = false; log('The connection dropped just as you did something. Look whether it went through before you do it again.', '#ffd27a'); }
   if (w.character && Array.isArray(w.character.ignores)) W.ignores = owIgnoreList(w.character.ignores);   // MP-08a: the server's list
   W.invBack = true;   // the inventory that follows is the first after the line came back (hsDeedTrack)
-  W.hbSent = null; W.lkSent = null; W.skSent = {};   // MP-05-03b: tell the server the hotbar again (the change may not have reached it)
+  W.hbSent = null; W.lkSent = null; W.skSent = {}; W.kitSent = null;   // MP-05-03b: tell the server the hotbar again (the change may not have reached it)
   W.seq = 0;   // a new connection numbers its intents from 0 again, as the server expects (SF-QA-016)
   W.nid = y.nid;   // after the grace ran out the server made the character anew, with a new id (SF-QA-017)
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;   // the old ids mean nothing now; the server re-announces everyone in view
@@ -43565,6 +43967,7 @@ function owCombat(p) {
   }
   if (p.k === 'look' && t && t !== P && t.kind === 'remote') { if (p.equip) t.equip = Object.assign(emptyEquip(), p.equip); if (typeof p.name === 'string') t.name = p.name; if (typeof p.title === 'string') t.title = p.title; if (p.form !== undefined) t.form = OW_FORM(p.form); if (p.look && typeof p.look === 'object') t.look = SF.CREATION.normalizeLook(p.look); return; }   // MP-05-06b: a borrowed name or shape (Veiled Identity, Borrowed Form) begins or ends
   if (p.k === 'look') return;   // your own: the status carries it
+  if (p.k === 'kit') return kitNews(p);   // gear sets and restocking (src/loadout.js)
   if (p.k === 'rewear') { if (p.n > 0) { log(SF.EQ.rewearLine(p.n, p.id), '#ffe08a'); try { snd('item.equip'); } catch (e) { } } if (typeof p.why === 'string') log(p.why, '#ffb070'); return; }   // gear back on after death: taken from your own body
   if (p.k === 'broke' && me) { log((SF.ITEMS[p.itemDef] ? SF.ITEMS[p.itemDef].n : 'An item') + ' breaks!', '#ff6a5a'); return; }
   if (p.k === 'shot' && a) { if (mine) { try { playOnce('Bow_Attack', 0); P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); snd('bow.release', { key: 'P' }); } catch (e) { } } if (t) { const o = VFX.shot(a, t.x, t.y, p.ammo === 'bolt' || p.w === 'Crossbow') || a; EFX.push(VFX.track({ k: 'proj', x: o.x, y: o.y, tx: t.x, ty: t.y, t0: GT, t1: GT + (p.flight || 1), col: '#e8dcc0', arrow: p.ammo === 'bolt' || p.w === 'Crossbow' ? 'bolt' : 'arrow', z0: 52, tz: VFX.ctrZ(t), at: GT + 99, fn: () => { } })); } return; }
@@ -43958,7 +44361,7 @@ function owInventory(inv) {
   const eq = emptyEquip(); for (const s in inv.equip || {}) eq[s] = inv.equip[s] ? owItem(inv.equip[s]) : null; P.equip = eq;
   ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
   if ((P.equip.weapon && P.equip.weapon.sid) !== wasWeapon) { try { SF.swingEquip(P.sw, GT, P.stam, wDef()); P.drawn = false; } catch (e) { } }
-  try { renderEqWin(true); } catch (e) { } if (PANEL === 'bag' || PANEL === 'gear' || PANEL === 'loot' || PANEL === 'trade' || PANEL === 'shiphold') renderPanel(); refreshHud();   // a trade and a ship's hold list the backpack too: what a thief took stayed on offer there
+  try { renderEqWin(true); } catch (e) { } if (PANEL === 'bag' || PANEL === 'kit' || PANEL === 'gear' || PANEL === 'loot' || PANEL === 'trade' || PANEL === 'shiphold') renderPanel(); refreshHud();   // a trade and a ship's hold list the backpack too: what a thief took stayed on offer there
 }
 /* SBX-8 (server/src/world/gmevents.ts): the props of a Game Master's live events in this realm, [event, id, kind, x, y], drawn with the
    town kit (ENV_SPR td_*). They are pictures only (no collider: the server's collision never knew them) and go when the event stops. */
@@ -45073,7 +45476,7 @@ function owOpenCounter(e) {
   if (!ONW || !ONW.economy) return log('Banks and shops are not online on this server.', '#ffb070');
   if (P.ghost) return log('The keeper cannot see you.', '#ffb070');
   if (dist(e, P) > OW_COUNTER_REACH) return log(`Walk up to ${e.name.split(',')[0]} to ${e.counter === 'bank' ? 'bank' : e.counter === 'trainer' ? 'learn' : e.counter === 'quest' ? 'ask about work' : e.counter === 'talk' ? 'talk' : 'trade'}.`);
-  SERVED = e; P.talkTo = e; PTAB = 'buy'; owSend('counter', { op: 'open', at: e.nid });
+  KITUI.quiet = 0; SERVED = e; P.talkTo = e; PTAB = 'buy'; owSend('counter', { op: 'open', at: e.nid });
 }
 /* UOR-1e (docs/server/VOYAGES.md): boats, ferries and the public moongates are the server's. A tap on a captain within reach sails
    (anniabreen.js annTalk: the dead are turned away with the captain's own line); the moongate picker's Travel (annGateTo) sends
@@ -45104,6 +45507,7 @@ function owCounter(p) {
   if (tax && !(W.taxSeen === p.nid)) { W.taxSeen = p.nid; log(`This town is held in the banner war: its tax on what shops sell is ${tax > 0 ? '+' : ''}${tax} % (shown in the prices).`, '#e0c070'); }
   if (typeof p.say === 'string' && p.say) { say(e, p.say); log(p.say, p.stable ? '#e8d8b0' : '#ffb070'); }   // UOR-5a: a stablemaster's line is news, not a refusal   // D-03: a sale cut short by the purse
   if (p.kind === 'bank') { P.bank.items = (p.bank || []).map(owItem); P.bank.ver = (P.bank.ver || 0) + 1; }
+  if (p.kind === 'bank' && kitQuiet()) { if (PANEL === 'kit') renderPanel(); return; }   // restocked with a key: the bank window stays as it was
   if (p.kind === 'talk') { W.counter = null; if (e.role === 'king') abAudience(e, p.aud | 0); else abTalk(e); return; }   // PL-09-01: only words, the game's own; the server says which audience this is (0: the court has risen)
   if (p.quests) owQuestState(p.quests);   // MP-05-10: a giver's counter carries the character's quests
   P.talkTo = e; const want = p.kind === 'ship' ? 'shipwright' : p.kind === 'bank' ? 'bank' : p.kind === 'trainer' ? 'trainer' : p.kind === 'quest' ? (e.role === 'quaywarden' ? 'quest' : 'guild') : 'shop';   // MP-05-10c: Brann's own panel (game.js questPanel)   // a teacher's lessons: the game's trainer panel (Server Trainers v1); MP-05-10b: Dena's and Mara's work, the game's guild panel

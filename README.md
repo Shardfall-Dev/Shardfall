@@ -4,6 +4,25 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.351 — Gear sets, the bank restock, a live page of who is playing, and macros
+
+- **Macros.** Eight per character, up to twelve steps each: spells, skills, items, targets, pet orders, gear sets, one exact weapon. Press Record and play, or pick the steps from a list; name them, move them, take one out.
+- **One press, one step.** The next press does the next step, then it starts over. No loops, timers, pauses or conditions, and a macro cannot hold another macro. A target step pressed while the spell is still being prepared waits for the next press.
+- **Any button.** A macro goes on a key, a mouse button, the action bar, a controller position or a phone's bar. Its slot shows the picture of the next step.
+- Online nothing new can be done with it: each step is the same single command as its own button, checked by the server, which only keeps the lists (`kit { macros }`).
+- Design `docs/design/MACROS.md`. Tests: `tests/keys-smoke/macros.py`, `tests/server/unit/loadout.test.ts`, `tests/server/movement.test.ts`.
+- **Gear sets.** Save what you wear as one of five sets, name it, and put it all back on with one press. A set remembers the exact pieces, never "a sword like that one". What is in the bank, broken or gone is left out and named; the rest goes on. Not within 10 seconds of a fight.
+- **Restock from the bank.** Make a list of what you want to carry (100 bandages, 50 ginseng). Beside a banker one press tops the backpack up from the bank, as far as the bank and the weight limit allow, and says what was short.
+- **One window, any button.** Gear sets and restock opens from the backpack and the bank. Sets, restocking and the window can go on a key, a mouse button, the action bar, a controller position or a phone's bar like any other action.
+- Online the server checks every piece and every unit, journals a restock as a bank move and keeps the lists with the character (`game.characters.kit`, a new migration). Old saves load with empty lists.
+- Design `docs/design/GEAR_SETS.md`. Tests: `tests/server/unit/loadout.test.ts`, `tests/server/bank-journal.test.ts`, `tests/server/movement.test.ts`, `tests/keys-smoke/loadout.py`.
+
+- **`/players` on the realm, behind a password, made for a phone:** who is in the world, where, since when, playing or idle, time played, quests, guest or signed up, and the site, country and device they came by; below it the new players of 30 days and 14 days of totals. It keeps itself up to date.
+- The owner's own characters and our tests are marked and not counted. No email, address or account id is sent to the page, and search engines are told to stay away.
+- Nothing to set up: the server makes the password and sends it with the address to the private Discord channel of the player alerts. `PLAYERS_PAGE_PASSWORD` sets another. `docs/server/LIVE_PAGE.md`.
+- Tests: `tests/server/live-page.test.ts`, `tests/server/unit/whereabouts.test.ts`.
+
+
 ## v0.350 — Where new players come from, and pets that come with you
 
 - **The first alert about a new player says where they came from:** the site or app whose link brought them (YouTube, Discord, Reddit, our website and so on), the country, and phone, tablet or computer. The morning post has the day's totals.
@@ -17,6 +36,12 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - Dismissing a summoned creature says that it fades away; it said it was released into the wild.
 - The box of a held spell stands above the House sign and Decorate buttons and a ship's helm bar; they covered it.
 - Tests: `tests/server/unit/travel-matrix.test.ts`, `tests/server/unit/housing.test.ts`, `tests/server/unit/summons-spells.test.ts`, `tests/housing-smoke/decorate.py`.
+
+- **A smith's armour.** The givers and the journal say to wear armour a smith has made for the Winter Ledger's fights and the six dungeon stories. In shop armour nobody finished one alone in the measured runs.
+- **Honest numbers.** "A Seal Seen in a Glass" names Tactics 75 (was 45), "By the Maw" 95 (was 65), and "The Name She Wrote" and "The Crown’s Leaf" say they are for company of three or more. It is a warning: anybody may still take them.
+- **Your pet's kill counts** for the Winter Ledger's dungeon steps, when you are alive and within 20 m, and so does a summon's. Tamers could not play the story.
+- Measured in `docs/design/QUEST_DIFFICULTY.md`. Tests: `tests/server/unit/quests.test.ts`, `tests/world-smoke/quest_ways.py`.
+
 
 ## v0.349 — A horse keeps its colour, and the Winter Ledger in company
 

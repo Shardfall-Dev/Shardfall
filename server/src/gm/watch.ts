@@ -52,7 +52,7 @@ export const DEFAULT_THRESHOLDS: Thresholds = {
 /* machine_cadence: how regular a run must be. A person's taps spread by tens of milliseconds at the very least; a timer's by a few. */
 export const CADENCE = { run: 40, sdMs: 8, minMeanMs: 250, maxMeanMs: 10 * 60_000 };
 /* commands never judged for cadence: the client sends these on its own clock (walking batches, keep-alive pings, a resync) */
-export const CADENCE_SKIP = new Set(['move', 'ping', 'resync', 'hello', 'hotbar']);
+export const CADENCE_SKIP = new Set(['move', 'ping', 'resync', 'hello', 'hotbar', 'kit']);
 /* a GM sign-in failure, an input flood and a crowd of accounts read as attempts; the rest may be luck and wait for a look */
 export const SEVERITY: Record<Signal, 'high' | 'review'> = {
   gold_gain: 'review', item_gain: 'review', skill_gain: 'review', trade_churn: 'review', input_flood: 'high', action_flood: 'review',

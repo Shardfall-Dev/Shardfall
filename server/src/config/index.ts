@@ -28,6 +28,7 @@ export interface Config {
   captcha: CaptchaConfig | null;   // TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY: optional Cloudflare Turnstile on email sign-up/sign-in/reset (auth/captcha.ts)
   beta: BetaConfig | null;   // BETA_CODE + BETA_MAX_ACCOUNTS: closed beta, one shared sign-up code (auth/beta.ts); null: sign-up as always
   guest: GuestConfig | null;   // guest play (auth/guests.ts): null = off
+  playersPassword: string | null;   // PLAYERS_PAGE_PASSWORD: the owner's own password for the live page (ops/live-page.ts); null: a made one
   playerAlerts: PlayerAlertConfig | null;   // PLAYER_ALERT_WEBHOOK: a Discord ping when somebody starts playing (ops/player-alerts.ts); null: off
   warband: boolean;   // WARBAND: the repeating realm event (server/src/world/warband.ts); off until the owner says so
   roadAftermath: boolean;   // ROAD_AFTERMATH: a robbery on the cart road leaves a scene and tracks (server/src/world/aftermath.ts)
@@ -84,6 +85,12 @@ function places(e: NodeJS.ProcessEnv) {
   const total = num(e.WS_MAX_CONNECTIONS, 2000, 1, 1000000, 'WS_MAX_CONNECTIONS');
   const reserved = Math.floor(num(e.WS_RESERVED_PLACES, Math.min(12, Math.floor(total / 10)), 0, total - 1, 'WS_RESERVED_PLACES'));
   return { total, reserved, reservedGm: Math.floor(num(e.WS_RESERVED_GM, Math.min(2, reserved), 0, reserved, 'WS_RESERVED_GM')) };
+}
+
+/* the live page's password (docs/server/LIVE_PAGE.md). Too short a one is not used, and never stops the server */
+function playersPassword(e: NodeJS.ProcessEnv): string | null {
+  const p = (e.PLAYERS_PAGE_PASSWORD || '').trim(); if (!p) return null; if (p.replace(/[\s-]/g, '').length >= 8) return p;
+  console.error('Anniabreen Online server: PLAYERS_PAGE_PASSWORD needs 8 characters or more; the made one is used'); return null;
 }
 
 export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
@@ -146,6 +153,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     guest: guestConfig(e),
     onlineOnly: bool(e.ONLINE_ONLY, false),
     playerAlerts: playerAlertConfig(e),
+    playersPassword: playersPassword(e),
     roadAftermath: bool(e.ROAD_AFTERMATH, true),
     warband: bool(e.WARBAND, false),
     characterPurgeDays: num(e.CHARACTER_PURGE_DAYS, 7, 0, 90, 'CHARACTER_PURGE_DAYS'),

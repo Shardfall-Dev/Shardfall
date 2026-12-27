@@ -41,6 +41,7 @@ import { createWatch, purgeSuspicions } from './gm/suspicions';   // PL-03-06
 import { journalGains } from './gm/watch';
 import { installOriginLock } from './ops/origin';
 import { registerRestartNotice } from './ops/restart-notice';
+import { LivePage, registerLivePage } from './ops/live-page';
 import { installPlayerAddress, requestLog } from './ops/player-address';
 import { HelpPages } from './gm/pages';   // MP-08d
 import { GuideBook } from './gm/guides';   // UOR-9c
@@ -81,9 +82,11 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const guards = makeGuards(cfg, sessions);
   const chars = new Characters(db, rules, cfg.characterPurgeDays, cfg.startTown, cfg.newCharactersPerDay);
   const terrain = loadTerrain(cfg.repoRoot); const sim = adapter.loadSim();
+  const economy = cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null, resources = cfg.creatures ? loadResources(cfg.repoRoot, terrain.hash) : null,
+    townsfolk = cfg.creatures ? loadTownsfolk(cfg.repoRoot, terrain.hash) : null;
   const world = new World(terrain, { viewRadius: cfg.viewRadius, creatures: cfg.creatures ? { data: loadPopulation(cfg.repoRoot, terrain, cfg.dragons), sim, clock: worldClock(sim), busyRespawn: cfg.busyRespawn } : null,
-    combat: cfg.creatures ? { SF: rules.SF } : null, economy: cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null, resources: cfg.creatures ? loadResources(cfg.repoRoot, terrain.hash) : null,
-    townsfolk: cfg.creatures ? loadTownsfolk(cfg.repoRoot, terrain.hash) : null });   // MP-04-02
+    combat: cfg.creatures ? { SF: rules.SF } : null, economy, resources,
+    townsfolk });   // MP-04-02
   world.rescueOn = cfg.roadRescue;   // ROAD_RESCUE (docs/server/ROAD_RESCUE.md)
   world.witnessOn = cfg.roadWitness;   // ROAD_WITNESS (docs/server/ROAD_WITNESS.md)
   world.setHearthwake(cfg.hearthwake);   // the Hearthwake winter event's mode at start (shared/hearthwake.js)
@@ -194,6 +197,9 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   registerCharacterRoutes(app, chars, rules, guards, id => { gateway.closeCharacter(id); world.characterDeleted(id); }, id => gateway.deleteRefusal(id), id => { void steps.character(id); });
   const pages = new HelpPages(db); gateway.attachHelp(pages);   // MP-08d: the help queue
   const guides = new GuideBook(db); gateway.attachGuides(guides);   // UOR-9c: Greenhand guides
+  /* the owner's live page (docs/server/LIVE_PAGE.md): only where the owner has a password or can be told one */
+  const live = cfg.playersPassword || gateway.alerts ? new LivePage(cfg, db, steps, gateway, { watch: resources?.watch ?? null, pockets: resources?.pockets ?? [], posts: economy?.posts ?? [], shrines: terrain.shrines, storeys: townsfolk?.storeys ?? [] }, world.quests) : null;
+  if (live) { registerLivePage(app, cfg, live); steps.footer = live.line(); }
   registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : [], pages, guides, steps);
   gateway.register(app);
   registerLineRoutes(app, cfg, guards, gateway);   // the waiting line of a full realm
@@ -246,6 +252,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   world.metrics.start();
   const metricsLog = cfg.metricsLogSeconds > 0 ? setInterval(() => { try { app.log.info({ metrics: world.metrics.summary() }, 'server metrics'); world.metrics.resetWindow(); } catch { /* never stops the server */ } }, cfg.metricsLogSeconds * 1000) : null; metricsLog?.unref();
   world.start(); if (living) living.start(); steps.start();
+  if (live && gateway.alerts) void live.tell(gateway.alerts).catch(e => app.log.warn({ err: e && e.message }, 'live page: its address was not sent'));
   void sessions.keepsake.start(auth, app.log).catch(e => app.log.error({ err: e && e.message }, 'beta list: the look at the start failed'));
   /* a guild roll still naming a deleted character (deleted before a crash could save the guild, or purged since) is put right */
   const guildSweep = async () => { for (const g of await chars.deletedOf(world.guildRoll())) world.characterDeleted(g.id, g.purged); };

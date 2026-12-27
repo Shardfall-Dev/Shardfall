@@ -12,6 +12,7 @@ export declare const SERVER: string[];
 export declare const GATHER_OPS: string[];
 export declare const CRAFT_OPS: string[];
 export declare const HOTBAR_SLOTS: number;
+export declare const KIT_SETS: number, KIT_PIECES: number, KIT_STOCK: number, KIT_QTY: number, KIT_MACROS: number, KIT_STEPS: number;   // gear sets and restocking
 export declare const ITEM_OPS: string[];
 export declare const COUNTER_OPS: string[];
 export declare const CAST_OPS: string[];
@@ -48,7 +49,7 @@ export declare const BARD_OPS: string[];
 export declare const PET_OPS: string[];
 export declare const TRADE_OPS: string[];
 export declare const RESERVED: string[];
-export interface ClientMessage { type: 'hello' | 'help' | 'board' | 'voyage' | 'ping' | 'resync' | 'move' | 'target' | 'war' | 'resurrect' | 'item' | 'counter' | 'say' | 'door' | 'gather' | 'cast' | 'craft' | 'chest' | 'lever' | 'hotbar' | 'fixture' | 'gate' | 'pet' | 'hide' | 'ignore' | 'trade' | 'law' | 'thief' | 'bard' | 'lore' | 'track' | 'lock' | 'party' | 'guild' | 'house' | 'banner' | 'ship' | 'vendor' | 'guide' | 'contract' | 'deed'; id?: string; p: Record<string, any> }
+export interface ClientMessage { type: 'hello' | 'help' | 'board' | 'voyage' | 'ping' | 'resync' | 'move' | 'target' | 'war' | 'resurrect' | 'item' | 'counter' | 'say' | 'door' | 'gather' | 'cast' | 'craft' | 'chest' | 'lever' | 'hotbar' | 'kit' | 'fixture' | 'gate' | 'pet' | 'hide' | 'ignore' | 'trade' | 'law' | 'thief' | 'bard' | 'lore' | 'track' | 'lock' | 'party' | 'guild' | 'house' | 'banner' | 'ship' | 'vendor' | 'guide' | 'contract' | 'deed'; id?: string; p: Record<string, any> }
 export declare function isUuid(s: unknown): s is string;
 export declare function parseClient(text: unknown): { ok: true; msg: ClientMessage } | { ok: false; code: string; message: string; id?: string };
 export declare function goodText(v: unknown): boolean;

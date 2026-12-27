@@ -103,6 +103,18 @@ test('positions persist: sign out and back in, reconnect within the grace period
   C.w.close();
 });
 
+/* gear sets and the restock list (docs/design/GEAR_SETS.md): kept like the hotbar */
+test('gear sets and the restock list are the server’s: kit is saved with the character and comes back in the welcome', async () => {
+  const a = await player('Kit'); const A = await join(a); const none = { sets: [null, null, null, null, null], stock: [], macros: Array(8).fill(null) };
+  assert.deepEqual(A.welcome.p.character.kit, none, 'a new character starts with empty lists');
+  const kit = { sets: [{ n: 'Duel', it: { weapon: ['sword', '11111111-1111-4111-8111-111111111111'] } }, null, null, null, null], stock: [['bandage', 100]], macros: [{ n: 'Heal', s: ['spell:magery.29', 'tgt:self'] }, ...Array(7).fill(null)] };
+  A.w.send('kit', kit); await sleep(300); A.w.ws.terminate(); await sleep(300);
+  const B = await join(a); assert.equal(B.welcome.p.resumed, true); assert.deepEqual(B.welcome.p.character.kit, kit, 'the live lists before they were written');
+  await a.c.post('/api/auth/logout'); await B.w.waitClose(); await sleep(300);
+  assert.deepEqual((await srv.db.query('select kit from game.characters where id = $1', [a.ch.id])).rows[0].kit, kit, 'saved on sign-out');
+  assert.equal((await a.c.post('/api/auth/login', { email: a.email, password: a.password })).status, 200);
+  const C = await join(a); assert.equal(C.welcome.p.resumed, false); assert.deepEqual(C.welcome.p.character.kit, kit); C.w.close();
+});
 /* MP-05-03b: the hotbar is kept by the server: saved with the position, given back in the welcome (resumed or not) */
 test('the hotbar is the server’s: hotbar { slots } is saved with the character and comes back in the welcome', async () => {
   const a = await player('Bar'); const A = await join(a);

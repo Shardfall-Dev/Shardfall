@@ -10,15 +10,16 @@ import { assertOwner, type Fence } from '../world/store';
 import { Ledger, insertEntries, recentRequests, type Entry } from '../world/ledger';
 import { quarantined } from '../world/integrity';
 import GH = require('../../../shared/greenhand');   // the Greenhand standing (docs/design/GREENHAND.md)
+import LO = require('../../../shared/loadout');   // gear sets and restocking
 import { dbJson } from '../db/json';
 
 export const CHAR_COLUMNS = `id, realm_id, name, body, appearance, str, dex, int, stat_locks, skills, skill_pool, template, starting_town, bound_shrine, ghost,
-  hp, stam, mana, position, hotbar, pets, quests, ignores, law, work_orders, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after, honour, deeds`;
+  hp, stam, mana, position, hotbar, pets, quests, ignores, law, work_orders, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after, honour, deeds, kit`;
 
 export function publicCharacter(r: any, rules: RulesApi, items?: any[]) {
   const out: any = { id: r.id, realmId: r.realm_id, name: r.name, body: r.body, appearance: r.appearance, stats: { str: r.str, dex: r.dex, int: r.int },
     statLocks: r.stat_locks, skills: r.skills, skillPool: r.skill_pool, template: r.template, startingTown: r.starting_town, startingTownName: rules.townName(r.starting_town),
-    boundShrine: r.bound_shrine, vitals: { hp: r.hp, stam: r.stam, mana: r.mana }, ghost: !!r.ghost, position: r.position, hotbar: r.hotbar, pets: r.pets ?? [], quests: r.quests ?? {}, ignores: r.ignores ?? [], law: r.law ?? {}, workOrders: r.work_orders ?? {}, rulesVersion: r.rules_version, stateVersion: r.state_version,
+    boundShrine: r.bound_shrine, vitals: { hp: r.hp, stam: r.stam, mana: r.mana }, ghost: !!r.ghost, position: r.position, hotbar: r.hotbar, pets: r.pets ?? [], quests: r.quests ?? {}, ignores: r.ignores ?? [], law: r.law ?? {}, workOrders: r.work_orders ?? {}, kit: LO.clean(rules.SF, r.kit), rulesVersion: r.rules_version, stateVersion: r.state_version,
     honour: r.honour ?? null, deeds: rules.SF.DEEDS.clean(r.deeds), title: rules.title({ skills: r.skills, honour: r.honour, deeds: rules.SF.DEEDS.clean(r.deeds) }), createdAt: r.created_at, lastPlayedAt: r.last_played_at, deletedAt: r.deleted_at, purgeAfter: r.purge_after };
   if (items) out.items = items.map(i => ({ id: i.id, container: i.container, slot: i.slot, position: i.position, itemDef: i.item_def, name: rules.itemName(i.item_def), qty: i.qty, props: i.props, stateVersion: i.state_version }));
   return out;
@@ -219,7 +220,7 @@ export class Characters {
      that this process still owns the realm and throws FencedError, writing nothing, if it does not; the batch is one realm's
      characters and only characters of that realm are written. fence null: no living world runs, so no realm is claimed (the
      alpha lobby and the tests that run without creatures); the gateway passes one whenever a living world runs. */
-  async savePositions(list: { id: string; x: number; y: number; sect: number; ship?: string; town: string; stam: number; hotbar?: unknown[]; locks?: { str: string; dex: string; int: string }; pets?: unknown[]; ignores?: unknown[]; law?: { flag: number; counts: number[] }; greenhand?: { s: number; end: string | null }; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown; deeds?: unknown } }[], fence: Fence | null) {
+  async savePositions(list: { id: string; x: number; y: number; sect: number; ship?: string; town: string; stam: number; hotbar?: unknown[]; locks?: { str: string; dex: string; int: string }; kit?: unknown; pets?: unknown[]; ignores?: unknown[]; law?: { flag: number; counts: number[] }; greenhand?: { s: number; end: string | null }; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown; deeds?: unknown } }[], fence: Fence | null) {
     if (!list.length) return 0;
     return writeTx(this.db, async c => {
       if (fence) await assertOwner(c, fence);
@@ -244,6 +245,11 @@ export class Characters {
       if (lk.length) {   // the attribute locks (one statement for the batch)
         await c.query(`update game.characters c set stat_locks = v.locks from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as locks) v
           where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [lk.map(a => a.id), lk.map(a => JSON.stringify(a.locks)), realm]);
+      }
+      const kt = list.filter(a => a.kit && typeof a.kit === 'object');
+      if (kt.length) {   // gear sets and the restock list (one statement for the batch)
+        await c.query(`update game.characters c set kit = v.kit from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as kit) v
+          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [kt.map(a => a.id), kt.map(a => dbJson(a.kit)), realm]);
       }
       const ig = list.filter(a => Array.isArray(a.ignores));
       if (ig.length) {   // MP-08a: the ignore list (one statement for the batch)

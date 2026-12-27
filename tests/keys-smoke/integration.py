@@ -47,12 +47,12 @@ with sync_playwright() as p:
     check(n_defs > 100 and n_acts > 150, f'the key list ({n_defs}) and the action catalogue ({n_acts}) are both loaded')
     missing = ev("() => ['act:pet_guard', 'act:pet_stop', 'ui:pets', 'tgt:last', 'tgt:self', 'tgt:current', 'mv:sprint', 'slot:12'].filter(id => !__SF.kbDefs().some(d => d[0] === id))")
     check(not missing, 'targeting, movement, slot, pet and Pets window actions are all in the key list', missing)
-    # ---------- no pressed weapon abilities, no rotations ----------
+    # ---------- no pressed weapon abilities, no rotations; the player's own macros (owner, 2026-12-26, one press = one step) are the only exception ----------
     bad = ev("""() => { const S = __SF, ids = new Set();
       for (const a of S.actionList()) ids.add(a.id); for (const c of (S.actBarChoices() || [])) ids.add(c.k + ':' + c.id);
       const procs = (S.SF.WEAPON_ROWS || []).map(r => String(r.proc || r.p || '').toLowerCase()).filter(Boolean);
-      return [...ids].filter(id => /rotation|macro|combo|weapon_?abil|special_?move|proc/i.test(id) || procs.some(p => p.length > 3 && id.toLowerCase().endsWith(':' + p))); }""")
-    check(not bad, 'no catalogue or bar action is a pressed weapon ability, macro or rotation', bad)
+      return [...ids].filter(id => !/^(ui:macros|act:ui_macros|act:macro_[1-8])$/.test(id)).filter(id => /rotation|macro|combo|weapon_?abil|special_?move|proc/i.test(id) || procs.some(p => p.length > 3 && id.toLowerCase().endsWith(':' + p))); }""")
+    check(not bad, 'no catalogue or bar action is a pressed weapon ability, ready-made macro or rotation', bad)
     # ---------- slot art: Bandage other shows the bandage, catalogue actions with an item picture show it ----------
     ev("() => { const P = __SF.P; P.hotbar[9] = { k: 'act', id: 'bandother' }; P.hotbar[10] = { k: 'act', id: 'smelt' }; __SF.abRefresh(); }"); pg.wait_for_timeout(150)
     art = ev("() => [9, 10].map(i => { const b = document.querySelectorAll('#abar .abs')[i]; return b && !b.querySelector('.abi .abg') && b.querySelector('.abi').innerHTML.length > 0; })")

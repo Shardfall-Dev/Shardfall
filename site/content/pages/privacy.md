@@ -34,6 +34,9 @@ The Anniabreen team, [support@anniabreen.com](mailto:support@anniabreen.com).
   computer. We keep daily totals of these. When your account is made, as a guest or with an email, the three are also noted on it for
   30 days, so that we see them beside your character's name, and then removed. Your IP address is not kept with them. This website
   passes the name of the site along when you press Play and stores nothing in your browser for it.
+- While you are in the world, the team can see on a private page behind a password: your character's name, whether you are a guest, where
+  in the world the character stands, since when, whether you are active, your time played and quests, and the site, country and kind of
+  device above. It shows no e-mail or IP address and keeps nothing of its own.
 - For the thank-you at launch: when you first played, and a one-way code made from your confirmed e-mail address. The code, with the
   names of the characters you played, lets us know you again after the wipe. It does not contain your address. A guest has no such
   code until they confirm an email.

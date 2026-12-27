@@ -281,17 +281,17 @@ function cureActor(a, M, bonus, quiet) {
   if (R() < MG.cureChance(M, a.poison.tier, bonus)) { a.poison = null; if (a === P) P.poisonImmune = GT + 1; floater(a.x, a.y, 'cured', '#7ee08a'); if (sndOnce('cure', .4)) sndAt('magic.heal', a); }
   else { floater(a.x, a.y, 'cure fails', '#c8c8c8'); log('The poison holds.', '#ffb070'); }
 }
-function applyPoison(a, tier) {
+function applyPoison(a, tier, src) {   // src: whose poison it is, for the blame and the kill (poisonBy)
   if (tier <= 0) return false; if (a === P && P.poisonImmune > GT) return false;
   const np = SF.poisonOnto(a.poison, tier, GT); if (!np) return false;   // stronger replaces and keeps the pending tick; equal or weaker: unchanged
-  a.poison = np;
+  a.poison = np; a.poisonBy = src || null;
   floater(a.x, a.y, 'poisoned', '#5bd65b'); if (a === P) log('You are poisoned!', '#7be07b'); return true;
 }
 function poisonHit(sp, a, tier, ctx) {
   const ch = MG.resistChance(sp.circle, ctx.M, rOf(a)); const res = R() < ch; const t2 = res ? MG.poisonOnResist(tier) : tier;
   if (a !== P) aggro(a, ctx.src);
   if (!t2) { floater(a.x, a.y, 'resists', '#c8c8c8'); return; }
-  applyPoison(a, t2); log(`${sp.n} → ${nameOf(a)}: tier ${t2}${res ? ' (resisted from ' + tier + ')' : ''}`, '#7be07b', 'combat');
+  applyPoison(a, t2, ctx.src); log(`${sp.n} → ${nameOf(a)}: tier ${t2}${res ? ' (resisted from ' + tier + ')' : ''}`, '#7be07b', 'combat');
 }
 function manaSpell(sp, a, ctx) {
   const res = R() < MG.resistChance(sp.circle, ctx.M, rOf(a));
@@ -385,7 +385,7 @@ function fieldTick() {
       if (!st) { st = { inside: false, lastPulse: -99, enteredAt: GT, retried: false }; occ.set(key, st); }
       const fresh = !st.inside; if (fresh) { st.inside = true; st.enteredAt = GT; st.retried = false; }
       if (f0.kind === 'fire' && GT - st.lastPulse >= 1) { st.lastPulse = GT; const r = MG.resolveHit({ mode: 'half_only', base: 2, circle: 4, M: f0.M, E: f0.E, R: rOf(a) }, R); hurt(a, a.kind === 'mon' && f0.src === P ? r.applied * MG.VS_CREATURE : r.applied, f0.src, 'spell'); aggro(a, f0.src); }
-      if (f0.kind === 'venom' && (fresh || (!st.retried && GT - st.enteredAt >= 2 && !a.poison))) { if (!fresh) st.retried = true; const tier = MG.poisonTier(f0.M); const res = R() < MG.resistChance(5, f0.M, rOf(a)); applyPoison(a, res ? MG.poisonOnResist(tier) : tier); aggro(a, f0.src); }
+      if (f0.kind === 'venom' && (fresh || (!st.retried && GT - st.enteredAt >= 2 && !a.poison))) { if (!fresh) st.retried = true; const tier = MG.poisonTier(f0.M); const res = R() < MG.resistChance(5, f0.M, rOf(a)); applyPoison(a, res ? MG.poisonOnResist(tier) : tier, f0.src); aggro(a, f0.src); }
       if (f0.kind === 'bind' && fresh) { const g = mgOf(a); if (!(g.ctlImmune > GT) && !(g.bound && a.rooted > GT) && !(a.kind === 'mon' && MON[a.type].boss)) { a.rooted = GT + MG.ceilTick(MG.bindDuration(a === P, f0.M, rOf(a))); g.bound = true; floater(a.x, a.y, 'bound', '#5fe0d0'); aggro(a, f0.src); } }
     }
   }
@@ -505,7 +505,7 @@ const ACC = 60;                                                                 
 function summonMelee(p, t) {                                                          // a physical blow: the shared resolver (src/game.js)
   const s = p.summon; if (!fighterAlive(t)) return; const A = fighter(p), D = fighter(t);
   if (R() >= SF.hitChance(A.atk, D.def)) { missFx(t, p); return; }
-  const m = applyBlow(A, t); if (m && m.final > 0 && s.id === 'magery.58' && R() < .25) applyPoison(t, 2);
+  const m = applyBlow(A, t); if (m && m.final > 0 && s.id === 'magery.58' && R() < .25) applyPoison(t, 2, p);
 }
 function summonRanged(p, t) {
   if (!isLiving(t)) return; const s = p.summon; if (R() >= SF.hitChance(ACC, fighter(t).def)) { floater(t.x, t.y, 'miss', '#c8c8c8'); return; }   // the hit roll; the bolt itself is spell damage

@@ -147,6 +147,7 @@ import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Gu
 import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade, type Side as TradeSide, PET_TRADE_LINES, petOfferRefusal, petsAfter, HOUSE_TRADE_LINES, houseFingerprint, type HouseTradeView } from './trade';   // MP-08h-06: a house through the window   // UOR-3g: pets through the window   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 import type { GuideFacts } from './guides';   // UOR-9c
+import LO = require('../../../shared/loadout');   // gear sets and restocking (docs/design/GEAR_SETS.md)
 import PO = require('../../../shared/petorders');   // controls C14: pet orders guard and halt
 import DR = require('../../../shared/dragons');
 import RH = require('../../../shared/rarehues');   // owner 12-19: rare coats (docs/design/RARE_HUES.md)
@@ -199,6 +200,7 @@ export interface Actor {
   /* MP-05-03b: the hotbar the page last sent (hotbar { slots }); written with the position save, given back in the welcome */
   hotbar?: ({ k: string; id: string; ref?: string } | null)[];
   locks?: { str: string; dex: string; int: string };   // the attribute locks the player last set (hotbar { locks })
+  kit?: LO.Kit;   // the gear sets and restock list the page last sent (kit { sets, stock }): only a list, written with the position save
   /* MP-08h-02: when war mode last ended (houses are placed in peace), and how many houses the account owns in other realms (read at
      the hello; undefined until then, and placing waits for it) */
   peaceAt?: number; houseAway?: number; houseAwayAt?: number; houseIn?: string;   // houseAwayAt: MP-08h-06, world time of the last read of the account's houses elsewhere   // houseIn: MP-08h-04, the house whose lock downs this character was last shown (standing on its floor)
@@ -253,7 +255,7 @@ export type Sink = (a: Actor, type: string, payload: object) => void;
 /* anything with a place in the interest grid: a character or a creature */
 export type Body = Actor | Creature | Remains | Keeper | Folk | Guard;   // Folk: MP-04-02, the townsfolk; Guard: MP-04-03, the town watch
 export interface VendorCmd { op: string; at?: number; item?: string; price?: number; desc?: string; qty?: number; name?: string; x?: number; y?: number }   // UOR-4a
-export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number; quest?: string; act?: string; name?: string; abbr?: string; offer?: string; pet?: number; row?: string; text?: string; hours?: number; id?: number }   // text / hours / id: SBX-7 herald adverts   // pet / row: UOR-5a stables   // name / abbr: MP-08c charter; offer: UOR-1d, a traveller's id   // quest / act: MP-05-10
+export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number; quest?: string; act?: string; name?: string; abbr?: string; offer?: string; pet?: number; row?: string; text?: string; hours?: number; id?: number; stock?: LO.StockRow[] }   // stock: restock   // text / hours / id: SBX-7 herald adverts   // pet / row: UOR-5a stables   // name / abbr: MP-08c charter; offer: UOR-1d, a traveller's id   // quest / act: MP-05-10
 /* one completed counter transaction (the gateway logs it) */
 export interface Trade { characterId: string; op: string; keeper: string; itemDef?: string; qty?: number; gold?: number }
 /* MP-01-04: the answer to a command that threw and was put back, and the error when even that failed */
@@ -919,7 +921,7 @@ export class World {
          player's hour went, they gave characters many shapes, and every system read them the slow way. A new
          optional field of Actor goes here too (tests/server/unit/tick-shapes.test.ts) */
       hidden: undefined, gmHidden: undefined, veil: undefined, noto: undefined, ship: undefined, rootUntil: undefined, pinUntil: undefined, keen: undefined, task: undefined, craft: undefined, pick: undefined, coat: undefined, hiding: undefined, stealing: undefined,
-      walked: undefined, wfx: undefined, ccr: undefined, wRef: undefined, quiet: undefined, houseIn: undefined, ghNoted: undefined, hotbar: undefined, locks: undefined, peaceAt: undefined, houseAway: undefined, houseAwayAt: undefined, ignores: undefined, pets: undefined, stabled: undefined,
+      walked: undefined, wfx: undefined, ccr: undefined, wRef: undefined, quiet: undefined, houseIn: undefined, ghNoted: undefined, hotbar: undefined, locks: undefined, kit: undefined, peaceAt: undefined, houseAway: undefined, houseAwayAt: undefined, ignores: undefined, pets: undefined, stabled: undefined,
       spiritUntil: undefined, snooped: undefined, law: undefined, harm: undefined, report: undefined, bwLog: undefined, bwAddr: undefined, heavyFrom: undefined, doorsLate: undefined, doorsAt: undefined };
     if (a.ch) { stamp(this.SF, allItems(a.ch)); CH_AT.set(a.ch, { a, w: this }); a.heavyFrom = Infinity; }   // FMR-007: a boon does not outlive the visit, so what only it could carry goes to the pack on arrival
     if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } a.mana = Math.max(0, Math.min(this.SF.maxMana(a.ch), Number.isFinite(a.mana) ? a.mana : 0)); }
@@ -5291,7 +5293,8 @@ export class World {
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: pc.nid, t: t.nid, dmg: v, ward: ward || undefined, hp: hpAfter, max: t.max, spell: r.spell || undefined, resisted: r.resisted || undefined });
     if (r.hit && hpAfter <= 0) this.event(t.realmId, t.s.x, t.s.y, { k: 'death', t: t.nid, by: pc.nid, name: t.d.n });
     const x = t.s.x, y = t.s.y, sect = t.s.sect, d = t.d, type = t.type;
-    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, t.practice, o, t.bag, t.sp, t); }
+    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, t.practice, o, t.bag, t.sp, t);
+      if (o && !o.ghost && Math.hypot(o.s.x - x, o.s.y - y) <= PARTY.questNear) this.questHappened(o, { type: 'kill', mon: type, practice: t.practice ? t.practice.key : null, wskill: '', ranged: true, by: 'pet' }); }   // your pet's or summon's kill beside you: the Winter Ledger's dungeon steps (quests.ts PARTY_KILL)
     return r.hit ? v : 0;
   }
   /* ---------- MP-05-06b: the summons (conjure.ts; magic.js summonAt, summonTarget, summonTick, summonMelee, summonRanged, banish) ----------
@@ -5979,7 +5982,7 @@ export class World {
   /* item(): one item command from a character, validated by the shared rules. Returns a refusal reason or null.
      MP-02-04: a command that changed anything is one journal row, written with the character's items: what moved, and the
      gold that went between the character and the ground (a drop, a take). */
-  item(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number; page?: number; text?: string }): string | null {
+  item(characterId: string, cmd: { op: string; item?: string; items?: string[]; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number; page?: number; text?: string }): string | null {
     const a = this.actors.get(characterId); if (!this.ledger || !a || !a.ch) return this.itemOp(characterId, cmd);
     const seq = this.invSeq, g0 = goldOf(this.SF, a.ch); this.moved = [];
     const why = this.itemOp(characterId, cmd);
@@ -5996,7 +5999,7 @@ export class World {
     this.moved = [];
     return why;
   }
-  private itemOp(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number; page?: number; text?: string }): string | null {
+  private itemOp(characterId: string, cmd: { op: string; item?: string; items?: string[]; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number; entry?: number; page?: number; text?: string }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Items are not available.';
     const SF = this.SF, EQ = SF.EQ, ch = a.ch, cap1 = (r: any) => { const m = String(r && r.reason || 'not possible'); return m.charAt(0).toUpperCase() + m.slice(1) + '.'; };
     if (a.ghost) return 'Ghosts cannot handle items.';
@@ -6029,6 +6032,12 @@ export class World {
         { const no = this.swornEquipRefusal(a, it, cmd.slot); if (no) return no; }   // BW-08: sworn gear is the side's, within the rank's cap
         const r = EQ.equipItem(ch, { uid: it.uid, slot: cmd.slot }); if (!r.ok) return cap1(r);
         this.inventoryChanged(a, true, true); return null;
+      }
+      case 'dress': {   // a gear set (shared/loadout.js): each piece by its own id, from this backpack only, by the rules of 'equip'; never in or just after a fight
+        if (LO.fighting(a.lastCombat, this.now)) return LO.LINES.fight;
+        const r = LO.dress(SF, ch, (cmd.items || []).map(sid => own(sid)), (it, s) => this.swornEquipRefusal(a, it, s));
+        this.sink(a, 'combat', { k: 'kit', op: 'dress', on: r.on.map(it => it.sid), worn: r.worn, gone: r.gone, refused: r.refused.map(x => [x.item.sid, x.why]) });
+        if (r.on.length) this.inventoryChanged(a, true, true); return null;
       }
       case 'unequip': {
         if (!cmd.slot || !Object.hasOwn(EQ.SLOT, cmd.slot)) return 'No such slot.';
@@ -6240,6 +6249,12 @@ export class World {
        ordinary item equip, which looks for ref in this character's own backpack, so a stale or foreign ref is refused there */
     a.hotbar = slots.map(s => s && known(s) ? (s.k === 'eq' ? { k: 'eq', id: s.id, ref: String(s.ref) } : { k: s.k, id: s.id }) : null); a.dirty = true;
     return null;
+  }
+  /* kit { sets, stock } (protocol-checked): the gear sets and the restock list, cleaned against the item table and kept. Never acted on
+     here: a press sends the pieces or the amounts it wants, and those are checked like any equip or withdrawal */
+  setKit(characterId: string, v: unknown): string | null {
+    const a = this.actors.get(characterId); if (!a || !this.SF) return 'Not in the world.';
+    a.kit = LO.clean(this.SF, v); a.dirty = true; return null;
   }
   /* each tick, for a character with something going on: a slip when a blow landed, poison, a bandage that is done */
   private useStep(a: Actor) {
@@ -8857,13 +8872,14 @@ export class World {
      from the command alone: a part withdrawn leaves a smaller remainder behind its id, and a stack merged away retires its id. One
      item per source stack that moved: sid = the source's id, qty = the units that actually moved, into = the id of the stack they
      are in now (the same id for a whole stack that moved, the stack it merged into, or a part's new id). deposit / withdraw /
-     depositgold / depositworn; anything else is not a bank move (null). */
+     depositgold / depositworn / restock; anything else is not a bank move (null). */
   private bankBefore(ch: any, cmd: CounterCmd): { from: 'pack' | 'bank' | 'worn'; to: 'pack' | 'bank'; src: { it: any; sid: string; def: string; qty: number }[]; dest: Map<any, number> } | null {
     if (!ch) return null;
     const one = (it: any) => it ? [{ it, sid: String(it.sid), def: String(it.id), qty: it.qty | 0 }] : [];
     let from: 'pack' | 'bank' | 'worn', to: 'pack' | 'bank', src: { it: any; sid: string; def: string; qty: number }[];
     if (cmd.op === 'deposit') { from = 'pack'; to = 'bank'; src = one(cmd.item ? findSid(ch.pack.items, cmd.item) : null); }
     else if (cmd.op === 'withdraw') { from = 'bank'; to = 'pack'; src = one(cmd.item ? findSid(ch.bank.items, cmd.item) : null); }
+    else if (cmd.op === 'restock') { from = 'bank'; to = 'pack'; const ids = new Set((cmd.stock || []).map(r => r[0])); src = ch.bank.items.filter((i: any) => ids.has(i.id)).flatMap(one); }
     else if (cmd.op === 'depositgold') { from = 'pack'; to = 'bank'; src = ch.pack.items.filter((i: any) => i.id === 'gold').flatMap(one); }
     else if (cmd.op === 'depositworn') { from = 'worn'; to = 'bank'; src = one(cmd.slot && Object.hasOwn(ch.equip, cmd.slot) ? ch.equip[cmd.slot] : null); }
     else return null;
@@ -8940,7 +8956,7 @@ export class World {
     if ((post.kind === 'shop' || post.kind === 'trainer') && this.notoOf(a) === 'murderer') return LAWC.LINES.vendor;   // the PvP law: shopkeepers and trainers will not deal with a murderer (src/law.js lawRefuses); the bank still serves
     if (cmd.op === 'order') return this.orderCounter(a, k, cmd);   // SBX-3: crafting work orders (after the murderer check: a keeper gives a red no work)
     if (cmd.op === 'stable' || cmd.op === 'claim' || cmd.op === 'beast' || cmd.op === 'petdeed' || cmd.op === 'petclaim') return this.stableCounter(a, k, cmd);   // UOR-5a; pet deeds (owner 12-19)
-    const bankOnly = ['deposit', 'depositgold', 'depositworn', 'withdraw', 'note', 'cash'], shopOnly = ['buy', 'sell'];
+    const bankOnly = ['deposit', 'depositgold', 'depositworn', 'withdraw', 'restock', 'note', 'cash'], shopOnly = ['buy', 'sell'];
     if (bankOnly.includes(cmd.op) && post.kind !== 'bank') return 'This keeper keeps no bank.';
     if (shopOnly.includes(cmd.op) && post.kind !== 'shop') return 'This keeper does not trade.';
     let r: Result, look = false; const pack = (sid?: string) => sid ? findSid(ch.pack.items, sid) : null;
@@ -8956,6 +8972,10 @@ export class World {
       case 'depositgold': r = depositGold(SF, ch); break;
       case 'depositworn': r = depositWorn(SF, ch, cmd.slot || ''); look = r.ok; break;
       case 'withdraw': { const it = cmd.item ? findSid(ch.bank.items, cmd.item) : null; r = withdraw(SF, ch, it, cmd.qty); break; }
+      case 'restock': {   // the backpack topped up from the bank box to the amounts asked for, within the carrying limit (shared/loadout.js)
+        const s = LO.restock(SF, ch, cmd.stock || []); this.sink(a, 'combat', { k: 'kit', op: 'restock', got: s.got, short: s.short, full: s.full });
+        if (!s.got.length) return null; r = { ok: true }; break;
+      }
       case 'note': r = writeNote(SF, ch, cmd.qty ?? 0); break;   // UOR-1a: qty is the note's value
       case 'cash': { const it = cmd.item ? findSid(ch.pack.items, cmd.item) || findSid(ch.bank.items, cmd.item) : null; r = it ? cashNote(SF, ch, it) : { ok: false, reason: 'That note is not with you.' }; break; }
       case 'train': r = train(SF, ch, post, cmd.skill || '', cmd.upTo); break;   // Server Trainers v1
@@ -8963,7 +8983,7 @@ export class World {
       default: return 'Unknown counter command.';
     }
     if (!r.ok) return r.reason;
-    this.questHappened(a, { type: 'trade', op: cmd.op === 'depositgold' || cmd.op === 'depositworn' ? 'deposit' : cmd.op as 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' | 'note' | 'cash', skill: r.skill, gold: r.coins || 0 });   // Stage 4 (game.js ACT buy/sell/dep/wd/train): the starter lessons count what the counter did
+    this.questHappened(a, { type: 'trade', op: cmd.op === 'depositgold' || cmd.op === 'depositworn' ? 'deposit' : cmd.op === 'restock' ? 'withdraw' : cmd.op as 'buy' | 'sell' | 'deposit' | 'withdraw' | 'train' | 'note' | 'cash', skill: r.skill, gold: r.coins || 0 });   // Stage 4 (game.js ACT buy/sell/dep/wd/train): the starter lessons count what the counter did
     if (r.skill) { a.dirty = true; this.sink(a, 'gain', { skill: r.skill, value: r.to, lesson: { from: r.from, price: -(r.gold || 0), full: r.full, keeper: post.name } }); }
     this.inventoryChanged(a, true, look);
     this.sink(a, 'counter', r.note ? Object.assign(this.counterView(a, k), { say: r.note }) : this.counterView(a, k));   // D-03: 'That is all I can pay for today.'

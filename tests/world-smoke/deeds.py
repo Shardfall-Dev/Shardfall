@@ -31,6 +31,10 @@ with sync_playwright() as p:
       check(r['m'].get('make') == 1 and r['m'].get('fine') == 1 and r['m'].get('fish') == 1, 'crafts and catches count through the quest events', r['m'])
       r = J("""() => { const S = __SF, P = S.P; P.cx.deeds = { m: {}, d: {} }; S.update(.05); P.cx.abAud = { n: 1 }; for (let i = 0; i < 130; i++) S.update(.05); const at = P.cx.deeds.d.court; delete P.cx.abAud; return { at, said: __T.said(/^Deed done: Before the Throne/), old: __T.said(/^Your journal keeps/) }; }""")
       check(r['at'] > 1 and r['said'] == 1 and r['old'] == 0, "a new character's first deed is a deed done now, not one from before", r)
+      # poison is its owner's: a creature another creature poisoned is no kill of yours, however far off it dies (2026-12-27)
+      r = J("""() => { const S = __SF, P = S.P, slain = () => P.cx.deeds.m.slain || 0, die = by => { const m = S.spawnMon('rat'), was = slain(); m.hp = 1; m.poison = { tier: 1, ticks: 3, next: 0 }; m.poisonBy = by; for (let i = 0; i < 40 && !m.dead; i++) S.update(.05); return [!!m.dead, slain() - was]; };
+        const theirs = die(S.spawnMon('skeleton')), mine = die(P); return { theirs, mine }; }""")
+      check(r['theirs'] == [True, 0] and r['mine'] == [True, 1], "a death by another creature's poison is not your kill, by yours it is", r)
       # an old save (no deeds) with skills and work behind it
       r = J("""() => { const S = __SF, P = S.P, k = Object.keys(P.skills)[0], was = P.skills[k].v; delete P.cx.deeds; P.skills[k].v = 820; S.gqAll().BW1 = { s: 'done', p: [] };
         for (let i = 0; i < 130; i++) S.update(.05); const d = P.cx.deeds; P.skills[k].v = was; return { d, told: __T.said(/^Your journal keeps your deeds now\\. 2 are/), loud: __T.said(/Well Practised/) }; }""")

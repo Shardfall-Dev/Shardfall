@@ -118,6 +118,14 @@
    with the character and comes back as character.hotbar in the welcome. Since build vNEXT it may carry locks { str, dex, int }
    (each 'raise' | 'hold' | 'lower'), the attribute locks, sent when the player changes one and given back as character.statLocks,
    and skills { <skill>: 'raise' | 'hold' | 'lower' }, the skill locks changed on the Skills window (kept in character.skills). Refusals: combat { k: 'refused', what: 'hotbar', reason }.
+   Since build vNEXT (gear sets and restocking, docs/design/GEAR_SETS.md; no version change; the welcome's authoritative.kit says
+   the server does it): kit { sets, stock } replaces the character's saved helpers (sets: at most P.KIT_SETS, each null or { n, it:
+   { slot: [item kind, item id] } }; stock: at most P.KIT_STOCK rows [item kind, amount]), kept with the character and given back as
+   character.kit. It is only a list: nothing happens until a press. It may carry macros (at most P.KIT_MACROS, each null or { n, s:
+   [action id] }, docs/design/MACROS.md): kept and given back, never run here; a press of one sends its one step's ordinary command. item { op: 'dress', items } puts those pieces (ids) on from the
+   backpack, each by the ordinary equip rules, refused within 10 s of a fight; the answer is combat { k: 'kit', op: 'dress', on: [ids],
+   worn, gone, refused: [[id, why]] } and inv. counter { op: 'restock', at, stock } at a bank tops the backpack up from the bank box:
+   combat { k: 'kit', op: 'restock', got: [[kind, n]], short: [[kind, n, 'bank' | 'heavy']], full }, then counter and inv.
    Since build vNEXT (MP-05-09b, dungeon chests, traps, mimics and levers; no version change; the welcome's
    authoritative.chests says the server does it): the world's chests (server/data/resources.json chests) are the realm's. A
    client beside one sends chest { op: 'open', x, y } (the chest's tile): a locked chest needs a lockpick and starts the pick
@@ -514,7 +522,7 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor', 'guide', 'contract', 'deed'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'kit', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore', 'track', 'help', 'lock', 'party', 'guild', 'house', 'board', 'voyage', 'ship', 'banner', 'vendor', 'guide', 'contract', 'deed'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel', 'pet', 'unpet', 'house', 'unhouse'];   // MP-08h-06: house / unhouse { id, house }, your house's title deed on your side   // UOR-3g: pet / unpet { id, pet }, one of your pets on your side   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke', 'discord'];   // SBX-15: Discordance { nid }, Enticement's second song (docs/server/BARD.md)
     // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
@@ -550,7 +558,7 @@
   P.HELP_STUCK_HOURS = 6;             // MP-08d: one self-help journey per account this often
   P.HOTBAR_SLOTS = 48;   // controls: the main bar's 12 and three more bars of 12 (owner, 2026-12-19, "like in WoW")   // MP-05-03b first kept 12
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
-  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair', 'order', 'herald', 'petdeed', 'petclaim'];   // petdeed / petclaim (owner 12-19): a stabled pet into a deed (row), the animal out of a deed in the backpack (item)   // order: crafting work orders (SBX-3)   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'restock', 'train', 'quest', 'note', 'cash', 'charter', 'escort', 'stable', 'claim', 'beast', 'repair', 'order', 'herald', 'petdeed', 'petclaim'];   // petdeed / petclaim (owner 12-19): a stabled pet into a deed (row), the animal out of a deed in the backpack (item)   // order: crafting work orders (SBX-3)   // repair: a paid repair at a crafting keeper (gold sinks, 2026-12-12)   // stable / claim (UOR-5a): leave a pet with a stablemaster, take one back; beast (UOR-5b): buy a pack animal   // note / cash (UOR-1a): write a bank note for qty gold out of the bank; cash the note item (backpack or bank) into the bank; charter: found a guild at a bank (MP-08c)
   P.CONTRACT_OPS = ['post', 'cancel', 'take', 'drop', 'claim', 'deliver', 'collect'];   // SBX-4: contracts and bounties on a town's board (docs/server/CONTRACTS.md)
   P.BOARD_OPS = ['read', 'post', 'remove'];   // UOR-9b: the notice board at a town's bank (docs/design/BOARDS_AND_ESCORTS.md)
   P.BOARD_TITLE_MAX = 200; P.BOARD_TEXT_MAX = 1000;   // characters sent; the rules then cut a title to 40 and a notice to 240
@@ -561,7 +569,8 @@
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.BOOK_PAGES = 12; P.BOOK_TEXT_MAX = 2000;   // UOR-9b: SF.BOOK.PAGES, and the longest text one write may send (the server cuts it to SF.BOOK.PAGE_CHARS)
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'bless', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign', 'stow', 'disguise', 'undisguise', 'kegfill', 'kegdraw'];   // kegfill / kegdraw (CRAFT-09): a potion stack poured into a keg (item: the stack, into: the keg), potions drawn out (item: the keg, qty?)   // disguise / undisguise (SBX-6): a use of a disguise kit (item: the kit), taking the disguise off (no fields)   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
+  P.KIT_SETS = 5; P.KIT_MACROS = 8; P.KIT_STEPS = 12; P.KIT_PIECES = 32; P.KIT_STOCK = 24; P.KIT_QTY = 5000;   // gear sets and the restock list (shared/loadout.js SETS, STOCK_MAX, QTY_MAX)
+  P.ITEM_OPS = ['equip', 'dress', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise', 'tomeadd', 'tomeout', 'tomecharge', 'bless', 'dyepour', 'dye', 'undye', 'bookwrite', 'booktitle', 'booksign', 'stow', 'disguise', 'undisguise', 'kegfill', 'kegdraw'];   // kegfill / kegdraw (CRAFT-09): a potion stack poured into a keg (item: the stack, into: the keg), potions drawn out (item: the keg, qty?)   // disguise / undisguise (SBX-6): a use of a disguise kit (item: the kit), taking the disguise off (no fields)   // dyepour / dye / undye / bookwrite / booktitle / booksign (UOR-1c, UOR-9b): a pot of dye into a dye tub (item: the pot, into: the tub), a cloth piece dyed from the tub (item: the piece, into: the tub), the dye washed off (item), text on a book's page (item: the book, page, text), its title (item, text), and its signature (item; locks it)   // tome*   // tome* (UOR-1b): a marked rune into a rune tome (item: the rune, into: the tome), entry out as a rune (item: the tome, entry), Recall scrolls bound in as charges (item: the tome)   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk', 'trade'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -571,6 +580,9 @@
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const onlyKeys = (o, keys) => Object.keys(o).every(k => keys.includes(k));
 
+  /* a restock list: rows of [item kind, amount to carry]; null when well formed */
+  const stockWhy = st => !Array.isArray(st) || st.length > P.KIT_STOCK ? 'stock must be a list of at most ' + P.KIT_STOCK
+    : st.every(r => Array.isArray(r) && r.length === 2 && typeof r[0] === 'string' && /^[a-z0-9_.]{1,40}$/.test(r[0]) && Number.isSafeInteger(r[1]) && r[1] >= 1 && r[1] <= P.KIT_QTY) ? null : 'each stock row is an item kind and an amount from 1 to ' + P.KIT_QTY;
   /* payload validators for client messages: each returns null when valid, else a short reason */
   const V = {
     hello: p => !onlyKeys(p, ['characterId', 'lastSeq', 'release']) ? 'unexpected field' : !P.isUuid(p.characterId) ? 'characterId must be a UUID'
@@ -581,6 +593,7 @@
     resync: p => !onlyKeys(p, []) ? 'unexpected field' : null,
     target: p => !onlyKeys(p, ['nid']) || !has(p, 'nid') ? 'nid required' : p.nid === null || (Number.isSafeInteger(p.nid) && p.nid > 0) ? null : 'nid must be a positive whole number or null',
     item: p => {
+      if (p && p.op === 'dress') return !onlyKeys(p, ['op', 'items']) || !Array.isArray(p.items) || !p.items.length || p.items.length > P.KIT_PIECES || !p.items.every(P.isUuid) || new Set(p.items).size !== p.items.length ? 'dress takes items: 1 to ' + P.KIT_PIECES + ' different item ids' : null;   // a gear set
       if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from', 'on', 'x', 'y', 'entry', 'page', 'text']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
       if (has(p, 'entry') !== (p.op === 'tomeout')) return p.op === 'tomeout' ? 'tomeout needs entry' : 'entry is for tomeout';
       if (has(p, 'entry') && !(Number.isSafeInteger(p.entry) && p.entry >= 0 && p.entry < 64)) return 'entry must be a tome entry index';
@@ -619,6 +632,7 @@
       return null;
     },
     counter: p => {
+      if (p && p.op === 'restock') return !onlyKeys(p, ['op', 'at', 'stock']) || !(Number.isSafeInteger(p.at) && p.at > 0) ? 'restock takes at (the banker id) and stock' : stockWhy(p.stock) || (p.stock.length ? null : 'stock is empty');   // top up from the bank
       if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo', 'quest', 'act', 'name', 'abbr', 'offer', 'pet', 'row', 'text', 'hours', 'id']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
       if (p.op === 'charter' ? !(typeof p.name === 'string' && p.name.length <= 64 && typeof p.abbr === 'string' && p.abbr.length <= 8) : has(p, 'name') || has(p, 'abbr')) return p.op === 'charter' ? 'charter needs name (at most 64) and abbr (at most 8)' : 'name and abbr are for charter';   // MP-08c
       if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
@@ -890,6 +904,15 @@
       return null;
     },
     fixture: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a fixture index' : null,   // MP-05-09d
+    kit: p => {   // gear sets and the restock list, saved with the character
+      if (!onlyKeys(p, ['sets', 'stock', 'macros']) || !Array.isArray(p.sets) || p.sets.length > P.KIT_SETS) return 'kit takes sets (at most ' + P.KIT_SETS + ') and stock';
+      if (p.macros !== undefined && (!Array.isArray(p.macros) || p.macros.length > P.KIT_MACROS || !p.macros.every(m => m === null || isObj(m) && onlyKeys(m, ['n', 's']) && typeof m.n === 'string' && m.n.length <= 40 && Array.isArray(m.s) && m.s.length >= 1 && m.s.length <= P.KIT_STEPS && m.s.every(s => typeof s === 'string' && /^(act|spell|tgt|eq):[\w.-]{1,40}$/.test(s))))) return 'macros are at most ' + P.KIT_MACROS + ', each { n, s: [action id] } of at most ' + P.KIT_STEPS + ' steps';
+      for (const s of p.sets) if (s !== null) {
+        if (!isObj(s) || !onlyKeys(s, ['n', 'it']) || typeof s.n !== 'string' || s.n.length > 80 || !isObj(s.it) || Object.keys(s.it).length > P.KIT_PIECES) return 'each set is null or { n, it }';
+        for (const k of Object.keys(s.it)) { const x = s.it[k]; if (!/^[a-z_]{1,20}$/.test(k) || !Array.isArray(x) || x.length !== 2 || typeof x[0] !== 'string' || !/^[a-z0-9_.]{1,40}$/.test(x[0]) || !P.isUuid(x[1])) return 'a set names, for each slot, an item kind and an item id'; }
+      }
+      return stockWhy(p.stock);
+    },
     lever: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a lever index' : null,
     hotbar: p => {   // MP-05-03b: the whole hotbar, saved with the character
       if (!onlyKeys(p, ['slots', 'locks', 'skills']) || !Array.isArray(p.slots) || p.slots.length > P.HOTBAR_SLOTS) return 'slots must be a list of at most ' + P.HOTBAR_SLOTS;

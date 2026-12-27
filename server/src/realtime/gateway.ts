@@ -88,16 +88,17 @@ import type { GuideBook, GuideWorld } from '../gm/guides';
 import type { SuspicionWatch } from '../gm/watch';   // PL-03-06
 import { GUEST_SHARE, type Guests } from '../auth/guests';   // playing before signing up
 import { WaitLine, type Turn } from './waitline';   // the waiting line of a full realm
+import { countryOf, deviceOf, type Device } from '../ops/arrival'; import type { InWorld } from '../ops/live-page';
 import { addrPrefix } from '../ops/addr';   // IPv6 by its /64 (anticheat audit 2026-12-18, O-04)
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
   seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; urgent: boolean; ps: { p: { tick: number; you: unknown; moves: unknown[] }; seq: number; id?: string; texts: string[] | null } | null; closed: boolean; noGrace: boolean; leaving?: boolean; log: any; resyncAt?: number; resyncWait?: ReturnType<typeof setTimeout> | null;
   openedAt: number; bytesIn: number; bytesOut: number; msgsOut: number;   // traffic of this connection, for the health metrics
-  ip: string; helloTimer: NodeJS.Timeout | null; lined: boolean; guest: boolean; asked?: boolean;   // lined: let in by the waiting line, its character not yet in the world
+  ip: string; helloTimer: NodeJS.Timeout | null; lined: boolean; guest: boolean; asked?: boolean; country: string | null; device: Device; actedAt: number;   // lined: let in by the waiting line, its character not yet in the world
                             // admission (MP-01-03)
 }
-interface Entry { characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null; leaveAt?: number; lingering?: boolean;
+interface Entry { since: number; characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null; leaveAt?: number; lingering?: boolean;
   pos: { x: number; y: number } | null; chat: ReturnType<typeof CHAT.limiter>; heard?: Heard[] }   // heard: MP-08d, the overhead lines this character's page was shown
 
 /* what a character visibly wears (item ids and their look-relevant fields), for others to draw it */
@@ -814,7 +815,7 @@ export class Gateway implements PageWorld, GuideWorld {
        skill without the gold); MP-02-03: taken when the write's turn comes, like the items, so an older capture never lands
        after a newer one */
     const itemsBehind = (a: Actor) => this.links.has(a.characterId) || (this.itemJobs.get(a.characterId) || 0) > 0 ||   /* UOR-3g: a trader whose pair write is still owed: its pet rows go only with that write */ (this.gone(a) ? !!this.unsaved.get(a.characterId)?.items && this.unsaved.get(a.characterId)!.a === a : a.invDirty);
-    return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, ship: this.world.aboardId(a), town: a.info.town, stam: a.s.stam, hotbar: a.hotbar, locks: a.locks, ignores: a.ignores, law: a.ch ? this.world.lawRow(a) : undefined, pets: a.ch && itemsBehind(a) ? undefined : this.world.savedPets(a), greenhand: a.gh,   // UOR-5a: while an item write is pending, the pet rows go with it
+    return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, ship: this.world.aboardId(a), town: a.info.town, stam: a.s.stam, hotbar: a.hotbar, locks: a.locks, kit: a.kit, ignores: a.ignores, law: a.ch ? this.world.lawRow(a) : undefined, pets: a.ch && itemsBehind(a) ? undefined : this.world.savedPets(a), greenhand: a.gh,   // UOR-5a: while an item write is pending, the pet rows go with it
       combat: a.ch && !itemsBehind(a) ? this.progressOf(a) : undefined })))), fence),
       e => { if (this.refusedWrite(e, realmId)) return; for (const a of list) { this.failing(a.characterId, 'pos', true); if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
       () => { for (const a of list) { this.failing(a.characterId, 'pos', false); this.mark(a, 'pos', false); } });
@@ -862,7 +863,8 @@ export class Gateway implements PageWorld, GuideWorld {
     if (this.fenced) { try { socket.close(P.CLOSE.TRY_LATER, 'server moving'); } catch { /* closing */ } return; }
     const c: Conn = { id: this.nextId++, socket, sessionId: req.sess!.id, sessionToken: req.sessToken!, accountId: req.sess!.account_id, characterId: null, realmId: null, joining: null,
       seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, urgent: false, ps: null, closed: false, noGrace: false, log: this.log.child({ conn: 0 }), openedAt: Date.now(), bytesIn: 0, bytesOut: 0, msgsOut: 0,
-      ip: req.ip, helloTimer: null, lined: false, guest: !!req.sess!.guest_until };
+      ip: req.ip, helloTimer: null, lined: false, guest: !!req.sess!.guest_until,
+      country: countryOf(this.cfg.originSecret, req.headers), device: deviceOf(String(req.headers['user-agent'] || '')), actedAt: Date.now() };   // for the owner's live page, in memory only
     c.log = this.log.child({ conn: c.id, account: c.accountId });
     /* MP-01-03: counted here, where adding the connection cannot interleave with another open (the upgrade check above can) */
     const A = this.cfg.admission, refuse = this.admit(c, this.isGm(req.sess!));
@@ -985,6 +987,7 @@ export class Gateway implements PageWorld, GuideWorld {
       return this.hello(c, m.p.characterId, m.id);
     }
     if (!c.characterId) return this.error(c, 'hello_first', 'Say hello with a character first.', m.id);
+    c.actedAt = Date.now();   // pings never come this far
     if (this.watch && c.accountId) this.watch.acted(c.accountId, c.characterId, m.type);   // anticheat audit 2026-12-18: machine cadence, round-the-clock play (flags only)
     if (!GM_PASSIVE.has(m.type)) this.world.gmActs(c.characterId);   // SBX-8 (security review M3): a Game Master unseen who does anything but walk is seen
     if (m.type === 'say') return this.say(c, m.p.t, m.id);
@@ -1178,6 +1181,11 @@ export class Gateway implements PageWorld, GuideWorld {
       if (why) { this.world.metrics.reject('refused:hotbar'); this.send(c, 'combat', { k: 'refused', what: 'hotbar', reason: why }, m.id, true); }
       return;
     }
+    if (m.type === 'kit') {   // gear sets and the restock list, kept with the character (saved with its position)
+      const why = this.world.setKit(c.characterId, m.p);
+      if (why) { this.world.metrics.reject('refused:kit'); this.send(c, 'combat', { k: 'refused', what: 'kit', reason: why }, m.id, true); }
+      return;
+    }
     if (m.type === 'resync') return this.paceResync(c, m.id);
   }
 
@@ -1258,7 +1266,7 @@ export class Gateway implements PageWorld, GuideWorld {
       if (e.conn && e.conn !== c) { this.counters.takeovers++; const old = e.conn; e.conn = null; this.kick(old, 'taken_over'); resumed = true; }
       e.conn = c; e.info = info;
     } else {
-      e = { characterId, accountId: c.accountId, realmId: ch.realmId, conn: c, info, graceTimer: null, pos: null, chat: CHAT.limiter() };
+      e = { characterId, accountId: c.accountId, realmId: ch.realmId, conn: c, info, graceTimer: null, pos: null, chat: CHAT.limiter(), since: Date.now() };
       this.presence.set(characterId, e);
       this.broadcast(ch.realmId, 'presence.join', { character: info }, characterId);
     }
@@ -1275,6 +1283,7 @@ export class Gateway implements PageWorld, GuideWorld {
     this.world.bannerAddress(characterId, c.ip);   // BW-05: the anti-farm address rule (hashed; never kept in the clear)
     const t = this.world.terrain!;
     if (actor.hotbar) ch.hotbar = actor.hotbar;
+    if (actor.kit) (ch as any).kit = actor.kit;   // the live list, when its last change is not written yet
     if (actor.locks) (ch as any).statLocks = { ...actor.locks };
     if (!actor.ignores) actor.ignores = cleanIgnores((ch as any).ignores, characterId);   // MP-08a: the saved list; back in the world: the live one
     (ch as any).ignores = actor.ignores;
@@ -1282,7 +1291,7 @@ export class Gateway implements PageWorld, GuideWorld {
     if (actor.ch) ch.quests = actor.ch.quests || {};   // MP-05-10: the live quest state (back in the world before its last write: memory's)
     if (actor.ch) { (ch as any).deeds = actor.ch.deeds; ch.title = this.chars.SF.CREATION.title(actor.ch); }   // the live ones too
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
-    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, ships: this.world.shipsOn, voyages: this.world.voyagesOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true, guild: true, banner: true, board: this.world.boardsOn }, clock: this.world.clockInfo(), hearthwake: { on: this.world.hearthwakeOn(), mode: this.world.hearthwakeMode }, gmdecor: this.world.gmDecorOf(actor.realmId), weather: { now: Date.now(), v: WX.VERSION },
+    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, lore: this.world.loreOn, track: this.world.trackOn, locks: this.world.locksOn, bard: this.world.bardOn, theft: this.world.theftOn, ships: this.world.shipsOn, voyages: this.world.voyagesOn, trade: this.world.tradeOn, pvp: this.world.combatOn, party: true, guild: true, banner: true, board: this.world.boardsOn, kit: this.world.combatOn && this.world.economyOn }, clock: this.world.clockInfo(), hearthwake: { on: this.world.hearthwakeOn(), mode: this.world.hearthwakeMode }, gmdecor: this.world.gmDecorOf(actor.realmId), weather: { now: Date.now(), v: WX.VERSION },
       notice: NOTICE, givers: this.world.givers(), teachers: this.world.teachers(), resumed: resumed || inWorld, character: Array.isArray((ch as any).items) ? Object.assign({}, ch, { items: (ch as any).items.map((i: any) => Object.assign({}, i, { props: shownProps(this.chars.SF, i.itemDef, i.props, characterId) })) }) : ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId), houses: this.world.housesStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
@@ -1824,6 +1833,16 @@ export class Gateway implements PageWorld, GuideWorld {
     if (a && a.ch) return { characterId: id, name: a.info.name, realm: a.realmId, online: true,
       items: rowsOf(a.ch).map(r => ({ id: r.id, container: r.container, slot: r.slot, itemDef: r.item_def, name: this.chars.SF.ITEMS[r.item_def] ? this.chars.SF.itemName({ id: r.item_def, qty: r.qty }) : r.item_def, qty: r.qty, props: r.props })) };
     const r = await this.chars.gmItems(id); return r ? Object.assign(r, { online: false }) : null;
+  }
+  /* everybody in the world, for the owner's live page (ops/live-page.ts) */
+  inWorld(): InWorld[] {
+    const out: InWorld[] = [];
+    for (const e of this.presence.values()) {
+      const a = this.world.actors.get(e.characterId); if (!a) continue; const c = e.conn;
+      out.push({ characterId: e.characterId, accountId: e.accountId, name: e.info.name, guest: !!a.guest, since: e.since, actedAt: c ? c.actedAt : null, connected: !!c, country: c?.country ?? null, device: c?.device ?? null,
+        x: a.s.x, y: a.s.y, ghost: !!a.ghost, seconds: a.gh?.s || 0, stopped: !!a.gh?.end, quests: a.ch?.quests });
+    }
+    return out;
   }
   gmPlayers() { return [...this.presence.values()].map(e => ({ characterId: e.characterId, name: e.info.name, title: e.info.title, town: e.info.town, realmId: e.realmId, connected: !!e.conn })); }
   /* Hearthwake (shared/hearthwake.js): a Game Master sets the realm's mode; everyone in the world hears it at once */
