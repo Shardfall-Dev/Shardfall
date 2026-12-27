@@ -456,7 +456,8 @@ interface CellView { g: Set<Body>; key: number; ver: number; mv: number[]; nmv: 
 export const MOVES_TEXT: { moves: unknown; text: string[] | null } = { moves: null, text: null };
 
 /* a viewer cell's square of grid cells (World.hood) and the versions of the regions it lies over when it was found */
-interface Hood { cells: CellView[]; keys: number[]; rk: number[]; ver: number[]; gen: number }   // keys: the cells' keys (ascending); gen: World.gridGen when last found good
+interface Hood { cells: CellView[]; keys: number[]; rk: number[]; ver: number[]; gen: number; at: number }   // keys: the cells' keys (ascending); gen: World.gridGen when last found good; at: the tick it was last asked for (hoodSweep)
+const HOOD_KEEP = 1200;   // ticks (a minute) a square of cells is kept after it was last asked for
 const REGION_SHIFT = 3;   // regions of 8 × 8 grid cells (128 tiles): a square of 7 × 7 cells lies over at most 2 × 2 of them
 /* the character's own view of itself in a state (World.selfPayload); the optional fields are there only when they apply */
 export interface SelfView { nid: number; x: number; y: number; sect: number; stam: number; stamMax: number; ack: number; t: number; ld: number; sc: number; sl?: number;
@@ -1049,6 +1050,7 @@ export class World {
       // 1a'''. bosses and Tithe-priests call their summons, the Archdaemon's flood burns (MP-05-09e)
       if (this.summonsOn && this.tick % 20 === 10) this.guard('summons', () => this.summonStep());
       // 1a''. the summons of characters fade (MP-05-06b)
+      if (this.tick % HOOD_KEEP === 13) this.guard('hoodSweep', () => this.hoodSweep());
       if (this.petLive.size && this.tick % 20 === 7) this.guard('petsCatchUp', () => this.petsCatchUp());
       if (this.conjuredLive && this.tick % 20 === 5) this.guard('conjured', () => this.conjuredStep());
       // 1a'''. practice creatures rise beside a character on an optional quest's drill and go when it ends (MP-05-10)
@@ -1199,7 +1201,7 @@ export class World {
     if (span !== this.hoodSpan) { this.hoods.clear(); this.hoodSpan = span; }
     const hk = cy * 4096 + cx, rv = this.regionVer; let h = this.hoods.get(hk);
     if (h !== undefined) {
-      if (h.gen === this.gridGen) return h;
+      h.at = this.tick; if (h.gen === this.gridGen) return h;
       const rk = h.rk, ver = h.ver; let ok = true;
       for (let i = 0; i < rk.length; i++) if ((rv.get(rk[i]) || 0) !== ver[i]) { ok = false; break; }
       if (ok) { h.gen = this.gridGen; return h; }
@@ -1210,8 +1212,11 @@ export class World {
     }
     const rk: number[] = [], ver: number[] = [];
     for (let ry = (cy - span) >> REGION_SHIFT; ry <= (cy + span) >> REGION_SHIFT; ry++) for (let rx = (cx - span) >> REGION_SHIFT; rx <= (cx + span) >> REGION_SHIFT; rx++) { const k = ry * 4096 + rx; rk.push(k); ver.push(rv.get(k) || 0); }
-    h = { cells, keys, rk, ver, gen: this.gridGen }; this.hoods.set(hk, h); return h;
+    h = { cells, keys, rk, ver, gen: this.gridGen, at: this.tick }; this.hoods.set(hk, h); return h;
   }
+  /* a square nobody has stood in for a minute is let go: kept, every cell a character ever crossed held on to its snapshots and to the
+     bodies in them, and the realm's memory grew for as long as people walked about (2026-12-27: about 10 MB an hour with four of them) */
+  private hoodSweep() { const old = this.tick - HOOD_KEEP; for (const [k, h] of this.hoods) if (h.at < old) this.hoods.delete(k); }
   /* the interest scan's snapshot of one grid cell (CellView), kept while the cell is in the grid; fillView remakes it at its first look in a tick, then it is shared */
   private cellView(key: number, g: Set<Body>): CellView {
     let cv = this.cellViews.get(key);
@@ -2498,6 +2503,7 @@ export class World {
     this.stats.stairs++;
     if (!st[4]) { a.armed = 0; }
     if (!a.ghost) this.petsAlong(a, this.followers(a, PETS_ALONG, { x: st[0] + .5, y: st[1] + .5 }));   // as offline (game.js stairStep): your pets come too, from as far as they follow you, since they trail behind as you run onto the stair
+    if (!a.ghost) { const j = this.escorts.journeys.get(a.characterId); if (j && Math.hypot(j.f.s.x - st[0] - .5, j.f.s.y - st[1] - .5) <= PETS_ALONG) this.escortCarry(a); }   // and so does a traveller in your care: left at the foot of the stair, they gave you up for lost in twelve seconds
   }
   /* MP-05-01b — doors. door(): a character opens or closes door i (its index in the world's doors, which is the game's DOORS
      order). open is the state the player wants, so two players pressing at once, or a press repeated across lag, settle on
