@@ -115,6 +115,12 @@ async def main():
             await sign(fr); await pull(fr)
             ck(all([await p.until('S.HSU.houses.size === 0') for p in (own, fr, st)]) and await fr.until("P.pack.items.some(i => i.id === 'deed_cottage_timber')"), 'empty, it comes down and is a deed again')
             ck(await R.sees("return (await q('select 1 from game.houses where id = $1', [id])).length === 0", id=hid), 'nothing of it is left in the database')
+
+            # ---- a press that comes to nothing always says why (bug hunt 2026-12-27: an empty contract form answered nothing at all)
+            bank = R.do("const p = W.eco.posts.find(p => p.kind === 'bank'); return { x: p.x + .3, y: p.y + 1.2 }"); await cr.at(bank['x'], bank['y'])
+            if await cr.js('return S.PANEL'): await cr.press('[data-a=close]')
+            await cr.page.keyboard.press('e'); await cr.press('[data-a=bdopen]'); await cr.press('[data-a=ctpost]')
+            ck(await cr.said('Offer a reward from'), 'a contract with nothing filled in says what is missing')
         finally:
             await b.close()
             if R.p.poll() is None and sys.exc_info()[0]: R.close()
