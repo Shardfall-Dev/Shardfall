@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Controls and menus: a macro recording stops online, and other fixes from a night of bug hunting
+
+- **Macros online.** The Recording strip no longer lies under the online bar, so Stop can be pressed. Open windows lie over it. The Attack, War and Interact buttons are recorded too, and the Macros window has Stop and Cancel for controller players.
+- **Trade.** Escape cancels a trade like its ×; it used to hide the window and leave the trade open. Pressing Trade again brings back a trade covered by another window.
+- **Phones.** Lifting the finger after a long press on an action bar slot uses nothing. Left-handed and upright, Say is no longer under Last, Target and Self. A narrowed window keeps its title.
+- **Smaller.** The controls hint reads "Shift+E". Quick Bind shows one tooltip. The controller reaches the guest's Keep your character window. The live page no longer says "at least under a minute".
+
 ## v0.351 — Gear sets, the bank restock, a live page of who is playing, and macros
 
 - **Macros.** Eight per character, up to twelve steps each: spells, skills, items, targets, pet orders, gear sets, one exact weapon. Press Record and play, or pick the steps from a list; name them, move them, take one out.
