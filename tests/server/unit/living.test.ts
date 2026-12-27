@@ -203,3 +203,18 @@ test('a map that changed under a saved world: a creature whose spot is no longer
   assert.ok(![...b.p.creatures].some(c => c.id === two[0])); assert.equal(b.p.creatures.size, n - 1);
   assert.equal(b.logs.find(l => l[1] === 'population restored')![2].why.footing, 1);
 });
+
+test('a creature standing a hair outside a wall comes back where it stood: a saved place rounded into the wall never sends it home', async () => {
+  // v0.358: at night a lizardman was born at 906.2514,1310.8530; its place was saved as 906.3,1310.9, inside the wall, and it came back on its leader's spot
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const { p } = await server(store, clock), P = p as any, r1 = (v: number) => Math.round(v * 10) / 10;
+  let edge = 0; const lost: string[] = [];
+  for (const c of [...p.creatures].slice(0, 1500)) for (let i = -8; i < 8; i++) for (const [x, y] of [[c.s.x + i, c.s.y], [c.s.x, c.s.y + i]]) {
+    // the last standable point before a wall, along the row or the column, to a thousandth of a metre
+    const [dx, dy] = y === c.s.y ? [1, 0] : [0, 1]; if (!P.stand(x, y) || P.stand(x + dx, y + dy)) continue;
+    let a = 0, b = 1; while (b - a > .001) { const m = (a + b) / 2; if (P.stand(x + dx * m, y + dy * m)) a = m; else b = m; }
+    const px = x + dx * a, py = y + dy * a; if (P.stand(r1(px), r1(py))) continue;
+    edge++; const n = P.nudge(r1(px), r1(py)); if (!n || !P.stand(n[0], n[1]) || r1(n[0]) !== r1(px) || r1(n[1]) !== r1(py)) lost.push(px.toFixed(4) + ',' + py.toFixed(4));
+  }
+  assert.ok(edge > 100, 'places at a wall that round into it: ' + edge); assert.ok(lost.length <= edge * .01, `${lost.length} of ${edge} would be sent home: ` + lost.slice(0, 5).join(' '));
+  assert.ok(P.nudge(906.3, 1310.9), 'the lizardman of Scalemire');
+});
