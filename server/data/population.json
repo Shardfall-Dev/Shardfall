@@ -2696,6 +2696,61 @@
    "call": 14,
    "cls": "animal"
   },
+  "kings_reflection": {
+   "n": "reflection of the King",
+   "size": 1.1,
+   "hp": 60,
+   "speed": 3.2,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.6,
+   "atk": 60,
+   "def": 50,
+   "dmg": [
+    14,
+    22
+   ],
+   "tele": 0.9,
+   "rec": 1.8,
+   "armor": 10,
+   "diff": 55,
+   "loot": {},
+   "resist": 51,
+   "skin": {
+    "hide_troll": [
+     4,
+     5
+    ],
+    "meat": [
+     3,
+     4
+    ],
+    "bone": [
+     2,
+     3
+    ]
+   },
+   "f": "undead",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 16,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 0,
+   "cour": 0.9,
+   "nv": 0.6,
+   "agg": 1,
+   "prey": [
+    "deer",
+    "boar"
+   ],
+   "sated": 600,
+   "call": 12
+  },
   "lich": {
    "n": "lich",
    "size": 1.15,
@@ -22107,6 +22162,14 @@
    "type": "bound_daemon",
    "x": 2494.5,
    "y": 1140.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "sm:kings_reflection",
+   "type": "kings_reflection",
+   "x": 583.5,
+   "y": 1486.5,
    "r": 1,
    "max": 0
   },

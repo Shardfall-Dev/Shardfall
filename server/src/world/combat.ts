@@ -56,8 +56,8 @@ export function weaponOf(SF: any, ch: any) {
   const w = SF.weaponOf(it); return w ? { w, it } : { w: SF.WEAPONS.unarmed, it: null };
 }
 /* a character's side of a fight (game.js fighter for the player) */
-export function playerFighter(SF: any, ch: any) {
-  const { w, it } = weaponOf(SF, ch), sh = ch.equip && ch.equip.shield, K = SF.SK;
+export function playerFighter(SF: any, ch: any, held?: any) {   // held: the piece that struck, when the hand may hold another by now (an arrow in flight)
+  const { w, it } = held ? { w: SF.weaponOf(held), it: held } : weaponOf(SF, ch), sh = ch.equip && ch.equip.shield, K = SF.SK;
   const inn = w.inn || {};   // MP-05-02b: the weapon's innate +attack / +defence skill (broadsword, scepter, staves), as game.js fighter
   return { w, it, atk: K.value(ch, w.skill) + K.magicAcc(it) + (inn.atk || 0), def: K.value(ch, w.skill) + (inn.def || 0), tactics: K.value(ch, 'tactics'), anatomy: K.value(ch, 'anatomy'), str: ch.str,
     shieldAR: sh && SF.ITEMS[sh.id] && SF.ITEMS[sh.id].slot === 'shield' ? Math.round(SF.EQ.shieldAR(sh)) : 0, parry: K.value(ch, 'parrying') };
@@ -166,8 +166,8 @@ export function armorClassOf(SF: any, it: any): string {
   return 'cloth';
 }
 export interface PvpResult extends BlowResult { learnedBy: Learned[]; wornBy: boolean; brokeBy: any[]; procPrev?: number; w: any; it: any }
-export function characterSwing(SF: any, ach: any, dch: any, rng: () => number, now: number, target: string, pc?: ProcCtx, ix?: SwingCtx & { ranged?: boolean; fx?: any; ward?: (v: number) => BlowResult['rebound'] | null; dAr?: number }): PvpResult {
-  const A = playerFighter(SF, ach), D = playerFighter(SF, dch), learnedBy: Learned[] = [], learned: Learned[] = [], w = A.w, inn = w.inn || {}, ti = (D.w && D.w.inn) || {}, PB = SF.POINT_BLANK, o = ix || {};
+export function characterSwing(SF: any, ach: any, dch: any, rng: () => number, now: number, target: string, pc?: ProcCtx, ix?: SwingCtx & { ranged?: boolean; held?: any; fx?: any; ward?: (v: number) => BlowResult['rebound'] | null; dAr?: number }): PvpResult {
+  const A = playerFighter(SF, ach, ix && ix.held), D = playerFighter(SF, dch), learnedBy: Learned[] = [], learned: Learned[] = [], w = A.w, inn = w.inn || {}, ti = (D.w && D.w.inn) || {}, PB = SF.POINT_BLANK, o = ix || {};
   const actx = { rng, now, target, locks: ach.statLocks };
   const pb = o.dist !== undefined && (w.long && o.dist < PB.melee || w.ammo && o.dist < PB.ranged) ? PB.mul : 1, mv = inn.moveHit && o.moving ? inn.moveHit : 0;
   const chance = Math.min(1, SF.hitChance(A.atk, D.def) * pb + mv), hit = rng() < chance;

@@ -261,7 +261,7 @@ function shipsTick(dt) {
     const r = shipRect(s);
     for (const e of ents) { if (e.gone) continue; if (e.ship === s.id) { if (!SHX.inRect(r, e.x, e.y, .6)) delete e.ship; } else if (!e.ship && (e === P || e.kind === 'pet' || e.kind === 'corpse') && SHX.inRect(r, e.x, e.y)) e.ship = s.id; }   // a spell or a shrine took someone off; a body falls on deck
     const m = SHX.step(s, dt, sea, SHIPV.list);
-    if (m.dx || m.dy) for (const e of ents) if (!e.gone && e.ship === s.id) { e.x += m.dx; e.y += m.dy; if (e._px !== undefined) { e._px += m.dx; e._py += m.dy; } if (e === P && P.task && P.task.x0 !== undefined) { P.task.x0 += m.dx; P.task.y0 += m.dy; } }
+    if (m.dx || m.dy) for (const e of ents) if (!e.gone && e.ship === s.id) { e.x += m.dx; e.y += m.dy; if (e._px !== undefined) { e._px += m.dx; e._py += m.dy; } e.swayX = (e.swayX || 0) + m.dx; e.swayY = (e.swayY || 0) + m.dy; if (e === P) for (const j of [P.task, P.prep]) if (j && j.x0 !== undefined) { j.x0 += m.dx; j.y0 += m.dy; } }   // carried, not walked: work, a spell and an arrow go on
     if (m.stop === 'blocked') tillerSay(s, SHX.LINES.blocked); else if (m.stop === 'arrived') tillerSay(s, SHX.LINES.arrived);
   }
   if (GT > SHIPV.wearAt) { SHIPV.wearAt = GT + 5; for (const s of SHIPV.list.slice()) if (SHX.sinks(s, GT)) shipSink(s); }

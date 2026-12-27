@@ -304,7 +304,7 @@ function manaSpell(sp, a, ctx) {
   if (srcA === P) P.mana -= n; else srcA.mana -= n; if (dst === P) P.mana += n; else dst.mana += n; floater(dst.x, dst.y, '+' + Math.floor(n) + ' mana', '#8ab0ff'); return true;
 }
 function bindActor(a, M, ctx, sp) {
-  if (a !== P && a.kind === 'mon' && MON[a.type].boss) { floater(a.x, a.y, 'immune', '#c8c8c8'); log('The ' + MON[a.type].n + ' cannot be bound.'); return true; }
+  if (a !== P && a.kind === 'mon' && MON[a.type].boss) { floater(a.x, a.y, 'immune', '#c8c8c8'); log(TheN(MON[a.type].n) + ' cannot be bound.'); return true; }
   const g = mgOf(a); if (g.bound && a.rooted > GT) { floater(a.x, a.y, 'already bound', '#c8c8c8'); return true; }   // QA III #506: no refresh while bound (docs/STANDING_DECISIONS.md)
   if (g.ctlImmune > GT) { floater(a.x, a.y, 'immune', '#c8c8c8'); return true; }
   const dur = MG.ceilTick(MG.bindDuration(a === P, M, rOf(a))); a.rooted = GT + dur; g.bound = true; floater(a.x, a.y, 'bound', '#5fe0d0'); if (a !== P) aggro(a, ctx && ctx.src); return true;

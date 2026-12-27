@@ -71,8 +71,8 @@ end on attack (it is short and costs a circle-5 cast). Casting either spell repl
 
 ## Known leaks (accepted)
 
-As with Veiled Identity: the online presence list, the party window, a pet's owner name, a creature body's owner, bandage and
-healing lines and a vendor's sale notice still name the real character. The client also receives the character id of everyone in
+As with Veiled Identity: the online presence list, the party window, a pet's owner name, a creature body's owner and
+a vendor's sale notice still name the real character (bandage and healing lines borrow the name since 2026-12-27). The client also receives the character id of everyone in
 view (needed for trade and targeting). These are small and were accepted for the spell; a later pass may borrow the name there too.
 
 ## Online

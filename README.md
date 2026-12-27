@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — A night of bug hunting: fights, magic, pets, dungeons and PvP
+
+- **Pets.** A horse hurt almost to death is no longer lost when you get off it. A pet with no room beside you comes back when there is room. Another player's pet or summon wears a neutral name, red only when it is after you. A rare coat is named when you tame the animal online too.
+- **Coming back.** Entering the world works whatever has happened in the realm. After a reload or a dropped line you see again what still works on you (boons, wards, night sight, a disguise, poison, the spell you hold), and a ghost can still report its murderer. Fires, dug chests, false walls, camps and event props that went while you were away are gone from the screen too (`World.welcomeBack`, `owTilesAll`).
+- **Shrines.** Interact beside a shrine binds your soul there online, as offline, and "Return to shrine" takes you to it, also after a restart (`resurrect { at: 'bind' }`).
+- **Fights.** Changing weapons and arrows in PvP follow the offline rules. A Deep Wound also lessens healing spells. Messages name the creature that did it.
+- **Dungeons.** The False King splits into two reflections online. Your own body beside a locked chest or a station answers the interact key first, so your lockpicks are never out of reach.
+- **Ships.** Standing on a sailing deck is no longer taken for walking: a spell, an arrow, fishing and other work go on while she sails (`World.carriedStill`).
+- **Smaller.** "Bandage other" works from the Abilities page and on a selected pet. War traps go off with sight and sound for everyone near. Tending somebody in disguise does not give their name away.
+- Tests: `tests/online-buttons.test.js`, and in `tests/server/unit/` `pet-safety`, `pvp`, `disguise`, `combat`, `summons`, `ships` and `wards`; `tests/server/fence.test.ts`.
+
 ## v0.352 — Entering the world works every time
 
 - Signing in or reloading no longer stops on "Entering the world" after certain things have happened in the realm. Test: `tests/online-buttons.test.js`.

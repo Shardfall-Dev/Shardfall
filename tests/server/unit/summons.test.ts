@@ -64,7 +64,7 @@ const summons = (out: [Actor, string, any][]) => out.filter(m => m[1] === 'comba
 const called = (p: any, type: string) => [...p.creatures].filter((m: any) => m.type === type);
 
 test('the summons are the game build’s: a spawner for each called kind that never fills, the Lich’s four places, the altar and its pools', () => {
-  for (const t of ['wyrm_brood', 'risen_knight', 'bound_daemon']) {
+  for (const t of ['kings_reflection', 'wyrm_brood', 'risen_knight', 'bound_daemon']) {
     const s = DATA.spawners.find(o => o.key === summonSpawner(t)); assert.ok(s, t); assert.equal(s!.max, 0); assert.ok(DATA.species[t], t);
   }
   assert.equal(SM.risen.length, 4); assert.ok(SM.altar); assert.equal(SM.pools.length, 6);
@@ -80,6 +80,16 @@ test('the rules: life stages, what each stage calls and where, the pools', () =>
   assert.equal(bossCall('sorrow_lich', 1, 0, 0, SM)!.call!.fade, 60);
   assert.ok(bossCall('archdaemon', 1, 0, 0, SM)!.flood); assert.deepEqual(bossCall('archdaemon', 2, 0, 0, SM)!.call!.at, [[SM.altar![0] - 2, SM.altar![1] + 1.6], [SM.altar![0] + 2, SM.altar![1] + 1.6]]);
   const [px, py] = SM.pools[0]; assert.ok(inPool(SM, px + .5, py)); assert.ok(!inPool(SM, px, py + 1)); assert.ok(!inPool(SM, px + 1.2, py));
+});
+
+test('the False King splits at half his life, once: two reflections stalk his foe, carry nothing and fade after 40 s', () => {
+  const { w, out, p, c, a } = fight('false_king');
+  ticks(w, 1.5); assert.equal(summons(out).length, 0, 'whole at full life');
+  c.hp = Math.floor(c.max * .5); ticks(w, 1.2);
+  const s = summons(out); assert.equal(s.length, 1); assert.equal(s[0].say, 'Which of us is the King?'); assert.equal(s[0].woke.length, 2);
+  const two = called(p, 'kings_reflection'); assert.equal(two.length, 2); for (const m of two) { assert.equal(m.target, a.nid); assert.equal(m.max, 60); }
+  c.hp = 5; ticks(w, 2); assert.equal(summons(out).length, 1, 'once');
+  ticks(w, 39); assert.equal(called(p, 'kings_reflection').length, 0, 'faded');
 });
 
 test('the Gilded Wyrm calls three of its brood at half its life, once; they stalk its foe and slither back after 45 s', () => {
@@ -147,7 +157,7 @@ test('a Tithe-priest fighting a character within 10 m calls a bound daemon, then
 test('the summoned carry nothing and are not brought back after a restart', () => {
   const { w, p, c } = fight('gilded_wyrm');
   c.hp = 1; ticks(w, 1.2); assert.equal(called(p, 'wyrm_brood').length, 3);
-  for (const t of ['wyrm_brood', 'risen_knight', 'bound_daemon']) { const d = DATA.species[t] as any; assert.ok(!d.rare, t + ' has no rare drop'); }
+  for (const t of ['kings_reflection', 'wyrm_brood', 'risen_knight', 'bound_daemon']) { const d = DATA.species[t] as any; assert.ok(!d.rare, t + ' has no rare drop'); }
   const saved = p.pack(); const { w: w2 } = world(); const p2 = w2.population('realm', false)!; const r = p2.unpack(saved, 5);
   assert.equal(called(p2, 'wyrm_brood').length, 0); assert.ok(r.dropped >= 3);
 });

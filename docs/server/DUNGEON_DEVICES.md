@@ -156,6 +156,7 @@ src/wyrmhold.js `whTick`). The rules are in `server/src/world/summons.ts`; `Worl
 
 | Summoner | When | What |
 |---|---|---|
+| False King | at half his life, once | two reflections step out of him, gone after 40 s |
 | Gilded Wyrm | at half its life, once | three of its brood beside it, gone after 45 s |
 | Lich of Sorrowstone | at two thirds, and at one third | two risen knights at its sarcophagi each time (`summons.risen`, two to a stage), gone after 60 s |
 | Archdaemon | at two thirds | the flood: its hall's six pools (`summons.pools`) burn anyone standing in one, 12 a second for 40 s |
@@ -163,7 +164,7 @@ src/wyrmhold.js `whTick`). The rules are in `server/src/world/summons.ts`; `Worl
 | Tithe-priest, High Priest | fighting a character within 10 m, then every 40 s | one bound daemon beside it, gone after 45 s |
 
 - A blow that takes a boss past two stages at once calls both, in order. Each stage is called once for that creature.
-- The called come from one spawner per kind that never fills by itself (`sm:wyrm_brood`, `sm:risen_knight`, `sm:bound_daemon`,
+- The called come from one spawner per kind that never fills by itself (`sm:kings_reflection`, `sm:wyrm_brood`, `sm:risen_knight`, `sm:bound_daemon`,
   max 0, exported with the population): they carry nothing, stalk the summoner's target and are pulled back with
   `combat { k: 'banished', t }`. A restart does not bring them back.
 - Events to everyone near: `combat { k: 'summon', a, kind, stage, say, woke: [[nid, type], …] }` (the overhead line and the
