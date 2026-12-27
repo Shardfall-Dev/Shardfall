@@ -5378,13 +5378,13 @@ const GQD = {
     reward: { gold: 45, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“She says she did not dream last night. I did not ask what that means to her. Bind yourself; you look as if you carried it back.”',
     next: 'The candle is still burning.' },
   DW1: { id: 'DW1', guild: 'mgheal', npc: 'healer', town: 'moonglen', giver: 'Sister Moira', arms: true, skill: 'tactics', min: 80, n: 'Those Who Asked for Bread',
-    say: '“Two students went east to the old fortress in Greyspine because someone told them it feeds the hungry. It does, and it takes a tithe for it. I cannot swear to either banner, but I can ask you. Break three of the Tithe, acolytes or worse. Bring bandages: bind three wounds, yours or anyone’s you find.”',
+    say: '“Two students went south to the old fortress in Greyspine because someone told them it feeds the hungry. It does, and it takes a tithe for it. I cannot swear to either banner, but I can ask you. Break three of the Tithe, acolytes or worse. Bring bandages: bind three wounds, yours or anyone’s you find.”',
     grant: [],
     steps: [
       { t: 'In Wyrmhold, defeat 3 of the Crimson Tithe with your own weapon', short: 'Defeat 3 of the Tithe', need: 3, ev: e => e.type === 'kill' && e.mon.startsWith('tithe_') ? 1 : 0, at: () => delve(TITHE, 1985.5, 1206.5) },
       { t: 'Bind 3 wounds with bandages, your own or another’s', short: 'Bind 3 wounds', need: 3, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => gqNpc(GQD.DW1) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“One of them has written. He is coming home, thin and ashamed, which is the best way to come home. Thank you.”',
-    next: 'The road east is a little safer.' },
+    next: 'The road south is a little safer.' },
   /* The Winter Ledger (docs/lore/THE_WINTER_LEDGER.md): one story in six chapters, through Abeerdoom, Moonglen, Mynoc, Vespar and
      Brackenwold and all six dungeons, each chapter after the one before. The last chapter is a choice of three (not: the other
      two): the crown, the charter towns or the dead. Whichever is taken first shuts the others for good, and each ends differently. */
