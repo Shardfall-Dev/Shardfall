@@ -14,6 +14,7 @@ gateway and PostgreSQL).
 | --- | --- | --- | --- | --- |
 | RM1 Rats at the Market | nobody (`auto`): the page of a new character asks for it on arrival and for its pay when it is done | a Greenhand with no work yet, in Abeerdoom | put down 3 market rats, by any blow or spell of yours | 15 gold and a leather cap |
 | RM2 The Big One | nobody (`auto`): asked for as RM1 is paid | a Greenhand who has done RM1 and not met the king | put down the big grey rat in the lane to the castle | 25 gold and leather gloves |
+| LT1 The Stolen Letter | Sergeant-at-arms Roderic Hale | nothing | the letter thief outside the North Gate, by any blow, spell or pet of yours; the letter from his body | returned to Hale 35 gold and 5 bandages, or sold to Nell Cutter 50 gold (act `sell`), or kept (act `keep`): one of the three, `docs/design/STOLEN_LETTER.md` |
 | FI1 First Iron | Greta Delve, mine foreman | Mining 0 | (a pickaxe if none) 3 iron ore from the King's Mine face; smelt 1 iron bar; show a bar (you keep it) | 20 gold and a pickaxe |
 | BW1 A Blade for the Watch | Sergeant-at-arms Roderic Hale | Swordsmanship 0 | a melee weapon in hand (Hale lends a practice sword to a recruit with none); 2 barracks rats in the yard by your own blade | 15 gold and 5 bandages |
 | CG1 The Cemetery Gate | Hale, after BW1 | Swordsmanship 0 | the restless skeleton at the cemetery gate, by your own blade | 10 gold |
@@ -163,6 +164,9 @@ on town ground, belong to that character (anyone may fight them; the blade of an
 are never saved, and come back after 6 s (rats) or 20 s (skeleton) when lost. When the character leaves the step, goes more
 than two and a half times that far, or leaves the world, they go, unless still fighting that character. Each drill has a
 spawner that never fills by itself (`tut:yard`, `tut:grave`, max 0) for its species.
+
+The letter thief (LT1, `tut:letter`) is the one practice creature with something on him (`loot`), and only for the character whose step his
+fall moves.
 
 ## Saving
 

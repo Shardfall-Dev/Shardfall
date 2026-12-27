@@ -41,7 +41,7 @@ import { characterSwing, type PvpResult } from './combat';   // PvP (docs/design
 import { newRealmLaw, cleanLaw, notoShort, harmers, LAW as LAWRULE, LAWC, type Noto, type Report, type LawState } from './law';   // the PvP law (shared/law.js)
 import { playerSwing, creatureBlow, playerFighter, weaponOf, swingDelay, dexOf, secondaryOnCreature, secondaryOnCharacter, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
 import { cemeteryLoot } from './cemetery';
-import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, shownItem, rollLoot, wornOf, wear, type Remains, type Fig, cleanFig, type PileKind, pileKindOf } from './items';
+import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, shownItem, rollLoot, lootItem, wornOf, wear, type Remains, type Fig, cleanFig, type PileKind, pileKindOf } from './items';
 import { Purses, PURSES } from './purses';   // D-03
 import { Market } from './market';   // MP-04-01
 import { buy, buyDeed, isDeedBuy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, writeNote, cashNote, stockOf, offersFor, lessonsFor, train, repairAt, type EconomyData, type Post, type Keeper, type Result } from './economy';
@@ -118,7 +118,7 @@ const BANNER_WHY = {
 } as const;
 import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, greenhandsToDrop, type Party, type Invite } from './party';   // MP-08b
 import { Deeds, DEEDS } from './deeds';
-import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, currentStep, questsAt, spokenTo, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, audience, COURT, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
+import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, currentStep, questsAt, spokenTo, givesAt, endsAt, questHold, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, audience, COURT, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { ContractBook, CONTRACTS, HOLDER as CHOLDER, unpackContracts, newContract, newParcel, rowOf as rowOfRec, type Contract, type Parcel, type Rec } from './contracts';   // SBX-4, contracts and bounties
 import { VendorBook, VENDORS, unpackVendors, freshVendor, goodsView, wageOf, notePeak, rowOf as rowOfVendor, holder as vholder, type Vendor } from './vendors';   // UOR-4a, player vendors
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
@@ -5903,7 +5903,10 @@ export class World {
   private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, practice?: Creature['practice'], by?: Actor, bag?: Bag, sp?: { key: string }, of?: Creature): Remains {
     const drill = !!practice || (!!d.gmEv && !d.gmLoot);   // SBX-8: an event's creature drops nothing unless an admin raised it with its loot
     const roll: Parameters<typeof rollLoot>[4] & object = { type, winter: this.hearthwakeOn(), who: by ? this.rareWho(by) : '', x, y, dry: this.rares.dry(this.SF, sp, this.now) };
-    const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined, roll);   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
+    /* what a practice foe carries (LT1's thief): only for the character whose step this fall moves, so once each (game.js drillHaul) */
+    const pd = practice?.key && by?.ch && this.quests && !by.ghost && Math.hypot(by.s.x - x, by.s.y - y) <= PARTY.questNear ? this.quests.D.practice.find(p => p.key === practice.key) : undefined;
+    const haul = pd?.loot && drillOn(this.SF, this.quests!, by!.ch, pd) ? pd.loot.map(l => lootItem(this.SF, l.id, l.qty, l.pct ?? 100)) : [];
+    const items = drill ? haul : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined, roll);   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
     if (!drill) { if (this.cemeterySpawners(realmId, type).some(s => Math.hypot(s.x - x, s.y - y) <= s.r + 8)) items.push(...cemeteryLoot(this.SF, type, this.crng as () => number)); }   // a town cemetery's first loot (game.js cemLoot): a creature of a cemetery spawner, near it, as offline's m.sp.cem
     const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { const m = this.mapMaker(realmId, this.crng)(lvl); if (m) { items.push(m); this.stats.mapsDropped++; } }   // MP-05-09f: game.js killMon's treasure maps
     const r = this.addRemains(realmId, { name: (practice ? practice.name : d.n).replace(/^the /, '') + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
@@ -6128,7 +6131,8 @@ export class World {
         r.watch.add(a.characterId);   // MP-03-03: one who takes from it sees what is left (it held a UUID it could only have been shown)
         /* gear back on after death: on one's own body, what was worn there (slot to uid); it is taken before the rest */
         const wore: Record<string, number> = {}; if (r.worn && r.owner === a.characterId) for (const s in r.worn) { const it = r.cont.items.find((i: any) => i.sid === r.worn![s]); if (it) wore[s] = it.uid; }
-        const all = cmd.op === 'takeall' ? EQ.wornFirst(r.cont.items, wore) : [findSid(r.cont.items, cmd.item || '')].filter(Boolean);
+        if (cmd.op === 'take') { const it = findSid(r.cont.items, cmd.item || ''); if (it && questHold(this.SF, ch, it)) return 'That is no use to you: leave it.'; }   // the stolen letter is for someone on that errand
+        const all = cmd.op === 'takeall' ? EQ.wornFirst(r.cont.items, wore).filter((it: any) => !questHold(this.SF, ch, it)) : [findSid(r.cont.items, cmd.item || '')].filter(Boolean);
         if (!all.length) return cmd.op === 'takeall' ? 'Nothing left to take.' : 'That item is gone.';
         /* MP-02-03: what someone else has only just put down is theirs until their write commits (a few milliseconds) */
         /* MP-02-06 review: a stack part of which someone else took and has not written yet waits too, so one id is never saved with
@@ -8996,7 +9000,7 @@ export class World {
   private counterOp(characterId: string, cmd: CounterCmd): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.eco) return 'Counters are not available.';
     if (a.ghost) return 'The keeper cannot see you.';
-    if (cmd.op === 'quest' && this.quests?.byId.get(cmd.quest!)?.auto) return this.questCounter(a, null, cmd);   // the first errand has no giver
+    if (cmd.op === 'quest' && (cmd.act === 'keep' || this.quests?.byId.get(cmd.quest!)?.auto)) return this.questCounter(a, null, cmd);   // the first errand has no giver
     const k = this.keeperAt(a.realmId, cmd.at); if (!k) return 'There is no one at that counter.';
     const shut = k.post.role === 'trader' && !this.keepers.has(k.nid) ? this.folk.get(a.realmId)?.merchant?.stallShut() : null; if (shut) return shut;   // MP-04-01d: the merchant trades only at a market, alive
     if (Math.hypot(k.s.x - a.s.x, k.s.y - a.s.y) > this.eco.reach + .5) return 'You are no longer at the counter.';
@@ -9176,14 +9180,15 @@ export class World {
   private questCounter(a: Actor, k: Keeper | null, cmd: CounterCmd): string | null {
     const B = this.quests, d = B && cmd.quest ? B.byId.get(cmd.quest) : undefined;
     this.questMoves = [];
-    if (!B || !d || !(k ? givesAt(d, k.post) : d.auto)) return 'There is no such work here.';
+    const end = cmd.act === 'sell' || cmd.act === 'keep' ? cmd.act : undefined;   // LT1: sold to the one who buys, or kept (no one at all)
+    if (!B || !d || !(end ? (k ? endsAt(d, end, k.post) : !!d.ends?.[end] && !d.ends[end].npc) : k ? givesAt(d, k.post) : d.auto)) return 'There is no such work here.';
     const SF = this.SF, ch = a.ch;
     if (!k && cmd.act === 'accept' && (!GH.active(a.gh) || (d.after ? questsOf(ch)[COURT.ID] : Object.keys(questsOf(ch)).length))) return 'That work is for newcomers.';
-    const r: QResult = cmd.act === 'accept' ? questAccept(SF, B, ch, d.id, Date.now() / 1000, season => season === HEARTHWAKE.ID && this.hearthwakeOn()) : cmd.act === 'claim' ? questClaim(SF, B, ch, d.id) : cmd.act === 'more' ? questMore(SF, B, ch, d.id) : { ok: false, reason: 'Unknown quest command.' };
+    const r: QResult = cmd.act === 'accept' ? questAccept(SF, B, ch, d.id, Date.now() / 1000, season => season === HEARTHWAKE.ID && this.hearthwakeOn()) : cmd.act === 'claim' || end ? questClaim(SF, B, ch, d.id, end) : cmd.act === 'more' ? questMore(SF, B, ch, d.id) : { ok: false, reason: 'Unknown quest command.' };
     if (!r.ok) return r.reason;
     this.questMoves = r.given.filter(g => g.id !== 'gold').map(g => ({ def: g.id, qty: g.qty, to: a.characterId } as ItemMove)).concat(r.taken.map(t => ({ def: t.def, qty: t.qty, sid: t.sid, from: a.characterId })));
     this.inventoryChanged(a, true);
-    this.sink(a, 'combat', { k: 'quest', ph: cmd.act === 'accept' ? 'accepted' : cmd.act === 'claim' ? 'done' : 'more', id: d.id, msg: r.msg, quests: questsOf(ch) });
+    this.sink(a, 'combat', { k: 'quest', ph: cmd.act === 'accept' ? 'accepted' : cmd.act === 'claim' || end ? 'done' : 'more', id: d.id, msg: r.msg, quests: questsOf(ch) });
     if (cmd.act === 'accept') {   // done in the other order: company already formed or a traveller already at your side counts (friends who partied first had to leave and join again)
       if ((this.partyBy.get(a.characterId)?.members.length ?? 0) > 1) this.questHappened(a, { type: 'party', op: 'join' });
       if (this.escorts.journeys.has(a.characterId)) this.questHappened(a, { type: 'escort', op: 'take' });

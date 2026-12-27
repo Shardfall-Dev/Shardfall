@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.355",
+ "build": "0.356",
  "world": "e856847b",
  "groundSha256": "34b711395f8ade86168d0bac4f6323c412fc84f4c198faa8e27e3d264e18171e",
  "sightBlock": [
@@ -22562,6 +22562,14 @@
    "type": "rat",
    "x": 415.5,
    "y": 1033,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "tut:letter",
+   "type": "footpad",
+   "x": 336.5,
+   "y": 901.5,
    "r": 1,
    "max": 0
   },

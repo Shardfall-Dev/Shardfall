@@ -557,3 +557,9 @@ macroing is allowed: it says what the game itself offers.
 bring a slow weapon round sooner (`SF.swingEquip`, game and server). (2) Abeerdoom's guards really answer a cry from 120 m, though it makes
 the capital safer. (3) The Winter Ledger's fourth chapter is easier for one person in iron chain; "for now", so it may be made harder again
 (`docs/design/QUEST_DIFFICULTY.md`).
+
+## The stolen royal letter (owner, 2026-12-27)
+
+Asked what a new player's first real adventure after the king should be, the owner chose "The stolen royal letter": a thief outside the
+gate with a letter and his own small loot; return it, sell it or keep it; optional, one new errand, no new land. The king sends newcomers
+to it before their trade's first errand, as a suggestion. `docs/design/STOLEN_LETTER.md`.

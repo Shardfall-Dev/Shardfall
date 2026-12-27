@@ -4,6 +4,16 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.356 — The Stolen Letter
+
+A new player's first real adventure after the king (owner's choice, `docs/design/STOLEN_LETTER.md`).
+
+- **The king has lost a letter.** At the first audience he says so and the arrow leads to Sergeant Hale. It stays a suggestion: other work is in the journal as before.
+- **A thief outside the North Gate**, with something to say and a real fight in him. A blade, a bow, a spell or a pet will do.
+- **The first body worth looting:** the letter, a small purse, bandages and worn leather leggings.
+- **What you do with the letter is yours:** return it to Hale (35 gold and 5 bandages), sell it to Nell Cutter at the docks (50 gold), or break the seal, read it and keep it. One of the three, once, and people remember.
+- **Attack goes for your errand's foe** when only a harmless animal stands closer.
+
 ## v0.355 — Where new players' visits end
 
 - **For the realm's owner:** the morning post and the Game Master page now say how each new player's visit ended (pressed Leave, closed the page, lost the line, after an error, server restart), how long they had played, which errand they stood before, how many were back after a break, and how many came back on a later day. Day totals only, no names (`docs/server/NEWCOMER_STEPS.md`).
