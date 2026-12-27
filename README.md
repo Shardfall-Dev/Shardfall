@@ -4,12 +4,20 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Weapon changes, the capital's watch and the Winter Ledger's fourth chapter
+## v0.354 — Weapon changes, the capital's watch, the Winter Ledger's fourth chapter, the way to the king, and a new-player opening
 
 - **Changing weapons** between blows no longer brings a slow weapon round sooner: a weapon put on is ready once its own delay has passed since your last blow. Changing after that costs nothing, as before. Game and server alike (`SF.swingEquip`).
 - **Abeerdoom's guards** come when they are called from far down a street. The capital's watch was meant to answer from 120 m, but a guard more than 24 m away gave up as soon as he set out (`server/src/world/watch.ts`, `src/npcfight.js`).
 - **The Winter Ledger: By the Maw** is easier for now. Quill gives you five antidotes against the serpents' poison, and two giant serpents are enough instead of three. Measured in `docs/design/QUEST_DIFFICULTY.md`.
 - Tests: `tests/combat.test.js`, `tests/combat-smoke/swaps.js`, `tests/abeerdoom-smoke/life.py`, and in `tests/server/unit/` `watch`, `procs` and `quests`.
+
+The first walk of the game, from the rats at the market to Lord Scottish, is easier to follow and has something on it.
+
+- **The golden arrow stays until you are there.** It used to vanish as soon as its goal came into view. Now it stands over the goal and points down at it, with the name and the metres. It also shows the way to the market rats.
+- **The drawbridge:** from beside the bridge the arrow pointed across the moat. It now leads onto the bridge first.
+- **The Big One:** after the three market rats a bigger one waits up the lane, on the way to the castle, for 25 gold and leather gloves.
+- **Shorter words:** the Greenhand welcome no longer covers your character on a phone.
+- **Counts for the realm's owner:** how many newcomers finish the rats and how many meet the king (`docs/server/NEWCOMER_STEPS.md`).
 
 ## v0.353 — A night of bug hunting: pets, fights, towns, quests, items and controls
 

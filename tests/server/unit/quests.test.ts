@@ -55,7 +55,7 @@ const q = (a: Actor, id: string) => a.ch.quests[id];
 const ask = (w: World, a: Actor, k: any, quest: string, act: string) => w.counter(a.characterId, { op: 'quest', at: k.nid, quest, act });
 
 test('the build’s quests are all known here: every step has its rule, every giver keeps a post, the places are in the world', () => {
-  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BN1', 'BN2', 'BN3', 'BN4', 'BR1', 'BW1', 'CF1', 'CG1', 'CK1', 'CR1', 'DB1', 'DG1', 'DH1', 'DL1', 'DS1', 'DW1', 'ED1', 'ES1', 'FI1', 'FP1', 'FS1', 'FT1', 'GD1', 'HD1', 'HL1', 'HS1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'ML1', 'MO1', 'MO2', 'MO3', 'MY1', 'MY2', 'MY3', 'NB1', 'NT1', 'PT1', 'RD1', 'RM1', 'RP1', 'S1', 'ST1', 'TJ1', 'TM1', 'TM2', 'VD1', 'VS1', 'VS2', 'VS3', 'VS4', 'VY1', 'WL1', 'WL2', 'WL3', 'WL4', 'WL5', 'WL6C', 'WL6K', 'WL6T', 'WM1', 'LQ1']);
+  assert.deepEqual(B.D.quests.map(d => d.id), ['BD1', 'BK1', 'BN1', 'BN2', 'BN3', 'BN4', 'BR1', 'BW1', 'CF1', 'CG1', 'CK1', 'CR1', 'DB1', 'DG1', 'DH1', 'DL1', 'DS1', 'DW1', 'ED1', 'ES1', 'FI1', 'FP1', 'FS1', 'FT1', 'GD1', 'HD1', 'HL1', 'HS1', 'HW1', 'HW2', 'HW3', 'LS1', 'LW1', 'M1', 'MG1', 'ML1', 'MO1', 'MO2', 'MO3', 'MY1', 'MY2', 'MY3', 'NB1', 'NT1', 'PT1', 'RD1', 'RM1', 'RM2', 'RP1', 'S1', 'ST1', 'TJ1', 'TM1', 'TM2', 'VD1', 'VS1', 'VS2', 'VS3', 'VS4', 'VY1', 'WL1', 'WL2', 'WL3', 'WL4', 'WL5', 'WL6C', 'WL6K', 'WL6T', 'WM1', 'LQ1']);
   assert.deepEqual(unknownSteps(B), [], 'a step the server does not know');
   for (const d of B.D.quests) if (!d.auto) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
   assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1', 'FT1', 'LW1', 'PT1', 'WM1']);
@@ -193,7 +193,13 @@ test('Rats at the Market: a newcomer takes it from nobody, the rats come at them
   assert.ok(quests(out, a).some(m => m.ph === 'step' && m.id === 'RM1' && m.ready)); ticks(w, 1.2); assert.equal(rats().length, 0, 'the rest are gone, though they were after her');
   assert.equal(ask1('Wren', 'claim'), null); assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 15); const cap = a.ch.pack.items.find((i: any) => i.id === 'leather_cap'); assert.ok(cap && cap.starter, 'a starter piece: no shop buys it');
   assert.match(ask1('Wren', 'claim')!, /done and paid/); assert.match(ask1('Wren', 'accept')!, /newcomers|already/); assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 15);
-  const paid = ledger.takeCharacter('Wren').filter((e: any) => e.op === 'counter.quest' && e.detail.act === 'claim'); assert.equal(paid.length, 1); assert.equal(paid[0].category, 'quest'); assert.equal(paid[0].gold, 15);
+  /* the second errand: the big one in the lane, only after the first and before the king (2026-12-27) */
+  const ask2 = (id: string, act: string) => w.counter(id, { op: 'quest', at: 1, quest: 'RM2', act }), lane = B.D.practice.find(x => x.key === 'lane')!;
+  const fresh = join(w, 'Fay', spot.x + 9, spot.y + 7); fresh.gh = GH.fresh(); assert.match(ask2('Fay', 'accept')!, /Finish Rats at the Market/); assert.match(ask2('Vet', 'accept')!, /newcomers/);
+  const court = join(w, 'Cole', spot.x + 9, spot.y + 7); court.gh = GH.fresh(); Object.assign(court.ch.quests, { RM1: { s: 'done', p: [3] }, COURT: { s: 'done', p: [1] } }); assert.match(ask2('Cole', 'accept')!, /newcomers/, 'not once the king has sent them on');
+  assert.equal(ask2('Wren', 'accept'), null); a.s.x = lane.x + 5; a.s.y = lane.y; ticks(w, 1.2); assert.deepEqual(rats().map(c => c.practice!.name), ['big grey rat']); const g1 = SF.count(a.ch.pack, 'gold');
+  strike(rats()[0]); assert.equal(ask2('Wren', 'claim'), null); assert.equal(SF.count(a.ch.pack, 'gold'), g1 + 25); assert.ok(a.ch.pack.items.find((i: any) => i.id === 'leather_gloves')?.starter); assert.match(ask2('Wren', 'claim')!, /done and paid/);
+  const paid = ledger.takeCharacter('Wren').filter((e: any) => e.op === 'counter.quest' && e.detail.act === 'claim'); assert.equal(paid.length, 2); assert.equal(paid[0].category, 'quest'); assert.deepEqual(paid.map((e: any) => e.gold), [15, 25]);
 });
 
 /* Codex QA 2026-12-23: the drill comes back for as long as it is unfinished, so its bodies must give nothing at all: no hide by

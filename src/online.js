@@ -528,7 +528,7 @@ function onGmSanctionsHtml(G) {
    trades, movement and actions sent too fast, failed sign-ins and many accounts from one address; it never acts by itself. A
    moderator reads the flag, marks it reviewed with a note, and may fill the character into the mute/suspend form below. */
 /* how far newcomers got, day by day, and what broke in their browsers (server/src/ops/steps.ts, docs/server/NEWCOMER_STEPS.md) */
-const ON_STEPS = [['open', 'Opened'], ['loaded', 'Loaded'], ['play', 'Play'], ['guest', 'Guest'], ['form', 'Form'], ['signup', 'Sent'], ['account', 'Confirmed'], ['character', 'Character'], ['world', 'World'], ['min1', '1 min'], ['min5', '5 min'], ['min10', '10 min'], ['min30', '30 min']];
+const ON_STEPS = [['open', 'Opened'], ['loaded', 'Loaded'], ['play', 'Play'], ['guest', 'Guest'], ['form', 'Form'], ['signup', 'Sent'], ['account', 'Confirmed'], ['character', 'Character'], ['world', 'World'], ['rats', 'Rats'], ['court', 'King'], ['min1', '1 min'], ['min5', '5 min'], ['min10', '10 min'], ['min30', '30 min']];
 const ON_AD_STEPS = ON_STEPS.filter(s => ['open', 'play', 'guest', 'world', 'min1', 'min5'].includes(s[0]));   // AD_STEPS in steps.ts
 /* the new players of the last 30 days and where they came from (server/src/ops/arrival.ts): new accounts only, and only what is known */
 function onGmPeopleHtml(R) {
@@ -1651,9 +1651,11 @@ function owWelcome(ch) {
 }
 /* the first errand (game.js GQD.RM1, Rats at the Market): asked for the moment a new character steps out, paid for the moment it is
    done. It has no giver, so both go to the server without a counter ('at' names yourself). */
-const owAutoQuest = act => owSend('counter', { at: ONW.nid, op: 'quest', quest: 'RM1', act });
+const owAutoQuest = (act, quest = 'RM1') => owSend('counter', { at: ONW.nid, op: 'quest', quest, act });
 function owOpening() { if (!ONW.economy || !ONW.combat || Object.keys(gqAll()).length) return false; owAutoQuest('accept'); return true; }
-function owOpeningPay() { at(1, () => { if (ONW && gqReady('RM1')) owAutoQuest('claim'); }); }   // also at a login, when the line was cut between the last rat and the pay
+function owOpeningPay() { at(1, () => { if (!ONW) return; const r = ['RM1', 'RM2'].find(gqReady); if (r) owAutoQuest('claim', r); else owBigOne(); }); }   // also at a login, when the line was cut between the last rat and the pay
+/* the second errand, on the way to the king: for a newcomer who has done the first and not been to court */
+function owBigOne() { if (!ONW || !ghActive() || gq('RM1').s !== 'done' || gq('RM2').s !== 'none' || (P.cx.abAud || {}).n > 0) return false; owAutoQuest('accept', 'RM2'); return true; }
 /* the keen hour's first line waits its turn behind a new character's first words */
 function owKeenLine(t) { const d = ONW && ONW.freshAt !== undefined ? ONW.freshAt + 85 - GT : 0; if (d > 0) at(d, () => { if (ONW) logKeep(t, '#ffe08a', 16); }); else log(t, '#ffe08a', 'skill'); }
 function owResume(w) {   // a reconnect: the server's position replaces the prediction; others are re-announced
@@ -3831,7 +3833,7 @@ function owQuestState(qs) {
 function owTrackAgain() { const g = gqAll(), on = Object.keys(g).filter(id => GQD[id] && g[id].s === 'active').sort((a, b) => (g[b].at || 0) - (g[a].at || 0)); if (!P.cx.track && on.length) P.cx.track = on[0]; }
 /* the same for a newcomer the king has sent on who had not reached the giver yet: after a login the errand line was empty and nothing
    said where to go. It is a suggestion, as at the audience (src/abeerdoom.js abAudience) */
-function owRecAgain() { if (P.cx.track || !((P.cx.abAud || {}).n > 0)) return; const had = Object.keys(gqAll()).filter(id => id !== 'RM1' && GQD[id] && gq(id).s !== 'none');
+function owRecAgain() { if (P.cx.track || !((P.cx.abAud || {}).n > 0)) return; const had = Object.keys(gqAll()).filter(id => GQD[id] && !GQD[id].auto && gq(id).s !== 'none');
   if (had.length) { if (ghActive() && !P.cx.recHide && !had.some(id => gq(id).s === 'active')) { LEAD.last = had[had.length - 1]; P.cx.track = gqNextLead(LEAD.last); } return; }   // nothing in hand: the next lead, as after a hand-in (2026-12-26: a returning Greenhand read only "Welcome back")
   const r = (P.cx.recs || []).find(r => GQD[r.q]); if (r) P.cx.track = r.q; }
 /* the beacon beside you (game.js useBeacon): with the errand at the lighting step and a wick, the server lights it with that wick */
@@ -3845,7 +3847,7 @@ function owBeacon() {
 function owGiver(d) { const n = ONW && ONW.givers ? ONW.givers.find(g => gqGiver(d, g)) : null; return n ? { role: n.role, name: n.name, town: n.town, x: n.x - .5, y: n.y - .5, far: true } : null; }
 function owQuest(p) {
   owQuestState(p.quests); if (p.id === 'LQ1') return owBeaconQuest(p); const d = GQD[p.id];
-  if (d && d.auto) { if (p.ph === 'step' && p.ready) owOpeningPay(); if (p.ph === 'done') at(1.5, () => { if (!ONW) return; log(OPENING_LINES.cap, '#ffe08a'); const o = questObjective(); if (o) logKeep(`Next: ${o.t}. Follow the golden arrow.`, '#ffe08a', 30); }); }
+  if (d && d.auto) { if (p.ph === 'step' && p.ready) owOpeningPay(); if (p.ph === 'done') at(1.5, () => { if (!ONW) return; if (p.id === 'RM1') { log(OPENING_LINES.cap, '#ffe08a'); if (owBigOne()) return logKeep(OPENING_LINES.big, '#ffe08a', 30); } const o = questObjective(); if (o) logKeep(`Next: ${o.t}. Follow the golden arrow.`, '#ffe08a', 30); }); }
   if (p.msg) log(p.msg, p.ph === 'done' ? '#7ee08a' : p.ph === 'more' ? '#b6a68a' : '#ffe08a');
   if (p.ph === 'accepted') { if (d) P.cx.track = p.id; if (PANEL && P.talkTo && gqAway(p.id)) { ONW.left = P.talkTo.nid; closePanel(); } try { snd('quest.accept'); } catch (e) { } }
   if (p.ph === 'done') { if (P.cx.track === p.id) P.cx.track = null; if (d) for (const k of d.reward.pins || []) try { addPin(k); } catch (e) { } try { snd('quest.complete'); } catch (e) { } gqLead(p.id); }

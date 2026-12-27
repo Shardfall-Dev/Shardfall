@@ -550,6 +550,8 @@ function abCourtWay(x, y) {
   if (x >= H.x && x < H.x + H.w && y >= H.y && y < H.y + H.d) return null;
   if (Math.abs(x - A.hall_door[0]) < 3 && Math.abs(y - A.hall_door[1]) < 7) return null;   // at the hall's door he is straight ahead: the arrow used to go out here, four metres short of the doorway
   if (x > x0 && x < x1 - 4 && y > y0 && y < y1) return to(A.hall_door, 'The Great Hall');
+  /* the drawbridge is four metres wide: from beside it the straight line to the gate ran into the moat (2026-12-27), so first its middle */
+  if (x > AB_PLAN.moat.outer[2] && x < A.green[0] + 6 && Math.abs(y - A.gatehouse[1]) < 14 && Math.abs(y - A.gatehouse[1]) > 1.3) return to([A.drawbridge[0] + 6, A.gatehouse[1]], 'The drawbridge');
   if (x >= x1 - 4 && x < A.green[0] + 6 && Math.abs(y - A.gatehouse[1]) < 5) return to([x1 - 8, A.gatehouse[1]], 'Castle gate');
   /* from Exchange Square the straight line to the green ends at the back wall of the West Bank (a newcomer who followed the arrow walked
      in at its door and stood against the wall): first the lane between the bank and the jeweller, then the green */

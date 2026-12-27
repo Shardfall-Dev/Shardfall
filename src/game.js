@@ -3030,8 +3030,15 @@ function questMarkers(g, S) {
   /* the arrow on the edge of the view toward what is out of it: a golden head, the name and the metres. Both keep off the HUD: on a
      phone held sideways an errand to the south had its arrow under the action bar, held upright under Interact. The head comes in along
      its line until it is clear, else stands a little aside and still points the way; the words take the first clear place around it. */
-  const arrow = (wx, wy, name) => { const d = Math.hypot(wx - P.x, wy - P.y), [tx, ty] = S(wx, wy), [px, py] = S(P.x, P.y); if (d <= 4 || (tx > 40 && tx < VW - 40 && ty > 70 && ty < VH - 70)) return;
+  /* In view it stands over the goal and points down at it (2026-12-27). It used to go out there and leave a small "!": told to follow the arrow,
+     newcomers stopped where it vanished, one at the very door of the Great Hall. A goal under a box of the HUD counts as out of view. h: how tall the goal is */
+  const arrow = (wx, wy, name, h = 54) => { const d = Math.hypot(wx - P.x, wy - P.y), [tx, ty] = S(wx, wy), [px, py] = S(P.x, P.y); if (d <= 1.5) return;
     const a = Math.atan2(ty - py, tx - px), t = (name ? name + ' · ' : '') + Math.round(d) + ' m', R0 = arrowHud(), hit = (l, u, r, b) => l < 0 || u < 0 || r > VW || b > VH || R0.some(q => l < q.right && r > q.left && u < q.bottom && b > q.top);
+    const top = ty - h / CAM.f - 58 + Math.sin(GT * 4) * 3;
+    if (tx > 40 && tx < VW - 40 && ty < VH - 70 && !hit(tx - 16, top - 16, tx + 16, top + 20) && !hit(tx - 10, ty - 10, tx + 10, ty)) {
+      g.save(); g.translate(tx, top); g.rotate(Math.PI / 2); g.fillStyle = '#ffd23a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -12); g.lineTo(-4, 0); g.lineTo(-10, 12); g.closePath(); g.fill(); g.stroke(); g.restore();
+      g.font = `bold 12px ${PXF}`; g.lineWidth = 3; const hw = g.measureText(t).width / 2 + 3, x = cl(tx, hw + 3, Math.max(hw + 3, VW - hw - 3)), at = [top - 16, top + 4].map((y, i) => i ? [tx + 20 + hw, y] : [x, y]).concat([[tx - 20 - hw, top + 4]]), [lx, ly] = at.find(q => !hit(q[0] - hw, q[1] - 11, q[0] + hw, q[1] + 4)) || at[0];
+      g.strokeStyle = '#000'; g.strokeText(t, lx, ly); g.fillStyle = '#ffd23a'; g.fillText(t, lx, ly); ARW.last = { head: [tx, top], text: [lx - hw, ly - 11, lx + hw, ly + 4], t, over: true }; return; }
     const far = Math.min(VW, VH) * .34, spot = (t, r) => [VW / 2 + Math.cos(t) * r, VH / 2 + Math.sin(t) * r]; let c = null;
     for (const da of [0, .3, -.3, .6, -.6, .9, -.9, 1.2, -1.2, 1.5, -1.5]) { for (let r = far; r >= 50 && !c; r -= 8) { const q = spot(a + da, r); if (!hit(q[0] - 16, q[1] - 16, q[0] + 16, q[1] + 16)) c = q; } if (c) break; }
     const [cx, cy] = c || spot(a, far);
@@ -3043,9 +3050,10 @@ function questMarkers(g, S) {
   const T1 = o.way || (o.at.kind ? o.at : { x: o.at.x + .5, y: o.at.y + .5 }), up = surfaceOf(P.x, P.y, T1).stair; if (up && !surfaceOf(T1.x, T1.y).stair) { mk(up[0] + .5, up[1] + .5, '!', 54); arrow(up[0] + .5, up[1] + .5, 'the way out'); return; }
   if (o.way) { mk(o.way.x, o.way.y, '!', 54); arrow(o.way.x, o.way.y, o.way.n); }   // a way in to find first (the castle gate, then the hall's door): the straight line ended at a wall
   else { const via = arrowVia(o.at.kind ? o.at.x : o.at.x + .5, o.at.kind ? o.at.y : o.at.y + .5);
-    if (via) { mk(via.x, via.y, '!', 54); arrow(via.x, via.y, via.n); }
+    if (via && Math.hypot(via.x - P.x, via.y - P.y) > 1.5) { mk(via.x, via.y, '!', 54); arrow(via.x, via.y, via.n); }
     else if (!o.at.kind) { mk(o.at.x + .5, o.at.y + .5, '!', 54); arrow(o.at.x + .5, o.at.y + .5, (o.at.name || '').split(',')[0]); }
-    else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 94); arrow(o.at.x, o.at.y, o.at.name.split(',')[0]); } }
+    else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 94); arrow(o.at.x, o.at.y, o.at.name.split(',')[0], 94); }
+    else if (o.at.kind === 'mon') arrow(o.at.x, o.at.y, o.at.name, 40); }
 }
 /* the arrow's way through a doorway (first ten minutes, 2026-12-23). Straight at its goal it led a newcomer into the wall of the room
    they stood in (from the throne to the barracks: into the Great Hall's corner) or to the back wall of the house the goal is in.
@@ -4947,6 +4955,13 @@ const GQD = {
     steps: [
       { t: 'Put down 3 market rats: press Attack and walk up to one', short: 'Put down the market rats', need: 3, any: true, ev: e => e.type === 'kill' && e.mon === 'rat' && e.practice === 'market' ? 1 : 0, at: () => marketRat() || TUT_SPOT.market() }],
     reward: { gold: 15, items: [{ id: 'leather_cap', qty: 1, starter: true }] }, done: '“Well struck! Here, for your trouble.”' },
+  /* the second minute (2026-12-27): the walk from the rats to the king was 170 m with
+     nothing on it. So the rats' big one stands on the way there, up the lane from the stalls, with something more to wear. Auto as RM1. */
+  RM2: { id: 'RM2', guild: 'abbarracks', npc: null, town: 'abeerdoom', auto: true, after: 'RM1', skill: null, min: 0, plain: true, n: 'The Big One',
+    say: '“That was the litter. There goes the big one, up the lane!”',
+    steps: [
+      { t: 'Put down the big rat in the lane north of the stalls', short: 'Put down the big rat', need: 1, any: true, ev: e => e.type === 'kill' && e.mon === 'rat' && e.practice === 'lane' ? 1 : 0, at: () => marketRat('big grey rat') || TUT_SPOT.lane() }],
+    reward: { gold: 25, items: [{ id: 'leather_gloves', qty: 1, starter: true }] }, done: '“That is the last of them! Wear these, you have earned them.”' },
   M1: { id: 'M1', guild: 'mining', npc: 'assay', skill: 'mining', min: 0, n: 'A Vein by the Water',
     say: '“That dark line above the tide is iron. Bring up enough for one bar.”',
     steps: [
@@ -5498,6 +5513,7 @@ const tutDay = () => { const h = typeof hourOfDay === 'function' ? hourOfDay() :
 const tutDaggerPct = () => Math.round(SF.craftPlan(P, P.pack, SF.RECIPE.dagger, 'iron').chance * 100);
 const TUT_SPOT = {
   market: () => ({ x: 406.5, y: 1052 }),   // Exchange Square, a few steps west of where a new character arrives: open ground, with the shrine out of the way
+  lane: () => ({ x: 415.5, y: 1033 }),   // where the lane to the castle leaves the square
   yard: () => { const a = (typeof AB_PLAN !== 'undefined' && AB_PLAN.anchors.barracks_door) || [351.5, 959.4]; return { x: a[0] - 7, y: a[1] + 3.6 }; },   // the grass yard south of the barracks, west of the path
   grave: () => { const g = (typeof AB_PLAN !== 'undefined' && AB_PLAN.grave) || [292, 808, 356, 872], c = (typeof AB_CEM !== 'undefined' && AB_CEM.gate) || [839, 840]; return { x: g[2] - 8.5, y: c[0] + 1 }; },   // just inside the gate in the east fence
   anvil: () => { const a = (typeof AB !== 'undefined' && AB.anchors && AB.anchors.mine_forge) || { x: 566.5, y: 855.6 }, f = STATIONS.find(t => t.k === 'anvil' && t.town === 'abeerdoom' && Math.hypot(t.x + .5 - a.x, t.y + .5 - a.y) < 6); return f ? { x: f.x, y: f.y + 1 } : { x: a.x, y: a.y }; } };
@@ -5505,16 +5521,18 @@ const TUT_SPOT = {
    follow-up is open. quest-flagged (never saved, always simulated near you, allowed on guarded ground like the wreck crab); gone when the step is done */
 const TUT_PRACTICE = {
   market: { q: 'RM1', step: 0, type: 'rat', n: 3, name: 'market rat', hp: 14, soft: [2, 4], near: 30, every: 6, bold: true },   // bold: they come at you, and their bites never bring you under TUT_BOLD.floor
+  lane: { q: 'RM2', step: 0, type: 'rat', n: 1, name: 'big grey rat', hp: 28, soft: [3, 5], near: 34, every: 6, bold: true },
   yard: { q: 'BW1', step: 1, type: 'rat', n: 2, name: 'barracks rat', hp: 14, soft: [2, 4], near: 30, every: 6 },
   grave: { q: 'CG1', step: 0, type: 'skeleton', n: 1, name: 'restless skeleton', hp: 30, soft: [4, 8], near: 26, every: 20 } };
 const TUT_BOLD = { near: 6.5, wait: 10, floor: 12 };   // a bold practice creature goes for its character this near, or this many seconds after it rose; it stops wounding at floor hit points (the server: world.ts drillStep)
-const marketRat = () => { let b = null, bd = 25; for (const e of ents) if (e.kind === 'mon' && e.name === 'market rat' && !e.gone && !e.dead && e.hp > 0) { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b; };
+const marketRat = (name = 'market rat') => { let b = null, bd = 25; for (const e of ents) if (e.kind === 'mon' && e.name === name && !e.gone && !e.dead && e.hp > 0) { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b; };
 /* the first errand of a new character (offline; online src/online.js owOpening asks the server for the same) */
 function tutOpening() { if (!P.created || P.created.town !== 'abeerdoom' || !ghActive() || gq('RM1').s !== 'none') return; gqAll().RM1 = { s: 'active', p: [], at: GT }; P.cx.track = 'RM1'; }
-const OPENING_LINES = { rats: touch => `Rats at the market stalls! Press ${touch ? 'Attack' : 'Space'} and walk up to one: you strike by yourself.`, cap: 'Open your Bag and put on the leather cap you were given.' };
+const OPENING_LINES = { rats: touch => `Rats at the market stalls! Press ${touch ? 'Attack' : 'Space'} and walk up to one: you strike by yourself.`, cap: 'Open your Bag and put on the leather cap you were given.', big: 'One more, a big one, ran up the lane. Follow the golden arrow!' };
 function tutTick() {
-  if (gqReady('RM1')) { gqClaim('RM1'); if (gq('RM1').s === 'done') { log(OPENING_LINES.cap, '#ffe08a'); refreshHud(); } }
-  if (gq('RM1').s === 'active') for (const m of ents) if (m.kind === 'mon' && m.quest === 'market' && m.target !== P && !m.gone && !m.dead && !P.ghost && (dist(m, P) < TUT_BOLD.near || GT - m.rose > TUT_BOLD.wait)) { m.target = P; m.state = 'chase'; }   // you, never the townsman beside you
+  if (gqReady('RM1')) { gqClaim('RM1'); if (gq('RM1').s === 'done') { log(OPENING_LINES.cap, '#ffe08a'); if (ghActive() && gq('RM2').s === 'none' && !((P.cx.abAud || {}).n > 0)) { gqAll().RM2 = { s: 'active', p: [], at: GT }; P.cx.track = 'RM2'; logKeep(OPENING_LINES.big, '#ffe08a', 30); } refreshHud(); } }
+  if (gqReady('RM2')) { gqClaim('RM2'); refreshHud(); }
+  if (gq('RM1').s === 'active' || gq('RM2').s === 'active') for (const m of ents) if (m.kind === 'mon' && (m.quest === 'market' || m.quest === 'lane') && m.target !== P && !m.gone && !m.dead && !P.ghost && (dist(m, P) < TUT_BOLD.near || GT - m.rose > TUT_BOLD.wait)) { m.target = P; m.state = 'chase'; }   // you, never the townsman beside you
   const by = {}; for (const e of ents) if (e.quest && e.kind === 'mon' && !e.gone && !e.dead && TUT_PRACTICE[e.quest]) (by[e.quest] || (by[e.quest] = [])).push(e);   // one pass over the actors for every drill (performance pass)
   for (const k in TUT_PRACTICE) { const c = TUT_PRACTICE[k], q = gq(c.q), on = q.s === 'active' && gqStep(c.q) === c.step && MON[c.type], at = TUT_SPOT[k](), mine = by[k] || [];
     if (!on || Math.hypot(P.x - at.x, P.y - at.y) > c.near * 2.5) { for (const m of mine) if (!m.target) rmEnt(m); continue; }

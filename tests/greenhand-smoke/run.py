@@ -25,7 +25,7 @@ with sync_playwright() as p:
   r = ev("out.gh = P.greenhand; out.active = G.ghActive(); out.color = getComputedStyle(document.querySelector('#pname')).color; out.name = document.querySelector('#pname').textContent; out.log = logs()")
   check(r['active'] and r['gh']['s'] < 60 and r['gh']['end'] is None, 'a new character is a Greenhand', r)
   check('Greenhand' in r['name'] and r['color'] == 'rgb(63, 212, 106)', 'its name reads Greenhand, in green', r)
-  check('first 5 hours' in r['log'], 'the welcome tells the player what it means', r)
+  check('5 hours of play' in r['log'], 'the welcome tells the player what it means', r)
   r = ev("out.rel = S.NPL.relation({ self: true, kind: 'player', noto: 'innocent', greenhand: true })")
   check(r['rel']['rel'] == 'greenhand' and r['rel']['tag'] == '(Greenhand)', 'the overhead name is green with the (Greenhand) tag', r)
 
