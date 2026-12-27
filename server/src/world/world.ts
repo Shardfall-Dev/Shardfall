@@ -207,8 +207,8 @@ export interface Actor {
   /* MP-08a: the characters whose speech this one does not hear (server/src/world/ignore.ts); written with the position save */
   ignores?: Ignored[];
   /* MP-05-07: the character's pets as saved (server/src/world/pets.ts PetRow), refreshed from the live ones (petRows) */
-  petSlotSig?: string;   // the control slots its page was last told (petSlotsStep)
   pets?: PetRow[];
+  petSlotSig?: string;   // the control slots its page was last told (petSlotsStep)
   /* UOR-5a: the pets it keeps at the stables (pets.ts StabledRow), saved in the same column as the pets, with the items at a stable */
   stabled?: StabledRow[];
   /* MP-05-08a: hidden (creatures and other characters do not see it), the quiet steps Stealth gave, a hiding attempt under way */
@@ -923,7 +923,7 @@ export class World {
          player's hour went, they gave characters many shapes, and every system read them the slow way. A new
          optional field of Actor goes here too (tests/server/unit/tick-shapes.test.ts) */
       hidden: undefined, gmHidden: undefined, veil: undefined, noto: undefined, ship: undefined, rootUntil: undefined, pinUntil: undefined, keen: undefined, task: undefined, craft: undefined, pick: undefined, coat: undefined, hiding: undefined, stealing: undefined,
-      walked: undefined, wfx: undefined, ccr: undefined, wRef: undefined, quiet: undefined, houseIn: undefined, ghNoted: undefined, hotbar: undefined, locks: undefined, kit: undefined, peaceAt: undefined, houseAway: undefined, houseAwayAt: undefined, ignores: undefined, pets: undefined, stabled: undefined,
+      walked: undefined, wfx: undefined, ccr: undefined, wRef: undefined, quiet: undefined, houseIn: undefined, ghNoted: undefined, hotbar: undefined, locks: undefined, kit: undefined, peaceAt: undefined, houseAway: undefined, houseAwayAt: undefined, ignores: undefined, pets: undefined, petSlotSig: undefined, stabled: undefined,
       spiritUntil: undefined, boundNew: undefined, snooped: undefined, law: undefined, harm: undefined, report: undefined, bwLog: undefined, bwAddr: undefined, heavyFrom: undefined, doorsLate: undefined, doorsAt: undefined };
     if (a.ch) { stamp(this.SF, allItems(a.ch)); CH_AT.set(a.ch, { a, w: this }); a.heavyFrom = Infinity; }   // FMR-007: a boon does not outlive the visit, so what only it could carry goes to the pack on arrival
     if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } a.mana = Math.max(0, Math.min(this.SF.maxMana(a.ch), Number.isFinite(a.mana) ? a.mana : 0)); }
