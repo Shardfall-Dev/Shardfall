@@ -43916,6 +43916,11 @@ function owCombat(p) {
   if (p.k === 'guild' || p.k === 'ginvite' || p.k === 'gdir' || p.k === 'gtag') return owGuildNews(p, t);   // MP-08c
   if (p.k === 'banner') return owBannerNews(p);   // BW-03
   if (p.k === 'standards') return owStdNews(p);   // BW-06: where the town standards are
+  if (p.k === 'btrap') {   // BW-08b: a side trap goes off where everyone near can see it
+    const at = { x: p.x, y: p.y }; try { sndAt('trap.spring', at); } catch (e) { }
+    if (p.kind === 'explosion') FX.push({ k: 'boom', x: at.x, y: at.y, r: p.r || .8, t0: GT, dur: .5 });
+    WFX.trap(p.kind === 'gas' ? 'gas' : p.kind === 'explosion' ? 'fire' : 'teeth', at.x, at.y); return;
+  }
   if (p.k === 'btraps') return owTrapNews(p);   // BW-08b: the side traps this character can see
   if (p.k === 'board' || p.k === 'escort') return owBoardNews(p);   // UOR-9b / UOR-1d
   if (p.k === 'contract') { if (p.msg) log(p.msg, '#ffe08a'); if (PANEL === 'board' && BDS.at) owSend('board', { op: 'read', at: BDS.at }); return; }   // SBX-4: a lapse, a bounty earned, a job done, a hunt kill
@@ -45267,7 +45272,7 @@ function owPetNews(p, t) {
   if (p.ph === 'taming') { const d = t && MON[t.type] ? MON[t.type].n : 'creature'; say(P, pick(['I always wanted a ' + d + ' like you.', 'Good ' + d + '.', 'Here ' + d + '.', 'I won\'t hurt you.'])); P.task = { kind: 'tame', online: true, label: 'Taming ' + d, t0: GT, t1: GT + (p.dur || 4), still: true, x0: P.x, y0: P.y }; return; }
   if (p.ph === 'stop') { P.task = null; if (p.msg) log(p.msg, '#ffb070'); return; }
   if (p.ph === 'failed') { P.task = null; log('You fail to tame the creature.'); if (p.angry) log('You seem to anger the beast!', '#ff8a6a'); return; }
-  if (p.ph === 'tamed') { P.task = null; W.tamedNid = p.t; log('It seems to accept you as master.', '#7ee08a'); return; }
+  if (p.ph === 'tamed') { P.task = null; W.tamedNid = p.t; log('It seems to accept you as master.', '#7ee08a'); { const h = SF_RAREHUES.clean(p.type, p.hue); if (h) log(`Its ${SF_RAREHUES.gradeName(h)} ${SF_RAREHUES.HUES[h].n} coat is yours now; it keeps it for life.`, '#ffe08a'); } return; }
   if (p.ph === 'order') { if (t) t.order = p.order; return; }
   if (p.ph === 'unseen') { log(cap1(nm) + ' cannot see you.'); return; }
   if (p.ph === 'balked') { log(cap1(nm) + ' looks at you and winces.'); return; }
