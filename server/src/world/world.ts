@@ -1049,7 +1049,7 @@ export class World {
       // 1a'''. bosses and Tithe-priests call their summons, the Archdaemon's flood burns (MP-05-09e)
       if (this.summonsOn && this.tick % 20 === 10) this.guard('summons', () => this.summonStep());
       // 1a''. the summons of characters fade (MP-05-06b)
-      if (this.petLive.size && this.tick % 20 === 7) this.guard('petsCatchUp', () => this.petsCatchUp());
+      if (this.tick % 20 === 7) this.guard('petsCatchUp', () => this.petsCatchUp());
       if (this.conjuredLive && this.tick % 20 === 5) this.guard('conjured', () => this.conjuredStep());
       // 1a'''. practice creatures rise beside a character on an optional quest's drill and go when it ends (MP-05-10)
       if (this.quests && this.populations.size && this.tick % 20 === 5) this.guard('drills', () => this.drillStep());
@@ -1629,7 +1629,7 @@ export class World {
   /* bleed ticks (SF.PROC.bleedDue): whole points every SF.PROC.BLEED_TICK s, from the character who opened the wound */
   private procStep() {
     for (const c of this.bleeding) {
-      const p = this.populations.get(c.realmId); if (c.dead || !p || !c.wfx || !(c.wfx.bleed && c.wfx.bleed.length)) { this.bleeding.delete(c); continue; }
+      const p = this.populations.get(c.realmId); if (c.dead || !p || p.byNid.get(c.nid) !== c || !c.wfx || !(c.wfx.bleed && c.wfx.bleed.length)) { this.bleeding.delete(c); continue; }
       for (const b of this.SF.PROC.bleedDue(c, p.now)) {
         if (c.dead) break; const src = this.byNid.get(b.src);
         this.woundCreature(src && src.kind === 'player' && src.realmId === c.realmId ? src : null, p, c, b.amount, 'bleed');
@@ -1879,9 +1879,9 @@ export class World {
     if (tp !== a) { const dx = tx - a.s.x, dy = ty - a.s.y, l = Math.hypot(dx, dy) || 1; a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true; }
     this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id, t: nid });
     if (sp.effect === 'heal') {
-      const amt = MG.rollBase(sp.id, M, this.crng);
-      if (tp) { const mx = SF.maxHp(tp.ch), b = tp.hp; tp.hp = Math.min(mx, tp.hp + amt); tp.dirty = true; this.warbandHelped(a, tp, tp.hp - b); this.event(a.realmId, tx, ty, { k: 'mend', a: a.nid, t: tp.nid, id: sp.id, amt: Math.round(tp.hp - b), hp: Math.ceil(tp.hp) }); }
-      else { const c = tc!.c, b = c.hp; c.hp = Math.min(c.max, c.hp + amt); c.changed = true; this.event(a.realmId, tx, ty, { k: 'mend', a: a.nid, t: c.nid, id: sp.id, amt: Math.round(c.hp - b), hp: c.hp, max: c.max }); }
+      const amt = MG.rollBase(sp.id, M, this.crng);   // a Deep Wound lessens it, as it does a bandage or a potion (magic.js healActor)
+      if (tp) { const mx = SF.maxHp(tp.ch), b = tp.hp; tp.hp = Math.min(mx, tp.hp + amt * SF.PROC.healMul(tp, now)); tp.dirty = true; this.warbandHelped(a, tp, tp.hp - b); this.event(a.realmId, tx, ty, { k: 'mend', a: a.nid, t: tp.nid, id: sp.id, amt: Math.round(tp.hp - b), hp: Math.ceil(tp.hp) }); }
+      else { const c = tc!.c, b = c.hp; c.hp = Math.min(c.max, c.hp + amt * SF.PROC.healMul(c, tc!.p.now)); c.changed = true; this.event(a.realmId, tx, ty, { k: 'mend', a: a.nid, t: c.nid, id: sp.id, amt: Math.round(c.hp - b), hp: c.hp, max: c.max }); }
       return null;
     }
     if (sp.effect === 'cleanse') {   // Cure Venom (magic.js cureActor): one roll against the poison's tier
@@ -2117,7 +2117,8 @@ export class World {
   private venomStep() {
     const SF = this.SF;
     for (const c of this.venomed) {
-      const p = this.populations.get(c.realmId), v = c.poison; if (c.dead || !p || !v) { c.poison = undefined; this.venomed.delete(c); continue; }
+      const p = this.populations.get(c.realmId), v = c.poison; if (c.dead || !p || !v || p.byNid.get(c.nid) !== c) {   // out of the world (ridden, stabled, banished): its poison goes with it, or the horse under you would die of it and be lost
+        c.poison = undefined; this.venomed.delete(c); continue; }
       if (p.now < v.next) continue;
       v.next = p.now + SF.POISON_GAP; const src = this.byNid.get(v.src);
       this.woundCreature(src && src.kind === 'player' && src.realmId === c.realmId ? src : null, p, c, SF.POISON[v.tier] || 0, 'poison');
@@ -5014,8 +5015,8 @@ export class World {
       if (why) return this.endRevive(a, why);
     } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
     if (!ok) { this.sink(a, 'combat', { k: 'pet', ph: 'revived', ok: false, msg: L.fail }); return; }
-    const hp = Math.max(1, Math.round(SF.SK.tamedOf(sp[row.type]).hp * SF.SK.BOND.hp));
-    const c = p.petAt(row.type, at.x, at.y, hp, { owner: a.characterId, ownerName: a.info.name, row: row.id, order: 'follow', tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now - (row.fedAgo || 0), bondAt: this.now, bonded: true, ...(row.gr ? { gr: row.gr } : {}), ...(row.hue ? { hue: row.hue } : {}), ...(row.coat !== undefined ? { coat: row.coat } : {}), ...(isPackBeast(SF, row.type) ? { pack: [] } : {}) }, row.id);
+    const hp = Math.max(1, Math.round(SF.SK.petMaxHp(sp[row.type], row.q, row.gr) * SF.SK.BOND.hp));   // a share of its own health: its grade's, and what it has learned
+    const c = p.petAt(row.type, at.x, at.y, hp, { owner: a.characterId, ownerName: a.info.name, row: row.id, order: 'follow', tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now - (row.fedAgo || 0), ...this.bondState(row), bonded: true, ...(isPackBeast(SF, row.type) ? { pack: [] } : {}) }, row.id);
     if (!c) return this.endRevive(a, 'There is no room here for your pet.');
     delete row.gh; row.hp = hp; row.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); row.x = rnd2(c.s.x); row.y = rnd2(c.s.y); if (row.pack) row.pack = [];
     a.dirty = true; this.stats.petsRevived++;
@@ -5504,6 +5505,12 @@ export class World {
       if (c.dead || !c.pet || c.summon || PO.holds(c.pet.order)) continue;
       const a = this.actors.get(c.pet.owner), p = this.populations.get(c.realmId); if (!a || !p || a.realmId !== c.realmId || a.ghost || a.ship) continue;
       if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > ACTIVE_RADIUS && p.petStand(a.s.x, a.s.y)) this.petsAlong(a, [c]);
+    }
+    /* a pet with a row and no body: its owner came in, or got off the horse, where no pet may stand (a house, a deck). It is beside
+       them once they stand where it can, not at their next login */
+    for (const a of this.actors.values()) {
+      if (!a.pets || !a.pets.length || a.ghost || a.ship || this.actors.get(a.characterId) !== a) continue; const p = this.populations.get(a.realmId); if (!p) continue;
+      for (const r of a.pets) { if (r.rd || r.gh) continue; let live = false; for (const c of this.petLive.values()) if (c.pet && c.pet.owner === a.characterId && c.pet.row === r.id) { live = true; break; } if (!live && p.petStand(a.s.x, a.s.y)) this.petPlace(a, p, r); }
     }
   }
   /* bodies standing in a ship's hull (characters aboard, her pets, bodies and piles on deck), by kind */
