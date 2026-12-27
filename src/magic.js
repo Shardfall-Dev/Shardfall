@@ -304,7 +304,7 @@ function manaSpell(sp, a, ctx) {
   if (srcA === P) P.mana -= n; else srcA.mana -= n; if (dst === P) P.mana += n; else dst.mana += n; floater(dst.x, dst.y, '+' + Math.floor(n) + ' mana', '#8ab0ff'); return true;
 }
 function bindActor(a, M, ctx, sp) {
-  if (a !== P && a.kind === 'mon' && MON[a.type].boss) { floater(a.x, a.y, 'immune', '#c8c8c8'); log('The ' + MON[a.type].n + ' cannot be bound.'); return true; }
+  if (a !== P && a.kind === 'mon' && MON[a.type].boss) { floater(a.x, a.y, 'immune', '#c8c8c8'); log(TheN(MON[a.type].n) + ' cannot be bound.'); return true; }
   const g = mgOf(a); if (g.bound && a.rooted > GT) { floater(a.x, a.y, 'already bound', '#c8c8c8'); return true; }   // QA III #506: no refresh while bound (docs/STANDING_DECISIONS.md)
   if (g.ctlImmune > GT) { floater(a.x, a.y, 'immune', '#c8c8c8'); return true; }
   const dur = MG.ceilTick(MG.bindDuration(a === P, M, rOf(a))); a.rooted = GT + dur; g.bound = true; floater(a.x, a.y, 'bound', '#5fe0d0'); if (a !== P) aggro(a, ctx && ctx.src); return true;
@@ -695,7 +695,7 @@ function mageryUi() {
     mtomeadd: d => { const t = P.pack.items.find(i => i.uid === +d.u); let n = 0; for (const r of runes().filter(r => r.mark)) { const x = MG.tomeAdd(P.pack, t, r); if (!x.ok) { if (!n) log(x.reason, '#ffb070'); break; } n++; }
       if (n) { log(`${n} rune${n === 1 ? '' : 's'} put into the tome.`, '#ffe08a'); snd('ui.page'); save(); } renderPanel(); },
     mtomeout: d => { const t = P.pack.items.find(i => i.uid === +d.u), r = MG.tomeTake(P.pack, t, +d.e, cap()); log(r.ok ? `You take the rune for ${r.name} out of the tome.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
-    mtomecharge: d => { const t = tomeOf(d.u), r = MG.tomeCharge(P.pack, t, isLib(t)); log(r.ok ? `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.tomeCharges(t)} charges).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
+    mtomecharge: d => { const t = tomeOf(d.u), r = MG.tomeCharge(P.pack, t, isLib(t)); log(r.ok ? `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.chargesText(t)}).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
     mtomego: d => { closePanel(); castSlot(MG.TOME.RECALL, { charge: { u: d.u, e: d.e } }); }, mmarkok: d => { closePanel(); if (P.held) releaseHeld({ rune: true }, { rune: d.u, confirm: true }); },
     mform: d => { if (P.held) releaseHeld(P, { form: d.f }); }, mgate: stepGate, mcancel: cancelCast,
     /* UOR-7: a wand or a worn charm (the item card's Use button); online castSlot sends it to the server (src/online.js owCast) */

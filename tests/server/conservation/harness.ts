@@ -87,13 +87,13 @@ class ServerProc {
 interface Item { id: string; itemDef: string; qty: number; props?: any }
 interface Cmd { key: string; type: 'item' | 'counter' | 'contract'; p: any; journaled: boolean; sent: number; unsaved?: boolean }
 class Bot {
-  ws: WebSocket | null = null; ready = false; keeper = 0; pack: Item[] = []; bank: Item[] = []; offers: Record<string, number> = {}; board: any[] = []; owed = 0;
+  ws: WebSocket | null = null; ready = false; keeper = 0; looks: number[] = []; pack: Item[] = []; bank: Item[] = []; offers: Record<string, number> = {}; board: any[] = []; owed = 0;
   piles = new Map<number, Item[]>(); pending: Cmd | null = null; n = 0; journaledKeys = new Set<string>(); seq = 0;
   constructor(public i: number, public group: 'shop' | 'bank', public characterId: string, public cookie: string, public r: ReturnType<typeof rng>, public h: Harness) {}
   get keeperName() { return this.group === 'shop' ? SHOP : BANK; }
   key() { return `cons-${this.h.o.seed}-${this.i}-${++this.n}-${crypto.randomBytes(4).toString('hex')}`; }
   async connect(): Promise<boolean> {
-    this.ready = false; this.piles.clear(); this.keeper = 0;
+    this.ready = false; this.piles.clear(); this.looks = []; this.keeper = 0;
     const ws = new WebSocket(this.h.srv.base.replace(/^http/, 'ws') + '/ws', { headers: { origin: this.h.srv.base, cookie: this.cookie } });
     this.ws = ws;
     const opened = await new Promise<boolean>(res => { ws.once('open', () => res(true)); ws.once('error', () => res(false)); ws.once('unexpected-response', () => res(false)); });
@@ -119,7 +119,7 @@ class Bot {
         if (p.kind === 'npc' && p.name === this.keeperName) this.keeper = p.nid;
         else if (p.kind === 'remains' && p.pile) {   // MP-03-03: announced without contents; a bot opens it to see what lies there
           this.piles.set(p.nid, []);
-          if (p.full) this.send('item', { op: 'open', from: p.nid }, 'look-' + crypto.randomBytes(6).toString('hex'));
+          if (p.full) this.looks.push(p.nid);   // one at a time (act): a counter can have a hundred things on the ground round it, and as many looks at once is a flood
         }
         break;
       case 'remains': if (this.piles.has(p.nid)) { if (Array.isArray(p.items)) this.piles.set(p.nid, p.items); else if (!p.full) this.piles.set(p.nid, []); } break;
@@ -144,6 +144,7 @@ class Bot {
   /* one random command (or nothing to do) */
   act() {
     if (!this.ws || !this.ready || !this.keeper) return;
+    const look = this.looks.shift(); if (look !== undefined && this.piles.has(look)) this.send('item', { op: 'open', from: look }, 'look-' + crypto.randomBytes(6).toString('hex'));
     if (this.pending) { if (Date.now() - this.pending.sent > (this.pending.unsaved ? 40_000 : 15_000)) { this.h.stats.timeouts++; this.pending = null; } return; }
     const r = this.r, at = this.keeper, gold = this.packOf(['gold'])[0], goods = this.packOf(TRACKED);
     const piles = [...this.piles.entries()].filter(([, l]) => l.length);
@@ -169,7 +170,7 @@ class Bot {
       else if (x < .55 && open.length) p = { op: 'deliver', at, id: r.pick(open).id };
       else if (x < .7 && mine.length) p = { op: 'cancel', at, id: r.pick(mine).id };
       else if (x < .85 && this.owed > 0) p = { op: 'collect', at };
-      else { this.send('board', { op: 'open', at }, 'look-' + crypto.randomBytes(6).toString('hex')); return; }
+      else { this.send('board', { op: 'read', at }, 'look-' + crypto.randomBytes(6).toString('hex')); return; }
     } else if (roll < .68) {
       type = 'item';
       const from = r.next() < .6 && gold ? gold : goods.length ? r.pick(goods) : gold; if (!from) return;
@@ -211,6 +212,7 @@ export class Harness {
       NODE_ENV: 'test', PORT: String(port), HOST: '127.0.0.1', PUBLIC_URL: `http://localhost:${port}`, DATABASE_URL: this.dbUrl, DATABASE_SSL: 'off',
       SUPABASE_AUTH_URL: AUTH_URL, SUPABASE_ANON_KEY: devJwt('anon'), SUPABASE_SERVICE_ROLE_KEY: devJwt('service_role'),
       SESSION_ENCRYPTION_KEY: crypto.randomBytes(32).toString('base64'), AUTH_RATE_LIMIT_PER_MINUTE: '1000', RATE_LIMIT_PER_MINUTE: '100000',
+      WS_MAX_PER_IP: '100000',   // every bot comes from 127.0.0.1: past the real cap the others never got in, and played nothing
       LOG_LEVEL: process.env.TEST_LOG_LEVEL || 'warn', METRICS_LOG_SECONDS: '0',
     };
     this.srv = new ServerProc(env, port, this.o.outlaws ? 'tests/server/conservation/outlaw-server.ts' : undefined); await this.srv.start();
@@ -285,7 +287,9 @@ export class Harness {
     this.fault(`database disconnect #${n}: ${r.rowCount} server connection(s) terminated`);
   }
   private async writesWork() { await this.admin.query(`drop trigger if exists sf_cons_fail on game.items`); if (this.o.outlaws) await this.admin.query(`drop trigger if exists sf_cons_fail on game.econ_journal`); }
-  async failWindow(n: number, ms: number) {
+  private failing: Promise<void> = Promise.resolve();   // one window at a time: two at once met on the same trigger
+  failWindow(n: number, ms: number) { return this.failing = this.failing.then(() => this.failOnce(n, ms)); }
+  private async failOnce(n: number, ms: number) {
     await this.writesWork();
     await this.admin.query(`create trigger sf_cons_fail before insert or update on game.items for each row execute function public.sf_cons_fail()`);
     if (this.o.outlaws) await this.admin.query(`create trigger sf_cons_fail before insert on game.econ_journal for each row when (new.op like 'npc_%') execute function public.sf_cons_fail()`);
@@ -317,7 +321,7 @@ export class Harness {
     }
     while (active < dur) { await sleep(50); active += 50; }
     /* the end: no new commands, the last answers come in, a clean stop, then the final checks */
-    this.running = false; await drive;
+    this.running = false; await drive; await this.failing;
     await this.writesWork();
     if (this.srv.died) await this.serverDied();
     const tEnd = Date.now(); while (this.bots.some(b => b.pending && b.ws) && Date.now() - tEnd < 45_000) await sleep(100);

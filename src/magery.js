@@ -187,6 +187,7 @@ SF.ITEMS.rune_tome = { id: 'rune_tome', n: 'Rune tome', kg: 1, cat: 'magic', tra
 if (SF.PRICES) SF.PRICES.rune_tome = 250;
 MG.TOME = { RUNES: 16, CHARGES: 10, RECALL: 'magery.32', GATE: 'magery.52' };
 MG.tomeRunes = t => Array.isArray(t && t.runes) ? t.runes : [];
+MG.chargesText = t => MG.tomeCharges(t) + (MG.tomeCharges(t) === 1 ? ' charge' : ' charges');
 MG.tomeCharges = t => t && Number.isSafeInteger(t.charges) && t.charges > 0 ? Math.min(t.charges, MG.TOME.CHARGES) : 0;
 MG.tomeEntry = (t, i) => { const L = MG.tomeRunes(t); return Number.isSafeInteger(i) && i >= 0 && i < L.length && L[i] && Number.isFinite(L[i].x) && Number.isFinite(L[i].y) ? L[i] : null; };
 /* the mark a travel spell goes to: a rune's own, or a tome's entry i */
@@ -221,7 +222,7 @@ SF.RECIPES_TOME = { id: 'insc_rune_tome', name: 'Rune tome', out: 'rune_tome', q
 
 const baseName = SF.itemName;
 SF.itemName = it => it.id === 'rune' ? (it.mark ? 'Recall rune · ' + it.mark.name : 'Blank recall rune') : it.id === 'spellbook' ? 'Spellbook (' + (it.spells || []).length + ' spells)'
-  : it.id === 'rune_tome' ? 'Rune tome (' + MG.tomeRunes(it).length + ' / ' + MG.TOME.RUNES + ' runes, ' + MG.tomeCharges(it) + ' charges)' : baseName(it);
+  : it.id === 'rune_tome' ? 'Rune tome (' + MG.tomeRunes(it).length + ' / ' + MG.TOME.RUNES + ' runes, ' + MG.chargesText(it) + ')' : baseName(it);
 
 SF.MAGERY = MG;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -48,6 +48,9 @@ test('every Use button of the Skills window reaches an online action', () => {
   const run = online.slice(online.indexOf('function owRunEntry(')).split('\n}')[0], sets = [...online.matchAll(/^const (OW_[A-Z_]+) = ([^\n]*)/gm)].filter(m => run.includes(m[1])).map(m => m[0]).join('\n');
   const known = id => run.includes(`'${id}'`) || new RegExp(`'${id}'|\\b${id}:`).test(sets);
   assert.deepStrictEqual(ids.filter(id => !known(id)), [], 'skills whose Use button does nothing online');
+  const clicks = online.slice(online.indexOf("window.addEventListener('click'") + 1), page = [...game.match(/const ABIL_LIST = \[[\s\S]*?\n(?=function )/)[0].matchAll(/\['([a-z]+)', /g)].map(m => m[1]); assert.ok(page.length > 25);
+  const pressed = [...clicks.matchAll(/^.*dataset\.a === 'abil'.*$/gm)].map(m => m[0]).join('\n'), sets2 = [...online.matchAll(/^const (OW_[A-Z_]+) = ([^\n]*)/gm)].filter(m => pressed.includes(m[1])).map(m => m[0]).join('\n');
+  assert.deepStrictEqual(page.filter(id => !pressed.includes(`'${id}'`) && !new RegExp(`'${id}'|\\b${id}:`).test(sets2)), [], 'the Abilities page: a Use button that does nothing online');
 });
 
 /* a name written somewhere in online.js is not enough: 'report', 'lock' and 'open' were, and their buttons were still held */
@@ -100,10 +103,31 @@ test('the house plan bar lies under an open window and over the action bar; a gh
   const css = fs.readFileSync(path.join(SRC, 'head.html'), 'utf8'), z = +css.match(/#hsbar\{[^}]*z-index:(\d+)/)[1];
   assert.ok(z > 9 && z < 11, 'z-index ' + z); assert.match(css, /#hsbar\{[^}]*width:max-content/); assert.match(css, /#owbar \.ccb\[data-ow=report\]\{display:none\}/);
 });
+/* whose pet an overhead name says it is (src/nameplate.js relation) */
+const npSrc = fs.readFileSync(path.join(SRC, 'nameplate.js'), 'utf8').replace(/<\/?script[^>]*>/g, '');
+const npMod = { exports: {} }; require('node:vm').runInNewContext(npSrc, { module: npMod, globalThis: {} }); const NP = npMod.exports;
+test('your pet and summon are green; another player\'s is grey, and red only when it is after you or hears nobody', () => {
+  const rel = f => { const r = NP.relation(f); return [r.rel, r.tag]; };
+  assert.deepStrictEqual(rel({ kind: 'pet', owned: true }), ['owned', '(tame)']); assert.deepStrictEqual(rel({ kind: 'pet', owned: true, summon: true }), ['owned', '(summoned)']);
+  assert.deepStrictEqual(rel({ kind: 'mon', foreign: true }), ['neutral', null], 'a dire wolf at its master\'s heel is no enemy');
+  assert.deepStrictEqual(rel({ kind: 'pet', foreign: true, summon: true }), ['neutral', '(summoned)']); assert.deepStrictEqual(rel({ kind: 'pet', foreign: true, summon: true, hostile: true }), ['hostile', '(summoned)']);
+  assert.deepStrictEqual(rel({ kind: 'mon', hostile: true }), ['hostile', null]);
+});
 test('the realm\'s changed ground is read before the online state exists: a new chest and a chest that is gone', () => {
-  const at = online.indexOf('const OW_HIDDEN'), src = online.slice(at, online.indexOf('\n}', at) + 2), T = { CH: 9, FP: 8, WL: 7, GR: 1 }, map = [1, 9, 1, 9], CHESTS = new Map([[1, { x: 1, tier: 2 }], [3, { x: 3, treasure: 1 }]]);
-  const tiles = new Function('ONW', 'T', 'W', 'CHESTS', 'STATIONS', 'VOID', 'tAt', 'tSet', 'SF_COLLISION', src + '; return owTiles;')(null, T, 4, CHESTS, [], [], x => map[x], (x, y, t) => { map[x] = t; }, { setTile() { } });
+  const at = online.indexOf('const OW_HIDDEN'), src = online.slice(at, online.indexOf('\n}', online.indexOf('function owTiles(', at)) + 2), T = { CH: 9, FP: 8, WL: 7, GR: 1 }, map = [1, 9, 1, 9], CHESTS = new Map([[1, { x: 1, tier: 2 }], [3, { x: 3, treasure: 1 }]]);
+  const { owTiles: tiles, owTilesAll } = new Function('ONW', 'T', 'W', 'CHESTS', 'STATIONS', 'VOID', 'tAt', 'tSet', 'SF_COLLISION', src + '; return { owTiles, owTilesAll };')(null, T, 4, CHESTS, [], [], x => map[x], (x, y, t) => { map[x] = t; }, { setTile() { } });
   tiles({}, [[0, 0, T.CH], [1, 0, T.GR], [3, 0, T.GR]]);
   assert.ok(CHESTS.get(0).treasure); assert.ok(!CHESTS.has(1)); assert.ok(!CHESTS.has(3));
   tiles({}, [[1, 0, T.CH]]); assert.equal(CHESTS.get(1).tier, 2, 'the same chest comes back');
+  tiles({}, [[1, 0, T.GR], [2, 0, T.FP]]); owTilesAll({}, [[2, 0, T.FP]]);   // a reconnect: only the fire is still there
+  assert.deepStrictEqual(map, [1, 9, 8, 9]); assert.ok(!CHESTS.has(0)); assert.equal(CHESTS.get(1).tier, 2);
+  owTilesAll({}, []); assert.deepStrictEqual(map, [1, 9, 1, 9], 'a restarted realm has the ground of the world');
+});
+test('your own body with your things in it comes before the chest you fell beside', () => {
+  const game = fs.readFileSync(path.join(SRC, 'game.js'), 'utf8'), at = game.indexOf('function ownBodyNear()'), P = { x: 0, y: 0, sel: null }, ents = [];
+  const near = new Function('P', 'ents', 'dist', game.slice(at, game.indexOf('\n}', at) + 2) + '; return ownBodyNear;')(P, ents, (a, b) => Math.hypot(a.x - b.x, a.y - b.y));
+  const body = (o) => Object.assign({ kind: 'corpse', mine: true, full: true, x: 1, y: 0, cont: { items: [] } }, o), own = body({}), wolf = body({ mine: false, x: .5 });
+  ents.push(wolf, body({ full: false }), body({ x: 3 })); assert.equal(near(), null, 'a bare one, a far one and a wolf are not it');
+  ents.push(own); assert.equal(near(), own); P.sel = wolf; assert.equal(near(), null, 'a body chosen by hand stays chosen');
+  const act = online.slice(online.indexOf('function owInteract(')); assert.ok(act.indexOf('ownBodyNear()') < act.indexOf('owDevice()'));
 });

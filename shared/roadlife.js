@@ -92,8 +92,9 @@
   RL.CRY = { every: 40, hear: 18, newsHours: 6, keep: 24 };   // seconds between calls; earshot; news is called for this many game hours; at most this many kept
   const HOURS = ['Midnight', 'One o\'clock', 'Two o\'clock', 'Three o\'clock', 'Four o\'clock', 'Five o\'clock', 'Six o\'clock', 'Seven o\'clock', 'Eight o\'clock', 'Nine o\'clock', 'Ten o\'clock', 'Eleven o\'clock',
     'Noon', 'One o\'clock', 'Two o\'clock', 'Three o\'clock', 'Four o\'clock', 'Five o\'clock', 'Six o\'clock', 'Seven o\'clock', 'Eight o\'clock', 'Nine o\'clock', 'Ten o\'clock', 'Eleven o\'clock'];
+  /* the nearest hour: at two minutes to nine the call is nine, not eight (the clock on the map is in sight) */
   RL.hourCall = (hour, townName) => {
-    const h = Math.floor(((hour % 24) + 24) % 24), night = h < 5 || h >= 21;
+    const h = Math.floor((((hour + .5) % 24) + 24) % 24), night = h < 5 || h >= 21;
     return 'Oyez! ' + HOURS[h] + (night ? ', and the watch is set in ' + townName + '!' : h === 12 ? ' in ' + townName + ', and all\'s well!' : h < 7 ? ', and dawn over ' + townName + '!' : ', and all\'s well in ' + townName + '!');
   };
   RL.FLAVOUR = {
@@ -104,18 +105,22 @@
     moonglen: ['The tower library is open to scholars!', 'Reagents fresh from the marsh!', 'Mind the tide on the causeway!'],
     quay: ['The Quay forge takes apprentices!', 'Boats for Vespar from the long pier!', 'Bind at the shrine before you sail!'],
     southwatch: ['The watch needs riders for the southern road!', 'Water and bread for travellers at the gate!', 'Beasts on the heath! Travel in company!'] };
-  RL.FLAVOUR_ANY = ['Hear ye, hear ye!', 'Lost: one grey mule, answers to Turnip. Reward at the market!', 'Keep your blades sheathed in town, by order of the watch!', 'Rooms to let at the inn, clean straw, no fleas!'];
+  RL.UNWALLED = { southwatch: 1 };   // no inn, and no watch to keep the peace: its crier promises neither
+  RL.FLAVOUR_INN = ['Keep your blades sheathed in town, by order of the watch!', 'Rooms to let at the inn, clean straw, no fleas!'];
+  RL.FLAVOUR_ANY = ['Hear ye, hear ye!', 'Lost: one grey mule, answers to Turnip. Reward at the market!'];
   /* ships expected in the ports, on a timetable of the clock: [town, ship, from, hour of arrival] */
   RL.SHIPS = [['abeerdoom', 'the Gilded Heron', 'Vespar', 10], ['abeerdoom', 'the Saltwind', 'the Quay', 16], ['vespar', 'the Moon Barge', 'Moonglen', 9],
     ['vespar', 'the Gilded Heron', 'Abeerdoom', 15], ['quay', 'the Saltwind', 'Abeerdoom', 11], ['moonglen', 'the Moon Barge', 'Vespar', 14]];
+  const capAll = s => s.replace(/(^|[!?.] )([a-z])/g, (_, a, b) => a + b.toUpperCase());   // "the Saltwind" and "the Slate Warden" open a sentence with a capital
   RL.shipLine = (town, hour) => {
     const h = ((hour % 24) + 24) % 24;
-    for (const [t, ship, from, at] of RL.SHIPS) if (t === town && h >= at - 2 && h < at + 1) return h < at ? `A sail on the water! ${ship} from ${from} is sighted, due at the docks by ${HOURS[at].toLowerCase()}!` : `${ship} is in from ${from}! Goods on the quay!`;
+    for (const [t, ship, from, at] of RL.SHIPS) if (t === town && h >= at - 2 && h < at + 1) return capAll(h < at ? `A sail on the water! ${ship} from ${from} is sighted, due at the docks by ${HOURS[at].toLowerCase()}!` : `${ship} is in from ${from}! Goods on the quay!`);
     return null;
   };
   /* news of the realm: { k, t (absolute game hours), …detail } → what a crier calls. Kinds:
      raid {road}, camp {camp}, boss {boss, place}, war {a, b}, murder {victim}, enc {what, near}, expedition {party, place}, house {name, near, lib} (SBX-2) */
-  RL.newsLine = (n, townName) => {
+  RL.newsLine = (n, townName) => { const s = newsText(n, townName); return s && capAll(s); };
+  const newsText = (n, townName) => {
     switch (n.k) {
       case 'raid': return `Hear ye! Brigands fell upon the merchant's cart on the ${n.road || 'cart road'}! Travel armed!`;
       case 'camp': return `Hear ye! ${n.camp || 'A camp of brigands'} has been cleared by brave hands! The roads are safer for it!`;
@@ -143,7 +148,7 @@
     const fresh = (news || []).filter(n => absH - n.t <= RL.CRY.newsHours && absH >= n.t - .01);
     if (turn === 1 && fresh.length) { const n = fresh[fresh.length - 1 - (Math.floor(k / 3) % fresh.length)]; return RL.newsLine(n, townName); }
     const ship = RL.shipLine(town, hour); if (ship && k % 2 === 0) return ship;
-    return pickOf((RL.FLAVOUR[town] || []).concat(RL.FLAVOUR_ANY), town + ':' + k);
+    return pickOf((RL.FLAVOUR[town] || []).concat(RL.FLAVOUR_ANY, RL.UNWALLED[town] ? [] : RL.FLAVOUR_INN), town + ':' + k);
   };
 
   /* ---------------- encounters ---------------- */
@@ -175,7 +180,7 @@
     pedlar: { role: 'pedlar', n: [1, 1], names: ['Jory Tinwhistle', 'Marta Pinsworth', 'Old Abner Sack', 'Fenwick Lacey'], tag: 'pedlar',
       lines: ['Pins, ribbons, pots and news! The news is free.', 'Bound for {town}. Best market this side of the river.', '{rumour}', 'Buy nothing, then. But hear this: {rumour}'] },
     lost: { role: 'traveller', n: [1, 1], names: ['Corbin Hale-of-nowhere', 'Ysa the cooper', 'Dunstan Moor', 'Petra Quillon'], tag: 'traveller',
-      lines: ['Pardon! Is this the way to {town}? I\'ve walked in circles since noon.', 'These trees all look the same…', 'Ah, {town} is that way? Bless you!', 'If I see that crossroads one more time…'] } };
+      lines: ['Pardon! Is this the way to {town}? I\'ve walked in circles for hours.', 'These trees all look the same…', 'Ah, {town} is that way? Bless you!', 'If I see that crossroads one more time…'] } };
   RL.BANDIT_LINES = ['Your purse or your life!', 'Stand and deliver!', 'Nice boots. Hand them over.', 'Ambush! Take them!'];
   const span = (min, max, s) => min + hash(s) % (max - min + 1);
   /* the roll of cell (cx, cy) in slot (world seconds / ENC.slot): null, or { kind, people?: { role, names[], tag }, beasts?: [[type, n]], ang, seed } */

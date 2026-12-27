@@ -166,6 +166,12 @@ with sync_playwright() as p:
     ev("() => document.querySelector('#b-say').click()"); pg.wait_for_timeout(200); clear(); pg.keyboard.type('12-=tg'); pg.wait_for_timeout(150)
     check(trace() == [], 'typing in the chat fires no binding', trace()); pg.keyboard.press('Escape'); pg.wait_for_timeout(100)
     ctx.close()
+    # ---------- left-handed, held upright: Say moves to the right and stays clear of the target strip ----------
+    for w, h in ((390, 844), (375, 667)):
+        ctx, pg = boot(b, w, h); ev = pg.evaluate
+        ev("() => { __SF.SETTINGS.mirror = true; document.body.classList.add('mirror'); }"); pg.wait_for_timeout(500)
+        R = ev(RECTS); check(R['say'] and R['strip'] and not hit(R['say'], R['strip']) and not hit(R['say'], R['bar']) and not hit(R['say'], R['atk']), f'left-handed {w}x{h}: the Say button is clear of the target strip, the bar and Attack', [R['say'], R['strip'], R['bar'], R['atk']])
+        ctx.close()
     # ---------- a controller on a phone ----------
     ctx, pg = boot(b, 667, 375, pad=True); ev = pg.evaluate
     ev("() => { window.__pad.buttons[0].pressed = true; }"); pg.wait_for_timeout(200); ev("() => { window.__pad.buttons[0].pressed = false; }"); pg.wait_for_timeout(300)

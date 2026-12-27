@@ -42,7 +42,7 @@ test('protocol v4+: target and resurrect from clients; swings, damage and loot s
   assert.ok(P.PROTOCOL_VERSION >= 4);
   assert.ok(ok('target', { nid: 12 }).ok); assert.ok(ok('target', { nid: null }).ok);
   for (const bad of [{}, { nid: 0 }, { nid: -3 }, { nid: 1.5 }, { nid: '7' }, { nid: 3, dmg: 99 }]) assert.equal(ok('target', bad).ok, false, JSON.stringify(bad));
-  assert.ok(ok('resurrect', { at: 'shrine' }).ok); assert.ok(ok('resurrect', { at: 'bound' }).ok); assert.equal(ok('resurrect', { at: 'anywhere' }).ok, false);
+  assert.ok(ok('resurrect', { at: 'shrine' }).ok); assert.ok(ok('resurrect', { at: 'bound' }).ok); assert.ok(ok('resurrect', { at: 'bind' }).ok); assert.equal(ok('resurrect', { at: 'anywhere' }).ok, false);
   for (const type of ['attack', 'damage', 'loot', 'skill', 'stat']) { const r = ok(type, { nid: 1 }) as any; assert.equal(r.ok, false); assert.equal(r.code, 'not_authoritative'); }
 });
 
@@ -98,6 +98,16 @@ test('blows hurt: a creature’s strike lands after its wind-up, health falls, a
   for (let i = 0; i < 200; i++) w.step();
   assert.ok(!['stalk', 'tele', 'rec'].includes(wolf.state), 'the wolf leaves a ghost alone: ' + wolf.state);
   assert.equal(w.target('Frail', wolf.nid), 'You cannot fight now.');
+});
+
+test('a living soul binds itself to the shrine beside it, and returns there from then on', () => {
+  const { w } = world(12); const o = openPatch(12); const a = join(w, 'Pilgrim', o.x, o.y, fighter());
+  assert.match(w.resurrect('Pilgrim', 'bind')!, /Walk to a shrine/); assert.equal(a.boundNew, undefined);
+  const far = T.shrines.find(s => s.id !== a.bound)!; a.s.x = far.x + 1.5; a.s.y = far.y + 1.5;
+  assert.equal(w.resurrect('Pilgrim', 'bind'), null); assert.equal(a.bound, far.id); assert.equal(a.boundNew, true, 'saved with the position');
+  a.ghost = true; a.hp = 0; assert.match(w.resurrect('Pilgrim', 'bind')!, /living/);
+  a.s.x = o.x; a.s.y = o.y; a.ghostAt = -99; assert.equal(w.resurrect('Pilgrim', 'bound'), null);
+  assert.ok(Math.hypot(a.s.x - far.x - .5, a.s.y - far.y - .5) < 4, 'back at the shrine it chose');
 });
 
 test('resurrection: at a shrine within reach, or back at the bound shrine after the wait, at 25 % health', () => {

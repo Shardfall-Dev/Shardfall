@@ -36,7 +36,7 @@ function gpSend(key, type) {   // a key through the page's own listeners (body t
 /* the window the highlight lives in: the topmost open one, or the title / character screens before you are in the world */
 function gpScope() {
   const vis = el => el && !el.hidden && el.getClientRects().length > 0;   // fixed windows have no offsetParent
-  for (const id of ['owend', 'hsoffer', 'ipop', 'ctxm', 'owline']) { const el = document.getElementById(id); if (vis(el)) return el; }
+  for (const id of ['owend', 'gkeepw', 'hsoffer', 'ipop', 'ctxm', 'owline']) { const el = document.getElementById(id); if (vis(el)) return el; }
   const top = typeof winTop === 'function' ? winTop() : null; if (top && vis(document.getElementById(top))) return document.getElementById(top);
   for (const id of ['menuScr', 'panel', 'eqwin']) { const el = document.getElementById(id); if (vis(el)) return el; }
   { const el = document.getElementById('hdbar'); if (typeof DEC !== 'undefined' && DEC.on && vis(el)) return el; }   // SBX-1c: the house decorator's bar, while it is open (B closes it)
@@ -146,7 +146,7 @@ function gpIntent() {
    (pointer-events none) and stays off a touch screen with no controller. */
 for (const t of ['keydown', 'pointerdown']) document.addEventListener(t, e => { if (e.isTrusted && !(t === 'pointerdown' && e.pointerType === 'touch')) GP.mode = 'kb'; }, true);
 const gpEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const gpKeyName = k => !k ? '' : k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k;
+const gpKeyName = k => !k ? '' : typeof kbLabel === 'function' ? kbLabel(k) : k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k;   // kbLabel: a chord reads 'Shift+E', not 'shift+e'
 function gpHintRows(pad) {   // [[glyph, what]]
   if (pad && gpLayered()) {   // controls C10: the diamonds show the actions; the hint only says how to reach them
     const kind = typeof PANEL !== 'undefined' ? PANEL : null, open = document.getElementById('panel') && !document.getElementById('panel').hidden && kind;

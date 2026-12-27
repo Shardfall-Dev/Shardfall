@@ -187,3 +187,15 @@ test('the realm’s nodes survive a restart; the time away counts toward a refil
   const many = new Nodes(RES, SF); let k = 0; for (let i = 0; i < RES.layer.length && k < NODES.keep + 50; i++) if (RES.layer[i] & 3) { many.stock({ skill: 'forage', tier: 0, x: i % RES.W, y: Math.floor(i / RES.W), tile: 0 }, 0, Math.random); k++; }
   assert.ok(many.map.size <= NODES.keep);
 });
+
+test('nobody fishes from a bedroom: an upper floor lies in a pocket in the open sea, and there is no water up there', () => {
+  const { w } = world(); let wet = 0;
+  for (const [x, y] of [[2103.5, 17.8], [2127.5, 17.5]]) {
+    const p = COL.nearestStand(T.world, x, y, 4)!; const a = join(w, 'Up' + x, p.x, p.y, miner()); give(a, 'rod');
+    for (let ty = Math.floor(p.y) - 7; ty <= p.y + 7; ty++) for (let tx = Math.floor(p.x) - 7; tx <= p.x + 7; tx++) {
+      const s = spotAt(RES, tileAt, tx, ty, true); if (!s || s.skill !== 'fishing' || Math.hypot(tx + .5 - p.x, ty + .5 - p.y) > 7) continue;
+      wet++; assert.equal(w.gather('Up' + x, { op: 'start', x: tx, y: ty }), 'There is no water up here.');
+    }
+  }
+  assert.ok(wet > 20, 'the sea does lie within a cast of the floor');
+});

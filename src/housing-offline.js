@@ -57,6 +57,8 @@ function hoSurvey(s) {
 }
 
 /* ---- raising and taking down ---- */
+/* what leaves the house by its door: no height and no mirroring in a pack or a ruin (SBX-1c, as the server's) */
+const hoOut = h => h.things.map(t => SF.FURN ? SF.FURN.unplace(t.it) : t.it);
 const hoById = id => HO.list.find(h => h.id === id) || null;
 const hoOf = d => d && d.house ? hoById(d.house) : null;
 function hoRaise(h) {
@@ -90,7 +92,7 @@ function hoPlace() {
   const s = hsSpot(); if (!s) return; const a = hoCheck(plan, s.x, s.y, HSU.side, false);
   if (!a.ok) { HSU.ans = { key: hsKey(plan, s.x, s.y, HSU.side), ok: false, msg: a.msg, tiles: a.tiles }; log(a.msg, '#ffb070'); return hsBarRender(); }
   const p = HOX.plan(plan), h = { id: 'h' + Date.now().toString(36) + Math.floor(R() * 1e6).toString(36), plan, x: s.x, y: s.y, side: HSU.side,
-    name: HOX.cleanName(P.name + '\'s ' + p.n.toLowerCase()), door: 0, up: HOX.fresh(plan, GT), things: [] };
+    name: HOX.defaultName(P.name, plan), door: 0, up: HOX.fresh(plan, GT), things: [] };
   if (!hoRaise(h)) { log('The house could not be built there.', '#ffb070'); return; }
   P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++;
   HO.list.push(h); hoClear(h); hsStop(); WFX.built(hoRects(h));
@@ -115,7 +117,7 @@ function hoTick() {
   }
 }
 function hoFall(h, why) {
-  const items = h.things.map(t => t.it), q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side));
+  const items = hoOut(h), q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side));
   hoRaze(h); HO.list.splice(HO.list.indexOf(h), 1);
   if (items.length) { const cont = SF.newContainer('pile'); cont.items = items; addEnt({ kind: 'corpse', pile: true, name: 'ruins of ' + h.name, x: q.x, y: q.y, cont, expires: GT + HO_RUIN_S }); }
   log(why === 'visit' ? `${h.name} stood empty too long and has fallen. What it held lies in the ruins for anyone.` : `${h.name} has fallen for want of upkeep. What it held lies in the ruins for anyone.`, '#ff6a5a');
@@ -181,7 +183,7 @@ function hoStorePanel() {
   const h = hoCur(); if (!h) return null; const p = HOX.plan(h.plan), inside = hoInside(h, P.x, P.y), c = HOX.condition(h.up, GT);
   let s = `<p class="note">Lock downs ${h.things.length}/${p.lockdowns}. A lock down stays where you stood when you set it down; it can then be moved, raised, lowered and turned (or use Decorate in the house).${c.noNewLockdowns ? ' The house owes three weeks of upkeep: nothing more can be locked down until it is paid.' : ''}</p>`;
   if (!inside) s += '<p class="note">Step inside to set things down or take them up.</p>';
-  if (inside && typeof libTomes === 'function') for (const t of libTomes()) s += `<div class="sec">Rune library <span class="note">${SF.MAGERY.tomeRunes(t).length} places · ${SF.MAGERY.tomeCharges(t)} charges</span></div><div class="acts">${btn('mtome', 'Open', { u: t.uid }, 'ac')}</div>`;   // SBX-2: a locked-down rune tome within reach
+  if (inside && typeof libTomes === 'function') for (const t of libTomes()) s += `<div class="sec">Rune library <span class="note">${SF.MAGERY.tomeRunes(t).length} place${SF.MAGERY.tomeRunes(t).length === 1 ? '' : 's'} · ${SF.MAGERY.chargesText(t)}</span></div><div class="acts">${btn('mtome', 'Open', { u: t.uid }, 'ac')}</div>`;   // SBX-2: a locked-down rune tome within reach
   s += h.things.map((t, i) => `<div class="row">${rowIcon(t.it)}<span class="nm">${esc(iname(t.it))}</span>${inside ? btn('horelease', 'Release', { i }) : ''}</div>` + (inside && SF.FURN && typeof fnArrangeBtns === 'function' ? `<div class="acts">${fnArrangeBtns(t.it, 'hoarrange', { i })}</div>` : '')).join('') || '<p class="note">Nothing is locked down yet.</p>';
   if (inside && !c.noNewLockdowns && h.things.length < p.lockdowns) {
     const goods = P.pack.items.filter(it => it && !hoStoreRefusal(it));
@@ -226,7 +228,7 @@ function hoDemolish() {
   const h = hoCur(); if (!h) return; if (HO.arm !== 'down') { HO.arm = 'down'; return renderPanel(true); } HO.arm = '';
   const q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side)), left = [];
   hoRaze(h); HO.list.splice(HO.list.indexOf(h), 1);
-  for (const it of [SF.newItem(HOX.deedId(h.plan), 1)].concat(h.up.purse > 0 ? [SF.newItem('gold', Math.floor(h.up.purse))] : [], h.things.map(t => t.it))) { const r = SF.addItem(P.pack, it, cap()); if (!r.ok) left.push(it); }
+  for (const it of [SF.newItem(HOX.deedId(h.plan), 1)].concat(h.up.purse > 0 ? [SF.newItem('gold', Math.floor(h.up.purse))] : [], hoOut(h))) { const r = SF.addItem(P.pack, it, cap()); if (!r.ok) left.push(it); }
   if (left.length) { const cont = SF.newContainer('pile'); cont.items = left; addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: q.x, y: q.y, cont, expires: GT + HO_RUIN_S }); }
   closePanel(); log(`You take ${h.name} down. The deed is back in your backpack${left.length ? '; what did not fit lies at the door' : ''}.`, '#e8d8b0'); save();
 }
@@ -277,7 +279,7 @@ function hoLoad(rows) {
     const things = (Array.isArray(v.things) ? v.things : []).filter(t => t && t.it && SF.ITEMS[t.it.id] && Number.isFinite(t.x) && Number.isFinite(t.y));
     const h = { id: v.id, plan: v.plan, x: v.x, y: v.y, side: v.side, name: HOX.cleanName(v.name, 'A house'), door: v.door ? 1 : 0, up, things }, look = HOX.cleanLook(v.plan, v.look); if (look) h.look = look;   // look: additive (src/houselooks.js); a save from before looks has none
     if (hoRaise(h)) HO.list.push(h);
-    else if (things.length) { const q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side)), cont = SF.newContainer('pile'); cont.items = things.map(t => t.it); addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: q.x, y: q.y, cont, expires: GT + HO_RUIN_S }); }   // never lose what it held
+    else if (things.length) { const q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side)), cont = SF.newContainer('pile'); cont.items = hoOut(h); addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: q.x, y: q.y, cont, expires: GT + HO_RUIN_S }); }   // never lose what it held
   }
 }
 

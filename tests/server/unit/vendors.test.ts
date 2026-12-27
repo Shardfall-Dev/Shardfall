@@ -301,14 +301,20 @@ test('UOR-4a: the realm\'s vendors row has a budget: a change past it is refused
   } finally { VENDORS.rowBudget = old; }
 });
 
-test('UOR-4a: a vendor whose house is gone fails closed: it quits, sells to nobody, and only its owner may take everything back', () => {
+test('UOR-4a: a vendor whose house is gone fails closed: it sells to nobody and goes home, everything it held to its hirer\'s bank', () => {
   const { w, o, B, v, h, ownerId } = shop(); B.pack(ownerId); w.vendorsSaved(ownerId);
   const blade = give(o, 'dagger'); assert.equal(w.vendor(ownerId, { op: 'stock', at: v.keeper.nid, item: blade.sid, price: 5, desc: '' }), null); B.pack(ownerId); w.vendorsSaved(ownerId);
   const bId = uid(), b = join(w, bId, 'Brannoc', 0, 0); b.s.x = v.x; b.s.y = v.y + 1; gold(b, 50);
   w.housesOf('realm').delete(h.id); (w as any).housesLoaded.add('realm');
   assert.match(w.vendor(bId, { op: 'buy', at: v.keeper.nid, item: blade.sid, price: 5 }) || '', /no house/);
-  (w as any).vendorClock.set('realm', Date.now() - 1000); w.vendorPulse('realm'); assert.equal(v.quit, true);
-  assert.equal(w.vendor(ownerId, { op: 'dismiss', at: v.keeper.nid }), null); assert.ok(o.ch.pack.items.some((i: any) => i.sid === blade.sid));
+  (w as any).vendorClock.set('realm', Date.now() - 1000); o.viewing = false; w.vendorPulse('realm'); assert.equal(v.quit, true); assert.equal(v.away, true); assert.equal(v.goods.length, 1, 'it waits for its hirer');
+  assert.equal(w.keepers.has(v.keeper.nid), false, 'and stands in nobody\'s way');
+  o.viewing = true; w.vendorPulse('realm'); assert.equal(v.gone, true); assert.ok(o.ch.bank.items.some((i: any) => i.sid === blade.sid));
+});
+/* bug hunt 2026-12-27: goods a load could not read are kept in the row for a Game Master; dismissing the vendor threw them away */
+test('a dismissed vendor with goods kept aside for a Game Master keeps its row', () => {
+  const { w, B, v, ownerId } = shop(); B.pack(ownerId); w.vendorsSaved(ownerId); v.kept.push({ odd: 1 } as any);
+  assert.equal(w.vendor(ownerId, { op: 'dismiss', at: v.keeper.nid }), null); assert.equal(v.gone, false); assert.equal(v.away, true); assert.equal(B.pack(ownerId).v.length, 1);
 });
 
 test('PL-05-06: the owner of the house may send another\'s vendor away: it leaves with its goods, which reach its hirer\'s bank; nobody else may', () => {

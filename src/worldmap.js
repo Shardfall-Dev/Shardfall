@@ -169,9 +169,9 @@ function wmTag(g, t, x, y, px, col, D) { g.font = `600 ${px}px ${WM_HAND}`; cons
 function wmLive(g, c) {
   const D = DPR, cw = c.width, ch = c.height, you = wmYou(), goal = wmGoal(), has = you.x !== undefined, px = has ? mapPt(you.x, you.y) : null, pulse = (GT * .9) % 1, f = 12 * D;
   const zn = (($('#zone') || {}).textContent || '').split(' · ');   // the HUD's own place line, so the two never disagree
-  let line = 'You are ' + (you.below ? 'below ground, in ' + you.below : (zn[0] ? 'at ' + zn[0] : 'in the wilds') + (zn[1] ? ' (' + zn[1] + ')' : '')) + '.';
+  let line = 'You are ' + (you.below ? 'below ground, in ' + you.below : (zn[0] === 'Open water' ? 'on open water' : zn[0] ? 'at ' + zn[0] : 'in the wilds') + (zn[1] ? ' (' + zn[1] + ')' : '')) + '.';
   g.save(); g.lineJoin = g.lineCap = 'round';
-  if (goal && !you.below) { const [gx, gy] = mapPt(goal.x, goal.y), m = Math.round(Math.hypot(goal.x - P.x, goal.y - P.y)), dir = wmDir(goal.x - you.x, goal.y - you.y), inside = gx > 16 * D && gy > 16 * D && gx < cw - 16 * D && gy < ch - 16 * D;
+  if (goal && !you.below) { const [gx, gy] = mapPt(goal.x, goal.y), m = Math.round(Math.hypot(goal.x - you.x, goal.y - you.y)), dir = wmDir(goal.x - you.x, goal.y - you.y), inside = gx > 16 * D && gy > 16 * D && gx < cw - 16 * D && gy < ch - 16 * D;
     line += ' Your goal: ' + goal.t + (m > 2 ? ', ' + m + ' m ' + WM_DIRS[dir] : ', right here') + '.';
     if (has && m > 4) { g.strokeStyle = 'rgba(154,42,28,.9)'; g.lineWidth = 2.2 * D; g.setLineDash([7 * D, 6 * D]); g.lineDashOffset = -GT * 14 * D; g.beginPath(); g.moveTo(px[0], px[1]); g.lineTo(gx, gy); g.stroke(); g.setLineDash([]); }
     if (inside) { const k = 7 * D, b = Math.sin(GT * 4) * 2 * D;   // the spot: a red cross in ink, a gold seal bobbing over it

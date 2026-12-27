@@ -234,3 +234,15 @@ test('online escort fee at the carrying limit (QA 12-17 F3): the claim is never 
   assert.equal(goldOf(SF, a.ch) - g0, fee, 'the whole fee'); assert.ok(room() >= -1e-9, 'never past the limit: ' + room()); assert.ok(SF.count(a.ch.bank, 'gold') > 0, 'the overflow is in the bank');
   assert.match(last(out, 'Ann', 'escort')?.msg || out.filter(m => m[0] === a && m[1] === 'combat').map(m => m[2].msg).join(' '), /counts out/);
 });
+
+test('online escort: a traveller takes a stair with their character, up a house and back, instead of being lost after twelve seconds (2026-12-27)', () => {
+  const { w, clock } = world(); const { a, k } = atBank(w, 'Ann', bankIn('abeerdoom', /West Bank banker/)!);
+  const o = E.offers('abeerdoom', clock())[0]; assert.equal(w.counter('Ann', { op: 'escort', at: k.nid, act: 'take', offer: o.id }), null); const j = w.escorts.journeys.get('Ann')!;
+  const up = T.world.stairs.find((s: any) => s[4])!, near = () => Math.hypot(j.f.s.x - a.s.x, j.f.s.y - a.s.y);
+  /* the step itself is shared/movement.js; here the character stands where the stair set them down */
+  const p = COL.nearestStand(T.world, up[0] + .5, up[1] + .5, 6)!; j.f.s.x = p.x; j.f.s.y = p.y; (w as any).place(j.f);
+  a.s.x = up[2]; a.s.y = up[3]; (w as any).place(a); (w as any).tookStair(a, up);
+  assert.ok(near() < 3, 'up the stair beside them'); steps(w, 20 * (E.LOST_S + 2)); assert.equal(w.escorts.journeys.size, 1, 'still together'); assert.ok(near() < 6);
+  /* one who was far away when the stair was taken stays behind, as a pet does */
+  j.f.s.x = up[0] + 200; const x = j.f.s.x; (w as any).tookStair(a, up); assert.equal(j.f.s.x, x);
+});

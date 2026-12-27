@@ -99,9 +99,9 @@ function npHostile(m) {
   return typeof ecoEnemy === 'function' ? !!ecoEnemy(m, P) : !!MON[m.type] && (MON[m.type].aggro || 0) > 0;
 }
 function npRel(e) {
-  const owned = e !== P && (e.kind === 'pet' || e.kind === 'ally' || !!e.summon || e.owner === P), human = e === P || e.kind === 'npc' || e.kind === 'remote', d = e.kind === 'mon' ? MON[e.type] : null;
-  return NPL.relation({ self: e === P, kind: e.kind, owned, summon: !!e.summon, hireling: e.kind === 'ally', noto: human && !owned ? (notoOf(e) || 'innocent') : null,
-    hostile: !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P, greenhand: e === P ? ghActive() : e.kind === 'remote' && !!e.gh, guide: e === P ? typeof owGuideMe === 'function' && owGuideMe() : e.kind === 'remote' && !!e.gd, guild: typeof owGuildStanding === 'function' ? owGuildStanding(e) : null });   // MP-08c: guildmates and allies green, enemies orange
+  const foreign = !!e.ownedBy && (e.kind === 'mon' || !!e.foreign), owned = e !== P && !foreign && (e.kind === 'pet' || e.kind === 'ally' || !!e.summon || e.owner === P), human = e === P || e.kind === 'npc' || e.kind === 'remote', d = e.kind === 'mon' ? MON[e.type] : null;
+  return NPL.relation({ self: e === P, kind: e.kind, owned, foreign, summon: !!e.summon, hireling: e.kind === 'ally', noto: human && !owned ? (notoOf(e) || 'innocent') : null,
+    hostile: foreign ? e.hp > 0 && (e.target === P || !!(e.summon && e.summon.wild)) : !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P, greenhand: e === P ? ghActive() : e.kind === 'remote' && !!e.gh, guide: e === P ? typeof owGuideMe === 'function' && owGuideMe() : e.kind === 'remote' && !!e.gd, guild: typeof owGuildStanding === 'function' ? owGuildStanding(e) : null });   // MP-08c: guildmates and allies green, enemies orange
 }
 
 /* ---------- log ---------- */
@@ -280,9 +280,9 @@ function musicTick(z) {
 const AMB_WINDY = { beacon: 1, pine: 1, ridge: 1, greyspine: 1, barrows: 1, reach: 1, ford: 0 }, AMB_FOREST = { pine: 1, woods: 1, mglen: 1, vale: 1 };
 SFXA.ambState = () => {
   if (typeof P === 'undefined' || !P || !P.x) return null;
-  const x = Math.floor(P.x), y = Math.floor(P.y), L = levelOf(x, y), z = zoneAt(x, y), nm = ZONE_NAME[z] || '';
+  const at = viewPos(), x = Math.floor(at.x), y = Math.floor(at.y), L = levelOf(x, y), z = zoneAt(x, y), nm = ZONE_NAME[z] || '';   // upstairs: the house below, or the inn's bedrooms had surf and the sea's tune (their pocket lies in open water)
   const frac = f => { let n = 0, c = 0; for (let dy = -12; dy <= 12; dy += 4) for (let dx = -12; dx <= 12; dx += 4) { c++; if (f(tAt(x + dx, y + dy))) n++; } return n / c; };
-  let forge = null; for (const s of STATIONS) if (s.k === 'forge' || s.k === 'anvil') { const dx = s.x + .5 - P.x, dy = s.y + .5 - P.y, d = Math.hypot(dx, dy); if (d < 24 && (!forge || d < forge.d)) forge = { dx, dy, d }; }
+  let forge = null; for (const s of STATIONS) if (s.k === 'forge' || s.k === 'anvil') { const dx = s.x + .5 - at.x, dy = s.y + .5 - at.y, d = Math.hypot(dx, dy); if (d < 24 && (!forge || d < forge.d)) forge = { dx, dy, d }; }
   const b = L ? null : insideBuildTile(x, y);
   return { zone: z, hour: hourOfDay(), ghost: !!P.ghost, town: /protected/.test(nm), dungeon: !!L, dg: L ? L.dg : null, depth: L ? LEVELS.filter(l => l.dg === L.dg && l.id <= L.id).length : 0,
     inside: b ? (/inn|tavern/.test((b.kind || '') + (b.role || '') + (b.svc || '')) ? 'inn' : 'house') : null, water: L ? 0 : frac(t => t === T.WA), marsh: L ? 0 : frac(t => t === T.SH || t === T.RB || t === T.MR),
@@ -298,7 +298,7 @@ function sndTick() {
       .forEach(([, s], i) => SFXA.bed('fire' + s.x + ',' + s.y, 'world.fire', { pos: { x: s.x + .5, y: s.y + .5 }, range: 11, gain: 1 / (1 + i) }));
   }
   if (z !== SND.zone) { if (SND.zone !== null) SFXA.cancelPending(); SND.zone = z; SND.ambNext = GT + 2; }
-  if (GT < SND.ambNext || !AC) return; const r = SFXA.rand; SND.ambNext = GT + 4 + r() * 6;
+  if (GT < SND.ambNext || !AC) return; if (storeyOf(P.x, P.y)) { SND.ambNext = GT + 4; return; } /* nothing near an upper floor but the open water its pocket lies in */ const r = SFXA.rand; SND.ambNext = GT + 4 + r() * 6;
   const near = (test, rad) => { for (let k = 0; k < 28; k++) { const a = r() * 6.283, d = 3 + r() * rad, tx = Math.floor(P.x + Math.cos(a) * d), ty = Math.floor(P.y + Math.sin(a) * d); if (test(tAt(tx, ty), tx, ty)) return { x: tx + .5, y: ty + .5 }; } return null; };
   const still = SND.ambPos && Math.hypot(P.x - SND.ambPos.x, P.y - SND.ambPos.y) < 4, opts = [], lv = levelAt(x, y);
   if (lv) { const p = near(t => t === T.CF, 12); if (p) opts.push(['world.drip', p, 3]); }
@@ -490,13 +490,22 @@ function ghostBody() {
   return mine[0] || null;
 }
 /* ' to an orc', ' to the Hollow Mother', ' to Captain Vane', ' of poison': the end of "You have died" */
-function diedTo(n) { return !n ? '' : n === 'poison' ? ' of poison' : ' to ' + (/^(the|an?) /i.test(n) || /^[A-Z]/.test(n) ? n : (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n); }
+function diedTo(n, other) { return !n ? '' : /^own /.test(n) ? ' to ' + (other ? 'their ' : 'your ') + n : n === 'poison' || n === 'bleeding' ? ' of ' + n : ' to ' + (/^(the|an?) /i.test(n) || /^[A-Z]/.test(n) ? n : (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n); }
 /* above ground: where this place lies in the world outside a dungeon or an upper floor, and the stair that leads there (SF_COLLISION.surface) */
 let SURF_ST = null, SURF_BOX = null;
 function surfaceOf(x, y, to) {
   if (!SURF_ST || SURF_ST.n !== STAIRS.length) { SURF_ST = STAIRS.map(s => [s.x, s.y, s.to.x, s.to.y]); SURF_ST.n = STAIRS.length; SURF_BOX = LEVELS.map(L => [L.x0, L.y0, L.x0 + LV, L.y0 + LV]); if (typeof STOREY_SEA !== 'undefined') SURF_BOX.push([STOREY_SEA.x0, STOREY_SEA.y0, STOREY_SEA.x1, STOREY_SEA.y1]); }
   return SF_COLLISION.surface(SURF_ST, SURF_BOX, x, y, to);
 }
+/* howFar(x, y): how far off a place is, in words: "140 m" over the ground when you stand on the same ground (an upper floor counts as the
+   house under it), else the name of where it is ("in Wyrmhold 4"). Never the metres across the sealed pockets of the map: a party
+   member in a dungeon was "2143 m" off, and so was the goal seen from upstairs (2026-12-27). */
+function howFar(x, y) {
+  const lv = (a, b) => levelAt(Math.floor(a), Math.floor(b)), on = (a, b) => { const s = storeyOf(a, b); return s ? storeyHostPt(s, a, b) : { x: a, y: b }; };
+  if (lv(x, y) === lv(P.x, P.y)) { const a = on(P.x, P.y), b = on(x, y); return Math.round(Math.hypot(a.x - b.x, a.y - b.y)) + ' m'; }
+  const z = ZONE_NAME[zoneAt(Math.floor(x), Math.floor(y))]; return z ? 'in ' + z.replace(/ · (wilderness|protected)$/, '') : 'underground';
+}
+const awayWords = (x, y) => { const t = howFar(x, y); return / m$/.test(t) ? t + ' away' : t; };
 /* nearestRes(o): the nearest shrine or healer to o, a place above ground */
 let SHRINE_ISLES = null;
 function nearestRes(o = surfaceOf(P.x, P.y)) {
@@ -522,7 +531,7 @@ function resurrect(where) {
   const body = ghostBody(), safe = !!P.deathSafe; P.deathSafe = false;
   P.ghost = false; P.report = null; lawRestoredLoss();   // a murderer with five short-term counts pays the classic penalty (shared/law.js statLoss)
   P.hp = Math.ceil(SF.maxHp(P) * GH.restored(P.greenhand)); P.stam = Math.ceil(SF.maxStam(P) * .2); P.mana = Math.ceil(SF.maxMana(P) * .2);
-  const tail = safe ? ' You kept your belongings: nothing was left on a body.' : body && body.cont.items.length ? ` Your body still holds your belongings, ${Math.round(dist(body, P))} m away.` : body ? ' Your body is already empty.' : ' Your body has crumbled away; whatever it held is gone.';
+  const tail = safe ? ' You kept your belongings: nothing was left on a body.' : body && body.cont.items.length ? ` Your body still holds your belongings, ${awayWords(body.x, body.y)}.` : body ? ' Your body is already empty.' : ' Your body has crumbled away; whatever it held is gone.';
   FX.push({ k: 'ring', x: P.x, y: P.y, c: '#fff2b0', t0: GT, dur: .8 }); log(`You are restored to life at ${Math.round(100 * GH.restored(P.greenhand))}% health.` + tail, '#ffe08a'); snd('player.revive'); save(); refreshHud();
 }
 
@@ -620,7 +629,9 @@ function procFeedback(a, t, def, extra) {
   if (a === P) log(`${def.n}${extra ? ' — ' + extra : ''}.`, '#ffe08a', 'combat'); else if (t === P) log(`${procWho(a)}: ${def.n}${extra ? ' — ' + extra : ''}.`, '#ffb07a', 'combat');
   if (def.snd && SFXA.has(def.snd)) { if (t === P || a === P) snd(def.snd, { gain: .35, key: 'proc' }); else sndAt(def.snd, t, { gain: .3, key: 'proc' + t.id }); }
 }
-const procWho = a => a === P ? 'You' : isAlly(a) ? a.name : a.kind === 'mon' ? 'The ' + ((MON[a.type] && MON[a.type].n) || 'creature') : String(a.name || 'Someone').split(',')[0];
+/* a creature's name in a sentence: 'the orc', but 'the Bellkeeper' and 'Grudmaw the Red' as they stand (never 'the the Bellkeeper') */
+const theN = n => /^(the |[A-Z])/.test(n) ? n : 'the ' + n, TheN = n => { const s = theN(n); return s[0].toUpperCase() + s.slice(1); };
+const procWho = a => a === P ? 'You' : isAlly(a) ? a.name : a.kind === 'mon' ? TheN((MON[a.type] && MON[a.type].n) || 'creature') : String(a.name || 'Someone').split(',')[0];
 /* secondary damage (Double Strike, Cleave, the wide arc, Riposte, bleeding): the target's own armour and halving, once; never a proc,
    never poison, never a skill gain, never weapon wear */
 function secondaryBlow(a, t, value, kind, w) {
@@ -756,7 +767,7 @@ function swingAt(a, t) {
   if (!hit && w.inn && w.inn.missRecover) a.sw.t -= interval * w.inn.missRecover;        // the katana recovers faster from a miss
   if (a === P) { playOnce((w.fam || 'Unarmed') + '_Attack', 0); P.lunge = .001; } else a.lunge = .001;
   provoke(t, a); swingSound(a, w);
-  if (w.ammo) { const s = { id: ++SHOTID, a, t, w, A, hit, x0: a.x, y0: a.y, at: GT + SF.ARCHERY.flight }; a.shots = (a.shots || 0) + 1;
+  if (w.ammo) { const s = { id: ++SHOTID, a, t, w, A, hit, x0: a.x - (a.swayX || 0), y0: a.y - (a.swayY || 0), at: GT + SF.ARCHERY.flight }; a.shots = (a.shots || 0) + 1;
     const bolt = w.ammo === 'bolt', o = VFX.shot(a, t.x, t.y, bolt) || a;   // the archer's release pose and where the arrow leaves the bow (src/spellfx.js)
     EFX.push(VFX.track({ k: 'proj', x: o.x, y: o.y, tx: t.x, ty: t.y, t0: GT, t1: s.at, col: '#e8dcc0', arrow: bolt ? 'bolt' : 'arrow', z0: 52, tz: VFX.ctrZ(t), hit, at: s.at, fn: () => arrowLands(s) })); return true; }
   FX.push({ k: 'slash', x: t.x, y: t.y, t0: GT, dur: .2 }); VFX.swing(a, t, w.fam);
@@ -769,7 +780,7 @@ function arrowLands(s) {
   const a = s.a, t = s.t; a.shots = Math.max(0, (a.shots || 1) - 1);
   if (!fighterAlive(a)) return;
   if (!fighterAlive(t)) { if (a === P) log('Your target fell before the shot landed.', '#a8a8a8'); return; }
-  if (Math.hypot(a.x - s.x0, a.y - s.y0) > SF.ARCHERY.drift) { floater(t.x, t.y, 'wide', '#c8c8c8'); if (a === P) log('You moved while the shot was in the air; it goes wide.', '#a8a8a8'); return; }
+  if (Math.hypot(a.x - (a.swayX || 0) - s.x0, a.y - (a.swayY || 0) - s.y0) > SF.ARCHERY.drift) { floater(t.x, t.y, 'wide', '#c8c8c8'); if (a === P) log('You moved while the shot was in the air; it goes wide.', '#a8a8a8'); return; }
   if (dist(a, t) > s.w.reach + .5 || !los(a, t)) { floater(t.x, t.y, 'blocked', '#c8c8c8'); if (a === P) log('Your shot is blocked.', '#a8a8a8'); return; }
   sndAt('projectile.land', t, { key: 'arrow' + t.id, gain: s.hit ? .7 : 1 });   // into the target, or into the ground beside it
   if (!s.hit) return missFx(t, a);
@@ -895,14 +906,14 @@ function killMon(m, src, hx) {
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
   if (!drill && m.kind === 'mon') { const g = SF_WILDPLACES.spoils(mine ? 'player' : '', SF.RARES.DROPS.place(m.x, m.y).region, d, R); if (g && SF.ITEMS[g[0]]) cont.items.push(SF_WILDPLACES.make(SF, g[0], g[1])); }   // what this region is known for, now and then (shared/wildplaces.js GOODS; the server: items.ts rollLoot)
-  const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: (drill && m.name || d.n) + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: drill || !d.skin, gear: d.scout ? gearSnapOf(m) : null, ...(d.scout ? { fell: m.actorId } : {}), vari: m.vari });
+  const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: (drill && m.name || d.n).replace(/^the /, '') + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: drill || !d.skin, gear: d.scout ? gearSnapOf(m) : null, ...(d.scout ? { fell: m.actorId } : {}), vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
   if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted && cont.items.length) { P.lootHinted = true; log('Tap the body (or press Interact) beside it to loot.', '#ffe08a'); } }   // the hint waits for a first body that holds something: a practice rat's is empty on purpose
   for (const e of ents) if (e.target === m) { e.target = null; if (e.kind === 'mon') e.state = 'return'; }
   if (P.sel === m) { P.sel = mine ? null : corpse; if (!P.armT || P.armT === m) P.armed = false; }   // a swing armed on someone else (controls C8) goes on
   if (mine) { log((d.boss || d.named ? 'You have felled ' : 'You slay the ') + (typeof m.quest === 'string' && m.name || d.n) + '.', '#ffe08a'); if (d.boss) { say(P, d.fallLine || 'The bell falls silent.'); } }
   else if (src && src.kind === 'mon' && dist(m, P) < 22) log(`A ${MON[src.type].n} kills a ${d.n}.`, '#b6a68a');
-  else if (src && src.kind === 'npc' && dist(m, P) < 22) log(`${(src.name || 'A guard').split(',')[0]} kills the ${d.n}.`, '#b6a68a');   // guards fight back (phase 5)   // creatures fight each other (Living World phase 3)
+  else if (src && src.kind === 'npc' && dist(m, P) < 22) log(`${(src.name || 'A guard').split(',')[0]} kills ${theN(d.n)}.`, '#b6a68a');   // guards fight back (phase 5)   // creatures fight each other (Living World phase 3)
 }
 
 /* ---------- monsters: telegraph → committed strike → recovery ---------- */
@@ -1015,7 +1026,7 @@ function monStrike(m, t) {
 function magicStrike(m, t, dmgR, circle) {
   if (!fighterAlive(t) || (t === P && P.hidden)) return; let dmg = rnd(dmgR[0], dmgR[1]);
   if (t === P) { const ch = SF.MAGERY.resistChance(circle, monDiff(m), sv('resistingspells')); if (ch > 0 && svReal('resistingspells') < SF.SK.resistMaxFor(circle)) skillCheck('resistingspells', 0, 120);
-    const res = R() < ch; dmg = Math.max(1, Math.round(dmg / 2 * (res ? .5 : 1))); if (res) floater(P.x, P.y, 'resisted', '#c8a0ff'); log(`The ${MON[m.type].n}'s ${m.mode === 'breath' ? 'breath burns' : 'spell strikes'} you: ${dmg}${res ? ' (resisted)' : ''}.`, '#ff9a8a', 'combat'); }
+    const res = R() < ch; dmg = Math.max(1, Math.round(dmg / 2 * (res ? .5 : 1))); if (res) floater(P.x, P.y, 'resisted', '#c8a0ff'); log(`${TheN(MON[m.type].n)}'s ${m.mode === 'breath' ? 'breath burns' : 'spell strikes'} you: ${dmg}${res ? ' (resisted)' : ''}.`, '#ff9a8a', 'combat'); }
   damageActor(t, dmg, 'spell', m);
 }
 function strikeOne(m, t, dmgR, ranged, area) {
@@ -1296,9 +1307,17 @@ function stationFirst(n) {
   if (!SERVED || SERVED !== n) return false;
   const s = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); return !!s && Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) < dist(n, P);
 }
+/* your own body beside you with things still in it comes before all else E could mean: fallen at a locked chest, a lever or a
+   station, the key went to the chest ("You need lockpicks") while the picks lay in the body. Another body chosen by hand stays chosen. */
+function ownBodyNear() {
+  if (P.sel && P.sel.kind === 'corpse' && !P.sel.gone && dist(P.sel, P) <= 2) return null;
+  let best = null, bd = 2; for (const e of ents) if (e.kind === 'corpse' && e.mine && !e.gone && !e.pile && (e.full || (e.cont && e.cont.items.length))) { const d = dist(e, P); if (d <= bd) { bd = d; best = e; } }
+  return best;
+}
 function interact() {
   if (AIM) { AIM = null; return; }
   if (P.ghost) { const r = nearestRes(); if (r && Math.hypot(r.x - P.x, r.y - P.y) <= 2.5) return resurrect(); return log('Walk to a shrine or healer to be restored. Follow the golden arrow.'); }
+  { const b = ownBodyNear(); if (b) { P.sel = b; return openCorpse(b); } }
   if (nearBeacon()) return useBeacon();
   if (annInteract()) return;
   if (typeof shipInteract === 'function' && !shipFishing() && shipInteract()) return;   // player ships: board, the hold, go ashore (src/ships.js)
@@ -1319,7 +1338,7 @@ function interact() {
   if (typeof fnStationRefused === 'function' && fnStationRefused()) return;   // SBX-1b: someone else's house station
   { const n = errandNode(); if (n) { P.sel = n; return startGather(n); } }   // what the errand asks for, before a nearer tree or crop
   for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const n = nodeAt(Math.floor(P.x) + dx, Math.floor(P.y) + dy); if (n && n.skill !== 'fishing' && Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y) <= 2) { P.sel = n; return startGather(n); } }
-  for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (tAt(x, y) === T.WA && SF.count(P.pack, 'rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water', auto: true }; P.sel = n; return startGather(n); } }   // auto: water nobody chose, so a ferryman beside you comes before it next time
+  for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (fishWater(x, y) && SF.count(P.pack, 'rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water', auto: true }; P.sel = n; return startGather(n); } }   // auto: water nobody chose, so a ferryman beside you comes before it next time
   if (sel && sel.kind === 'node') return log('Move closer to the ' + (sel.skill === 'mining' || sel.skill === 'lumberjacking' ? nodeLabel(sel) : sel.name) + '.');
   log(nothingHere());
 }
@@ -1331,6 +1350,8 @@ function helpKeys() {
 /* QA-19 (QA PR #708): the target card's own button (Talk / Trade / Bank / Loot / Mine / Fish…) acts on that target and nothing else.
    E (interact above) stays contextual. Out of reach or out of sight it says so: it never falls through to a door, a shrine, a chest,
    a station or the nearest node. Reaches are the contextual ones (2.5 m a person, 2 m remains, 2 m a node, 8 m fishing water). */
+/* water you could cast into from where you stand: upstairs there is none, only the open sea its pocket lies in */
+const fishWater = (x, y) => tAt(x, y) === T.WA && !storeyOf(P.x, P.y);
 function tgtActReach(t) { return t.kind === 'npc' ? 2.5 : t.kind === 'corpse' ? 2 : t.kind === 'node' ? (t.skill === 'fishing' ? 8 : 2) : 0; }
 function tgtActDist(t) { return t.kind === 'node' ? Math.hypot(t.x + .5 - P.x, t.y + .5 - P.y) : dist(t, P); }
 function tgtActName(t) { return t.kind === 'node' ? (t.skill === 'mining' || t.skill === 'lumberjacking' ? nodeLabel(t) : t.name) : String(t.name || 'them').split(',')[0]; }
@@ -2798,8 +2819,9 @@ function stairFollowers() { return ents.filter(p => p.kind === 'pet' && !p.gone 
 function stairStep() {
   const tx = Math.floor(P.x), ty = Math.floor(P.y), t = tAt(tx, ty);
   const hs = STOREY_STAIRK.size ? STOREY_STAIRK.get(ty * W + tx) : null;   // a house stair (src/storeys.js): no fade, you keep your target
-  if ((t === T.SD || t === T.SU || hs) && GT > (P.stairCd || 0)) { const s = hs || STAIRS.find(o => o.x === tx && o.y === ty); if (s && hs) { P.stairCd = GT + .8; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x, y: P.y }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } }
-    else if (s) { P.stairCd = GT + 1.5; P.stairT = GT; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x - .6, y: P.y + .6 }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); } }
+  if ((t === T.SD || t === T.SU || hs) && GT > (P.stairCd || 0)) { const x0 = P.x, y0 = P.y, s = hs || STAIRS.find(o => o.x === tx && o.y === ty); if (s && hs) { P.stairCd = GT + .8; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x, y: P.y }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } }
+    else if (s) { P.stairCd = GT + 1.5; P.stairT = GT; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x - .6, y: P.y + .6 }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); }
+    if (s && typeof BDS !== 'undefined' && BDS.esc && Math.hypot(BDS.esc.e.x - x0, BDS.esc.e.y - y0) <= 24) bdCarry(); }   // a traveller in your care takes the stair with you, as online (world.ts tookStair)
 }
 function worldTick(dt) {
   if (typeof shipsTick === 'function') shipsTick(dt);   // player ships sail and carry everyone aboard (src/ships.js)
@@ -2981,7 +3003,7 @@ function canInteract() {
   for (const c of CHESTS.values()) if (Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y) <= 2) return true;
   for (const s of STATIONS) if (Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) <= 2) return true;
   const sel = P.sel; if (sel && sel.kind === 'node') return true;
-  const fx = Math.floor(P.x), fy = Math.floor(P.y); for (let y = fy - 1; y <= fy + 1; y++) for (let x = fx - 1; x <= fx + 1; x++) { const t = tAt(x, y); if (NODE[t] || t === T.SD || t === T.SU) return true; if (t === T.WA && SF.count(P.pack, 'rod')) return true; }
+  const fx = Math.floor(P.x), fy = Math.floor(P.y); for (let y = fy - 1; y <= fy + 1; y++) for (let x = fx - 1; x <= fx + 1; x++) { const t = tAt(x, y); if (NODE[t] || t === T.SD || t === T.SU) return true; if (t === T.WA && SF.count(P.pack, 'rod') && fishWater(x, y)) return true; }
   return false;
 }
 /* where the HUD stands, for the golden arrow; read a few times a second */
@@ -2998,7 +3020,7 @@ function arrowHud() {
 function questMarkers(g, S) {
   const o = questObjective(); const mk = (wx, wy, ch, h) => { const [x, y] = S(wx, wy); const yy = y - h / CAM.f - 14 + Math.sin(GT * 4) * 3; g.font = `bold 22px ${PXF}`; g.lineWidth = 4; g.strokeStyle = '#000'; g.strokeText(ch, x, yy); g.fillStyle = '#ffd23a'; g.fillText(ch, x, yy); };
   const s = Q().beacon, qw = ents.find(e => e.role === 'quaywarden');
-  if (qw && (s === 0 || s === 2 || (s === 1 && !hasWick()) || beaconOwed())) mk(qw.x, qw.y, s === 2 || beaconOwed() ? '?' : '!', 80);
+  if (qw && (s === 0 || s === 2 || (s === 1 && !hasWick()) || beaconOwed())) mk(qw.x, qw.y, s === 2 || beaconOwed() ? '?' : '!', 94);
   if (s === 1 && hasWick()) mk(LM.beacon.x + .5, LM.beacon.y + .5, '!', 70);
   for (const G of GUILDS) { if (!G.npc) continue; const n = gqNpc(GQD[G.q[0]]); if (!n || n.gone || n.far) continue; let ch = null;
     for (const id of G.q) { const q = gq(id), d = GQD[id]; if (gqSeasonOff(id)) continue; if (gqReady(id) || (q.s === 'done' && gqOwed(id))) { ch = '?'; break; } if (!ch && q.s === 'none' && sv(d.skill) >= d.min && (!d.after || gq(d.after).s === 'done') && !gqShut(id)) ch = '!'; }
@@ -3023,7 +3045,7 @@ function questMarkers(g, S) {
   else { const via = arrowVia(o.at.kind ? o.at.x : o.at.x + .5, o.at.kind ? o.at.y : o.at.y + .5);
     if (via) { mk(via.x, via.y, '!', 54); arrow(via.x, via.y, via.n); }
     else if (!o.at.kind) { mk(o.at.x + .5, o.at.y + .5, '!', 54); arrow(o.at.x + .5, o.at.y + .5, (o.at.name || '').split(',')[0]); }
-    else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 80); arrow(o.at.x, o.at.y, o.at.name.split(',')[0]); } }
+    else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 94); arrow(o.at.x, o.at.y, o.at.name.split(',')[0]); } }
 }
 /* the arrow's way through a doorway (first ten minutes, 2026-12-23). Straight at its goal it led a newcomer into the wall of the room
    they stood in (from the throne to the barracks: into the Great Hall's corner) or to the back wall of the house the goal is in.
@@ -4101,7 +4123,7 @@ function gcTiles(g, r, up, dun) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y)) continue; const t = tAt(x, y), gid = kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, 0); if (gid) envDraw(g, gid, x, y); else g.drawImage(ground(t, x, y, 0), X - 34, Y - 2); }
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y)) continue; envOverlay(g, tAt(x, y), x, y); }
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y)) continue; worldDecor(g, tAt(x, y), x, y); }
-  if (!up && typeof hwGround === 'function') hwGround(g, x0, x1, y0, y1, cx, cy, w, h, hit);   // only the tiles that touch the strips (a scroll used to repaint the whole layer's snow)
+  if (typeof hwGround === 'function') hwGround(g, x0, x1, y0, y1, cx, cy, w, h, hit);   // only the tiles that touch the strips (a scroll used to repaint the whole layer's snow)
   g.restore();
 }
 function groundCached(g0, camX, camY, vw, vh, up, dun) {
@@ -4127,7 +4149,7 @@ function render() {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y >= camY + vh + TH) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); { const gid = ENVOK ? (!inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : dunGroundId(t, x, y)) : null; if (gid) { envDraw(ctx, gid, x, y); if (inDun) dunGroundOver(ctx, t, x, y); } else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } }
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; worldDecor(ctx, tAt(x, y), x, y); }
-  if (!inDun && !ST && typeof hwGround === 'function') hwGround(ctx, x0, x1, y0, y1, camX, camY, vw, vh);   // Hearthwake: snow on the ground in towns (src/hearthwake.js)
+  if (!inDun && typeof hwGround === 'function') hwGround(ctx, x0, x1, y0, y1, camX, camY, vw, vh);   // Hearthwake: snow on the ground in towns (src/hearthwake.js)
   }
   if (ENVOK && inDun && !(gc && !GCACHE.moves.has(inDun))) dunfGround(ctx, inDun, camX, camY, vw, vh);   // what lies on a dungeon's floor (src/dungeonfurnish.js)
   if (inDun) DMOOD.ground(ctx, camX, camY, vw, vh);   // the mist on a dungeon's floor (src/dungeonmood.js)
@@ -4334,7 +4356,7 @@ function refreshHud() {
   P.hbPage = P.hbPage || 0; setTxt($('#b-page'), 'Bar ' + (P.hbPage + 1) + '/' + HOTBAR_PAGES);
   document.querySelectorAll('.slot').forEach((b, i0) => { const i = i0 + P.hbPage * 3; const s = P.hotbar[i]; const [a, c] = slotLabel(s); setTxt(b.querySelector('b'), a); setTxt(b.querySelector('small'), c); const held = s && s.k === 'spell' && P.held && P.held.sp.id === s.id, prep = s && s.k === 'spell' && P.prep && P.prep.sp.id === s.id; b.classList.toggle('held', !!held); b.classList.toggle('prep', !!prep); let cd = 0; if (s && s.k === 'item' && SF.CONSUMABLES[s.id] && P.cd) cd = Math.max(0, (P.cd[SF.CONSUMABLES[s.id].fam] || 0) - GT); setTxt(b.querySelector('em'), cd ? Math.ceil(cd) : ''); }); magicSlots();
   const g = $('#ghost'); g.hidden = !P.ghost;
-  if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(), away = !body && typeof owBodies === 'function' && owBodies()[0]; setTxt(g.querySelector('p'), (away ? `Your body lies ${owBodyWhere(away)}, crumbling in ${Math.ceil((away.until - GT) / 60)} min. ` : body ? `Your body is ${Math.round(dist(body, P))} m away, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'); const b = g.querySelector('button'); b.disabled = left > 0; setTxt(b, left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`);  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) setTxt(rb, 'Report murder by ' + P.report.name); }
+  if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(), away = !body && typeof owBodies === 'function' && owBodies()[0]; setTxt(g.querySelector('p'), (away ? `Your body lies ${owBodyWhere(away)}, crumbling in ${Math.ceil((away.until - GT) / 60)} min. ` : body ? `Your body is ${awayWords(body.x, body.y)}, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'); const b = g.querySelector('button'); b.disabled = left > 0; setTxt(b, left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`);  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) setTxt(rb, 'Report murder by ' + P.report.name); }
   $('#b-int').hidden = !canInteract(); $('#b-cancel').hidden = !((AIM && !P.held) || P.task);
   const o = questObjective(), ob = $('#obj'), jl = !o && document.body.classList.contains('online'); ob.hidden = !o && !jl; if (o || jl) setTxt(ob.querySelector('span'), o ? o.t : 'Journal');   // online there is no menu button, so with nothing tracked this line stays as the way into the journal (a phone has no L key)
   document.body.classList.toggle('pan-open', !!PANEL && !['loot', 'picker', 'quest'].includes(PANEL));
@@ -5366,13 +5388,13 @@ const GQD = {
     reward: { gold: 45, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“She says she did not dream last night. I did not ask what that means to her. Bind yourself; you look as if you carried it back.”',
     next: 'The candle is still burning.' },
   DW1: { id: 'DW1', guild: 'mgheal', npc: 'healer', town: 'moonglen', giver: 'Sister Moira', arms: true, skill: 'tactics', min: 80, n: 'Those Who Asked for Bread',
-    say: '“Two students went east to the old fortress in Greyspine because someone told them it feeds the hungry. It does, and it takes a tithe for it. I cannot swear to either banner, but I can ask you. Break three of the Tithe, acolytes or worse. Bring bandages: bind three wounds, yours or anyone’s you find.”',
+    say: '“Two students went south to the old fortress in Greyspine because someone told them it feeds the hungry. It does, and it takes a tithe for it. I cannot swear to either banner, but I can ask you. Break three of the Tithe, acolytes or worse. Bring bandages: bind three wounds, yours or anyone’s you find.”',
     grant: [],
     steps: [
       { t: 'In Wyrmhold, defeat 3 of the Crimson Tithe with your own weapon', short: 'Defeat 3 of the Tithe', need: 3, ev: e => e.type === 'kill' && e.mon.startsWith('tithe_') ? 1 : 0, at: () => delve(TITHE, 1985.5, 1206.5) },
       { t: 'Bind 3 wounds with bandages, your own or another’s', short: 'Bind 3 wounds', need: 3, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => gqNpc(GQD.DW1) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“One of them has written. He is coming home, thin and ashamed, which is the best way to come home. Thank you.”',
-    next: 'The road east is a little safer.' },
+    next: 'The road south is a little safer.' },
   /* The Winter Ledger (docs/lore/THE_WINTER_LEDGER.md): one story in six chapters, through Abeerdoom, Moonglen, Mynoc, Vespar and
      Brackenwold and all six dungeons, each chapter after the one before. The last chapter is a choice of three (not: the other
      two): the crown, the charter towns or the dead. Whichever is taken first shuts the others for good, and each ends differently. */
@@ -5553,6 +5575,7 @@ function gqAccept(id) {
   if (!gqGrant(gqGrantList(d))) return log('Your pack is too full to take the practice materials. Make room first.', '#ffb070');
   gqAll()[id] = { s: 'active', p: [], at: GT }; P.cx.track = id; snd('quest.accept');
   log(`Quest accepted: ${d.n}.`, '#ffe08a'); if (id === 'BW1') log(`Hale points out of the door: “The yard, south of the barracks. ${tutMelee(wDef()) ? 'Weapon in hand, war mode, and go.' : 'Take the sword from your pack in hand first.'}”`, '#b6a68a'); if (id === 'CG1') log(tutDay() ? 'The cemetery gate is north of the castle, past the north road. Daylight: a good time to go.' : 'It is night. More of the dead walk in the cemetery now; Hale would wait for day.', '#b6a68a'); if (id === 'ED1') log('Tobias’s anvil stands beside the mine forge. Open crafting there: Weapons, then Dagger, in iron.', '#b6a68a'); if (id === 'FI1') log('Take your own pickaxe to the mountain face by the King’s Mine mouth. Hal Brightwater sells one if you have none.', '#b6a68a'); if (id === 'M1' || id === 'S1') log('You may use the guild pick at the marked Quay faces' + (id === 'S1' ? ', and Mara\'s tongs at her anvil.' : '.'), '#b6a68a');
+  if (typeof BDS !== 'undefined' && BDS.esc) questEvent({ type: 'escort', op: 'take' });   // the traveller taken on before the work was asked for counts (server quests: World.questCounter)
   save(); if (PANEL && P.talkTo && gqAway(id)) closePanel(); else renderPanel(true);
 }
 function gqClaim(id) {
@@ -5630,6 +5653,9 @@ const gqMoreOk = id => id === 'ED1' && gq(id).s === 'active' && gqStep(id) === 0
 const GQ_MORE = { ED1: [{ id: 'ironbar', qty: 2 }, { id: 'strap', qty: 2 }] };   // the one top-up of practice iron (also the server's, MP-05-10: exported with the quests)
 function gqMore(id) { if (!gqMoreOk(id)) return; if (!gqGrant(GQ_MORE[id])) return log('Make room in your pack first.', '#ffb070'); gq(id).more = 1; say(P.talkTo, 'Two more. Steady hands this time.'); save(); renderPanel(true); }
 function npcTip(id) {
+  const st = GQD[id].steps[gqStep(id)], dv = st && st.deliver;   // the piece asked for is in your hand, or gone: say which ("Let me see it" left a player with the dagger equipped, or sold, with no way on)
+  if (dv && P.equip.weapon && dlvOk(dv, P.equip.weapon)) return '“You have it in your hand. Put it away in your pack, then give it here.”';
+  if (id === 'ED1' && dv && !dlvCount(dv) && gq(id).p[0] >= 1) return '“Not in your pack? Then forge me another, in iron.”';
   if (id === 'BW1') return gqStep(id) === 0 ? '“Take the sword in hand first. Open your pack and equip it.”' : '“The yard, south of the barracks. War mode, then strike.”';
   if (id === 'CG1') return tutDay() ? '“North of the castle, past the north road. The gate is in the east fence.”' : '“Night now. The dead are up in numbers; I would wait for daylight.”';
   if (id === 'ED1') { const i = gqStep(id); return i === 0 ? (findTool('tongs') ? '“My anvil, beside the forge. Weapons, then Dagger, in iron.”' : '“No tongs? Hal Brightwater sells them on the square.”') : '“Let me see it.”'; }
@@ -5954,7 +5980,7 @@ function tapWorld(sx, sy) {
   const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return useDoor(dr); return log('Walk up to the door.'); }
   const tl = tallAt(w.wx, w.wy); const tx = tl ? tl.x : Math.floor(w.x), ty = tl ? tl.y : Math.floor(w.y);
   const n = nodeAt(tx, ty); if (n) { P.sel = n; return; }
-  if (tAt(tx, ty) === T.WA && SF.count(P.pack, 'rod')) { P.sel = { kind: 'node', x: tx, y: ty, t: T.WA, skill: 'fishing', name: 'fishing water' }; return; }
+  if (fishWater(tx, ty) && SF.count(P.pack, 'rod')) { P.sel = { kind: 'node', x: tx, y: ty, t: T.WA, skill: 'fishing', name: 'fishing water' }; return; }
 }
 let PT = null, PT2 = null;   // PT2: a second finger on the world while the first one walks; it taps (a target, a held spell's mark), it never steers
 cv.addEventListener('pointerdown', e => {
@@ -6298,7 +6324,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { BDS, gqLead, gqNextLead, placeWay, patch, errandNode, errandHere, doorYields, gqChoices, leadCard, giverWay, haunt, grounds, delve, workplace, crossing, gqTooHard, gqWarnText, gqAll, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, surfaceOf, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { howFar, signText, BDS, gqLead, gqNextLead, placeWay, patch, errandNode, errandHere, doorYields, gqChoices, leadCard, giverWay, haunt, grounds, delve, workplace, crossing, gqTooHard, gqWarnText, gqAll, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, surfaceOf, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)

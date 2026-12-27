@@ -295,6 +295,7 @@ function abLaySig() {
 
 /* ---------- tooltip ---------- */
 function abTip(i) {
+  if (typeof QB !== 'undefined' && QB.on) return abTipHide();   // Quick Bind shows its own card for the slot: two cards lay over each other and over its buttons
   const inf = abInfo(P.hotbar[i]), kl = abKeyLabel(i), t = ABX.tipEl; if (!t) return;
   let h; if (!inf) h = `<b>${abSlotName(i)}</b>Empty. Right-click or hold to choose an action, or drag a spell, ability or item here.${kl ? ` <kbd>${esc(kl)}</kbd>` : ''}`;
   else { h = `<b>${esc(inf.name)}</b>${esc(inf.desc)}`; if (inf.sub) h += `<br>${esc(inf.sub)}`; if (inf.cd) h += `<br>Ready in ${Math.ceil(inf.cd)} s`;
@@ -387,7 +388,7 @@ function abPageShow() {
 /* ---------- input ---------- */
 function abWire(el) {
   el.addEventListener('click', e => {
-    if (performance.now() < ABX.kill || e.target.closest('.abmv')) { e.preventDefault(); return; }
+    if (performance.now() < ABX.kill || ABX.held || e.target.closest('.abmv')) { e.preventDefault(); return; }   // held: the finger of a long press lifting, however long it stayed
     if (e.target.closest('.cfg')) return abSettings();
     if (e.target.closest('.flip')) { ABX.page = ABX.page ? 0 : 1; abPageShow(); return; }
     const b = e.target.closest('.abs'); if (!b) return; const i = +b.dataset.i;

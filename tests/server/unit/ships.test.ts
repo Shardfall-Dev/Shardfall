@@ -396,3 +396,16 @@ test('whoever is put somewhere by a command, and then stands still, is seen ther
   assert.equal(w.ship('Bryn', { op: 'leave' }), null); ticks(w, .5); near(a, b, 'Bryn ashore');
   out.length = 0; ticks(w, .5); assert.ok(!out.some(([, k, p]) => k === 'state' && p.moves.some((m: any) => m[0] === a.nid || m[0] === b.nid)), 'told once, not every tick');
 });
+
+test('a sailing deck carries you, it does not walk you: a spell is prepared, an arrow and other work go on; your own steps still end them', () => {
+  const { w, out } = world(); const c = ch('Mara'); c.skills.magery = Object.assign({}, c.skills.swordsmanship, { v: 1000 }); c.pack.items.push(SF.newItem('spellbook', 1, { spells: ['magery.18'] }));
+  for (const r of ['black_pearl', 'blood_moss', 'garlic', 'ginseng', 'mandrake_root', 'nightshade', 'spider_silk', 'sulfurous_ash']) c.pack.items.push(SF.newItem(r, 10));
+  const a = join(w, 'Mara', SPOT.lx, SPOT.ly, c), sh = launch(w, a).ship!; assert.equal(w.ship('Mara', { op: 'board' }), null); a.mana = 50; w.ship('Mara', { op: 'order', text: 'Raise anchor' });
+  const sail = () => { for (const o of ['Forward', 'Back', 'Left', 'Right']) { const x = sh.x, y = sh.y; w.ship('Mara', { op: 'order', text: o }); w.step(); w.step(); if (Math.hypot(sh.x - x, sh.y - y) > .01) return true; } return false; };
+  assert.ok(sail(), 'she sails'); const x = sh.x, y = sh.y, sp = SF.MAGERY.SPELL['magery.18'];
+  assert.equal(w.cast('Mara', { op: 'prep', spell: sp.id }), null); const shot = { a, nid: 0, at: 1e9, x0: a.s.x, y0: a.s.y } as any; (w as any).shots.push(shot);
+  for (let t = 0; t < sp.prep + .3; t += MV.STEP) { if (!sh.cmd) sail(); w.step(); }
+  assert.ok(Math.hypot(sh.x - x, sh.y - y) > .5, 'she sailed on'); assert.ok(Math.hypot(a.s.x - shot.x0, a.s.y - shot.y0) < 1e-6, 'the shot counts no step'); (w as any).shots.length = 0;
+  assert.ok(out.some(m => m[0] === a && m[1] === 'combat' && m[2].k === 'spell' && m[2].ph === 'held'), 'the spell is held');
+  w.cast('Mara', { op: 'cancel' }); a.mana = 50; ticks(w, 3); assert.equal(w.cast('Mara', { op: 'prep', spell: sp.id }), null); (a.mg as any).prep.x0 -= SF.PREP_DRIFT + .05; w.step(); assert.equal((a.mg as any).prep, null, 'a step of your own still loses it');
+});

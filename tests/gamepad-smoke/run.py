@@ -111,6 +111,9 @@ def run(pg):
   ev("() => __SF.openPanel('keys')"); pg.wait_for_timeout(200)
   check(ev("() => /Controller/.test(document.getElementById('panel').textContent) && /Next target/.test(document.getElementById('panel').textContent)"), 'Key bindings lists the controller buttons')
   ev("() => __SF.closePanel()")
+  # the guest's "Keep your character" window lies over the game: the highlight works inside it, not on the world under it
+  scope = ev("() => { const d = document.createElement('div'); d.id = 'gkeepw'; d.style.cssText = 'position:fixed;inset:0;z-index:60'; d.innerHTML = '<button>Back to the game</button>'; document.body.appendChild(d); const id = (__SF.gpScope() || {}).id; d.remove(); return id; }")
+  check(scope == 'gkeepw', 'the controller reaches the guest keep-your-character window', scope)
   # a pulled controller leaves nothing held
   btn(6, True); axes([1, 0, 0, 0]); ev("() => { window.__pad.connected = false; }"); pg.wait_for_timeout(150); a = pos(); pg.wait_for_timeout(300); b = pos()
   check(not ev("() => __SF.GP.on") and abs(b[0] - a[0]) + abs(b[1] - a[1]) < .05, 'unplugging stops the walk', [a, b])

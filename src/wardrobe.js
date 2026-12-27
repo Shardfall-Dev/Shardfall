@@ -212,7 +212,7 @@ W.ROLE_ALIAS = { smith: 'blacksmith', qsmith: 'blacksmith', miner: 'merchant', t
   // Abeerdoom (v0.77, src/abeerdoom.js)
   king: 'royal', chamberlain: 'noble', herald: 'noble', carpenter: 'woodcutter', jeweller: 'merchant', customs: 'assayer', shipwright: 'woodcutter', harbour: 'captain_sea', royalboat: 'captain_sea', priest: 'priest' };
 // town-life profession (e.life.prof) → role, for residents whose npc.role is the generic 'resident'
-W.PROF_ALIAS = { fisher: 'fisher', dockhand: 'sailor', townsfolk: 'villager', miner: 'miner', woodcutter: 'woodcutter', student: 'student',
+W.PROF_ALIAS = { fisher: 'fisher', dockhand: 'sailor', townsfolk: 'villager', local: 'villager', miner: 'miner', woodcutter: 'woodcutter', student: 'student',
   crewA: 'miner', crewB: 'miner', carter: 'miner', apprentice: 'blacksmith', courier: 'villager', foreman: 'villager', recruit: 'villager', surveyor: 'villager', orderly: 'priest', caravaner: 'trader', cook: 'cook', washer: 'villager',
   // Abeerdoom's people (src/abeerdoom-life.js): citizens are villagers (then varied per person in ACTOR_ROLE); the working crews dress for the work
   citizen: 'villager', porter: 'woodcutter', docker: 'sailor', netmender: 'fisher', gardener: 'farmer', scullion: 'cook', groom: 'farmer', traveller: 'traveller', hauler: 'miner', lodger: 'villager' };

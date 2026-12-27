@@ -4,6 +4,43 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.353 — A night of bug hunting: pets, fights, towns, quests, items and controls
+
+- **Pets.** A horse hurt almost to death is no longer lost when you get off it. A pet with no room beside you comes back when there is room. Another player's pet or summon wears a neutral name, red only when it is after you. A rare coat is named when you tame the animal online too.
+- **Coming back.** Entering the world works whatever has happened in the realm. After a reload or a dropped line you see again what still works on you (boons, wards, night sight, a disguise, poison, the spell you hold), and a ghost can still report its murderer. Fires, dug chests, false walls, camps and event props that went while you were away are gone from the screen too (`World.welcomeBack`, `owTilesAll`).
+- **Shrines.** Interact beside a shrine binds your soul there online, as offline, and "Return to shrine" takes you to it, also after a restart (`resurrect { at: 'bind' }`).
+- **Fights.** A Deep Wound also lessens healing spells. Messages name the creature that did it.
+- **Dungeons.** The False King splits into two reflections online. Your own body beside a locked chest or a station answers the interact key first, so your lockpicks are never out of reach.
+- **Smaller.** "Bandage other" works from the Abilities page and on a selected pet. War traps go off with sight and sound for everyone near. Tending somebody in disguise does not give their name away.
+- Tests: `tests/online-buttons.test.js`, and in `tests/server/unit/` `pet-safety`, `pvp`, `disguise`, `combat`, `summons`, `ships` and `wards`; `tests/server/fence.test.ts`.
+- **Macros online.** The Recording strip no longer lies under the online bar, so Stop can be pressed. Open windows lie over it. The Attack, War and Interact buttons are recorded too, and the Macros window has Stop and Cancel for controller players.
+- **Trade.** Escape cancels a trade like its ×; it used to hide the window and leave the trade open. Pressing Trade again brings back a trade covered by another window.
+- **Phones.** Lifting the finger after a long press on an action bar slot uses nothing. Left-handed and upright, Say is no longer under Last, Target and Self. A narrowed window keeps its title.
+- **Smaller.** The controls hint reads "Shift+E". Quick Bind shows one tooltip. The controller reaches the guest's Keep your character window. The live page no longer says "at least under a minute".
+- **Signposts point the right way.** Every arrow on a sign was written for a map with north at the top and shown on a view where north lies up and to the right, so "↑ Mynoc" sent people beside the road. Arrows now follow the screen, on the sign and in the journal.
+- **Guards** no longer stand in walls, shelves or each other, a chase goes through a house's doorway instead of stopping at the wall beside it, and standing guards keep out of the way of the rounds.
+- **Townsfolk** in the inns and at the wells no longer stand inside each other. Criers and neighbours only speak of what their town has: no inn at Southwatch, no quay at Mynoc. A murder in a dungeon is cried by the town above it. Stables hold hay, not market stalls.
+- **Distances in words:** a body, a party member or a goal in a dungeon is named by its place, never by a made-up number of metres.
+- **At sea,** Interact opens a body on deck before the hold, and the hold no longer offers to stow the skill journal, which never leaves you.
+- **Weather** carries on over a roof: the journal no longer says "The weather clears." on every stair in the rain, and upstairs you hear it. Two quest lines and the wiki said Wyrmhold lies east; from Moonglen it is south.
+- **Looks:** snow lies round graves and lamps and is seen from upstairs, the quest mark stands above a name and not on it, the lodger is dressed, and the game page has its tab icon.
+- **Server:** the scan of who is near forgets places nobody stands in; memory used to creep up as people walked about and now stays level.
+- Tests: `tests/map-smoke/run.py`, `tests/magery-smoke/boards.js`, `tests/ships-smoke/run.py`, `tests/world-smoke/weather_sea.py`, and in `tests/server/unit/`: `watch`, `watch-shifts`, `watch-floors`, `townsfolk`, `folktalk`, `roadlife`, `boards-escort`, `crowd`, `gather`, `murder-news`.
+- **Pets after a server crash.** Two animals of one character could end up with the same id, and one of them was dropped at the next login. Each now gets its own. Tests: `tests/server/pets-campaign.test.ts`.
+- **Hired vendors.** A vendor whose house is gone goes home and leaves its goods and gold in its hirer's bank, instead of standing on land where someone else's new house could shut its hirer out. An empty contract of hire says what is missing. Tests: `tests/server/unit/vendors.test.ts`, `tests/e2e/house_flow.py`; `docs/server/VENDORS.md`.
+- **Contracts board.** A post that is refused says why, and a press the server cannot take is always answered.
+- **Books.** Signing takes in every page and the title you have typed; if a save is refused, your text stays in the window. Tests: `tests/magery-smoke/dyebooks.js`.
+- **Guild charter.** The box opens with the charter in it, so Set cannot wipe it by accident.
+- **Deleting an account** waits until its characters have left the world and are saved, and says so. Before, a body could be left standing with nobody behind it. Tests: `tests/server/guests.test.ts`, `tests/server/beta-keepsake.test.ts`.
+- **House signs.** An owner with a long name gets "Wilhelmina's cottage" when the full name does not fit, never a word cut in half. Tests: `tests/server/unit/housing.test.ts`.
+- **Offline houses.** A piece you had raised lies flat again once it leaves the house. Tests: `tests/housing-smoke/offline.py`.
+- One charge is "1 charge" on rune tomes and in rune libraries, and a dye tub says "1 use". Tests: `tests/server/unit/notes-tomes.test.ts`.
+- For builders: in the conservation test (`npm run test:conservation`) every bot now plays again after a restart; about half used to be left outside.
+- Friends who formed a party before asking for **Shoulder to Shoulder** or **Nobody Walks Alone** had to leave it and join again. A party you are already in now counts.
+- So does a traveller you took on before asking for **Safe Passage** or **Nobody Walks Alone**.
+- A giver waiting for something that is in your hand now says to put it in your pack. Tobias says to forge another if your dagger is gone.
+- Test: `tests/server/road-quests.test.ts`.
+
 ## v0.352 — Entering the world works every time
 
 - Signing in or reloading no longer stops on "Entering the world" after certain things have happened in the realm. Test: `tests/online-buttons.test.js`.

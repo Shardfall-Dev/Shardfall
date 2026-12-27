@@ -125,6 +125,9 @@ test('owner call 2026-12-13: a name someone chose stays when the house changes h
   assert.equal(h.owner, 'Pal'); assert.equal(h.name, 'The Old Mill');
   assert.equal(H.nameAfter("Lord's timber cottage", 'Lord', 'Pal', 'cottage_timber'), "Pal's timber cottage");
   assert.equal(H.nameAfter("Lord's stone cottage", 'Lord', 'Pal', 'cottage_timber'), "Lord's stone cottage", 'only the exact default changes');
+  for (const id of Object.keys(H.PLANS)) { const n = H.defaultName('Wilhelminabethan', id)!;   // 16 letters: no word of the sign is cut in half
+    assert.ok(Array.from(n).length <= H.NAME_MAX && H.PLANS[id].n.toLowerCase().endsWith(n.slice("Wilhelminabethan's ".length)), n); }
+  assert.equal(H.nameAfter("Wilhelminabethan's timber cottag", 'Wilhelminabethan', 'Pal', 'cottage_timber'), "Pal's timber cottage", 'a sign cut short earlier counts as a default name');
 });
 
 test('the rod only looks: a guest and someone who has a house may survey, and only the deed asks who may own one', () => {

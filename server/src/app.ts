@@ -192,7 +192,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   guests.world = { room: () => gateway.guestRoom(), busy: id => !!gateway.deleteRefusal(id), gone: (accountId, characterIds, sessionIds) => { gateway.closeSessions(sessionIds); gateway.closeAccount(accountId); for (const id of characterIds) world.characterDeleted(id, true); } };
   registerAuthRoutes(app, cfg, db, sessions, guards, endSessions, watch, captcha, steps, guests, (id, old, now) => gateway.guestKept(id, old, now));
   registerStepRoutes(app, cfg, steps);
-  registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id), release, guests);
+  registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, (id, characterIds) => { gateway.closeAccount(id); for (const c of characterIds) world.characterDeleted(c, true); }, release, guests, id => gateway.deleteRefusal(id));
   chars.sworn = id => world.bannerHolds(id);   // BW-03: a sworn character is not deleted
   registerCharacterRoutes(app, chars, rules, guards, id => { gateway.closeCharacter(id); world.characterDeleted(id); }, id => gateway.deleteRefusal(id), id => { void steps.character(id); });
   const pages = new HelpPages(db); gateway.attachHelp(pages);   // MP-08d: the help queue

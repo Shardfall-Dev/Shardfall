@@ -19,7 +19,7 @@
    characters and leave with actor.leave. welcome carries the world clock ({ hour, dayMinutes, period }). Clients still send
    only hello, ping, resync and move.
    v4 (Server Combat v1): fights are the server's. A client may arm on a creature (target { nid }) or stand down (target
-   { nid: null }), and as a ghost ask to be restored (resurrect { at: 'shrine' | 'bound' }); it never sends a swing, a hit or
+   { nid: null }), and as a ghost ask to be restored (resurrect { at: 'shrine' | 'bound' }; alive beside a shrine, { at: 'bind' } binds the soul there); it never sends a swing, a hit or
    damage. The server swings when the timer, reach and sight allow and tells everyone in view what happened (combat
    { k: 'tele' | 'hit' | 'miss' | 'parry' | 'whiff' | 'death' | 'res' | 'refused', a, t, dmg, hp, … }); you learn what you
    learned (gain { skill, value, stat?, statValue? }); state.you carries hp, hpMax, ghost and armed.
@@ -946,7 +946,7 @@
       if (p.op === 'release' && !has(p, 'nid') && !has(p, 'rune') && !has(p, 'x')) return 'release needs nid, rune, or x and y';
       return null;
     },
-    resurrect: p => !onlyKeys(p, ['at']) || (p.at !== 'shrine' && p.at !== 'bound') ? "at must be 'shrine' or 'bound'" : null,
+    resurrect: p => !onlyKeys(p, ['at']) || (p.at !== 'shrine' && p.at !== 'bound' && p.at !== 'bind') ? "at must be 'shrine', 'bound' or 'bind'" : null,
     move: p => {
       if (!onlyKeys(p, ['inputs']) || !Array.isArray(p.inputs)) return 'inputs must be an array';
       if (p.inputs.length < 1 || p.inputs.length > P.MAX_INPUTS) return 'between 1 and ' + P.MAX_INPUTS + ' inputs';

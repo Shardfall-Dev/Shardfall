@@ -53,6 +53,7 @@ that character's own item transaction (rule 7, `Living.capture`), so:
   everyone aboard, her pets in the hull and bodies or piles on her deck (never one lying on land beside her) by her delta. Each
   passenger is checked on her deck after the carry; one who would not stand there is put on a deck spot or, failing that, ashore.
 - Membership ends when someone is off her hull (a stair, a spell, a shrine).
+- The deck carries, it does not walk you: a spell being prepared, an arrow in the air and every other still work move with her (`World.carriedStill`).
 - **Deviation from §6.3**: passengers are carried after their own steps, and the page does not apply her delta between states;
   she and those aboard move together when each state arrives (the page draws her and anyone on a deck at the newest position,
   never in the past). Smooth sailing between states is a later polish.

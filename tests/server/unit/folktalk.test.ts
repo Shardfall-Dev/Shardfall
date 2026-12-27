@@ -125,3 +125,9 @@ test('nobody in hiding is given away by a greeting, and a longer evening leaves 
   const at = (F.list as Folk[]).filter(f => f.act === 'social').length;
   assert.ok(at >= 35, at + ' at the inns just before nine');
 });
+
+test('Mynoc has no harbour, and nobody there talks of the quay or the boats', () => {
+  const said = (town: string) => { const o = new Set<string>(); for (const sky of ['', 'fog'] as const) for (const act of ['stroll', 'eat']) for (const roof of [true, false]) for (let n = 0; n < 900; n++) { const c = { act, hour: 15, sky, town, news: '', roof } as FT.TalkCtx; o.add(FT.line(c, n)); o.add(FT.greet(c, n)); } return [...o].join(' '); };
+  assert.match(said('vespar'), /Mind the edge of the quay/); assert.match(said('vespar'), /The light is lovely on the river/);
+  assert.doesNotMatch(said('mynoc'), /quay|boats|river/); assert.match(said('mynoc'), /Can hardly see my own door/);
+});

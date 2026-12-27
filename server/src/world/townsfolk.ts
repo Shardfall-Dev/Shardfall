@@ -89,6 +89,7 @@ export const FOLK = {
   seenPad: 4,           // a character sees this far past the view radius (the leave margin): out of it, nobody sees a jump
   arrive: .35,          // a waypoint is reached this close (game.js navStep)
   there: 1.2,           // and the goal (game.js lifeDo)
+  apart: .5, apartR: .85,   // two at the same stop: closer than this is on top of each other; the second stands this far from it
   dwell: [14, 30],      // seconds at a wandering stop before the next (game.js lifeDo wander, src/abeerdoom-life.js stroll)
   budget: 1500,         // search nodes per tick per realm (game.js NAV.budget is 3000 for everything; the server's tick serves everyone)
   budgetMs: 1.5,        // and at most this long: a search over new ground (nothing cached yet) costs far more per node
@@ -149,6 +150,7 @@ export const FOLK = {
   spotSay: 40,          // arriving at a stop: one time in three a line, then none for this long
 };
 /* MP-04-02g: Abeerdoom's work at a place (ablDo): a stroke now and then, a few steps on to the next spot of the place */
+const APART: Record<string, 1> = { social: 1, eat: 1, stroll: 1, wander: 1, home: 1, notice: 1, wait: 1, campfire: 1 };   // acts where a step aside changes nothing (never a bed, a rock face, a counter or a routine's own spot)
 const ABL_WORK: Record<string, 'docked' | 'tended'> = { dock: 'docked', tend: 'tended', serve: 'tended' };
 /* MP-04-02f: the acts that say their line once on arrival (mypDo: deliver, receive, … wash; handover) */
 const ONCE: Record<string, 1> = { handover: 1, deliver: 1, receive: 1, parts: 1, notice: 1, lead: 1, feed: 1, survey: 1, tend: 1, inspect: 1, unload: 1, campfire: 1, wait: 1, cartwait: 1, wash: 1 };
@@ -685,7 +687,17 @@ export class Townsfolk {
   private line(kind: string, f: Folk, now: number) { const l = this.data.lines[kind]; return l && l.length ? l[hashOf(f.d.id + ':' + Math.floor(now)) % l.length] : ''; }
   private say(f: Folk, t: string) { if (!t) return; this.stats.lines++; this.host.told(f, t); }
   /* set off for the block's stop: there at once if nobody can see either end, else on foot */
-  private go(f: Folk) { const [x, y] = this.stop(f); this.goTo(f, x, y); }
+  private go(f: Folk) { const [x, y] = this.apart(f, this.stop(f)); this.goTo(f, x, y); }
+  /* 2026-12-27: two people with the same stop (a table, a fountain, an inn's hearth) stood exactly on each other and looked like one:
+     whoever comes second takes a free spot a step away, still within FOLK.there of the stop */
+  private apart(f: Folk, s: Spot): Spot {
+    if (!APART[f.act]) return s;
+    const taken = (x: number, y: number) => this.list.some(o => { if (o === f) return false; const p = o.final || o.goal || o.s; return Math.abs(p.x - x) < FOLK.apart && Math.abs(p.y - y) < FOLK.apart; });
+    if (!taken(s[0], s[1])) return s;
+    const w = this.host.world(this.realmId), h = hashOf(f.d.id);
+    for (let k = 0; k < 8; k++) { const a = ((h + k) % 8) * Math.PI / 4, x = s[0] + Math.cos(a) * FOLK.apartR, y = s[1] + Math.sin(a) * FOLK.apartR; if (COL.canStand(w, x, y) && this.ground.free(s[0], s[1], x, y) && !taken(x, y)) return [x, y]; }
+    return s;
+  }
   private goTo(f: Folk, x: number, y: number) {
     this.dropWalk(f);
     if (Math.hypot(x - f.s.x, y - f.s.y) < FOLK.there) { this.arrived(f); return; }

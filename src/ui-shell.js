@@ -224,7 +224,8 @@ addEventListener('keydown', e => {
   if (SCREEN) return;                                                   // the map screen: the game's own handler closes it
   const top = winTop(); if (!top) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  if (top === 'panel') { closePanel(); snd('ui.close'); } else if (WIN.close && WIN.close[top]) WIN.close[top](); else toggleEqWin(false);   // WIN.close: other windows say how they close (the Pets window, src/petwin.js)
+  if (top === 'panel' && PANEL === 'trade' && $('#panel .ph .x')) $('#panel .ph .x').click();   // Escape means what × means: the trade is cancelled, not left open out of sight
+  else if (top === 'panel') { closePanel(); snd('ui.close'); } else if (WIN.close && WIN.close[top]) WIN.close[top](); else toggleEqWin(false);   // WIN.close: other windows say how they close (the Pets window, src/petwin.js)
   const next = winTop(); if (next) try { document.getElementById(next).focus({ preventScroll: true }); } catch (_) { }
   refreshHud();
 }, true);

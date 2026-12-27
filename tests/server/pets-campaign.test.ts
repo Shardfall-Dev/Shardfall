@@ -84,3 +84,21 @@ test('campaign C online: tame three, bond, a bonded spider dies, restart, spirit
   assert.equal(rows.length, ids.length); assert.equal(rows.filter(r => r.gh).length, 0, 'no spirit left in the database'); assert.deepEqual(rows.map(r => r.id).sort(), ids, 'same ids');
   assert.equal(await count(p.ch.id, 'bandage'), bandages0 - 1, 'exactly one bandage spent');
 });
+
+/* bug hunt 2026-12-27: a server killed right after an animal was tamed and stabled comes back with the world of a few seconds before: the
+   animal runs wild again under the same id, is tamed again, and one of the two rows was dropped at the next login. */
+test('an animal whose id a stabled one already has (after a crash) gets its own: both are there at the next login', async () => {
+  const p = await fakePlayer('Twice'), S = await enter(p), W = srv.app.world as any, a = W.actors.get(p.ch.id);
+  const q = W.eco.posts.find((o: any) => o.role === 'stable'), k = [...W.keepers.values()].find((o: any) => o.post.key === q.key);
+  a.s.x = q.x + .3; a.s.y = q.y + 1.2; a.changed = true; W.place(a);
+  SF.addItem(a.ch.pack, SF.newItem('gold', 5000)); W.inventoryChanged(a, true);
+  const beast = SF.SK.PACK_BEASTS.pack_horse ? 'pack_horse' : Object.keys(SF.SK.PACK_BEASTS)[0];
+  S.w.send('counter', { op: 'beast', at: k.nid, itemDef: beast }); await S.w.wait(m => m.type === 'combat' && ['saved', 'refused'].includes(m.p.k));
+  assert.equal(a.pets.length, 1); const id = a.pets[0].id;
+  a.stabled = [{ id, type: 'rat', hp: 3, st: Date.now() }, { id, type: 'hare', hp: 3, st: Date.now() }];
+  W.inventoryChanged(a, true); S.w.close();
+  let rows: any[] = []; for (let i = 0; i < 40 && rows.length < 3; i++) { await sleep(200); rows = await petRows(p.ch.id); }
+  assert.equal(rows.length, 3); assert.equal(new Set(rows.map(r => r.id)).size, 3, 'three animals, three ids');
+  assert.equal(rows.find(r => r.type === beast).id, id, 'the one standing in the world keeps its id');
+  const again = await enter(p), b = W.actors.get(p.ch.id); assert.equal(b.pets.length + b.stabled.length, 3, 'all three came back'); again.w.close();
+});

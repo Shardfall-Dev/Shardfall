@@ -118,7 +118,8 @@ test('a write prepared under the old epoch is refused after the takeover, and a 
   // the new owner's epoch writes normally; a fence for this realm never writes a character that is not in it
   const now = { realmId: REALM, epoch: old.epoch + 1 };
   await a.app.chars.saveInventory(p.ch.id, rows, undefined, now); assert.equal(await units(a.db, p.ch.id, 'gold'), gold + 1000);
-  assert.equal(await a.app.chars.savePositions([{ id: p.ch.id, x: 1, y: 1, sect: 0, town: 'quay', stam: 1 }], now), 1);
+  assert.equal(await a.app.chars.savePositions([{ id: p.ch.id, x: 1, y: 1, sect: 0, town: 'quay', stam: 1, bound: 'mynoc' }], now), 1);
+  assert.equal((await a.db.query('select bound_shrine from game.characters where id = $1', [p.ch.id])).rows[0].bound_shrine, 'mynoc', 'a shrine bound in play is kept');
   await assert.rejects(a.app.chars.saveInventory(crypto.randomUUID(), [], undefined, now), /is not in realm/);
   await shut(a);
 });

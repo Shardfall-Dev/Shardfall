@@ -46,6 +46,11 @@ with sync_playwright() as p:
   pg, errs = page('?weather=storm'); J = pg.evaluate; pg.wait_for_timeout(1500)
   r = J("() => ({ here: __WX.WX.here, drops: __WX.WX.drops.length })")
   check(r['here'] and r['here']['kind'] == 'storm' and r['drops'] > 20, 'a storm is drawn over the scene (rain streaks in the pool)', r)
+  # 2026-12-27: no weather is drawn upstairs or in a dungeon, but it has not cleared: the journal said "The weather clears." on every stair
+  said = [J("() => __WX.WX.said")]
+  for where in ('S.STAIRS.find(o => S.storeyOf(o.to.x, o.to.y)).to', 'S.STAIRS.find(o => !S.storeyOf(o.to.x, o.to.y) && !S.storeyOf(o.x, o.y)).to'):
+    J("() => { const S = __SF, q = " + where + "; S.P.hp = 60; S.P.x = q.x; S.P.y = q.y; }"); pg.wait_for_timeout(600); said.append(J("() => [__WX.WX.said, __WX.WX.here]"))
+  check(said == ['storm', ['storm', None], ['storm', None]], 'a stair up or down does not clear the weather', said)
   J("() => __SF.openPanel ? __SF.openPanel('menu') : null"); pg.wait_for_timeout(200)
   has = J("() => document.body.innerText.includes('Weather')")
   check(has, 'Options lists Weather (Full / Light / Off)')

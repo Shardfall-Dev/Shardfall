@@ -202,7 +202,7 @@ function shipHoldPanel() {
   let h = `<div class="note">${c.items.length} of ${hc.slots} stacks · ${wt(SF.containerKg(c))} of ${wt(hc.kg)} wt · you carry ${typeof carriedText === 'function' ? carriedText() : ''}</div>`;
   const row = (it, act, verb, fit, label) => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${partField(act, it, fit, label) ? partField(act, it, fit, label) + btn(act, verb, { u: it.uid, part: 1 }) + btn(act, verb + ' all', { u: it.uid }) : btn(act, verb, { u: it.uid })}</div>`;
   h += c.items.length ? c.items.map(it => row(it, 'shiptake', 'Take', SF.fitQty(P.pack, it, SF.EQ.capFor(P)), 'How many to take')).join('') : '<p class="note">The hold is empty.</p>';
-  const mine = P.pack.items.filter(it => it.id !== 'gold' || it.qty > 0);
+  const mine = P.pack.items.filter(it => (it.id !== 'gold' || it.qty > 0) && (SF.ITEMS[it.id] || {}).trade !== false);   // what cannot leave you (the skill journal) has no Stow
   h += '<p class="note">Stow from your pack:</p>' + mine.map(it => row(it, 'shipstow', 'Stow', SF.fitQty(c, it, hc), 'How many to stow')).join('');
   return [s.name + ' · hold', h];
 }
@@ -236,6 +236,9 @@ function shipFishing() { const n = P.sel; return !!(n && n.kind === 'node' && n.
 function shipInteract() {
   if (!SHIPV.list.length) return false;
   const s = shipOf(P);
+  /* 2026-12-27: a body with something in it lies beside you on the deck: it first (interact opens it). Her hatch and planks are within
+     reach from everywhere on a sloop, so E never reached a body there. The helm bar has Hold and Go ashore meanwhile */
+  if (s && !P.ghost && ents.some(e => !e.gone && e.kind === 'corpse' && dist(e, P) <= 2 && (e === P.sel || e.full || (e.cont && e.cont.items && e.cont.items.length)))) return false;
   if (s) { const h = SHX.holdAt(s); if (!P.ghost && Math.hypot(h[0] - P.x, h[1] - P.y) <= SHX.HOLD_REACH) { shipHoldOpen(s); return true; }
     if (shipNearPlank(s, P.x, P.y).d <= SHX.BOARD_REACH) { shipLeave(s); return true; }
     log(shipKey(s) ? 'Say an order to the tillerman (Forward, Turn left, Stop, Drop anchor) or use the helm bar.' : 'Walk to a plank to go ashore, or to the hatch to open the hold.', '#9fd0ff'); return true; }
@@ -258,7 +261,7 @@ function shipsTick(dt) {
     const r = shipRect(s);
     for (const e of ents) { if (e.gone) continue; if (e.ship === s.id) { if (!SHX.inRect(r, e.x, e.y, .6)) delete e.ship; } else if (!e.ship && (e === P || e.kind === 'pet' || e.kind === 'corpse') && SHX.inRect(r, e.x, e.y)) e.ship = s.id; }   // a spell or a shrine took someone off; a body falls on deck
     const m = SHX.step(s, dt, sea, SHIPV.list);
-    if (m.dx || m.dy) for (const e of ents) if (!e.gone && e.ship === s.id) { e.x += m.dx; e.y += m.dy; if (e._px !== undefined) { e._px += m.dx; e._py += m.dy; } if (e === P && P.task && P.task.x0 !== undefined) { P.task.x0 += m.dx; P.task.y0 += m.dy; } }
+    if (m.dx || m.dy) for (const e of ents) if (!e.gone && e.ship === s.id) { e.x += m.dx; e.y += m.dy; if (e._px !== undefined) { e._px += m.dx; e._py += m.dy; } e.swayX = (e.swayX || 0) + m.dx; e.swayY = (e.swayY || 0) + m.dy; if (e === P) for (const j of [P.task, P.prep]) if (j && j.x0 !== undefined) { j.x0 += m.dx; j.y0 += m.dy; } }   // carried, not walked: work, a spell and an arrow go on
     if (m.stop === 'blocked') tillerSay(s, SHX.LINES.blocked); else if (m.stop === 'arrived') tillerSay(s, SHX.LINES.arrived);
   }
   if (GT > SHIPV.wearAt) { SHIPV.wearAt = GT + 5; for (const s of SHIPV.list.slice()) if (SHX.sinks(s, GT)) shipSink(s); }

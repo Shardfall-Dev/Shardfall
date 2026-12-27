@@ -234,3 +234,14 @@ test('creatures that step: the same creatures in the same order as the plain wal
   }
   assert.ok(compared === 72 && most > 200, `compared ${compared} walks, up to ${most} creatures`);
 });
+
+test('memory: the interest scan lets go of the squares of cells nobody has stood in for a minute (2026-12-27: they were kept for every cell ever crossed)', () => {
+  const { w, out } = world(); const p = openStrip(12); const a = add(w, 'a', p.x, p.y), b = add(w, 'b', p.x + 2, p.y); w.step();
+  const hoods = (w as any).hoods as Map<number, unknown>, go = (x: number, y: number) => { a.s.x = x; a.s.y = y; (w as any).place(a); w.step(); };
+  for (let i = 0; i < 60; i++) go(200 + i * 30, 400);
+  assert.ok(hoods.size > 40, 'the walk left its squares behind'); go(p.x, p.y);
+  for (let i = 0; i < 2500; i++) w.step();
+  assert.ok(hoods.size <= 4, `only where somebody stands (${hoods.size})`);
+  out.length = 0; w.input('b', [{ s: 0, x: 1, y: 0, w: 1 }] as any); w.step(); w.step();
+  assert.ok(of(out, a, 'state').some(q => q.moves.some((r: number[]) => r[0] === b.nid)), 'and they still see each other');
+});
