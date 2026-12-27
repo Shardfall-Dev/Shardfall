@@ -721,8 +721,8 @@ function applyBlow(A, t, opt) {
   const hx = { w, area: !!opt.area, blocked: !!m.parried, ranged: !!opt.ranged };   // hx.w: the weapon that dealt this blow, whatever is in hand when it lands (B03-007)
   damageActor(t, m.final, 'phys', a, hx);
   // a loaded blade poisons through the wound only (SF.PROC.venomHit, shared with the simulator): a blow parried or absorbed to 0 spends no charge
-  if (live && a === P) { const it = A.it, vt = SF.PROC.venomHit(it && it.venom, w, m.final); if (vt) { if (fighterAlive(t)) applyPoison(t, vt); if (!it.venom.charges) { delete it.venom; log('The venom on your weapon is spent.'); } } }
-  if (live && !A.player && a.kind === 'mon') { const d = MON[a.type]; if (d && d.poison && R() < d.poison[1] && !(t === P && P.poisonImmune > GT)) applyPoison(t, d.poison[0]); }
+  if (live && a === P) { const it = A.it, vt = SF.PROC.venomHit(it && it.venom, w, m.final); if (vt) { if (fighterAlive(t)) applyPoison(t, vt, P); if (!it.venom.charges) { delete it.venom; log('The venom on your weapon is spent.'); } } }
+  if (live && !A.player && a.kind === 'mon') { const d = MON[a.type]; if (d && d.poison && R() < d.poison[1] && !(t === P && P.poisonImmune > GT)) applyPoison(t, d.poison[0], a); }
   // a creature whose blows open wounds (bleed: [total, chance, seconds], Wyrmhold's flayers): secondary damage over time, as a weapon's bleed
   if (live && !A.player && a.kind === 'mon') { const d = MON[a.type]; if (d && d.bleed && fighterAlive(t) && R() < d.bleed[1]) SF.PROC.addBleed(t, a, d.bleed[0], d.bleed[2] || 6, GT); }
   if (p) { if (p.def.pre) procFeedback(a, t, p.def, ''); else if (fighterAlive(t) || p.id === 'cleave') applyProcEffects(A, t, p, m, v, pvp); }
@@ -1534,7 +1534,7 @@ function monPaceSkip(e, dt) {
 function monsterTick(e, dt) {
   if (e._paceDt) { dt = Math.min(dt + e._paceDt, MON_PACE.calm * .05 + .05); e._paceDt = 0; }
   if (e.stam !== undefined && GT - (e.hitT || -9) > .75) e.stam = Math.min(monT2A(MON[e.type]).dex, e.stam + 3 * dt); const s0 = e.state; aiMon(e, dt); if (e.state !== s0) monSound(e, s0); ecoSoundTick(e);
-  if (e.poison && GT >= e.poison.next) { e.poison.next = GT + SF.POISON_GAP; damageMon(e, SF.POISON[e.poison.tier], 'poison'); if (e.poison && --e.poison.ticks <= 0) e.poison = null; }
+  if (e.poison && GT >= e.poison.next) { e.poison.next = GT + SF.POISON_GAP; damageMon(e, SF.POISON[e.poison.tier], 'poison', e.poisonBy); if (e.poison && --e.poison.ticks <= 0) e.poison = null; }
   const pace = monPace(e); if (pace) { e._paceLeft = e._paceLeft === undefined ? e.id % pace : pace - 1; e._paceSt = e.state; e._paceTg = e.target; e._paceLst = e.leader && e.leader.state; e._paceLtg = e.leader && e.leader.target; e._paceDt = 0; } else e._paceLeft = 0;
 }
 const CONTROL = { CivilianAI: (e, dt) => lifeTick(e, dt), MerchantAI: (e, dt) => lifeTick(e, dt), GuardAI: (e, dt) => lifeTick(e, dt), MonsterAI: monsterTick, AnimalAI: monsterTick, CriminalAI: monsterTick, PetAI: (e, dt) => petTick(e, dt), SummonAI: (e, dt) => petTick(e, dt), HirelingAI: (e, dt) => allyTick(e, dt), AdventurerAI: (e, dt) => advTick(e, dt) };   // AdventurerAI: v0.36 (src/adventurers.js)

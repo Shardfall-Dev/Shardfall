@@ -13212,17 +13212,17 @@ function cureActor(a, M, bonus, quiet) {
   if (R() < MG.cureChance(M, a.poison.tier, bonus)) { a.poison = null; if (a === P) P.poisonImmune = GT + 1; floater(a.x, a.y, 'cured', '#7ee08a'); if (sndOnce('cure', .4)) sndAt('magic.heal', a); }
   else { floater(a.x, a.y, 'cure fails', '#c8c8c8'); log('The poison holds.', '#ffb070'); }
 }
-function applyPoison(a, tier) {
+function applyPoison(a, tier, src) {   // src: whose poison it is, for the blame and the kill (poisonBy)
   if (tier <= 0) return false; if (a === P && P.poisonImmune > GT) return false;
   const np = SF.poisonOnto(a.poison, tier, GT); if (!np) return false;   // stronger replaces and keeps the pending tick; equal or weaker: unchanged
-  a.poison = np;
+  a.poison = np; a.poisonBy = src || null;
   floater(a.x, a.y, 'poisoned', '#5bd65b'); if (a === P) log('You are poisoned!', '#7be07b'); return true;
 }
 function poisonHit(sp, a, tier, ctx) {
   const ch = MG.resistChance(sp.circle, ctx.M, rOf(a)); const res = R() < ch; const t2 = res ? MG.poisonOnResist(tier) : tier;
   if (a !== P) aggro(a, ctx.src);
   if (!t2) { floater(a.x, a.y, 'resists', '#c8c8c8'); return; }
-  applyPoison(a, t2); log(`${sp.n} → ${nameOf(a)}: tier ${t2}${res ? ' (resisted from ' + tier + ')' : ''}`, '#7be07b', 'combat');
+  applyPoison(a, t2, ctx.src); log(`${sp.n} → ${nameOf(a)}: tier ${t2}${res ? ' (resisted from ' + tier + ')' : ''}`, '#7be07b', 'combat');
 }
 function manaSpell(sp, a, ctx) {
   const res = R() < MG.resistChance(sp.circle, ctx.M, rOf(a));
@@ -13316,7 +13316,7 @@ function fieldTick() {
       if (!st) { st = { inside: false, lastPulse: -99, enteredAt: GT, retried: false }; occ.set(key, st); }
       const fresh = !st.inside; if (fresh) { st.inside = true; st.enteredAt = GT; st.retried = false; }
       if (f0.kind === 'fire' && GT - st.lastPulse >= 1) { st.lastPulse = GT; const r = MG.resolveHit({ mode: 'half_only', base: 2, circle: 4, M: f0.M, E: f0.E, R: rOf(a) }, R); hurt(a, a.kind === 'mon' && f0.src === P ? r.applied * MG.VS_CREATURE : r.applied, f0.src, 'spell'); aggro(a, f0.src); }
-      if (f0.kind === 'venom' && (fresh || (!st.retried && GT - st.enteredAt >= 2 && !a.poison))) { if (!fresh) st.retried = true; const tier = MG.poisonTier(f0.M); const res = R() < MG.resistChance(5, f0.M, rOf(a)); applyPoison(a, res ? MG.poisonOnResist(tier) : tier); aggro(a, f0.src); }
+      if (f0.kind === 'venom' && (fresh || (!st.retried && GT - st.enteredAt >= 2 && !a.poison))) { if (!fresh) st.retried = true; const tier = MG.poisonTier(f0.M); const res = R() < MG.resistChance(5, f0.M, rOf(a)); applyPoison(a, res ? MG.poisonOnResist(tier) : tier, f0.src); aggro(a, f0.src); }
       if (f0.kind === 'bind' && fresh) { const g = mgOf(a); if (!(g.ctlImmune > GT) && !(g.bound && a.rooted > GT) && !(a.kind === 'mon' && MON[a.type].boss)) { a.rooted = GT + MG.ceilTick(MG.bindDuration(a === P, f0.M, rOf(a))); g.bound = true; floater(a.x, a.y, 'bound', '#5fe0d0'); aggro(a, f0.src); } }
     }
   }
@@ -13436,7 +13436,7 @@ const ACC = 60;                                                                 
 function summonMelee(p, t) {                                                          // a physical blow: the shared resolver (src/game.js)
   const s = p.summon; if (!fighterAlive(t)) return; const A = fighter(p), D = fighter(t);
   if (R() >= SF.hitChance(A.atk, D.def)) { missFx(t, p); return; }
-  const m = applyBlow(A, t); if (m && m.final > 0 && s.id === 'magery.58' && R() < .25) applyPoison(t, 2);
+  const m = applyBlow(A, t); if (m && m.final > 0 && s.id === 'magery.58' && R() < .25) applyPoison(t, 2, p);
 }
 function summonRanged(p, t) {
   if (!isLiving(t)) return; const s = p.summon; if (R() >= SF.hitChance(ACC, fighter(t).def)) { floater(t.x, t.y, 'miss', '#c8c8c8'); return; }   // the hit roll; the bolt itself is spell damage
@@ -24434,8 +24434,8 @@ function applyBlow(A, t, opt) {
   const hx = { w, area: !!opt.area, blocked: !!m.parried, ranged: !!opt.ranged };   // hx.w: the weapon that dealt this blow, whatever is in hand when it lands (B03-007)
   damageActor(t, m.final, 'phys', a, hx);
   // a loaded blade poisons through the wound only (SF.PROC.venomHit, shared with the simulator): a blow parried or absorbed to 0 spends no charge
-  if (live && a === P) { const it = A.it, vt = SF.PROC.venomHit(it && it.venom, w, m.final); if (vt) { if (fighterAlive(t)) applyPoison(t, vt); if (!it.venom.charges) { delete it.venom; log('The venom on your weapon is spent.'); } } }
-  if (live && !A.player && a.kind === 'mon') { const d = MON[a.type]; if (d && d.poison && R() < d.poison[1] && !(t === P && P.poisonImmune > GT)) applyPoison(t, d.poison[0]); }
+  if (live && a === P) { const it = A.it, vt = SF.PROC.venomHit(it && it.venom, w, m.final); if (vt) { if (fighterAlive(t)) applyPoison(t, vt, P); if (!it.venom.charges) { delete it.venom; log('The venom on your weapon is spent.'); } } }
+  if (live && !A.player && a.kind === 'mon') { const d = MON[a.type]; if (d && d.poison && R() < d.poison[1] && !(t === P && P.poisonImmune > GT)) applyPoison(t, d.poison[0], a); }
   // a creature whose blows open wounds (bleed: [total, chance, seconds], Wyrmhold's flayers): secondary damage over time, as a weapon's bleed
   if (live && !A.player && a.kind === 'mon') { const d = MON[a.type]; if (d && d.bleed && fighterAlive(t) && R() < d.bleed[1]) SF.PROC.addBleed(t, a, d.bleed[0], d.bleed[2] || 6, GT); }
   if (p) { if (p.def.pre) procFeedback(a, t, p.def, ''); else if (fighterAlive(t) || p.id === 'cleave') applyProcEffects(A, t, p, m, v, pvp); }
@@ -25247,7 +25247,7 @@ function monPaceSkip(e, dt) {
 function monsterTick(e, dt) {
   if (e._paceDt) { dt = Math.min(dt + e._paceDt, MON_PACE.calm * .05 + .05); e._paceDt = 0; }
   if (e.stam !== undefined && GT - (e.hitT || -9) > .75) e.stam = Math.min(monT2A(MON[e.type]).dex, e.stam + 3 * dt); const s0 = e.state; aiMon(e, dt); if (e.state !== s0) monSound(e, s0); ecoSoundTick(e);
-  if (e.poison && GT >= e.poison.next) { e.poison.next = GT + SF.POISON_GAP; damageMon(e, SF.POISON[e.poison.tier], 'poison'); if (e.poison && --e.poison.ticks <= 0) e.poison = null; }
+  if (e.poison && GT >= e.poison.next) { e.poison.next = GT + SF.POISON_GAP; damageMon(e, SF.POISON[e.poison.tier], 'poison', e.poisonBy); if (e.poison && --e.poison.ticks <= 0) e.poison = null; }
   const pace = monPace(e); if (pace) { e._paceLeft = e._paceLeft === undefined ? e.id % pace : pace - 1; e._paceSt = e.state; e._paceTg = e.target; e._paceLst = e.leader && e.leader.state; e._paceLtg = e.leader && e.leader.target; e._paceDt = 0; } else e._paceLeft = 0;
 }
 const CONTROL = { CivilianAI: (e, dt) => lifeTick(e, dt), MerchantAI: (e, dt) => lifeTick(e, dt), GuardAI: (e, dt) => lifeTick(e, dt), MonsterAI: monsterTick, AnimalAI: monsterTick, CriminalAI: monsterTick, PetAI: (e, dt) => petTick(e, dt), SummonAI: (e, dt) => petTick(e, dt), HirelingAI: (e, dt) => allyTick(e, dt), AdventurerAI: (e, dt) => advTick(e, dt) };   // AdventurerAI: v0.36 (src/adventurers.js)
