@@ -204,7 +204,7 @@ const TGT = { ref: null, lim: 0, far: 0, lv: 0, px: 0, py: 0, more: false, h: ''
 const isCreature = t => t && (t.kind === 'mon' || t.kind === 'npc' || t.kind === 'ally' || t.kind === 'pet' || t.kind === 'player');
 const tgtDist = t => t.kind === 'node' ? Math.hypot(t.x + .5 - P.x, t.y + .5 - P.y) : dist(t, P);
 const combatTarget = () => P && P.armed && P.sel && (P.sel.kind === 'mon' || P.sel.kind === 'npc') ? P.sel : null;
-function interactTarget() { const s = P && P.sel; if (!s || s === P) return null; const d = tgtDist(s); return (s.kind === 'npc' && d <= 2.5) || (s.kind === 'corpse' && d <= 2) || (s.kind === 'node' && d <= 2.2) ? s : null; }
+function interactTarget() { const s = P && P.sel; if (!s || s === P) return null; const d = tgtDist(s); return (s.kind === 'npc' && d <= 2.5 && los(P, s)) || (s.kind === 'corpse' && d <= 2) || (s.kind === 'node' && d <= 2.2) ? s : null; }
 /* why a target stops being valid: gone from the world, dead without a corpse hand-over, hidden, a node whose ground changed */
 function tgtInvalid(t) {
   if (t === P) return P.ghost ? 'ghost' : '';
