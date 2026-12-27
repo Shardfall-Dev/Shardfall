@@ -48,6 +48,9 @@ test('every Use button of the Skills window reaches an online action', () => {
   const run = online.slice(online.indexOf('function owRunEntry(')).split('\n}')[0], sets = [...online.matchAll(/^const (OW_[A-Z_]+) = ([^\n]*)/gm)].filter(m => run.includes(m[1])).map(m => m[0]).join('\n');
   const known = id => run.includes(`'${id}'`) || new RegExp(`'${id}'|\\b${id}:`).test(sets);
   assert.deepStrictEqual(ids.filter(id => !known(id)), [], 'skills whose Use button does nothing online');
+  const clicks = online.slice(online.indexOf("window.addEventListener('click'") + 1), page = [...game.match(/const ABIL_LIST = \[[\s\S]*?\n(?=function )/)[0].matchAll(/\['([a-z]+)', /g)].map(m => m[1]); assert.ok(page.length > 25);
+  const pressed = [...clicks.matchAll(/^.*dataset\.a === 'abil'.*$/gm)].map(m => m[0]).join('\n'), sets2 = [...online.matchAll(/^const (OW_[A-Z_]+) = ([^\n]*)/gm)].filter(m => pressed.includes(m[1])).map(m => m[0]).join('\n');
+  assert.deepStrictEqual(page.filter(id => !pressed.includes(`'${id}'`) && !new RegExp(`'${id}'|\\b${id}:`).test(sets2)), [], 'the Abilities page: a Use button that does nothing online');
 });
 
 /* a name written somewhere in online.js is not enough: 'report', 'lock' and 'open' were, and their buttons were still held */

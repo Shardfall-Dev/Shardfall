@@ -3150,6 +3150,7 @@ function owHotbarSync() {
   if (owSend('hotbar', m)) { ONW.hbSent = j; ONW.lkSent = lj; ONW.skSent = sk; }
 }
 function owBandOther() {
+  if (P.sel && P.sel.kind === 'pet' && !P.sel.gone && ONW.pets) return owPetCare('vet');   // game.js patientState: a pet is a patient too
   const s = P.sel, t = s && (s.kind === 'remote' || s.road) && s.nid && !s.gone ? s : null;   // controls stage 1: only the player you chose, never the nearest stranger
   if (!t) { log('Select another player or a player ghost first, then press Bandage other.', '#ffb070'); return; }
   P.sel = t; owUse('bandage', null, t.nid);
@@ -4150,6 +4151,7 @@ document.addEventListener('click', e => {
   if (fb && fb.dataset.a === 'tact') { e.preventDefault(); e.stopImmediatePropagation(); try { phoneTact(t => t.keeper || t.stall ? OW_COUNTER_REACH : 2.5, owTargetAction); } catch (x) { console.error(x); } refreshHud(); return; }   // QA-19: the target card's button acts on that target only
   if (fb && (fb.dataset.a === 'interact' || fb.dataset.a === 'survey')) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'survey') owInteract(true); else owInteractNear(); } catch (x) { console.error(x); } return; }   // MP-05-04: the target panel's Gather / Open / Talk and Survey
   if (fb && ONW.craft && (fb.dataset.a === 'cmake' || fb.dataset.a === 'repair' || (fb.dataset.a === 'abil' && (fb.dataset.id === 'draw' || fb.dataset.id === 'scribe')))) { e.preventDefault(); e.stopImmediatePropagation(); try { owCraftAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-05
+  if (fb && ONW.items && fb.dataset.a === 'abil' && fb.dataset.id === 'bandother') { e.preventDefault(); e.stopImmediatePropagation(); try { owBandOther(); } catch (x) { console.error(x); } return; }   // the Abilities page's Use, as the slot and the key (owRunEntry)
   if (fb && ONW.pets && (fb.dataset.a === 'petcmd' || (fb.dataset.a === 'abil' && fb.dataset.id === 'tame'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owTame(); else owPetCmd(fb.dataset.c); } catch (x) { console.error(x); } return; }   // MP-05-07
   if (fb && ONW.pets && OW_PACK_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPackAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // UOR-5b: a pack animal's pack
   if (fb && ONW.pets && fb.dataset.a === 'abil' && OW_PET_CARE.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPetCare(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-07b
