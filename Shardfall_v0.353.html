@@ -42465,7 +42465,9 @@ function onGmSanctionsHtml(G) {
    trades, movement and actions sent too fast, failed sign-ins and many accounts from one address; it never acts by itself. A
    moderator reads the flag, marks it reviewed with a note, and may fill the character into the mute/suspend form below. */
 /* how far newcomers got, day by day, and what broke in their browsers (server/src/ops/steps.ts, docs/server/NEWCOMER_STEPS.md) */
-const ON_STEPS = [['open', 'Opened'], ['loaded', 'Loaded'], ['play', 'Play'], ['guest', 'Guest'], ['form', 'Form'], ['signup', 'Sent'], ['account', 'Confirmed'], ['character', 'Character'], ['world', 'World'], ['rats', 'Rats'], ['court', 'King'], ['min1', '1 min'], ['min5', '5 min'], ['min10', '10 min'], ['min30', '30 min']];
+const ON_STEPS = [['open', 'Opened'], ['loaded', 'Loaded'], ['play', 'Play'], ['guest', 'Guest'], ['form', 'Form'], ['signup', 'Sent'], ['account', 'Confirmed'], ['character', 'Character'], ['world', 'World'], ['rats', 'Rats'], ['bigrat', 'Big rat'], ['court', 'King'], ['errand', 'Errand'], ['fell', 'Deaths'], ['min1', '1 min'], ['min5', '5 min'], ['min10', '10 min'], ['min30', '30 min'], ['again', 'Came back'], ['day1', 'Next day']];
+const ON_ENDS = [['left', 'Pressed Leave'], ['closed', 'Closed the page'], ['lost', 'Line lost'], ['error', 'After an error'], ['restart', 'Server restart'], ['other', 'Other']], ON_MARKS = [['min0', 'Under 1 min'], ['min1', '1 min'], ['min5', '5 min'], ['min10', '10 min'], ['min30', '30 min']],
+  ON_STAGES = [['start', 'Before the first rat'], ['rats', 'Among the rats'], ['king', 'On the way to the king'], ['court', 'After the king'], ['errands', 'After an errand'], ['ghost', 'As a ghost']];   // ENDS, MARKS and STAGES in steps.ts
 const ON_AD_STEPS = ON_STEPS.filter(s => ['open', 'play', 'guest', 'world', 'min1', 'min5'].includes(s[0]));   // AD_STEPS in steps.ts
 /* the new players of the last 30 days and where they came from (server/src/ops/arrival.ts): new accounts only, and only what is known */
 function onGmPeopleHtml(R) {
@@ -42481,12 +42483,20 @@ function onGmFromHtml(R) {
   return `<p class="ccnote">Where they came from, these ${R.days.length} days together:</p>${T.map(([t, l]) => `<div style="overflow-x:auto"><table class="onsteps onfrom"><thead><tr><th scope="col">${t}</th><th scope="col">Opened</th><th scope="col">Play</th><th scope="col">World</th><th scope="col">5 min</th></tr></thead>
     <tbody>${l.slice(0, 20).map(([x, n]) => `<tr><th scope="row">${onEsc((R.names || {})[x] || x)}</th><td>${n.open}</td><td>${n.play}</td><td>${n.world}</td><td>${n.min5}</td></tr>`).join('')}</tbody></table></div>`).join('')}`;
 }
+/* how new players' stays ended, and where they stood: these days together */
+function onGmEndsHtml(R) {
+  const sum = f => R.days.reduce((n, d) => n + (+f(d) || 0), 0), rows = ON_ENDS.map(([k, t]) => [t, ON_MARKS.map(m => sum(d => ((d.ends || {})[k] || {})[m[0]])), sum(d => (d.resumed || {})[k])]).filter(r => r[2] || r[1].some(Boolean)); if (!rows.length) return '';
+  const st = ON_STAGES.map(([k, t]) => [t, sum(d => (d.stops || {})[k])]).filter(r => r[1]);
+  return `<p class="ccnote">How new players' stays ended, these ${R.days.length} days together, by the time they had played in all. "Back in time" is a reload or a lost line that returned: no ending.</p><div style="overflow-x:auto"><table class="onsteps onends"><thead><tr><th scope="col">Ended</th>${ON_MARKS.map(m => `<th scope="col">${m[1]}</th>`).join('')}<th scope="col">Back in time</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><th scope="row">${r[0]}</th>${r[1].map(n => `<td>${n}</td>`).join('')}<td>${r[2]}</td></tr>`).join('')}</tbody></table></div>${st.length ? `<p class="ccnote">Where they stood: ${st.map(r => `${r[0].toLowerCase()} <b>${r[1]}</b>`).join(', ')}.</p>` : ''}`;
+}
 function onGmStepsHtml(G) {
   const R = G.steps; if (!R) return ''; const ads = R.days.flatMap(d => Object.entries(d.ads || {}).sort().map(([ad, n]) => ({ day: d.day, ad, n })));
   return onGmPeopleHtml(R) + `<div class="ccsec"><div class="cchd"><span>Newcomers, step by step</span></div><div style="overflow-x:auto"><table class="onsteps"><thead><tr><th scope="col">Day</th>${ON_STEPS.map(s => `<th scope="col">${s[1]}</th>`).join('')}<th scope="col">Errors</th></tr></thead>
     <tbody>${R.days.map(d => `<tr><th scope="row">${onEsc(d.day.slice(5))}</th>${ON_STEPS.map(s => `<td>${+d.steps[s[0]] || 0}</td>`).join('')}<td>${+d.errors.n || 0}</td></tr>`).join('')}</tbody></table></div>
     ${ads.length ? `<p class="ccnote">Of these, brought by our ads:</p><div style="overflow-x:auto"><table class="onsteps onads"><thead><tr><th scope="col">Day</th><th scope="col">Ad</th>${ON_AD_STEPS.map(s => `<th scope="col">${s[1]}</th>`).join('')}</tr></thead>
     <tbody>${ads.map(x => `<tr><th scope="row">${onEsc(x.day.slice(5))}</th><td>${onEsc(x.ad)}</td>${ON_AD_STEPS.map(s => `<td>${+x.n[s[0]] || 0}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+    ${onGmEndsHtml(R)}
     ${onGmFromHtml(R)}
     ${R.errors.length ? `<details class="ccguide"><summary>Errors in players' browsers (${R.errors.length} kinds)</summary>${R.errors.map(e => `<div class="ccgi"><b>${+e.n} × ${onEsc(e.message)}</b><br><span class="ccnote">${onEsc(e.day)} · ${onEsc(e.build)} · ${onEsc(e.browser)} · ${onEsc(e.place)}</span><pre class="onstack">${onEsc(e.stack)}</pre></div>`).join('')}</details>` : ''}</div>`;
 }

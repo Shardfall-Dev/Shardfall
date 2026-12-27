@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs = require('node:fs');
 import vm = require('node:vm');
-import { ADS, scrub, browserOf, dayHour, dayBefore, ourAddress, summary } from '../../../server/src/ops/steps';
+import { ADS, scrub, browserOf, dayHour, dayBefore, ourAddress, summary, endOf, stageOf, markOf } from '../../../server/src/ops/steps';
 import { sourceOf, countryOf, deviceOf, arrivalLine } from '../../../server/src/ops/arrival';
 
 test('an error text loses addresses, queries, long codes and long quotations, and keeps where it happened', () => {
@@ -28,8 +28,8 @@ test('a day ends at midnight in Warsaw', () => {
 });
 test('our own sign-up addresses', () => { assert.ok(ourAddress('Anniabreen+t1@example.com')); assert.ok(!ourAddress('someone@example.com')); });
 test('the daily summary reads as sentences and never breaks its code mark', () => {
-  const t = summary({ day: '2026-12-25', from: { from: { youtube: { open: 9, world: 2 }, direct: { open: 3 } }, land: { PL: { open: 12, world: 2 } }, on: {} }, steps: { open: 12, play: 5 }, ads: { b: { open: 4, play: 2, min1: 1 } }, errors: { kinds: 1, n: 3, top: 'a`b\nc' } });
-  assert.match(t, /Newcomers on 25 December/); assert.match(t, /Opened the page: \*\*12\*\*/); assert.match(t, /Sent it: \*\*0\*\*/); assert.match(t, /\*\*3\*\* of 1 kind, most often `a b c`/);
+  const t = summary({ day: '2026-12-25', ends: { closed: { min0: 2, min5: 1 }, lost: { min1: 1 } }, stops: { start: 2, king: 2 }, resumed: { lost: 3 }, from: { from: { youtube: { open: 9, world: 2 }, direct: { open: 3 } }, land: { PL: { open: 12, world: 2 } }, on: {} }, steps: { open: 12, play: 5 }, ads: { b: { open: 4, play: 2, min1: 1 } }, errors: { kinds: 1, n: 3, top: 'a`b\nc' } });
+  assert.match(t, /Newcomers on 25 December/); assert.match(t, /ended: \*\*4\*\* \(closed the page \*\*3\*\*, 2 in the first minute; line lost \*\*1\*\*\); back in time after a break: \*\*3\*\*\nThey stopped: before the first rat \*\*2\*\*, on the way to the king \*\*2\*\*/); assert.match(t, /Opened the page: \*\*12\*\*/); assert.match(t, /Sent it: \*\*0\*\*/); assert.match(t, /\*\*3\*\* of 1 kind, most often `a b c`/);
   assert.match(t, /From ad b: opened \*\*4\*\*, pressed Play \*\*2\*\*, guest \*\*0\*\*, in the world \*\*0\*\*, 1 \/ 5 minutes \*\*1 \/ 0\*\*/); assert.ok(!t.includes('From ad a'));
   assert.match(t, /Came from: YouTube \*\*9\*\* \(2 new in the world\), direct or unknown \*\*3\*\*\nCountries: Poland \*\*12\*\* \(2 new in the world\)/); assert.ok(!t.includes('Playing on'));
 });
@@ -66,4 +66,14 @@ test('the country only from Cloudflare, with the secret; the device from the bro
   assert.equal(deviceOf('Mozilla/5.0 (Linux; Android 14; SM-X910) Chrome/131 Safari/537'), 'tablet'); assert.equal(deviceOf('Mozilla/5.0 (Windows NT 10.0)'), 'computer');
   assert.equal(arrivalLine({ from: 'youtube', country: 'PL', device: 'phone' }), 'Came from YouTube. Country: Poland. On a phone.');
   assert.equal(arrivalLine({ from: 'direct', country: null, device: 'computer' }), 'Came directly, or by a link that does not say. On a computer.'); assert.equal(arrivalLine({ from: null, country: null, device: null }), '');
+});
+
+test('how a stay ended and where the newcomer stood', () => {
+  const c = {}, auto = new Set(['RM1', 'RM2']);
+  assert.deepEqual([[1000, 'leave'], [1001, ''], [1000, 'no answer'], [1006, ''], [4004, ''], [1013, '']].map(([code, why]) => endOf(c, code as number, why as string, false)), ['left', 'closed', 'lost', 'lost', 'other', 'other']);
+  assert.equal(endOf(c, 1006, '', true), 'error'); assert.equal(endOf(c, 1000, 'leave', true), 'left', 'who presses Leave has left'); assert.equal(endOf({ noGrace: true }, 1001, '', false), 'other'); assert.equal(endOf({ leaving: true }, 4010, '', false), 'left');
+  assert.deepEqual([0, 59, 60, 299, 300, 1800, 9999].map(markOf), ['min0', 'min0', 'min1', 'min1', 'min5', 'min30', 'min30']);
+  const at = (q: any, ghost = false) => stageOf(q, ghost, auto);
+  assert.equal(at({ RM1: { s: 'active', p: [0] } }), 'start'); assert.equal(at({ RM1: { s: 'active', p: [2] } }), 'rats'); assert.equal(at({ RM1: { s: 'done', p: [3] }, RM2: { s: 'done', p: [1] } }), 'king');
+  assert.equal(at({ RM1: { s: 'done' }, COURT: { s: 'done', p: [1] } }), 'court'); assert.equal(at({ COURT: { s: 'done', p: [1] }, BW1: { s: 'done' } }), 'errands'); assert.equal(at({}, true), 'ghost');
 });

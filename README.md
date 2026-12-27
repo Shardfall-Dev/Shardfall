@@ -4,6 +4,10 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Where new players' visits end
+
+- **For the realm's owner:** the morning post and the Game Master page now say how each new player's visit ended (pressed Leave, closed the page, lost the line, after an error, server restart), how long they had played, which errand they stood before, how many were back after a break, and how many came back on a later day. Day totals only, no names (`docs/server/NEWCOMER_STEPS.md`).
+
 ## vNEXT — The way to the king
 
 The first walk of the game, from the rats at the market to Lord Scottish, is easier to follow and has something on it.
