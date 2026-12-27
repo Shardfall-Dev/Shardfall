@@ -153,3 +153,11 @@ test('review fixes: the name comes from its own stream, and a real character ent
   const nm = (a.mg as Guise).disguise!.name; out.length = 0;
   join(w, nm, o.x + 2, o.y); assert.equal((a.mg as Guise).disguise, undefined, 'never two faces with one name'); assert.ok(said(out, a, 'off').length);
 });
+
+test('tending a disguised patient names the borrowed face, never the real one', () => {
+  const { w, out } = world(), o = spot(w), a = join(w, 'Healwyn', o.x, o.y), b = join(w, 'Secretia', o.x + 1, o.y); w.step();
+  (b.mg as Guise).disguise = { name: 'Oswin Pike', until: 1e9 }; b.hp = 20; a.ch.pack.items.push(Object.assign(SF.newItem('bandage', 5), { sid: uuid(++n) }));
+  const it = a.ch.pack.items.find((i: any) => i.id === 'bandage'); assert.equal(w.item(a.characterId, { op: 'use', item: it.sid, on: b.nid }), null);
+  fightTo(w, () => out.some(m => m[0] === a && m[2].id === 'bandage' && m[2].ph === 'done')); const lines = out.filter(m => m[0] === a && m[2].id === 'bandage' && m[2].msg).map(m => m[2].msg);
+  assert.ok(lines.length >= 2 && lines.some(l => l.includes('Oswin Pike')), lines.join()); assert.ok(!lines.some(l => l.includes('Secretia')), lines.join());
+});

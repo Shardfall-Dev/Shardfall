@@ -6173,7 +6173,7 @@ export class World {
         if (!self) { const no = this.ghAid(a, t); if (no) return no; }   // owner 2026-12-17: a Greenhand tends no grey or red
         this.useUp(a, it);
         u.band = { id: (u.band ? u.band.id : 0) + 1, healer: a.nid, on: t.nid, self, kind: c.kind, t0: now, t1: now + c.time, slips: 0 }; u.hp = a.hp;
-        const who = self ? 'yourself' : t.info.name;
+        const who = self ? 'yourself' : shownName(t.mg as Guise, t.info.name);
         this.sink(a, 'combat', { k: 'use', id: 'bandage', ph: 'begin', kind: c.kind, dur: c.time, t: t.nid, msg: `You begin applying a ${FA_WORD[c.kind]} to ${who} (${c.time} s).` });
         if (!self) this.sink(t, 'combat', { k: 'use', id: 'bandage', ph: 'tended', kind: c.kind, dur: c.time, a: a.nid, msg: `${shownName(a.mg as Guise, a.info.name)} begins to tend to you.` });
       } else if (kind === 'potion' && SF.CONSUMABLES[it.id].blast) {   // MP-05-03b: the cinder flask (game.js throwFlask)
@@ -6314,7 +6314,7 @@ export class World {
     const o = b.self ? a : this.byNid.get(b.on), t = o && o.kind === 'player' && o.ch && o.realmId === a.realmId ? o : null;
     const tell = (msg: string, x: object = {}) => this.sink(a, 'combat', Object.assign({ k: 'use', id: 'bandage', ph: 'done', kind: b.kind, msg }, x));
     if (!t) { const h = b.self ? null : this.rescueOf(a.realmId)?.patient(b.on); return h ? this.finishRoad(a, b, h, tell) : tell('Your patient is gone; the bandage is wasted.'); }
-    const who = b.self ? 'yourself' : t.info.name, Who = capFirst(who);
+    const who = b.self ? 'yourself' : shownName(t.mg as Guise, t.info.name), Who = capFirst(who);   // never the name behind a disguise
     if (!b.self && this.ghAid(a, t)) return tell(GH.LINES.aid);   // the patient turned grey or red while being tended: the bandage is wasted
     if (!b.self && (Math.hypot(t.s.x - a.s.x, t.s.y - a.s.y) > SF.FIRST_AID.range + USE.reachLag || !this.sightOf(a, t))) return tell(`${Who} moved out of reach; the ${FA_WORD[b.kind]} is wasted.`);
     const st = this.patientOf(t), now = SF.firstAidKind(st);
@@ -7524,7 +7524,7 @@ export class World {
     if (!t.hidden) { t.hidden = true; t.quiet = { left: 0, acc: 0, used: false }; }
     const p = this.populations.get(t.realmId);
     if (p) for (const c of p.creatures.values()) if (c.target === t.nid && !c.pet) { c.state = 'return'; c.target = 0; c.why = 'lost its quarry'; }   // magic.js effectOn 'concealment', as game.js finishHide
-    this.sink(t, 'combat', { k: 'hide', ph: 'hidden', msg: t === a ? VEIL_LINES.cast : VEIL_LINES.given(a.info.name), veil: d });
+    this.sink(t, 'combat', { k: 'hide', ph: 'hidden', msg: t === a ? VEIL_LINES.cast : VEIL_LINES.given(shownName(a.mg as Guise, a.info.name)), veil: d });
   }
   /* the veil ends: the character is revealed if the spell hid it, else it stays hidden by its skill */
   private endVeil(a: Actor, msg: string) {
