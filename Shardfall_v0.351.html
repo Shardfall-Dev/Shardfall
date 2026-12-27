@@ -40271,7 +40271,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    characters and leave with actor.leave. welcome carries the world clock ({ hour, dayMinutes, period }). Clients still send
    only hello, ping, resync and move.
    v4 (Server Combat v1): fights are the server's. A client may arm on a creature (target { nid }) or stand down (target
-   { nid: null }), and as a ghost ask to be restored (resurrect { at: 'shrine' | 'bound' }); it never sends a swing, a hit or
+   { nid: null }), and as a ghost ask to be restored (resurrect { at: 'shrine' | 'bound' }; alive beside a shrine, { at: 'bind' } binds the soul there); it never sends a swing, a hit or
    damage. The server swings when the timer, reach and sight allow and tells everyone in view what happened (combat
    { k: 'tele' | 'hit' | 'miss' | 'parry' | 'whiff' | 'death' | 'res' | 'refused', a, t, dmg, hp, … }); you learn what you
    learned (gain { skill, value, stat?, statValue? }); state.you carries hp, hpMax, ghost and armed.
@@ -41198,7 +41198,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (p.op === 'release' && !has(p, 'nid') && !has(p, 'rune') && !has(p, 'x')) return 'release needs nid, rune, or x and y';
       return null;
     },
-    resurrect: p => !onlyKeys(p, ['at']) || (p.at !== 'shrine' && p.at !== 'bound') ? "at must be 'shrine' or 'bound'" : null,
+    resurrect: p => !onlyKeys(p, ['at']) || (p.at !== 'shrine' && p.at !== 'bound' && p.at !== 'bind') ? "at must be 'shrine', 'bound' or 'bind'" : null,
     move: p => {
       if (!onlyKeys(p, ['inputs']) || !Array.isArray(p.inputs)) return 'inputs must be an array';
       if (p.inputs.length < 1 || p.inputs.length > P.MAX_INPUTS) return 'between 1 and ' + P.MAX_INPUTS + ' inputs';
@@ -41843,7 +41843,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.351","protocol":8,"rules":"32c0ccc213a0a84545c5f11c159e5b3b8517bb7ef686e3b9428d32d51917c35e"};
+const SF_RELEASE = {"build":"0.351","protocol":8,"rules":"63ed6636c7e0e849664b6e057e5c5866dd37cb22f4e483b55ff7a30dc333c692"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -43974,6 +43974,9 @@ function owCombat(p) {
   if (p.k === 'broke' && me) { log((SF.ITEMS[p.itemDef] ? SF.ITEMS[p.itemDef].n : 'An item') + ' breaks!', '#ff6a5a'); return; }
   if (p.k === 'shot' && a) { if (mine) { try { playOnce('Bow_Attack', 0); P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); snd('bow.release', { key: 'P' }); } catch (e) { } } if (t) { const o = VFX.shot(a, t.x, t.y, p.ammo === 'bolt' || p.w === 'Crossbow') || a; EFX.push(VFX.track({ k: 'proj', x: o.x, y: o.y, tx: t.x, ty: t.y, t0: GT, t1: GT + (p.flight || 1), col: '#e8dcc0', arrow: p.ammo === 'bolt' || p.w === 'Crossbow' ? 'bolt' : 'arrow', z0: 52, tz: VFX.ctrZ(t), at: GT + 99, fn: () => { } })); } return; }
   if ((p.k === 'wide' || p.k === 'blocked') && t) { floater(t.x, t.y, p.k, '#c8c8c8'); return; }
+  if (p.k === 'soulbound') {   // the shrine 'Return to shrine' leads to from now on
+    const s = SHRINES.find(z => z.id === p.shrine); if (!s) return; P.bound = s.id; if (ON.lobby && ON.lobby.ch) ON.lobby.ch.boundShrine = s.id; log('Your soul is bound to the ' + s.n + '.', '#ffe08a'); return;
+  }
   if (p.k === 'res' && t && t !== P) { if (t.kind === 'remote') t.ghost = false; log(`${p.name || t.name} is restored to life${p.by ? ' by ' + p.by : ''}.`, '#ffe08a'); }
 }
 function owProc(p, a, t, me) {
@@ -45810,6 +45813,7 @@ function owInteract(survey) {
     const k = owNearest(), st = k && k.kind === 'npc' ? nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']) : null;
     if (k && !errandHere(k) && !(st && Math.hypot(st.x + .5 - P.x, st.y + .5 - P.y) < dist(k, P))) { P.sel = k; return k.kind === 'corpse' ? owTouchRemains(k) : owOpenCounter(k); }
   }
+  if (!survey && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel)) && SHRINES.some(s => Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) <= 2.2)) return owSend('resurrect', { at: 'bind' });   // game.js interact: beside a shrine your soul is bound there
   if (!survey && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel)) && roadInteract()) return;   // a wreck on the cart road beside you
   if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); if (st) return openCraft(st.k, !!st.home); if (typeof fnStationRefused === 'function' && fnStationRefused()) return; }   // MP-05-05: game.js interact; SBX-1b: home stations
   if (!ONW.gather) return log('Gathering is not online on this server.', '#ffb070');

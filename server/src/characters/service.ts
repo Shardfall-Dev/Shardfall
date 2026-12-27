@@ -220,7 +220,7 @@ export class Characters {
      that this process still owns the realm and throws FencedError, writing nothing, if it does not; the batch is one realm's
      characters and only characters of that realm are written. fence null: no living world runs, so no realm is claimed (the
      alpha lobby and the tests that run without creatures); the gateway passes one whenever a living world runs. */
-  async savePositions(list: { id: string; x: number; y: number; sect: number; ship?: string; town: string; stam: number; hotbar?: unknown[]; locks?: { str: string; dex: string; int: string }; kit?: unknown; pets?: unknown[]; ignores?: unknown[]; law?: { flag: number; counts: number[] }; greenhand?: { s: number; end: string | null }; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown; deeds?: unknown } }[], fence: Fence | null) {
+  async savePositions(list: { id: string; x: number; y: number; sect: number; ship?: string; town: string; stam: number; hotbar?: unknown[]; locks?: { str: string; dex: string; int: string }; bound?: string | null; kit?: unknown; pets?: unknown[]; ignores?: unknown[]; law?: { flag: number; counts: number[] }; greenhand?: { s: number; end: string | null }; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown; deeds?: unknown } }[], fence: Fence | null) {
     if (!list.length) return 0;
     return writeTx(this.db, async c => {
       if (fence) await assertOwner(c, fence);
@@ -245,6 +245,11 @@ export class Characters {
       if (lk.length) {   // the attribute locks (one statement for the batch)
         await c.query(`update game.characters c set stat_locks = v.locks from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as locks) v
           where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [lk.map(a => a.id), lk.map(a => JSON.stringify(a.locks)), realm]);
+      }
+      const bd = list.filter(a => typeof a.bound === 'string');
+      if (bd.length) {   // the shrine a soul was bound to in play (World.resurrect 'bind'; one statement for the batch)
+        await c.query(`update game.characters c set bound_shrine = v.bound from (select unnest($1::uuid[]) as id, unnest($2::text[]) as bound) v
+          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [bd.map(a => a.id), bd.map(a => a.bound), realm]);
       }
       const kt = list.filter(a => a.kit && typeof a.kit === 'object');
       if (kt.length) {   // gear sets and the restock list (one statement for the batch)

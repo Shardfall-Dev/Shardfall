@@ -177,7 +177,7 @@ export interface Actor {
   lastSentSelf: unknown[] | null;
   heldAt: number;   // the last tick its state was left out (World.pace)
   /* combat (null ch: no combat for this character, e.g. a world without rules) */
-  ch: any | null; hp: number; mana: number; ghost: boolean; ghostAt: number; bound: string | null;
+  ch: any | null; hp: number; mana: number; ghost: boolean; ghostAt: number; bound: string | null; boundNew?: boolean;   // boundNew: bound to another shrine since entering (written with the position)
   sw: { t: number; ready: boolean }; armed: number; lastCombat: number;
   /* war mode (v0.81): the combat stance. Peace is the default and is never saved; no swing is made from peace (CLAUDE.md) */
   war: boolean;
@@ -922,7 +922,7 @@ export class World {
          optional field of Actor goes here too (tests/server/unit/tick-shapes.test.ts) */
       hidden: undefined, gmHidden: undefined, veil: undefined, noto: undefined, ship: undefined, rootUntil: undefined, pinUntil: undefined, keen: undefined, task: undefined, craft: undefined, pick: undefined, coat: undefined, hiding: undefined, stealing: undefined,
       walked: undefined, wfx: undefined, ccr: undefined, wRef: undefined, quiet: undefined, houseIn: undefined, ghNoted: undefined, hotbar: undefined, locks: undefined, kit: undefined, peaceAt: undefined, houseAway: undefined, houseAwayAt: undefined, ignores: undefined, pets: undefined, stabled: undefined,
-      spiritUntil: undefined, snooped: undefined, law: undefined, harm: undefined, report: undefined, bwLog: undefined, bwAddr: undefined, heavyFrom: undefined, doorsLate: undefined, doorsAt: undefined };
+      spiritUntil: undefined, boundNew: undefined, snooped: undefined, law: undefined, harm: undefined, report: undefined, bwLog: undefined, bwAddr: undefined, heavyFrom: undefined, doorsLate: undefined, doorsAt: undefined };
     if (a.ch) { stamp(this.SF, allItems(a.ch)); CH_AT.set(a.ch, { a, w: this }); a.heavyFrom = Infinity; }   // FMR-007: a boon does not outlive the visit, so what only it could carry goes to the pack on arrival
     if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } a.mana = Math.max(0, Math.min(this.SF.maxMana(a.ch), Number.isFinite(a.mana) ? a.mana : 0)); }
     if (ab) a.ship = ab.r.nid;
@@ -4474,9 +4474,15 @@ export class World {
     if (!foe) return tell(LAWC.LINES.noCriminal);
     tell(W.call(a.s.x, a.s.y, foe) ? LAWC.LINES.watchComes : LAWC.LINES.noReach);
   }
-  /* resurrect(): at a shrine within reach ('shrine'), or back at the bound shrine after the wait ('bound') — game.js interact / ghostret → resurrect */
-  resurrect(characterId: string, at: 'shrine' | 'bound'): string | null {
+  /* resurrect(): at a shrine within reach ('shrine'), or back at the bound shrine after the wait ('bound') — game.js interact / ghostret → resurrect.
+     'bind': alive beside a shrine, the soul is bound there (game.js interact), so 'bound' leads back to it from then on. */
+  resurrect(characterId: string, at: 'shrine' | 'bound' | 'bind'): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.terrain) return 'Not available.';
+    if (at === 'bind') {
+      if (a.ghost) return 'Only the living can bind their soul.';
+      const s = this.terrain.shrines.find(z => Math.hypot(z.x + .5 - a.s.x, z.y + .5 - a.s.y) <= COMBAT.shrineReach); if (!s) return 'Walk to a shrine to bind your soul there.';
+      a.bound = s.id; a.boundNew = true; a.dirty = true; this.sink(a, 'combat', { k: 'soulbound', shrine: s.id }); return null;
+    }
     if (!a.ghost) return 'You are alive.';
     const shrines = this.terrain.shrines.map(s => ({ id: s.id, x: s.x + .5, y: s.y + .5 }));
     if (at === 'shrine') {
