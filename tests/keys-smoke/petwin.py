@@ -106,6 +106,10 @@ with sync_playwright() as p:
     at = ev("() => { const r = document.querySelector('#petwin').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }")
     press('Shift+P'); press('Shift+P'); at2 = ev("() => { const r = document.querySelector('#petwin').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }")
     check(at == at2 and abs(at[1] - (box[1] - 12 + 120)) < 30, 'it moves by its title bar and opens where it was left', [box, at, at2])
+    # the control slots filled, each pet's own, and the followers that are not standing here (a ridden horse, a spirit)
+    sl = ev("""() => { const S = __SF, P = S.P, txt = () => { S.pwRender(); return document.querySelector('#petwin').innerText; }, a = txt(), want = S.petCount(); P.petGhosts = [{ type: 'horse', name: 'your horse' }]; const b = txt(), w2 = S.petCount(); P.petGhosts = []; txt(); return { a, b, want, w2 }; }""")
+    check(f"Control slots: {sl['want']} of 5 filled" in sl['a'] and ' slot' in sl['a'].split('filled')[1], 'the window counts the control slots', sl)
+    check(sl['w2'] == sl['want'] + 1 and f"Control slots: {sl['w2']} of 5 filled" in sl['b'] and 'spirit is with you' in sl['b'], 'a pet spirit is shown with the slot it fills', sl)
     # Release asks once more
     n0 = ev("() => __SF.ents.filter(e => e.kind === 'pet' && !e.gone).length")
     click('#petwin .pwrow[data-i="1"] [data-pw=release]')
@@ -122,6 +126,8 @@ with sync_playwright() as p:
       const m = { kind: 'mon', online: true, id: 1e6 + 77, nid: 77, type: 'deer', name: 'a deer', x: S.P.x + 1.5, y: S.P.y + .5, sect: 0, hp: 20, max: 20, state: 'idle', buf: [] };
       S.ents.push(m); window.__deer = m; }""")
     pg.wait_for_timeout(400)
+    on = ev("() => { const S = __SF; S.owPetNews({ k: 'pet', ph: 'slots', used: 4, off: [{ type: 'horse', why: 'spirit' }] }); S.pwRender(); return document.querySelector('#petwin').innerText; }")
+    check('Control slots: 4 of 5 filled' in on and 'spirit is with you' in on, 'online: the window shows the count the server sent', on)
     sent = lambda: ev("() => window.__sent.filter(m => m.type === 'pet').map(m => m.p)")
     def oclick(sel): ev("() => { window.__sent.length = 0; }"); click(sel); return sent()
     r = oclick('#petwin .pwall [data-c=guard]'); check(r == [{'op': 'guard'}], 'online: All Guard me sends one pet guard (no nid: all)', r)

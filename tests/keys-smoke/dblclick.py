@@ -95,6 +95,15 @@ with sync_playwright() as p:
     check(ev("() => __SF.dcWhat({ kind: 'remote', name: 'Ann' })") == 'attack', 'online: in war mode another player is attacked (the PvP law asks first)')
     ev("() => { __SF.P.war = false; }")
     check(ev("() => __SF.dcWhat({ kind: 'remote', name: 'Ann' })") == 'doll', 'online: in peace another player\'s paper doll opens')
+    # ---------- another player's horse: says whose it is, by double-click and by the Ride key; in war mode it stays an attack ----------
+    r = ev("""() => { const S = __SF, P = S.P, said = f => { const n = S.LOG.length, v = f(); return [v === undefined ? null : v, S.LOG.slice(n).map(l => l.t).join(' | ')]; };
+      const h = { kind: 'mon', type: 'horse', name: "Dorna's horse", nid: 78, ownedBy: 'char-dorna', online: true, hp: 30, max: 30, x: P.x + 1, y: P.y, sect: P.sect }, d = { kind: 'remote', name: 'Dorna', characterId: 'char-dorna', nid: 79, online: true, x: P.x + 2, y: P.y };
+      window.__onw.remotes.set(79, d); window.__sent.length = 0; P.mount = null; P.war = false;
+      const dbl = said(() => S.rideDbl(h)); P.sel = h; const key = said(() => S.rideToggle()); P.war = true; const war = said(() => S.rideDbl(h));
+      window.__onw.remotes.delete(79); P.war = false; const gone = said(() => S.rideDbl(h)); P.sel = null; return { dbl, key, war, gone, sent: window.__sent.length }; }""")
+    check(r['dbl'][0] is True and 'belongs to Dorna' in r['dbl'][1] and 'Trade' in r['dbl'][1] and r['sent'] == 0, "double-click on another player's horse says whose it is", r)
+    check('belongs to Dorna' in r['key'][1] and 'You have no horse' not in r['key'][1], "the Ride key on another player's horse says the same", r)
+    check(r['war'] == [False, ''] and 'belongs to someone else' in r['gone'][1], 'war mode leaves it to the attack; an owner out of sight is not named', r)
     ev("() => { document.body.classList.remove('online', 'online-items'); __SF.owStdOnw(null); const S = __SF; S.ents.splice(S.ents.indexOf(window.__e), 1); }")
     check(not errs, 'no page errors', errs[:3])
     ctx.close(); b.close()

@@ -28,11 +28,16 @@ function rideTarget() {
   let best = null, bd = 1e9; for (const e of ents) if (isRideable(e) && !e.gone && !e.foreign && !e.summon && (!e.owner || !P.charId || e.owner === P.charId)) { const d = dist(e, P); if (d < bd) { bd = d; best = e; } }
   return best;
 }
-function rideToggle() { if (P.mount) return rideDismount(); const t = rideTarget(); if (!t) return log('You have no horse here. Every stablemaster sells a riding horse.', '#ffb070'); rideMount(t); }
+/* someone else's horse under a Ride press or a double-click: say whose it is (it used to say nothing, or that you have no horse).
+   Online another player's pet is a creature with an owner (ownedBy). In war mode the double-click stays an attack (src/dblclick.js). */
+const rideTheirs = e => !!e && !e.gone && !e.summon && !!SF.SK.rideable(e.type) && typeof owTheirPet === 'function' && owTheirPet(e);
+function rideNotYours(e) { const o = owOwnerOf(e); log(SF.SK.RIDE_LINES.theirs(o && o.name), '#ffb070'); }
+function rideToggle() { if (P.mount) return rideDismount(); if (rideTheirs(P.sel)) return rideNotYours(P.sel); const t = rideTarget(); if (!t) return log('You have no horse here. Every stablemaster sells a riding horse.', '#ffb070'); rideMount(t); }
 /* 2026-12-19 (owner: "we need dbl click to mount like in UO"): a double-click (two taps within 0.7 s) on your own horse mounts it, by
    the Ride key's rules (rideMount: yours, in reach, not aboard a ship, alive); true when the double-click was taken. Anything else
    (someone else's horse, a creature, a person) keeps its double-click: a paper doll, an attack in war mode. */
 function rideDbl(e) {
+  if (!P.war && !P.mount && !P.ghost && rideTheirs(e)) { rideNotYours(e); return true; }
   if (!isRideable(e) || e.gone || e.foreign || e.summon || P.mount || (e.owner && P.charId && e.owner !== P.charId)) return false;
   rideMount(e); return true;
 }
