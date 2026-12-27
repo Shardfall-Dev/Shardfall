@@ -15,6 +15,10 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **Smaller.** "Bandage other" works from the Abilities page and on a selected pet. War traps go off with sight and sound for everyone near. Tending somebody in disguise does not give their name away.
 - Tests: `tests/online-buttons.test.js`, and in `tests/server/unit/` `pet-safety`, `pvp`, `disguise`, `combat`, `summons`, `ships` and `wards`; `tests/server/fence.test.ts`.
 
+## v0.352 — Entering the world works every time
+
+- Signing in or reloading no longer stops on "Entering the world" after certain things have happened in the realm. Test: `tests/online-buttons.test.js`.
+
 ## v0.351 — Gear sets, the bank restock, a live page of who is playing, and macros
 
 - **Macros.** Eight per character, up to twelve steps each: spells, skills, items, targets, pet orders, gear sets, one exact weapon. Press Record and play, or pick the steps from a list; name them, move them, take one out.
