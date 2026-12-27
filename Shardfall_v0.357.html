@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.356</title>
+<title>Anniabreen Online v0.357</title>
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAwFBMVEWecRz/wS29iyowLzb/qBrMjRo7NTJVT0+qhT3/wDD/0i///39uUhydgkXjsUMMCw8AAAD9uy5KSlL/wy7ZlRr//wA9QlT/tzEqKjClg0AZFhf+02v/qlXImDb+vC75zWXmnRoVExYuJBb/fwD/uy7/vS4mHRE7O0KYfEGuhzb/AAD/uSxWUlP/qgAdHCF0ZEmGXhb/uy7+x0pQOxb/vC7/4XL//1ViWU1oXUuCbUfbpzXorC//zDP/wC9rTRiPZhk4DH2lAAAAQHRSTlP/Yv//Bf+OjYS9/wL////+APv+/v8B/hL+/pD/A/91/////wJPzf////8BKf8D////kv//rf8Di/////8HxP//tDyjsgAAAuBJREFUeNrtllt3ojAUhdHa+8yQGC46CorgDVCng1Wrtf3//6q5cknUAr7Mw5zVxQOwv+xzdmLRwIUybXK1zUvvaOcfhX18CQJ86Yc1AERuB0eEjkHrEuIcgMjdMUIQIjR2W/RGBcDCFHJSGNGwgbkoDfDxakEqFwhswi8FCPNyRP8yRPg9AGcWrVO5s1o5KWId0ceXARuwcGEmb+PKENBd4BcuAXwTREfxdnPX5rVrCsQxAqZ/HtAHvsvcI8RWF7VyxH3XL5rIA2wQPfKV9lw+XS6nHLHnjx4jYJ8E4OkHfBk4E3Idl0DMIDcR5NNIAXifCPtObGXyDGHFjmiD7DQJgEfzUly+o+eqUzTxQsZdAJh9od/vLEWeIqzdXhD6ZgHQEnqHNe/pSnlsFI4gbPKAdP15++Ty+T7mqYcMQOZP73ap/aV+ppa0jS57NwALAXgOIzp/NKf6gv3JqNAGJVAPCEbhMwf0wRpl/Rfb1+a6QmBzQGvahEbOD2vgEKv6iTMYqYT4wJvYUIDvjynxzVL0+p9hb6YrBOuNCsbkXGl4FFEWoDT/iWH0JAssCxZmhMUaPhluamCqywaMwatkQZ+mFlws1oDPRgjJBG4UA8bgtAXIxugDzQTvZASsA9UABigWRA9o/A5MDLDpTyfZAycMYIBi4YbvBQTtHIBswo5qgABkCx2+Hb8DUAMEIFsoC6AGaAuShZIAZoA6kCyUBDADDFC0UA7ADTBA0UI5ADdgUH3v9WdVgHfLHfxl9cur6uCTO+D/3z8rtzAy8gBYfQa6NswAaF4jxiQPSOrsxGYKQE6trfwxTAE/6h2mWw5AB68WgCVJAFq948ySlDOsAqBJyhlWAiQMkNQGkCTlDKsBcJIQfVwBwEnCg3cFAP8qyBlWBIwMOcOKAPn7oDogSa4EnPnY+g/4FwEIPXXbcVwWEMft7hMWccC7i6vxcL/d3v0uVXfb7f1Dg6jINxK4sr4ATR8u5AgW1eoAAAAASUVORK5CYII=">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2701,7 +2701,7 @@ SK.petSlots = type => SK.PET_SLOTS[type] || 1;
 SK.slotsOf = types => (types || []).reduce((n, t) => n + SK.petSlots(t), 0);
 /* null when a pet of this kind fits beside the ones kept (used: the slots they fill), else the refusal */
 SK.slotRefusal = (used, type) => used + SK.petSlots(type) <= SK.PET_LIMIT ? null
-  : 'You have too many followers to control that creature (' + SK.petSlots(type) + ' of ' + SK.PET_LIMIT + ' control slots; ' + Math.max(0, SK.PET_LIMIT - used) + ' free).';
+  : 'You have too many followers to control that creature: it needs ' + SK.petSlots(type) + ' control slot' + (SK.petSlots(type) === 1 ? '' : 's') + ' and you have ' + Math.max(0, SK.PET_LIMIT - used) + ' free (yours fill ' + used + ' of ' + SK.PET_LIMIT + ').';
 /* Bonding (SBX-14): a tamed pet that has spent BOND.secs (two hours of play) in the world with its owner bonds at its next meal. A
    bonded pet that dies is not lost: its spirit stays with its owner (out of the world, still filling its slots) until the owner calls
    it back with a bandage (BOND.time seconds, BOND.vet real Veterinary and BOND.lore real Animal Lore) or lets it go. It comes back with
@@ -2932,6 +2932,8 @@ SK.RIDE_LINES = {
   down: 'You dismount.',
   thrown: 'The blow knocks you from your mount!',
   died: 'Your horse shies away from your body and waits.',
+  theirs: who => 'That horse belongs to ' + (who || 'someone else') + '. Only its owner can ride it, until they give it to you through Trade.',
+  yours: 'The horse is yours to ride: stand beside it and double-tap it, or select it and press Ride.',
   board: 'Dismount before you board a ship.',
   sold: 'Here is thy riding horse. Tap it and press Ride; thou shalt cover twice the ground.',
 };
@@ -32514,11 +32516,16 @@ function rideTarget() {
   let best = null, bd = 1e9; for (const e of ents) if (isRideable(e) && !e.gone && !e.foreign && !e.summon && (!e.owner || !P.charId || e.owner === P.charId)) { const d = dist(e, P); if (d < bd) { bd = d; best = e; } }
   return best;
 }
-function rideToggle() { if (P.mount) return rideDismount(); const t = rideTarget(); if (!t) return log('You have no horse here. Every stablemaster sells a riding horse.', '#ffb070'); rideMount(t); }
+/* someone else's horse under a Ride press or a double-click: say whose it is (it used to say nothing, or that you have no horse).
+   Online another player's pet is a creature with an owner (ownedBy). In war mode the double-click stays an attack (src/dblclick.js). */
+const rideTheirs = e => !!e && !e.gone && !e.summon && !!SF.SK.rideable(e.type) && typeof owTheirPet === 'function' && owTheirPet(e);
+function rideNotYours(e) { const o = owOwnerOf(e); log(SF.SK.RIDE_LINES.theirs(o && o.name), '#ffb070'); }
+function rideToggle() { if (P.mount) return rideDismount(); if (rideTheirs(P.sel)) return rideNotYours(P.sel); const t = rideTarget(); if (!t) return log('You have no horse here. Every stablemaster sells a riding horse.', '#ffb070'); rideMount(t); }
 /* 2026-12-19 (owner: "we need dbl click to mount like in UO"): a double-click (two taps within 0.7 s) on your own horse mounts it, by
    the Ride key's rules (rideMount: yours, in reach, not aboard a ship, alive); true when the double-click was taken. Anything else
    (someone else's horse, a creature, a person) keeps its double-click: a paper doll, an attack in war mode. */
 function rideDbl(e) {
+  if (!P.war && !P.mount && !P.ghost && rideTheirs(e)) { rideNotYours(e); return true; }
   if (!isRideable(e) || e.gone || e.foreign || e.summon || P.mount || (e.owner && P.charId && e.owner !== P.charId)) return false;
   rideMount(e); return true;
 }
@@ -39003,6 +39010,14 @@ ACT_WIN.push(['pets', 'Pets window', 'Pets']);
 KB_WIN.push(['ui:pets', 'Pets window', 'shift+p']); KB_CAT_OF['ui:pets'] = 'Pets';
 /* your pets here (the same as actPetsHere: someone else's summon and a wild one are not yours) */
 const pwPets = () => ents.filter(e => e.kind === 'pet' && !e.gone && !e.foreign && !(e.summon && e.summon.wild));
+/* the control slots your followers fill (SK.slotsOf), and the followers that are not in the list because they do not stand in the
+   world: the horse you ride, a bonded pet's spirit, one that found no room here. Online the server says (pet 'slots' news). */
+function pwSlots() {
+  if (ONW) return ONW.petSlots || null;
+  return { used: petCount(), off: (P.mount ? [{ type: P.mount.type, why: 'ridden' }] : []).concat((P.petGhosts || []).map(g => ({ type: g.type, why: 'spirit' }))) };
+}
+const PW_OFF = { ridden: 'you are riding it', spirit: 'its spirit is with you. “Call back a pet” or “Let a pet\'s spirit go” (Bind keys, Pets)', away: 'no room for it here, it comes back later' };
+const pwSlotN = n => n + (n === 1 ? ' slot' : ' slots');
 /* the first key on each action now (kbMap: what a press would run), read at most once a second */
 function pwKeys() {
   if (PW.keys && performance.now() - PW.keysAt < 1000) return PW.keys;
@@ -39030,7 +39045,7 @@ function pwCss() {
 #petwin .pwn{display:flex;align-items:baseline;gap:6px}#petwin .pwn b{font-weight:600;color:#f3e3bd;cursor:pointer}#petwin .pwn span{color:#bfa874;font-size:12px;margin-left:auto;white-space:nowrap}
 #petwin .pwhp{height:6px;margin:4px 0 5px;background:#120c07;border:1px solid #4b3820;border-radius:3px;overflow:hidden}#petwin .pwhp i{display:block;height:100%;background:#5fd068}
 #petwin .pwcmd{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}#petwin .pwcmd button.pc{min-height:32px;font-size:11px}
-#petwin .pwnote{color:#bfa874;font-size:12px}
+#petwin .pwslots b{font-weight:600;color:#ecd6a0}#petwin .pwnote{color:#bfa874;font-size:12px}
 #b-pets{position:fixed;z-index:6;width:46px;height:46px;padding:0;display:flex;align-items:center;justify-content:center;flex-direction:column;font:600 10px var(--wsans,sans-serif)}
 #b-pets .bagico,#b-pets .bagglyph{margin-bottom:-2px}#b-pets[hidden]{display:none!important}`;   /* display:flex above would beat the hidden attribute: the button showed with no pets, unplaced at the top left */
   document.head.appendChild(st);
@@ -39084,8 +39099,8 @@ function pwClose() { if (!PW.el || PW.el.hidden) return; PW.el.hidden = true; PW
 function pwToggle() { if (PW.el && !PW.el.hidden) pwClose(); else pwOpen(); }
 /* the rows: rebuilt only when the pets or the keys change, so a highlight (mouse, Quick Bind, controller) stays where it is */
 function pwRender() {
-  const el = PW.el; if (!el || el.hidden) return; const pets = pwPets();
-  const keys = PW_CMDS.map(c => pwKey(c[2])).join('|') + '|' + pwKey('act:pet_dismiss'), sig = pets.map(p => (p.id || p.nid) + ':' + (p.name || '')).join(',') + '#' + keys + '#' + (PW.sure ? PW.sure.k : '');
+  const el = PW.el; if (!el || el.hidden) return; const pets = pwPets(), sl = pwSlots();
+  const keys = PW_CMDS.map(c => pwKey(c[2])).join('|') + '|' + pwKey('act:pet_dismiss'), sig = pets.map(p => (p.id || p.nid) + ':' + (p.name || '')).join(',') + '#' + keys + '#' + (PW.sure ? PW.sure.k : '') + '#' + (sl ? sl.used + sl.off.map(o => o.type + o.why).join() : '');
   if (sig !== PW.sig) {
     PW.sig = sig; PW.pets = pets; const body = el.querySelector('.pwb');
     const allBtns = PW_CMDS.map(([c, n, id]) => `<button type="button" class="pc${c === 'attack' ? ' k' : ''}" data-pw="cmd" data-c="${c}" data-id="all:${c}" data-qbid="${id}" title="${esc(PW_ALL[c])} (${esc(pwDesc(id))})">${esc(n)}<kbd>${esc(pwKey(id))}</kbd></button>`).join('');
@@ -39095,7 +39110,8 @@ function pwRender() {
         + PW_CMDS.map(([c, n, id]) => `<button type="button" class="pc${c === 'attack' ? ' k' : ''}" data-pw="one" data-c="${c}" data-i="${i}" data-id="${k}:${c}" data-qbid="${id}" title="${esc(n)}: ${esc(cap1(p.name || 'pet'))} only">${esc(n)}</button>`).join('')
         + `<button type="button" class="pc rel${sure ? ' sure' : ''}" data-pw="release" data-i="${i}" data-id="${k}:release" data-qbid="act:pet_dismiss" title="Release ${esc(p.name)} into the wild for good">${sure ? 'Sure?' : 'Release'}</button></div></div>`;
     }).join('');
-    body.innerHTML = `<div class="pwall" role="group" aria-label="Orders for all your pets">${allBtns}</div>` + (pets.length ? rows : '<div class="pwnote">You have no pets here. Tame a creature with Animal Taming and it shows here.</div>')
+    const kinds = sl ? `<div class="pwslots"><b>Control slots: ${sl.used} of ${SF.SK.PET_LIMIT} filled</b></div>` + sl.off.map(o => `<div class="pwnote pwoff">${esc(cap1(MON[o.type].n))} (${pwSlotN(SF.SK.petSlots(o.type))}): ${esc(PW_OFF[o.why] || '')}</div>`).join('') : '';
+    body.innerHTML = kinds + `<div class="pwall" role="group" aria-label="Orders for all your pets">${allBtns}</div>` + (pets.length ? rows : '<div class="pwnote">You have no pets here. Tame a creature with Animal Taming and it shows here.</div>')
       + '<div class="pwnote">Kill attacks your selection. Guard follows you and fights whoever attacks you. Stop: peace, stand passive. Hover a button and use Bind keys to give it a key.</div>';
     if (typeof GP !== 'undefined' && GP.focus && !document.contains(GP.focus) && typeof gpRefind === 'function') { const b = gpRefind(el); if (b) gpSetFocus(b); }
   }
@@ -39108,7 +39124,7 @@ function pwLive() {
   for (const row of el.querySelectorAll('.pwrow')) {
     const p = PW.pets[+row.dataset.i]; if (!p) continue; const f = p.max ? cl(p.hp / p.max, 0, 1) : 0;
     const bar = row.querySelector('.pwhp i'); bar.style.width = (f * 100).toFixed(1) + '%'; bar.style.background = f > .5 ? '#5fd068' : f > .25 ? '#f0c040' : '#e0503c';
-    const st = (SF_PETORDERS.LABEL[p.order] || p.order || '') + (p.type && p.loyal !== undefined ? ' · ' + loyaltyWord(p) : '') + ' · ' + Math.ceil(p.hp || 0) + '/' + (p.max || 0);
+    const st = (SF_PETORDERS.LABEL[p.order] || p.order || '') + (p.type && p.loyal !== undefined ? ' · ' + loyaltyWord(p) : '') + ' · ' + Math.ceil(p.hp || 0) + '/' + (p.max || 0) + (p.type && !p.summon ? ' · ' + pwSlotN(SF.SK.petSlots(p.type)) : '');
     const s = row.querySelector('.pwst'); if (s.textContent !== st) s.textContent = st;
     row.classList.toggle('sel', P && P.sel === p);
     for (const b of row.querySelectorAll('button[data-pw=one]')) b.classList.toggle('on', p.order === b.dataset.c);
@@ -39167,7 +39183,7 @@ setInterval(() => { try { pwTick(); } catch (x) { console.error(x); } }, 250);
 /* the window's key: ui:pets runs through inputUi like every window key, offline and online */
 { const base = inputUi; inputUi = function (id, what) { if (what === 'pets') { if (typeof SCREEN !== 'undefined' && SCREEN) return; return pwToggle(); } return base.apply(this, arguments); }; }   // eslint-disable-line no-func-assign
 ACT.pwopen = () => pwOpen();
-if (window.__SF) Object.assign(window.__SF, { PW, pwOpen, pwClose, pwToggle, pwRender, pwPets, pwTop: () => winTop(), petCommand: typeof petCommand === 'function' ? petCommand : undefined, PO: SF_PETORDERS });
+if (window.__SF) Object.assign(window.__SF, { PW, pwOpen, pwClose, pwToggle, pwRender, pwPets, owPetNews: typeof owPetNews === 'function' ? owPetNews : undefined, pwTop: () => winTop(), petCommand: typeof petCommand === 'function' ? petCommand : undefined, PO: SF_PETORDERS });
 /* ---------- gear sets and restocking (Asmax 2026-12-23 / 12-26; docs/design/GEAR_SETS.md) ----------
    The dress and restock helpers an old-school player knows from the assistants, as part of the game. A gear set is a list of your own
    real pieces: one press puts on the ones that are in your backpack and names what it left out. The restock list is an amount to carry
@@ -42156,7 +42172,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.356","protocol":8,"rules":"fcb56d78a016e2436c341a503a00f5582608889186039c6733632c048a505c1b"};
+const SF_RELEASE = {"build":"0.357","protocol":8,"rules":"6cbafcd1c89e3d41068f34e0f15d2cfb01ee085dfac567332f7b737b06262d0c"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -45627,6 +45643,7 @@ function owPackNews(p, t) {
 }
 function owPetNews(p, t) {
   const W = ONW, nm = t ? t.name : p.type && MON[p.type] ? 'your ' + MON[p.type].n : 'your pet';
+  if (p.ph === 'slots') { W.petSlots = { used: +p.used || 0, off: (Array.isArray(p.off) ? p.off : []).filter(o => o && MON[o.type]) }; return; }   // src/petwin.js
   if (p.ph === 'taming') { const d = t && MON[t.type] ? MON[t.type].n : 'creature'; say(P, pick(['I always wanted a ' + d + ' like you.', 'Good ' + d + '.', 'Here ' + d + '.', 'I won\'t hurt you.'])); P.task = { kind: 'tame', online: true, label: 'Taming ' + d, t0: GT, t1: GT + (p.dur || 4), still: true, x0: P.x, y0: P.y }; return; }
   if (p.ph === 'stop') { P.task = null; if (p.msg) log(p.msg, '#ffb070'); return; }
   if (p.ph === 'failed') { P.task = null; log('You fail to tame the creature.'); if (p.angry) log('You seem to anger the beast!', '#ff8a6a'); return; }
@@ -45951,7 +45968,7 @@ function owTrade(p) {
     const hg = p.houses ? hs(p.houses.gave) : [], hr = p.houses ? hs(p.houses.got) : [];
     log(`Trade done. You gave ${join(gave, pg.concat(hg))} and received ${join(got, pr.concat(hr))}.`, '#a0e0a0');
     if (hr.length) log('The house is yours, with everything in it. The locks are new: one key is in your backpack (or bank), the other in your bank.', '#9fd0ff');
-    if (pr.length) log('Your new pet follows you now. Feed it to keep it loyal.', '#9fd0ff'); try { snd('loot.coin'); } catch (x) { } return;
+    if (pr.length) { log('Your new pet follows you now. Feed it to keep it loyal.', '#9fd0ff'); if (p.pets.got.some(x => SF.SK.rideable(x.type))) log(SF.SK.RIDE_LINES.yours, '#9fd0ff'); } try { snd('loot.coin'); } catch (x) { } return;
   }
   if (p.k === 'closed') { if (W.trade && W.trade.id === p.id) { W.trade = null; if (PANEL === 'trade') closePanel(); } log(p.why || 'The trade is cancelled.', '#ffb070'); }
 }

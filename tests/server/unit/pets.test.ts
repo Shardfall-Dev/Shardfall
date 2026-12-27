@@ -151,7 +151,7 @@ test('a pet set on a creature fights it: the creature turns on the pet, a kill l
   for (let k = 0; k < 30 && !wolf; k++) { const x = c.s.x + 1 + (k % 5) * .4, y = c.s.y - Math.floor(k / 5) * .4; if (p.stand(x, y)) wolf = p.spawnAt(s2.key, x, y); }
   assert.ok(wolf); c.hp = 3; w.pet(a.characterId, { op: 'attack', at: wolf!.nid }); a.s.x += 30; a.s.y += 30;   // the owner stands back: the wolf has only the bear to fight
   ticks(w, 12);
-  assert.ok(c.dead, 'the bear died'); assert.equal(msgs(out, a, 'pet').at(-1).ph, 'died'); assert.deepEqual(w.petRows(a), [], 'gone from the character');
+  assert.ok(c.dead, 'the bear died'); assert.equal(msgs(out, a, 'pet').filter((m: any) => m.ph !== 'slots').at(-1).ph, 'died'); assert.deepEqual(w.petRows(a), [], 'gone from the character');
   assert.ok(!p.creatures.has(c));
 });
 

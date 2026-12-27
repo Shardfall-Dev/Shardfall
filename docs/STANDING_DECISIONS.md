@@ -563,3 +563,10 @@ the capital safer. (3) The Winter Ledger's fourth chapter is easier for one pers
 Asked what a new player's first real adventure after the king should be, the owner chose "The stolen royal letter": a thief outside the
 gate with a letter and his own small loot; return it, sell it or keep it; optional, one new errand, no new land. The king sends newcomers
 to it before their trade's first errand, as a suggestion. `docs/design/STOLEN_LETTER.md`.
+
+## Taming pace (owner, 2026-12-27)
+
+At 50.3 Animal Taming the owner wrote: "100x taking to 53 would discourage people." Shown the measured numbers before and after, the
+owner chose "Yes, merge it as built": taming gains ×3 up to 60 real skill, easing to ×1.5 at 100 (`SF.SK.GAIN.ease`); herds of quiet
+animals near the towns (`HERDS` in `src/wilds.js`); a beast that comes at you on sight can be tamed unless it was struck in the last
+10 s. Taming minimums, success chances and the number of strong beasts stay as they are. `docs/design/TAMING_PACE.md`.

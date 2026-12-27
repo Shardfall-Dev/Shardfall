@@ -335,7 +335,7 @@ SK.petSlots = type => SK.PET_SLOTS[type] || 1;
 SK.slotsOf = types => (types || []).reduce((n, t) => n + SK.petSlots(t), 0);
 /* null when a pet of this kind fits beside the ones kept (used: the slots they fill), else the refusal */
 SK.slotRefusal = (used, type) => used + SK.petSlots(type) <= SK.PET_LIMIT ? null
-  : 'You have too many followers to control that creature (' + SK.petSlots(type) + ' of ' + SK.PET_LIMIT + ' control slots; ' + Math.max(0, SK.PET_LIMIT - used) + ' free).';
+  : 'You have too many followers to control that creature: it needs ' + SK.petSlots(type) + ' control slot' + (SK.petSlots(type) === 1 ? '' : 's') + ' and you have ' + Math.max(0, SK.PET_LIMIT - used) + ' free (yours fill ' + used + ' of ' + SK.PET_LIMIT + ').';
 /* Bonding (SBX-14): a tamed pet that has spent BOND.secs (two hours of play) in the world with its owner bonds at its next meal. A
    bonded pet that dies is not lost: its spirit stays with its owner (out of the world, still filling its slots) until the owner calls
    it back with a bandage (BOND.time seconds, BOND.vet real Veterinary and BOND.lore real Animal Lore) or lets it go. It comes back with
@@ -566,6 +566,8 @@ SK.RIDE_LINES = {
   down: 'You dismount.',
   thrown: 'The blow knocks you from your mount!',
   died: 'Your horse shies away from your body and waits.',
+  theirs: who => 'That horse belongs to ' + (who || 'someone else') + '. Only its owner can ride it, until they give it to you through Trade.',
+  yours: 'The horse is yours to ride: stand beside it and double-tap it, or select it and press Ride.',
   board: 'Dismount before you board a ship.',
   sold: 'Here is thy riding horse. Tap it and press Ride; thou shalt cover twice the ground.',
 };

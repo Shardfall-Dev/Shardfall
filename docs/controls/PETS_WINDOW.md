@@ -14,6 +14,7 @@ Owner request (Asmax, 2026-12-18): "with controller mode we need pet window if u
   - its current order (following, staying, attacking, guarding you, stopped).
 
   Clicking a pet's name selects it.
+- **Control slots.** The first line says how many of your five are filled, and each pet's line how many it takes. Followers that fill a slot without standing beside you are listed under it: the horse you ride, a bonded pet's spirit. Online the server sends the count when it changes (`pet` news `ph: 'slots'`, `World.petSlotsStep`).
 - **The top row** gives an order to all your pets at once: **Kill**, **Guard**, **Follow**, **Stay**, **Stop**. Each button shows its key, if it has one. The button lights up when every pet has that order.
 - **Each pet's row** has the same five buttons for that pet alone, plus **Release**. Release asks once more: the button turns to **Sure?** for 4 s, and a second press lets the pet go for good.
 - **Moving the window.**
