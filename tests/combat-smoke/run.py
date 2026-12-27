@@ -12,7 +12,7 @@ EXPECT = {
                  'moveInFlight': {'arrows': 1, 'noDamage': True, 'wide': True}, 'repeatTaps': 1, 'losRelease': {'fired': False, 'arrows': 0, 'ready': True}, 'rangeRelease': {'fired': False, 'arrows': 0},
                  'blocked': {'label': True, 'noDamage': True}, 'miss': {'label': True, 'blocked': False}, 'deadBefore': {'arrows': 1, 'log': 'Your target fell before the shot landed.'},
                  'empty': {'ready': True, 'warned': True}, 'xbowArrows': False, 'xbowBolt': [True, 2, 5], 'hxbowInterval': 4.75},
-  'swaps.js': {'swapDuring': {'readyAfterEquip': False, 'wait': 1.5}, 'cycle': {'fistsReadyAfter': 2.25, 'glaiveSwungAt': 2.3, 'plainGlaive': 3.0},
+  'swaps.js': {'swapDuring': {'readyAfterEquip': False, 'wait': 1.5}, 'cycle': {'fistsReadyAfter': 2.25, 'early': False, 'glaiveSwungAt': 4.25, 'ownDelay': 4.25},
                'readiness': {'readyBefore': True, 'keptOnRetarget': True, 'held': True, 'keptWhileHeld': True, 'swungWhileHeld': True}, 'prepBlocks': True},
   'mace.js': {'miss': {'stam': 55, 'cond': 100}, 'hit': {'stamLost': 3, 'cond': 97}, 'creatureStamLost': 3, 'sword': {'stamLost': 0, 'cond': 99.8}, 'toPlayer': {'lost': 23, 'expect': 23}},
   'firstaid.js': {'fullHp': {'spent': 0, 'log': 'You are not hurt.'}, 'self': {'spent': 1, 'dur': 15.0, 'kind': 'heal', 'doneEarly': False, 'healed': 43, 'log': 'You heal yourself for 43 HP.'},

@@ -774,20 +774,23 @@
     "craftable",
     "npc",
     "loot",
+    "quest",
     "player-trade"
    ],
    "soldBy": [
     "apothecary"
    ],
    "mentions": [
-    "loot"
+    "loot",
+    "quest"
    ],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
     "craftable",
     "npc",
-    "loot"
+    "loot",
+    "quest"
    ]
   },
   {
@@ -7276,18 +7279,22 @@
    "routes": [
     "craftable",
     "npc",
+    "quest",
     "player-trade"
    ],
    "soldBy": [
     "tailor",
     "tanner"
    ],
-   "mentions": [],
+   "mentions": [
+    "quest"
+   ],
    "noProductionRoute": false,
    "note": null,
    "acquisition": [
     "craftable",
-    "npc"
+    "npc",
+    "quest"
    ]
   },
   {

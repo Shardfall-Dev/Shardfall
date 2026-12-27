@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.353</title>
+<title>Anniabreen Online v0.354</title>
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAwFBMVEWecRz/wS29iyowLzb/qBrMjRo7NTJVT0+qhT3/wDD/0i///39uUhydgkXjsUMMCw8AAAD9uy5KSlL/wy7ZlRr//wA9QlT/tzEqKjClg0AZFhf+02v/qlXImDb+vC75zWXmnRoVExYuJBb/fwD/uy7/vS4mHRE7O0KYfEGuhzb/AAD/uSxWUlP/qgAdHCF0ZEmGXhb/uy7+x0pQOxb/vC7/4XL//1ViWU1oXUuCbUfbpzXorC//zDP/wC9rTRiPZhk4DH2lAAAAQHRSTlP/Yv//Bf+OjYS9/wL////+APv+/v8B/hL+/pD/A/91/////wJPzf////8BKf8D////kv//rf8Di/////8HxP//tDyjsgAAAuBJREFUeNrtllt3ojAUhdHa+8yQGC46CorgDVCng1Wrtf3//6q5cknUAr7Mw5zVxQOwv+xzdmLRwIUybXK1zUvvaOcfhX18CQJ86Yc1AERuB0eEjkHrEuIcgMjdMUIQIjR2W/RGBcDCFHJSGNGwgbkoDfDxakEqFwhswi8FCPNyRP8yRPg9AGcWrVO5s1o5KWId0ceXARuwcGEmb+PKENBd4BcuAXwTREfxdnPX5rVrCsQxAqZ/HtAHvsvcI8RWF7VyxH3XL5rIA2wQPfKV9lw+XS6nHLHnjx4jYJ8E4OkHfBk4E3Idl0DMIDcR5NNIAXifCPtObGXyDGHFjmiD7DQJgEfzUly+o+eqUzTxQsZdAJh9od/vLEWeIqzdXhD6ZgHQEnqHNe/pSnlsFI4gbPKAdP15++Ty+T7mqYcMQOZP73ap/aV+ppa0jS57NwALAXgOIzp/NKf6gv3JqNAGJVAPCEbhMwf0wRpl/Rfb1+a6QmBzQGvahEbOD2vgEKv6iTMYqYT4wJvYUIDvjynxzVL0+p9hb6YrBOuNCsbkXGl4FFEWoDT/iWH0JAssCxZmhMUaPhluamCqywaMwatkQZ+mFlws1oDPRgjJBG4UA8bgtAXIxugDzQTvZASsA9UABigWRA9o/A5MDLDpTyfZAycMYIBi4YbvBQTtHIBswo5qgABkCx2+Hb8DUAMEIFsoC6AGaAuShZIAZoA6kCyUBDADDFC0UA7ADTBA0UI5ADdgUH3v9WdVgHfLHfxl9cur6uCTO+D/3z8rtzAy8gBYfQa6NswAaF4jxiQPSOrsxGYKQE6trfwxTAE/6h2mWw5AB68WgCVJAFq948ySlDOsAqBJyhlWAiQMkNQGkCTlDKsBcJIQfVwBwEnCg3cFAP8qyBlWBIwMOcOKAPn7oDogSa4EnPnY+g/4FwEIPXXbcVwWEMft7hMWccC7i6vxcL/d3v0uVXfb7f1Dg6jINxK4sr4ATR8u5AgW1eoAAAAASUVORK5CYII=">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1376,12 +1376,13 @@ SF.MACE_STAM = [3, 5];
 
 /* the swing timer: one readiness state per fighter. The timer runs from the last swing (or equip restart) against the delay of the weapon
    in hand now, at current stamina. Once it completes the swing is ready and stays ready (a held swing survives unequipping, a new
-   target or a held spell). Equipping while not ready restarts the timer for the new weapon: no fresh swing per equip, but a ready
-   swing carries over (T2A weapon cycling). */
+   target or a held spell). Equipping while not ready restarts the timer for the new weapon: no fresh swing per equip. A ready swing carries
+   over only as far as the new weapon's own delay has passed since the timer started (owner, 2026-12-27): changing to a quick weapon between
+   blows never brings a slow one round sooner, and changing back costs nothing. */
 SF.newSwing = () => ({ t: -1e9, ready: true });
 SF.swingTick = (st, now, stam, w, dex, mx) => { if (!st.ready && now - st.t >= SF.swingDelay(stam, w, dex, mx) - 1e-9) st.ready = true; return st.ready; };
 SF.swingSpend = (st, now) => { st.t = now; st.ready = false; };
-SF.swingEquip = (st, now, stam, w, dex, mx) => { if (!SF.swingTick(st, now, stam, w, dex, mx)) st.t = now; return st.ready; };
+SF.swingEquip = (st, now, stam, w, dex, mx) => { const was = st.ready; st.ready = false; if (!SF.swingTick(st, now, stam, w, dex, mx) && !was) st.t = now; return st.ready; };
 SF.swingLeft = (st, now, stam, w, dex, mx) => st.ready ? 0 : Math.max(0, SF.swingDelay(stam, w, dex, mx) - (now - st.t));
 /* Stagger: the next attack comes up to `d` seconds later (a ready swing becomes `d` seconds from ready) */
 SF.swingDelayBy = (st, now, stam, w, dex, mx, d) => { if (st.ready) { st.ready = false; st.t = now - SF.swingDelay(stam, w, dex, mx) + d; } else st.t += d; };
@@ -9315,7 +9316,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   G.stealRefusal = gh => gh ? 'A Greenhand may not steal.' : null;
 
   G.LINES = {
-    welcome: 'You are a Greenhand: for your first 5 hours of play creatures leave you be unless you strike first, other players cannot harm you, and you keep your belongings when you die. Say "' + G.RENOUNCE_LINE + '" twice to give it up for good.',
+    welcome: 'You are a Greenhand for 5 hours of play: wild creatures leave you be, players cannot harm you, and you keep your things if you die. The Character page says how to end it early.',
     held: n => 'The ' + n.replace(/^the /, '') + ' eyes you, but leaves a Greenhand be.',
     death: 'As a Greenhand you keep your belongings. Your spirit is carried to the nearest healer or shrine.',
     armed: 'Say it once more within 30 seconds to give up your Greenhand status for good.',
@@ -17541,6 +17542,8 @@ function abCourtWay(x, y) {
   if (x >= H.x && x < H.x + H.w && y >= H.y && y < H.y + H.d) return null;
   if (Math.abs(x - A.hall_door[0]) < 3 && Math.abs(y - A.hall_door[1]) < 7) return null;   // at the hall's door he is straight ahead: the arrow used to go out here, four metres short of the doorway
   if (x > x0 && x < x1 - 4 && y > y0 && y < y1) return to(A.hall_door, 'The Great Hall');
+  /* the drawbridge is four metres wide: from beside it the straight line to the gate ran into the moat (2026-12-27), so first its middle */
+  if (x > AB_PLAN.moat.outer[2] && x < A.green[0] + 6 && Math.abs(y - A.gatehouse[1]) < 14 && Math.abs(y - A.gatehouse[1]) > 1.3) return to([A.drawbridge[0] + 6, A.gatehouse[1]], 'The drawbridge');
   if (x >= x1 - 4 && x < A.green[0] + 6 && Math.abs(y - A.gatehouse[1]) < 5) return to([x1 - 8, A.gatehouse[1]], 'Castle gate');
   /* from Exchange Square the straight line to the green ends at the back wall of the West Bank (a newcomer who followed the arrow walked
      in at its door and stood against the wall): first the lane between the bank and the jeweller, then the green */
@@ -20797,6 +20800,7 @@ const NPC_DOWN_TIME = 60;          // seconds lying wounded before getting up
 const NPC_GUARD_SIGHT = 16;        // a guard notices a fight this far away (and in line of sight)
 const NPC_JURISDICTION = 60;       // guards defend this far from their town's centre; a creature beyond JUR + 12 is let go
 const NPC_CALL_WIDE = 120;       // Abeerdoom's guards answer a cry this far away (the whole city, by a clear walk)
+const NPC_COMING = 20;             // answering a cry from beyond his sight he keeps coming for twice the walk and this many seconds (server watch.ts WATCH.stairs)
 const NPC_CALL_RANGE = 30;         // a cry for help reaches guards this far away
 /* fighting profiles by profession; skills are UO values (0–100) */
 const NPC_FIGHT = {
@@ -20866,7 +20870,7 @@ function npcCallGuards(victim, foe) {
     const d = dist(g, victim), gw = wide && g.life.town === 'abeerdoom'; if (d > (gw ? NPC_CALL_WIDE : NPC_CALL_RANGE) && !(victim.life && victim.life.town === g.life.town && d < NPC_CALL_RANGE * 1.6)) continue;
     if (!npcInJurisdiction(g, foe, 0)) continue;
     if (gw && d > NPC_CALL_RANGE && !ablClearLine(g, victim)) continue;
-    if (npcEngage(g, foe, 'answered ' + (victim === P ? 'your' : (victim.name || 'a').split(',')[0] + '\'s') + ' cry for help')) n++; if (n >= (gw ? 3 : 2)) break; }
+    if (npcEngage(g, foe, 'answered ' + (victim === P ? 'your' : (victim.name || 'a').split(',')[0] + '\'s') + ' cry for help')) { n++; if (d > NPC_GUARD_SIGHT) g.foeDue = GT + d / SF.WALK * 2 + NPC_COMING; } if (n >= (gw ? 3 : 2)) break; }
   if (n) { NPCF.calls++; if (foe === P) LAWF.guardCalls++; }
 }
 /* knocked down: out of the fight, lying where they fell, until NPC_DOWN_TIME has passed */
@@ -20912,6 +20916,7 @@ function npcEngage(g, c, why) {
   if (!npcUp(g) || !g.npcFight.fights || !c || !fighterAlive(c)) return false;
   if (c.kind !== 'mon' && !lawGuardTarget(g, c)) return false;   // people only when the law allows it
   if (g.foe !== c) { NPCF.guardFights++; simEmit('CombatStarted', { actor: aidOf(g), target: aidOf(c), x: g.x, y: g.y, detail: { why } }); if (P && dist(g, P) < 22) say(g, pick(c === P ? (notoOf(P) === 'murderer' ? ['Murderer! You will hang!', 'There is the killer!'] : ['Halt, criminal!', 'Stop in the name of the law!', 'You there! Halt!']) : ['Halt, beast!', 'For the town!', 'Stand back, I have it!'])); }
+  if (g.foe !== c) g.foeDue = 0;
   g.foe = c; g.foeSeen = GT; g.nav = null; if (g.life) { g.life.mind.why = why; g.life.doing = 'fight'; }
   return true;
 }
@@ -20926,9 +20931,10 @@ function guardFightTick(g, dt) {
   }
   const c = g.foe; if (!c) return false;
   const pardoned = c.kind !== 'mon' && fighterAlive(c) && !lawGuardTarget(g, c);   // you stopped being a lawful target (the flag ran out)
-  const lost = !fighterAlive(c) || c.hidden || pardoned || (c.kind === 'mon' && c.pacified > GT) || !npcInJurisdiction(g, c, 12) || dist(g, c) > NPC_GUARD_SIGHT * 1.5;
-  if (!lost && los(g, c)) g.foeSeen = GT;
-  if (lost || GT - g.foeSeen > 6 || g.hp < g.max * .2) {   // won, lost it, or too hurt: back to the patrol
+  const coming = GT < (g.foeDue || 0);   // on his way to a cry from far off: neither the distance nor a corner between makes him give up
+  const lost = !fighterAlive(c) || c.hidden || pardoned || (c.kind === 'mon' && c.pacified > GT) || !npcInJurisdiction(g, c, 12) || (!coming && dist(g, c) > NPC_GUARD_SIGHT * 1.5);
+  if (!lost && los(g, c)) { g.foeSeen = GT; if (dist(g, c) <= NPC_GUARD_SIGHT) g.foeDue = 0; }
+  if (lost || (!coming && GT - g.foeSeen > 6) || g.hp < g.max * .2) {   // won, lost it, or too hurt: back to the patrol
     if (c && c.kind === 'mon' && !alive(c)) NPCF.guardKills++;
     simEmit('CombatEnded', { actor: aidOf(g), target: aidOf(c), x: g.x, y: g.y, detail: { outcome: !fighterAlive(c) ? 'won' : pardoned ? 'pardoned' : g.hp < g.max * .2 ? 'withdrew' : 'lost sight' } });
     g.foe = null; g.nav = null; if (L) { L.goal = null; L.mind.why = 'back to the patrol'; L.thinkAt = 0; } return false; }
@@ -23575,7 +23581,7 @@ function gqChoices() {
   add(leadNear(LEAD_ANY.filter(id => !out.includes(id)))); for (const id of LEAD_WIDE) if (leadWho(id)) add(id);
   return out;
 }
-const leadOpen = () => !P.cx.recHide && ghActive() && !abObjective() && Object.keys(gqAll()).filter(id => GQD[id] && gq(id).s === 'done').length >= 3;
+const leadOpen = () => !P.cx.recHide && ghActive() && !abObjective() && Object.keys(gqAll()).filter(id => GQD[id] && id !== 'RM2' && gq(id).s === 'done').length >= 3;
 /* the work just handed in stands first in its giver's window, with the card under it: at the foot of a long list nobody saw it */
 const leadTop = id => LEAD.last === id && leadOpen(), leadFirst = ids => ids.some(leadTop) ? [...ids.filter(leadTop), ...ids.filter(id => !leadTop(id))] : ids;
 function leadCard() {
@@ -26772,8 +26778,15 @@ function questMarkers(g, S) {
   /* the arrow on the edge of the view toward what is out of it: a golden head, the name and the metres. Both keep off the HUD: on a
      phone held sideways an errand to the south had its arrow under the action bar, held upright under Interact. The head comes in along
      its line until it is clear, else stands a little aside and still points the way; the words take the first clear place around it. */
-  const arrow = (wx, wy, name) => { const d = Math.hypot(wx - P.x, wy - P.y), [tx, ty] = S(wx, wy), [px, py] = S(P.x, P.y); if (d <= 4 || (tx > 40 && tx < VW - 40 && ty > 70 && ty < VH - 70)) return;
+  /* In view it stands over the goal and points down at it (2026-12-27). It used to go out there and leave a small "!": told to follow the arrow,
+     newcomers stopped where it vanished, one at the very door of the Great Hall. A goal under a box of the HUD counts as out of view. h: how tall the goal is */
+  const arrow = (wx, wy, name, h = 54) => { const d = Math.hypot(wx - P.x, wy - P.y), [tx, ty] = S(wx, wy), [px, py] = S(P.x, P.y); if (d <= 1.5) return;
     const a = Math.atan2(ty - py, tx - px), t = (name ? name + ' · ' : '') + Math.round(d) + ' m', R0 = arrowHud(), hit = (l, u, r, b) => l < 0 || u < 0 || r > VW || b > VH || R0.some(q => l < q.right && r > q.left && u < q.bottom && b > q.top);
+    const top = ty - h / CAM.f - 58 + Math.sin(GT * 4) * 3;
+    if (tx > 40 && tx < VW - 40 && ty < VH - 70 && !hit(tx - 16, top - 16, tx + 16, top + 20) && !hit(tx - 10, ty - 10, tx + 10, ty)) {
+      g.save(); g.translate(tx, top); g.rotate(Math.PI / 2); g.fillStyle = '#ffd23a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -12); g.lineTo(-4, 0); g.lineTo(-10, 12); g.closePath(); g.fill(); g.stroke(); g.restore();
+      g.font = `bold 12px ${PXF}`; g.lineWidth = 3; const hw = g.measureText(t).width / 2 + 3, x = cl(tx, hw + 3, Math.max(hw + 3, VW - hw - 3)), at = [top - 16, top + 4].map((y, i) => i ? [tx + 20 + hw, y] : [x, y]).concat([[tx - 20 - hw, top + 4]]), [lx, ly] = at.find(q => !hit(q[0] - hw, q[1] - 11, q[0] + hw, q[1] + 4)) || at[0];
+      g.strokeStyle = '#000'; g.strokeText(t, lx, ly); g.fillStyle = '#ffd23a'; g.fillText(t, lx, ly); ARW.last = { head: [tx, top], text: [lx - hw, ly - 11, lx + hw, ly + 4], t, over: true }; return; }
     const far = Math.min(VW, VH) * .34, spot = (t, r) => [VW / 2 + Math.cos(t) * r, VH / 2 + Math.sin(t) * r]; let c = null;
     for (const da of [0, .3, -.3, .6, -.6, .9, -.9, 1.2, -1.2, 1.5, -1.5]) { for (let r = far; r >= 50 && !c; r -= 8) { const q = spot(a + da, r); if (!hit(q[0] - 16, q[1] - 16, q[0] + 16, q[1] + 16)) c = q; } if (c) break; }
     const [cx, cy] = c || spot(a, far);
@@ -26785,9 +26798,10 @@ function questMarkers(g, S) {
   const T1 = o.way || (o.at.kind ? o.at : { x: o.at.x + .5, y: o.at.y + .5 }), up = surfaceOf(P.x, P.y, T1).stair; if (up && !surfaceOf(T1.x, T1.y).stair) { mk(up[0] + .5, up[1] + .5, '!', 54); arrow(up[0] + .5, up[1] + .5, 'the way out'); return; }
   if (o.way) { mk(o.way.x, o.way.y, '!', 54); arrow(o.way.x, o.way.y, o.way.n); }   // a way in to find first (the castle gate, then the hall's door): the straight line ended at a wall
   else { const via = arrowVia(o.at.kind ? o.at.x : o.at.x + .5, o.at.kind ? o.at.y : o.at.y + .5);
-    if (via) { mk(via.x, via.y, '!', 54); arrow(via.x, via.y, via.n); }
+    if (via && Math.hypot(via.x - P.x, via.y - P.y) > 1.5) { mk(via.x, via.y, '!', 54); arrow(via.x, via.y, via.n); }
     else if (!o.at.kind) { mk(o.at.x + .5, o.at.y + .5, '!', 54); arrow(o.at.x + .5, o.at.y + .5, (o.at.name || '').split(',')[0]); }
-    else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 94); arrow(o.at.x, o.at.y, o.at.name.split(',')[0]); } }
+    else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 94); arrow(o.at.x, o.at.y, o.at.name.split(',')[0], 94); }
+    else if (o.at.kind === 'mon') arrow(o.at.x, o.at.y, o.at.name, 40); }
 }
 /* the arrow's way through a doorway (first ten minutes, 2026-12-23). Straight at its goal it led a newcomer into the wall of the room
    they stood in (from the throne to the barracks: into the Great Hall's corner) or to the back wall of the house the goal is in.
@@ -28689,6 +28703,13 @@ const GQD = {
     steps: [
       { t: 'Put down 3 market rats: press Attack and walk up to one', short: 'Put down the market rats', need: 3, any: true, ev: e => e.type === 'kill' && e.mon === 'rat' && e.practice === 'market' ? 1 : 0, at: () => marketRat() || TUT_SPOT.market() }],
     reward: { gold: 15, items: [{ id: 'leather_cap', qty: 1, starter: true }] }, done: '“Well struck! Here, for your trouble.”' },
+  /* the second minute (2026-12-27): the walk from the rats to the king was 170 m with
+     nothing on it. So the rats' big one stands on the way there, up the lane from the stalls, with something more to wear. Auto as RM1. */
+  RM2: { id: 'RM2', guild: 'abbarracks', npc: null, town: 'abeerdoom', auto: true, after: 'RM1', skill: null, min: 0, plain: true, n: 'The Big One',
+    say: '“That was the litter. There goes the big one, up the lane!”',
+    steps: [
+      { t: 'Put down the big rat in the lane north of the stalls', short: 'Put down the big rat', need: 1, any: true, ev: e => e.type === 'kill' && e.mon === 'rat' && e.practice === 'lane' ? 1 : 0, at: () => marketRat('big grey rat') || TUT_SPOT.lane() }],
+    reward: { gold: 25, items: [{ id: 'leather_gloves', qty: 1, starter: true }] }, done: '“That is the last of them! Wear these, you have earned them.”' },
   M1: { id: 'M1', guild: 'mining', npc: 'assay', skill: 'mining', min: 0, n: 'A Vein by the Water',
     say: '“That dark line above the tide is iron. Bring up enough for one bar.”',
     steps: [
@@ -29165,10 +29186,10 @@ const GQD = {
     reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“East. The tallies say east and Bess says east, by Vespar, with a factor’s man riding the tailboard. Ore does not go east. There is nothing east but Greyspine and what sits in it. We dug that out of the hill and sent it there, and never asked, because the seal was good. Quill at the Vespar bank knows every factor’s house and what it swears by.”',
     next: 'Next chapter: Quill, at the Vespar bank.' },
   WL4: { id: 'WL4', guild: 'vsbank', npc: 'banker', town: 'vespar', giver: 'Quill', after: 'WL3', skill: 'tactics', min: 0, fit: 95, plain: true, n: 'The Winter Ledger: By the Maw',
-    say: '“A house that carries for a forged seal keeps two sets of books, and the old families kept their second books where they kept their gold: in the counting rooms, in the cliff. The house is gone into the Maw with the rest. The books may not be. Thin the serpents on the way down and read what you can; I want the account, not the gold. Then ask Old Cray at the fish hall what the bargemen say. A factor lies in ink. A bargeman only lies about fish.”',
-    grant: [],
+    say: '“A house that carries for a forged seal keeps two sets of books, and the old families kept their second books where they kept their gold: in the counting rooms, in the cliff. The house is gone into the Maw with the rest. The books may not be. Thin the serpents on the way down and read what you can; I want the account, not the gold. And take these five antidotes: their bite is slow poison, and a draught the moment you are bitten is worth more down there than any bandage. Then ask Old Cray at the fish hall what the bargemen say. A factor lies in ink. A bargeman only lies about fish.”',
+    grant: [{ id: 'antidote', qty: 5 }],   // easier for now (owner, 2026-12-27): with these and two serpents instead of three, one person in iron chain comes back (docs/design/QUEST_DIFFICULTY.md)
     steps: [
-      { t: 'In the Gilt Maw, in the cliffs north-east of Vespar, reach the counting rooms’ books: a giant serpent counts 1, the Gilded Wyrm 3 (the last blow must be yours, your pet’s or that of a party member beside you)', short: 'Reach the second books', need: 3, any: true, pet: true, ev: e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 3 : e.mon === 'giant_serpent' ? 1 : 0) : 0, at: () => delve(['giant_serpent', 'gilded_wyrm'], 1923.5, 606.5) },
+      { t: 'In the Gilt Maw, in the cliffs north-east of Vespar, reach the counting rooms’ books: a giant serpent counts 1, the Gilded Wyrm is enough by itself (the last blow must be yours, your pet’s or that of a party member beside you)', short: 'Reach the second books', need: 2, any: true, pet: true, ev: e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 2 : e.mon === 'giant_serpent' ? 1 : 0) : 0, at: () => delve(['giant_serpent', 'gilded_wyrm'], 1923.5, 606.5) },
       { t: 'Ask Old Cray at the Vespar fish hall what the bargemen say', short: 'Speak to Old Cray', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Old Cray') ? 1 : 0, at: () => gqNpc({ npc: 'fishmonger', town: 'vespar', giver: 'Old Cray' }) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Every season: ore sold here for coin, coin by barge to the east landing, a cart into Greyspine. And the entry, in a Vespar hand, is one word. Tithe. No house of ours writes that word unless it is the plain truth and they are afraid to write another. The surety on the account is a Brackenwold name. Hewett. Go and ask the island who the Hewetts were.”',
     next: 'Next chapter: Old Rowan, the healer at Brackenwold.' },
@@ -29240,6 +29261,7 @@ const tutDay = () => { const h = typeof hourOfDay === 'function' ? hourOfDay() :
 const tutDaggerPct = () => Math.round(SF.craftPlan(P, P.pack, SF.RECIPE.dagger, 'iron').chance * 100);
 const TUT_SPOT = {
   market: () => ({ x: 406.5, y: 1052 }),   // Exchange Square, a few steps west of where a new character arrives: open ground, with the shrine out of the way
+  lane: () => ({ x: 415.5, y: 1033 }),   // where the lane to the castle leaves the square
   yard: () => { const a = (typeof AB_PLAN !== 'undefined' && AB_PLAN.anchors.barracks_door) || [351.5, 959.4]; return { x: a[0] - 7, y: a[1] + 3.6 }; },   // the grass yard south of the barracks, west of the path
   grave: () => { const g = (typeof AB_PLAN !== 'undefined' && AB_PLAN.grave) || [292, 808, 356, 872], c = (typeof AB_CEM !== 'undefined' && AB_CEM.gate) || [839, 840]; return { x: g[2] - 8.5, y: c[0] + 1 }; },   // just inside the gate in the east fence
   anvil: () => { const a = (typeof AB !== 'undefined' && AB.anchors && AB.anchors.mine_forge) || { x: 566.5, y: 855.6 }, f = STATIONS.find(t => t.k === 'anvil' && t.town === 'abeerdoom' && Math.hypot(t.x + .5 - a.x, t.y + .5 - a.y) < 6); return f ? { x: f.x, y: f.y + 1 } : { x: a.x, y: a.y }; } };
@@ -29247,16 +29269,18 @@ const TUT_SPOT = {
    follow-up is open. quest-flagged (never saved, always simulated near you, allowed on guarded ground like the wreck crab); gone when the step is done */
 const TUT_PRACTICE = {
   market: { q: 'RM1', step: 0, type: 'rat', n: 3, name: 'market rat', hp: 14, soft: [2, 4], near: 30, every: 6, bold: true },   // bold: they come at you, and their bites never bring you under TUT_BOLD.floor
+  lane: { q: 'RM2', step: 0, type: 'rat', n: 1, name: 'big grey rat', hp: 28, soft: [3, 5], near: 34, every: 6, bold: true },
   yard: { q: 'BW1', step: 1, type: 'rat', n: 2, name: 'barracks rat', hp: 14, soft: [2, 4], near: 30, every: 6 },
   grave: { q: 'CG1', step: 0, type: 'skeleton', n: 1, name: 'restless skeleton', hp: 30, soft: [4, 8], near: 26, every: 20 } };
 const TUT_BOLD = { near: 6.5, wait: 10, floor: 12 };   // a bold practice creature goes for its character this near, or this many seconds after it rose; it stops wounding at floor hit points (the server: world.ts drillStep)
-const marketRat = () => { let b = null, bd = 25; for (const e of ents) if (e.kind === 'mon' && e.name === 'market rat' && !e.gone && !e.dead && e.hp > 0) { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b; };
+const marketRat = (name = 'market rat') => { let b = null, bd = 25; for (const e of ents) if (e.kind === 'mon' && e.name === name && !e.gone && !e.dead && e.hp > 0) { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b; };
 /* the first errand of a new character (offline; online src/online.js owOpening asks the server for the same) */
 function tutOpening() { if (!P.created || P.created.town !== 'abeerdoom' || !ghActive() || gq('RM1').s !== 'none') return; gqAll().RM1 = { s: 'active', p: [], at: GT }; P.cx.track = 'RM1'; }
-const OPENING_LINES = { rats: touch => `Rats at the market stalls! Press ${touch ? 'Attack' : 'Space'} and walk up to one: you strike by yourself.`, cap: 'Open your Bag and put on the leather cap you were given.' };
+const OPENING_LINES = { rats: touch => `Rats at the market stalls! Press ${touch ? 'Attack' : 'Space'} and walk up to one: you strike by yourself.`, cap: 'Open your Bag and put on the leather cap you were given.', big: 'One more, a big one, ran up the lane. Follow the golden arrow!' };
 function tutTick() {
-  if (gqReady('RM1')) { gqClaim('RM1'); if (gq('RM1').s === 'done') { log(OPENING_LINES.cap, '#ffe08a'); refreshHud(); } }
-  if (gq('RM1').s === 'active') for (const m of ents) if (m.kind === 'mon' && m.quest === 'market' && m.target !== P && !m.gone && !m.dead && !P.ghost && (dist(m, P) < TUT_BOLD.near || GT - m.rose > TUT_BOLD.wait)) { m.target = P; m.state = 'chase'; }   // you, never the townsman beside you
+  if (gqReady('RM1')) { gqClaim('RM1'); if (gq('RM1').s === 'done') { log(OPENING_LINES.cap, '#ffe08a'); if (ghActive() && gq('RM2').s === 'none' && !((P.cx.abAud || {}).n > 0)) { gqAll().RM2 = { s: 'active', p: [], at: GT }; P.cx.track = 'RM2'; logKeep(OPENING_LINES.big, '#ffe08a', 30); } refreshHud(); } }
+  if (gqReady('RM2')) { gqClaim('RM2'); refreshHud(); }
+  if (gq('RM1').s === 'active' || gq('RM2').s === 'active') for (const m of ents) if (m.kind === 'mon' && (m.quest === 'market' || m.quest === 'lane') && m.target !== P && !m.gone && !m.dead && !P.ghost && (dist(m, P) < TUT_BOLD.near || GT - m.rose > TUT_BOLD.wait)) { m.target = P; m.state = 'chase'; }   // you, never the townsman beside you
   const by = {}; for (const e of ents) if (e.quest && e.kind === 'mon' && !e.gone && !e.dead && TUT_PRACTICE[e.quest]) (by[e.quest] || (by[e.quest] = [])).push(e);   // one pass over the actors for every drill (performance pass)
   for (const k in TUT_PRACTICE) { const c = TUT_PRACTICE[k], q = gq(c.q), on = q.s === 'active' && gqStep(c.q) === c.step && MON[c.type], at = TUT_SPOT[k](), mine = by[k] || [];
     if (!on || Math.hypot(P.x - at.x, P.y - at.y) > c.near * 2.5) { for (const m of mine) if (!m.target) rmEnt(m); continue; }
@@ -30066,7 +30090,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { howFar, signText, BDS, gqLead, gqNextLead, placeWay, patch, errandNode, errandHere, doorYields, gqChoices, leadCard, giverWay, haunt, grounds, delve, workplace, crossing, gqTooHard, gqWarnText, gqAll, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, surfaceOf, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { npcCallGuards, ablClearLine, swingDelayOf, howFar, signText, BDS, gqLead, gqNextLead, placeWay, patch, errandNode, errandHere, doorYields, gqChoices, leadCard, giverWay, haunt, grounds, delve, workplace, crossing, gqTooHard, gqWarnText, gqAll, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, surfaceOf, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)
@@ -41914,7 +41938,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.353","protocol":8,"rules":"abf36c79d3e1866869e9ad2e8786ef880a5d7c39b1158b85150c0d7a345804ef"};
+const SF_RELEASE = {"build":"0.354","protocol":8,"rules":"f6d8966454b468b16823737b7c71805b85fa1eb455318127927f4e443129af00"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -42445,7 +42469,7 @@ function onGmSanctionsHtml(G) {
    trades, movement and actions sent too fast, failed sign-ins and many accounts from one address; it never acts by itself. A
    moderator reads the flag, marks it reviewed with a note, and may fill the character into the mute/suspend form below. */
 /* how far newcomers got, day by day, and what broke in their browsers (server/src/ops/steps.ts, docs/server/NEWCOMER_STEPS.md) */
-const ON_STEPS = [['open', 'Opened'], ['loaded', 'Loaded'], ['play', 'Play'], ['guest', 'Guest'], ['form', 'Form'], ['signup', 'Sent'], ['account', 'Confirmed'], ['character', 'Character'], ['world', 'World'], ['min1', '1 min'], ['min5', '5 min'], ['min10', '10 min'], ['min30', '30 min']];
+const ON_STEPS = [['open', 'Opened'], ['loaded', 'Loaded'], ['play', 'Play'], ['guest', 'Guest'], ['form', 'Form'], ['signup', 'Sent'], ['account', 'Confirmed'], ['character', 'Character'], ['world', 'World'], ['rats', 'Rats'], ['court', 'King'], ['min1', '1 min'], ['min5', '5 min'], ['min10', '10 min'], ['min30', '30 min']];
 const ON_AD_STEPS = ON_STEPS.filter(s => ['open', 'play', 'guest', 'world', 'min1', 'min5'].includes(s[0]));   // AD_STEPS in steps.ts
 /* the new players of the last 30 days and where they came from (server/src/ops/arrival.ts): new accounts only, and only what is known */
 function onGmPeopleHtml(R) {
@@ -43568,9 +43592,11 @@ function owWelcome(ch) {
 }
 /* the first errand (game.js GQD.RM1, Rats at the Market): asked for the moment a new character steps out, paid for the moment it is
    done. It has no giver, so both go to the server without a counter ('at' names yourself). */
-const owAutoQuest = act => owSend('counter', { at: ONW.nid, op: 'quest', quest: 'RM1', act });
+const owAutoQuest = (act, quest = 'RM1') => owSend('counter', { at: ONW.nid, op: 'quest', quest, act });
 function owOpening() { if (!ONW.economy || !ONW.combat || Object.keys(gqAll()).length) return false; owAutoQuest('accept'); return true; }
-function owOpeningPay() { at(1, () => { if (ONW && gqReady('RM1')) owAutoQuest('claim'); }); }   // also at a login, when the line was cut between the last rat and the pay
+function owOpeningPay() { at(1, () => { if (!ONW) return; const r = ['RM1', 'RM2'].find(gqReady); if (r) owAutoQuest('claim', r); else owBigOne(); }); }   // also at a login, when the line was cut between the last rat and the pay
+/* the second errand, on the way to the king: for a newcomer who has done the first and not been to court */
+function owBigOne() { if (!ONW || !ghActive() || gq('RM1').s !== 'done' || gq('RM2').s !== 'none' || (P.cx.abAud || {}).n > 0) return false; owAutoQuest('accept', 'RM2'); return true; }
 /* the keen hour's first line waits its turn behind a new character's first words */
 function owKeenLine(t) { const d = ONW && ONW.freshAt !== undefined ? ONW.freshAt + 85 - GT : 0; if (d > 0) at(d, () => { if (ONW) logKeep(t, '#ffe08a', 16); }); else log(t, '#ffe08a', 'skill'); }
 function owResume(w) {   // a reconnect: the server's position replaces the prediction; others are re-announced
@@ -44465,7 +44491,7 @@ function owInventory(inv) {
   P.pack.items = (inv.pack || []).map(owItem); P.pack.ver = (P.pack.ver || 0) + 1; hsDeedTrack(ONW.invBack); if (ONW.invBack) hsBack(); ONW.invBack = false; owBought();
   const eq = emptyEquip(); for (const s in inv.equip || {}) eq[s] = inv.equip[s] ? owItem(inv.equip[s]) : null; P.equip = eq;
   ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
-  if ((P.equip.weapon && P.equip.weapon.sid) !== wasWeapon) { try { SF.swingEquip(P.sw, GT, P.stam, wDef()); P.drawn = false; } catch (e) { } }
+  if ((P.equip.weapon && P.equip.weapon.sid) !== wasWeapon) { try { SF.swingEquip(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P)); P.drawn = false; } catch (e) { } }
   try { renderEqWin(true); } catch (e) { } if (PANEL === 'bag' || PANEL === 'kit' || PANEL === 'gear' || PANEL === 'loot' || PANEL === 'trade' || PANEL === 'shiphold') renderPanel(); refreshHud();   // a trade and a ship's hold list the backpack too: what a thief took stayed on offer there
 }
 /* SBX-8 (server/src/world/gmevents.ts): the props of a Game Master's live events in this realm, [event, id, kind, x, y], drawn with the
@@ -45748,7 +45774,7 @@ function owQuestState(qs) {
 function owTrackAgain() { const g = gqAll(), on = Object.keys(g).filter(id => GQD[id] && g[id].s === 'active').sort((a, b) => (g[b].at || 0) - (g[a].at || 0)); if (!P.cx.track && on.length) P.cx.track = on[0]; }
 /* the same for a newcomer the king has sent on who had not reached the giver yet: after a login the errand line was empty and nothing
    said where to go. It is a suggestion, as at the audience (src/abeerdoom.js abAudience) */
-function owRecAgain() { if (P.cx.track || !((P.cx.abAud || {}).n > 0)) return; const had = Object.keys(gqAll()).filter(id => id !== 'RM1' && GQD[id] && gq(id).s !== 'none');
+function owRecAgain() { if (P.cx.track || !((P.cx.abAud || {}).n > 0)) return; const had = Object.keys(gqAll()).filter(id => GQD[id] && !GQD[id].auto && gq(id).s !== 'none');
   if (had.length) { if (ghActive() && !P.cx.recHide && !had.some(id => gq(id).s === 'active')) { LEAD.last = had[had.length - 1]; P.cx.track = gqNextLead(LEAD.last); } return; }   // nothing in hand: the next lead, as after a hand-in (2026-12-26: a returning Greenhand read only "Welcome back")
   const r = (P.cx.recs || []).find(r => GQD[r.q]); if (r) P.cx.track = r.q; }
 /* the beacon beside you (game.js useBeacon): with the errand at the lighting step and a wick, the server lights it with that wick */
@@ -45762,7 +45788,7 @@ function owBeacon() {
 function owGiver(d) { const n = ONW && ONW.givers ? ONW.givers.find(g => gqGiver(d, g)) : null; return n ? { role: n.role, name: n.name, town: n.town, x: n.x - .5, y: n.y - .5, far: true } : null; }
 function owQuest(p) {
   owQuestState(p.quests); if (p.id === 'LQ1') return owBeaconQuest(p); const d = GQD[p.id];
-  if (d && d.auto) { if (p.ph === 'step' && p.ready) owOpeningPay(); if (p.ph === 'done') at(1.5, () => { if (!ONW) return; log(OPENING_LINES.cap, '#ffe08a'); const o = questObjective(); if (o) logKeep(`Next: ${o.t}. Follow the golden arrow.`, '#ffe08a', 30); }); }
+  if (d && d.auto) { if (p.ph === 'step' && p.ready) owOpeningPay(); if (p.ph === 'done') at(1.5, () => { if (!ONW) return; if (p.id === 'RM1') { log(OPENING_LINES.cap, '#ffe08a'); if (owBigOne()) return logKeep(OPENING_LINES.big, '#ffe08a', 30); } const o = questObjective(); if (o) logKeep(`Next: ${o.t}. Follow the golden arrow.`, '#ffe08a', 30); }); }
   if (p.msg) log(p.msg, p.ph === 'done' ? '#7ee08a' : p.ph === 'more' ? '#b6a68a' : '#ffe08a');
   if (p.ph === 'accepted') { if (d) P.cx.track = p.id; if (PANEL && P.talkTo && gqAway(p.id)) { ONW.left = P.talkTo.nid; closePanel(); } try { snd('quest.accept'); } catch (e) { } }
   if (p.ph === 'done') { if (P.cx.track === p.id) P.cx.track = null; if (d) for (const k of d.reward.pins || []) try { addPin(k); } catch (e) { } try { snd('quest.complete'); } catch (e) { } gqLead(p.id); }

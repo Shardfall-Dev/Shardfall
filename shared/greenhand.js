@@ -115,7 +115,7 @@
   G.stealRefusal = gh => gh ? 'A Greenhand may not steal.' : null;
 
   G.LINES = {
-    welcome: 'You are a Greenhand: for your first 5 hours of play creatures leave you be unless you strike first, other players cannot harm you, and you keep your belongings when you die. Say "' + G.RENOUNCE_LINE + '" twice to give it up for good.',
+    welcome: 'You are a Greenhand for 5 hours of play: wild creatures leave you be, players cannot harm you, and you keep your things if you die. The Character page says how to end it early.',
     held: n => 'The ' + n.replace(/^the /, '') + ' eyes you, but leaves a Greenhand be.',
     death: 'As a Greenhand you keep your belongings. Your spirit is carried to the nearest healer or shrine.',
     armed: 'Say it once more within 30 seconds to give up your Greenhand status for good.',

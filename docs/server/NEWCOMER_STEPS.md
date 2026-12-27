@@ -32,11 +32,14 @@ Never print either into a GitHub Actions log: the repository is public.
 | `account` | the first sign-in made the game account: the email is confirmed | server |
 | `character` | the account's first character was made | server |
 | `world` | the account entered the world for the first time | server |
+| `rats` | a new character was paid for the first errand, Rats at the Market (from 2026-12-27) | server |
+| `court` | a new character met Lord Scottish for the first time (from 2026-12-27) | server |
 | `min1` `min5` `min10` `min30` | a new account has played that long in all | server |
 
 A day ends at midnight in Warsaw. `open` to `form` include returning players; from `signup` on it is new players. People who
 sign up today and confirm tomorrow are on two days, so read a week rather than a day. A sign-up for an address that already has
-an account still counts as `signup` (the page answers the same, and so does this). The minutes are the account's Greenhand time:
+an account still counts as `signup` (the page answers the same, and so does this). `rats` and `court`
+count characters, so a second character of one account counts again. The minutes are the account's Greenhand time:
 somebody who renounces it early stops counting there.
 
 ## Which ad brought them

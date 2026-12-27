@@ -21,7 +21,7 @@ import HEARTHWAKE = require('../../../shared/hearthwake');   // the winter event
 export interface Grant { id: string; qty: number; starter?: boolean; ifNone?: boolean; worn?: number }
 export interface Deliver { id: string; mat?: string; n: number; fresh?: boolean; own?: string }
 export interface StepDef { need?: number; deliver?: Deliver; have?: true; show?: true }
-/* auto (RM1, the first errand): no giver; a new character's page asks for it and for its pay, from anywhere (World.questCounter) */
+/* auto (RM1 and RM2, the first two errands): no giver; a new character's page asks for it and for its pay, from anywhere (World.questCounter) */
 export interface QuestDef { id: string; n: string; auto?: boolean; npc: string | null; town: string | null; giver: string | null; skill: string | null; min: number; after: string | null; season?: string | null; not?: string[]; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[] }
 export interface Practice { key: string; q: string; step: number; type: string; n: number; name: string; hp: number; soft: [number, number]; near: number; every: number; x: number; y: number; bold?: boolean }
 /* MP-05-10b: the Quay's marked faces (game.js QUAY_ROCKS: Dena lends a pick there while pick's quests are active) and Mara's anvil
@@ -87,7 +87,7 @@ export const meleeOk = (B: QuestBook, w: any) => !!w && B.D.melee.includes(w.ski
 type Rule = (e: QEvent, B: QuestBook) => number;
 /* steps that do not ask for your own weapon (game.js steps[].any): a spell's kill counts too. Played as a mage (2026-12-26): the Winter Ledger is
    offered to every trade, and nothing a mage killed for it ever counted */
-export const ANY_KILL = new Set(['RM1.0', 'LQ1.0', 'FT1.0', 'WL1.1', 'WL2.0', 'WL3.0', 'WL4.0', 'WL5.0', 'WL6K.1', 'WL6T.2']);
+export const ANY_KILL = new Set(['RM1.0', 'RM2.0', 'LQ1.0', 'FT1.0', 'WL1.1', 'WL2.0', 'WL3.0', 'WL4.0', 'WL5.0', 'WL6K.1', 'WL6T.2']);
 /* the Winter Ledger's dungeon steps: a party member's kill beside you counts for you too (2026-12-26, docs/design/QUEST_DIFFICULTY.md). Each
    giver says "or for company", and three friends needed three times the kills. So does your own pet's or summon's: a tamer could not play the story */
 export const PARTY_KILL = new Set(['WL1.1', 'WL2.0', 'WL3.0', 'WL4.0', 'WL5.0', 'WL6K.1', 'WL6T.2']);
@@ -98,6 +98,7 @@ export const STEP_RULES: Record<string, Rule> = {
   'M1.0': (e, B) => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' && isQuayFace(B, e.x, e.y) ? e.qty : 0,   // MP-05-10b: A Vein by the Water
   'M1.1': e => e.type === 'smelt' && e.mat === 'iron' ? e.qty : 0,
   'S1.1': e => e.type === 'make' && e.out === 'rivet' && e.mat === 'iron' ? e.qty : 0,   // MP-05-10b: Holdfast (any anvil)
+  'RM2.0': e => e.type === 'kill' && e.mon === 'rat' && e.practice === 'lane' ? 1 : 0,   // The Big One
   'BW1.1': (e, B) => e.type === 'kill' && e.mon === 'rat' && e.practice === 'yard' && B.D.melee.includes(e.wskill) && !e.ranged ? 1 : 0,
   'CG1.0': (e, B) => e.type === 'kill' && e.mon === 'skeleton' && e.practice === 'grave' && B.D.melee.includes(e.wskill) && !e.ranged ? 1 : 0,
   'BK1.0': e => e.type === 'trade' && e.op === 'deposit' && (e.gold ?? 0) > 0 ? 1 : 0,   // Stage 4: A Safe Place for Gold (Aldous Penwright)
@@ -189,7 +190,7 @@ export const STEP_RULES: Record<string, Rule> = {
   'WL2.1': e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0,
   'WL3.0': e => e.type === 'kill' ? (e.mon === 'hollow_mother' ? 3 : e.mon === 'earth_elemental' ? 1 : 0) : 0,
   'WL3.1': e => e.type === 'talk' && e.npc.startsWith('Bess Kettleby') ? 1 : 0,
-  'WL4.0': e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 3 : e.mon === 'giant_serpent' ? 1 : 0) : 0,
+  'WL4.0': e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 2 : e.mon === 'giant_serpent' ? 1 : 0) : 0,
   'WL4.1': e => e.type === 'talk' && e.npc.startsWith('Old Cray') ? 1 : 0,
   'WL5.0': e => e.type === 'kill' ? (e.mon === 'sorrow_lich' || e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0,
   'WL5.1': e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0,

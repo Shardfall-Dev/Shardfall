@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.353",
+ "build": "0.354",
  "world": "e856847b",
  "groundSha256": "34b711395f8ade86168d0bac4f6323c412fc84f4c198faa8e27e3d264e18171e",
  "sightBlock": [
@@ -22554,6 +22554,14 @@
    "type": "skeleton",
    "x": 347.5,
    "y": 840,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "tut:lane",
+   "type": "rat",
+   "x": 415.5,
+   "y": 1033,
    "r": 1,
    "max": 0
   },

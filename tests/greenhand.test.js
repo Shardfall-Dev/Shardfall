@@ -46,7 +46,7 @@ const D = o => G.dealRefusal(Object.assign({ meGh: false, meNoto: 'innocent', th
 eq(D({ meGh: true, themNoto: 'murderer' }), G.LINES.aid, 'a Greenhand may not trade or party with a red');
 eq(D({ themGh: true, meNoto: 'criminal' }), G.LINES.aidThem, 'nor a grey ask a Greenhand to');
 eq(D({ meGh: true, themGh: true }), null, 'two innocents deal freely');
-eq(/5 hours/.test(G.LINES.welcome) && G.LINES.welcome.includes(G.RENOUNCE_LINE), true, 'the welcome says how long and how to renounce');
+eq(/5 hours/.test(G.LINES.welcome) && /Character page/.test(G.LINES.welcome) && G.LINES.welcome.length < 200, true, 'the welcome says how long and where to renounce, short enough for a phone');
 eq(/Young|Trammel|Felucca|Britannia/.test(JSON.stringify(G.LINES) + G.TAG + G.RENOUNCE_LINE), false, 'only the game\'s own names in the text');
 // a ghost is never carried across water (PL-08-01): a shrine on an island serves only that island's dead
 const land = (x, y) => x > 0 && x < 40 && y > 0 && y < 10 && !(x > 30 && x < 33);   // a mainland and an island past a strait

@@ -59,7 +59,7 @@ Built in three parts, one PR each:
    (`resources.json` `watch`, exported from the game's own `LIFE.npcs` with each guarded town's jurisdiction: a 60 m circle, or
    Abeerdoom's walled box without the cemetery). A guard goes for a grey or red character he sees in his town (16 m, in sight,
    twice a second), walks straight at it and swings his glaive through the one blow resolver with the offline guard's skills; he
-   gives up as offline (flag gone, 12 m past the jurisdiction, 24 m away, 6 s out of sight, the character dead or hidden) and walks
+   gives up as offline (flag gone, 12 m past the jurisdiction, 24 m away or 6 s out of sight unless he is still on his way to a cry, the character dead or hidden) and walks
    back. A crime a guard sees brings him; one a townsperson sees makes them cry for the guards (two answer, three in Abeerdoom
    across the whole city by a clear walk); "Guards!" said overhead calls them for a grey or red within 18 m in sight, once every
    6 s. A character a guard kills is slain by the guard: no murder. Shopkeepers and trainers refuse a murderer, offline and online
