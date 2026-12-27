@@ -6312,7 +6312,7 @@ function boot(saved, fresh) {
     starterKit(cv0);
   }
   P.cx = Object.assign({ survey: {}, pins: [], track: null, mark: false, doors: {} }, P.cx || {}); P.batch = null; applyDoorState();
-  if (!saved && P.created && P.created.town === 'abeerdoom' && cv0.skills) startRecs(cv0.skills);
+  if (!saved && P.created && P.created.town === 'abeerdoom' && cv0.skills) startRecs(cv0.skills, ghActive());   // a Greenhand's line comes after the opening errand, below
   delete P.cx.tchest; delete P.cx.tchests;   // dug treasure chests were restored with the world (treasureLoad); saveData writes them afresh
   if (typeof shipsLoad === 'function') shipsLoad(saved ? P.cx.ships : null); delete P.cx.ships;
   if (typeof hoLoad === 'function') hoLoad(saved ? saved.houses : null);   // MP-08h-08: the house stands again before the stuck-in-a-wall check   // UOR-6: ships come back before the stuck-in-a-wall check (someone aboard stands on a deck)
@@ -6345,7 +6345,7 @@ function boot(saved, fresh) {
   /* the opening errand has the first half minute to itself, as online (owWelcome): eight lines at once were read by nobody (NPE-07) */
   if (!saved) { tutOpening(); const who = P, later = gq('RM1').s === 'active' ? (t, f) => at(t, () => { if (P === who) f(); }) : (t, f) => f();
     if (startTown === 'Abeerdoom' && ghActive()) later(32, () => logKeep(SF_GREENHAND.LINES.welcome, '#7ee08a', 20));
-    later(60, () => { log('Your attributes and skills grow as you use them. No trainer sells attributes.', '#b6a68a'); log(trainerHint(), '#b6a68a'); }); }   // trainer onboarding: who teaches near the start, and where
+    later(60, () => { if (startTown === 'Abeerdoom' && ghActive() && cv0.skills && !((P.cx.abAud || {}).n > 0)) startRecs(cv0.skills); log('Your attributes and skills grow as you use them. No trainer sells attributes.', '#b6a68a'); log(trainerHint(), '#b6a68a'); }); }   // trainer onboarding: who teaches near the start, and where
   if (saved && saved.statRepair) log('Some saved attribute values were out of range and have been repaired: ' + saved.statRepair.join(', ') + '.', '#ffb070');
   if (!saved && gq('RM1').s === 'active') logKeep(OPENING_LINES.rats(touchFirst), '#ffe08a', 40);
   $('#rot').hidden = !rotNeeded(); const stored = save(); refreshHud();

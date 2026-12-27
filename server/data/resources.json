@@ -3857,7 +3857,8 @@
     "every": 6,
     "x": 415.5,
     "y": 1033,
-    "bold": true
+    "bold": true,
+    "ease": true
    },
    {
     "key": "market",
@@ -3875,7 +3876,8 @@
     "every": 6,
     "x": 406.5,
     "y": 1052,
-    "bold": true
+    "bold": true,
+    "ease": true
    },
    {
     "key": "yard",
@@ -3892,7 +3894,8 @@
     "near": 30,
     "every": 6,
     "x": 344.5,
-    "y": 963
+    "y": 963,
+    "ease": true
    },
    {
     "key": "crab",

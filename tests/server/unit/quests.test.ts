@@ -151,7 +151,7 @@ test('A Blade for the Watch: Hale lends a sword; the yard rats rise for you on t
   const spot = COL.nearestStand(T.world, yard.x + 3, yard.y, 4)!; a.s.x = spot.x; a.s.y = spot.y;
   ticks(w, 1.2);
   const rats = [...p.creatures].filter(c => c.practice); assert.equal(rats.length, 2, 'the whole drill at once');
-  for (const c of rats) { assert.equal(c.practice!.owner, 'Wren'); assert.equal(c.max, yard.hp); assert.ok(p.prot(c.s.x, c.s.y) || true); assert.equal(w.enterPayload(c).name, 'barracks rat'); }
+  for (const c of rats) { assert.equal(c.practice!.owner, 'Wren'); assert.ok(c.max > yard.hp * .4 && c.max <= yard.hp, 'softer for a recruit with nothing in hand yet'); assert.ok(p.prot(c.s.x, c.s.y) || true); assert.equal(w.enterPayload(c).name, 'barracks rat'); }
   assert.ok(rats.some(c => p.prot(c.s.x, c.s.y)), 'on the yard\'s town ground');
   /* their blows are the drill's soft ones */
   for (let i = 0; i < 30; i++) (w as any).creatureHits(rats[0], a.nid);
@@ -200,6 +200,26 @@ test('Rats at the Market: a newcomer takes it from nobody, the rats come at them
   assert.equal(ask2('Wren', 'accept'), null); a.s.x = lane.x + 5; a.s.y = lane.y; ticks(w, 1.2); assert.deepEqual(rats().map(c => c.practice!.name), ['big grey rat']); const g1 = SF.count(a.ch.pack, 'gold');
   strike(rats()[0]); assert.equal(ask2('Wren', 'claim'), null); assert.equal(SF.count(a.ch.pack, 'gold'), g1 + 25); assert.ok(a.ch.pack.items.find((i: any) => i.id === 'leather_gloves')?.starter); assert.match(ask2('Wren', 'claim')!, /done and paid/);
   const paid = ledger.takeCharacter('Wren').filter((e: any) => e.op === 'counter.quest' && e.detail.act === 'claim'); assert.equal(paid.length, 2); assert.equal(paid[0].category, 'quest'); assert.deepEqual(paid.map((e: any) => e.gold), [15, 25]);
+});
+
+/* new-player QA 2026-12-27 (NPE-06, 10, 15) */
+test('the opening drills: only as many as the errand still asks for, as tough as the hand is skilled, and a full pack keeps the reward until there is room', () => {
+  const { w, out, p } = world(), yard = B.D.practice.find(x => x.key === 'yard')!, market = B.D.practice.find(x => x.key === 'market')!, live = (o: Actor) => [...p.creatures].filter(c => c.practice?.owner === o.characterId && !c.dead);
+  assert.deepEqual(B.D.practice.filter(x => x.ease).map(x => x.key).sort(), ['lane', 'market', 'yard']); assert.deepEqual([0, 15, 30, 100].map(v => SF.practiceHp(14, v)), [6, 10, 14, 14]);
+  const a = join(w, 'Wren', yard.x + 4, yard.y); a.ch.quests = { BW1: { s: 'active', p: [1, 0], at: 1 } }; a.ch.equip.weapon = a.ch.equip.weapon || SF.newItem('sword', 1);
+  ticks(w, 1.2); assert.equal(live(a).length, 2); const one = live(a)[0]; (w as any).questHappened(a, { type: 'kill', mon: 'rat', practice: 'yard', wskill: 'swordsmanship', ranged: false }); p.banish(one);
+  ticks(w, yard.every + 1.2); assert.equal(live(a).length, 1, 'one of two down: one is left, no third'); live(a)[0].target = a.nid;
+  (w as any).questHappened(a, { type: 'kill', mon: 'rat', practice: 'yard', wskill: 'swordsmanship', ranged: false }); ticks(w, yard.every + 1.2); assert.equal(live(a).length, 0, 'two of two: the drill is over, even one that was after her');
+  /* a smith with a dagger and no fighting skill, and a neighbour whose drill is untouched by hers */
+  const smith = join(w, 'Bly', market.x + 7, market.y + 6, recruit([['blacksmithy', 50], ['mining', 50]])); smith.gh = GH.fresh(); const sword = join(w, 'Cole', market.x + 7, market.y + 5); sword.gh = GH.fresh();
+  for (const o of [smith, sword]) assert.equal(w.counter(o.characterId, { op: 'quest', at: 1, quest: 'RM1', act: 'accept' }), null);
+  ticks(w, 1.2); assert.ok(live(smith).every(c => c.max >= 6 && c.max <= 8), 'about half as tough'); assert.deepEqual([...new Set(live(sword).map(c => c.max))], [14]); assert.equal(live(smith).length, 3); assert.equal(live(sword).length, 3);
+  /* a full pack: refused, nothing lost, nothing paid; with room it is paid once */
+  for (let i = 0; i < 3; i++) (w as any).questHappened(smith, { type: 'kill', mon: 'rat', practice: 'market', wskill: '', ranged: true });
+  const claim1 = () => w.counter('Bly', { op: 'quest', at: 1, quest: 'RM1', act: 'claim' }), pack = smith.ch.pack, g0 = SF.count(pack, 'gold'), fill: any[] = []; while (true) { const it = SF.newItem('knife', 1); if (!SF.addItem(pack, it, SF.EQ.capFor(smith.ch)).ok) break; fill.push(it); }
+  const ids = () => pack.items.map((i: any) => i.id + i.qty).sort().join(); const full = ids(); assert.match(claim1()!, /too full/); assert.match(claim1()!, /too full/); assert.equal(ids(), full); assert.equal(q(smith, 'RM1').s, 'active', 'still owed');
+  pack.items.splice(pack.items.indexOf(fill[0]), 1); pack.items.splice(pack.items.indexOf(fill[1]), 1); pack.ver++;
+  assert.equal(claim1(), null); assert.equal(SF.count(pack, 'gold'), g0 + 15); assert.equal(pack.items.filter((i: any) => i.id === 'leather_cap').length, 1); assert.match(claim1()!, /done and paid/); assert.equal(SF.count(pack, 'gold'), g0 + 15); void out;
 });
 
 /* Codex QA 2026-12-23: the drill comes back for as long as it is unfinished, so its bodies must give nothing at all: no hide by

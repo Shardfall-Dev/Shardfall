@@ -90,7 +90,7 @@ function quayJournal() {
   return `<h3>A Light for the Quay</h3><p class="note">${QW_TEXT}</p><ol class="steps">${steps.map((t, i) => `<li class="${i < Math.min(s, 3) ? 'ok' : i === s && !far ? 'cur' : ''}">${t}</li>`).join('')}</ol>${far ? '<p class="note">An errand at Saltmarsh Quay, for when your travels take you there. Not started.</p>' : o ? `<p><b>Next step:</b> ${esc(o.t)}</p>` : '<p>Quest complete. The Brine Roads are open to you.</p>'}<div class="jbox"><b>Where the guard protects you</b><p>At Saltmarsh, protected ground is the Quay, Lantern Road, the beacon headland and Brine Road up to the gate. Beyond them is full-loot wilderness.</p></div>`;
 }
 function journalPanel() {
-  const home = abHome(), def = home ? (P.cx && P.cx.track ? 'guilds' : 'capital') : (Object.keys(gqAll()).length || Q().beacon >= 3 ? 'guilds' : 'quay');
+  const home = abHome(), def = home ? (P.cx && P.cx.track || autoQuests().some(id => gqReady(id) || gqOwed(id)) ? 'guilds' : 'capital') : (Object.keys(gqAll()).length || Q().beacon >= 3 ? 'guilds' : 'quay');
   const tab = PTAB && (PTAB !== 'capital' || home) ? PTAB : def;
   const tabs = `<div class="tabs">${home ? btn('jtab', 'Abeerdoom', { t: 'capital' }, tab === 'capital' ? 'ac' : '') : ''}${btn('jtab', 'All work', { t: 'guilds' }, tab === 'guilds' ? 'ac' : '')}${btn('jtab', 'A Light for the Quay', { t: 'quay' }, tab === 'quay' ? 'ac' : '')}${btn('jtab', 'Deeds', { t: 'deeds' }, tab === 'deeds' ? 'ac' : '')}</div>` + (tab === 'deeds' ? '' : journalNow());
   return ['Journal', tabs + (tab === 'capital' ? capitalJournal() : tab === 'guilds' ? guildJournal() : tab === 'deeds' ? deedsJournal() : quayJournal())];
