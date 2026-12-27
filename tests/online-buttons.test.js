@@ -113,3 +113,10 @@ test('your pet and summon are green; another player\'s is grey, and red only whe
   assert.deepStrictEqual(rel({ kind: 'pet', foreign: true, summon: true }), ['neutral', '(summoned)']); assert.deepStrictEqual(rel({ kind: 'pet', foreign: true, summon: true, hostile: true }), ['hostile', '(summoned)']);
   assert.deepStrictEqual(rel({ kind: 'mon', hostile: true }), ['hostile', null]);
 });
+test('the realm\'s changed ground is read before the online state exists: a new chest and a chest that is gone', () => {
+  const at = online.indexOf('const OW_HIDDEN'), src = online.slice(at, online.indexOf('\n}', at) + 2), T = { CH: 9, FP: 8, WL: 7, GR: 1 }, map = [1, 9, 1, 9], CHESTS = new Map([[1, { x: 1, tier: 2 }], [3, { x: 3, treasure: 1 }]]);
+  const tiles = new Function('ONW', 'T', 'W', 'CHESTS', 'STATIONS', 'VOID', 'tAt', 'tSet', 'SF_COLLISION', src + '; return owTiles;')(null, T, 4, CHESTS, [], [], x => map[x], (x, y, t) => { map[x] = t; }, { setTile() { } });
+  tiles({}, [[0, 0, T.CH], [1, 0, T.GR], [3, 0, T.GR]]);
+  assert.ok(CHESTS.get(0).treasure); assert.ok(!CHESTS.has(1)); assert.ok(!CHESTS.has(3));
+  tiles({}, [[1, 0, T.CH]]); assert.equal(CHESTS.get(1).tier, 2, 'the same chest comes back');
+});
