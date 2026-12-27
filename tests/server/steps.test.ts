@@ -104,6 +104,20 @@ test('a browser\'s error is kept clean, by kind, and is gone after 30 days', asy
   let last = 0; for (let i = 0; i < 12; i++) last = (await send('/api/browser-error', e)).status; assert.equal(last, 429);
 });
 
+test('how a newcomer\'s stay ends: left, closed, lost and back again, after an error; once each, and who came back another day', async () => {
+  const c = (await signUp(srv, uniqueEmail())).c, id = (await c.post('/api/realms/anniabreen/characters', creation('Endling'))).json.character.id as string, day0 = (await steps().report(1)).days[0];
+  const enter = async () => { const ws = (await WsClient.open(srv, c)).w!; ws.send('hello', { characterId: id }); await ws.wait(m => m.type === 'welcome'); return ws; }, day = async () => { await sleep(250); return (await steps().report(1)).days[0]; };
+  const gone = () => { const g: any = srv.app.gateway, e = g.presence.get(id); if (e) g.removeEntry(e); };   // the grace is over
+  let ws = await enter(); const acc = srv.app.world.actors.get(id)!.accountId; ws.ws.close(1000, 'leave'); await sleep(200); gone(); let d = await day(); assert.equal(d.ends.left?.min0, 1); assert.equal(d.stops.start ?? 0, (day0.stops.start ?? 0) + 1);
+  ws = await enter(); ws.ws.close(1001); await sleep(200); ws = await enter(); d = await day(); assert.equal(d.resumed.closed, 1, 'a reload is no ending'); assert.equal(d.ends.closed, undefined);
+  srv.app.world.actors.get(id)!.gh!.s = 400; ws.ws.terminate(); await sleep(200); gone(); d = await day(); assert.deepEqual(d.ends.lost, { min5: 1 });
+  ws = await enter(); steps().error({ place: 'page', message: 'Error: x' }, '', '203.0.113.9'); const e0: any = srv.app.gateway; const conn: any = e0.presence.get(id).conn; steps().error({ place: 'page', message: 'Error: x' }, conn.ua, conn.ip); ws.ws.terminate(); await sleep(200); gone(); d = await day(); assert.deepEqual(d.ends.error, { min5: 1 });
+  const was = d.steps.again || 0; await steps().entered(acc); assert.equal((await day()).steps.again || 0, was, 'the same day is no return');
+  await srv.db.query(`update game.characters set last_played_at = now() - interval '1 day' where account_id = $1`, [acc]); await srv.db.query(`update game.accounts set created_at = now() - interval '1 day' where id = $1`, [acc]);
+  await steps().entered(acc); d = await day(); assert.equal(d.steps.again, was + 1); assert.equal(d.steps.day1, 1);
+  const all = JSON.stringify((await srv.db.query('select * from game.step_counts')).rows); assert.ok(!all.includes(acc), 'day totals only');
+});
+
 test('only a Game Master reads the counts', async () => {
   assert.notEqual((await (await signUp(srv)).c.get('/api/gm/steps')).status, 200);
 });

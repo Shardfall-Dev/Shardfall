@@ -28,7 +28,7 @@ SETUP = """(o) => { const S = __SF, P = S.P, SF = S.SF; let spot = o.spot; S.ACT
 WALL = "(o) => { const S = __SF; const x = Math.floor(__SF.P.x + o.at), y = Math.floor(__SF.P.y); window.__wall = [x, y, S.tAt(x, y)]; S.tSet(x, y, S.T.WL); S.update(.05); S.render(); }"
 UNWALL = "() => { const S = __SF, w = window.__wall; S.tSet(w[0], w[1], w[2]); S.update(.05); S.render(); }"
 SCR = "() => { const S = __SF, b = S.ents.find(e => e.id === 97000), s = S.screenOf(b); return [s.x, s.y - S.MON.boar.h * .5 / S.CAM.f, b.hp]; }"
-LASTLOG = "() => __SF.LOG.slice(-3).map(l => l.t).join(' | ')"
+LASTLOG = "() => __SF.LOG.filter(l => !/^Deed done/.test(l.t)).slice(-3).map(l => l.t).join(' | ')"
 
 def run_view(b, label, viewport, touch, real):
     ctx = b.new_context(viewport=viewport, is_mobile=touch, has_touch=touch, device_scale_factor=1); pg = ctx.new_page()

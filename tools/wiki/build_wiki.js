@@ -559,7 +559,7 @@ ${SF.RARES.DROPS.ON ? '' : '<li><b><a href="rare-finds.html">Rare finds in three
 <li><b>Keeps, towers and castles</b> as player buildings, and <b>player settlements.</b></li>
 <li><b>Real-hardware checks of Steam Deck play.</b> Controller support is in the game and passes its tests; it has not yet been tried on real handheld hardware.</li>
 </ul>
-<p>The full launch is planned for later. Until then you can <a href="https://test.anniabreen.com/">play the open beta</a>; its characters are wiped before launch, and everyone who plays keeps their character names and gets a beta cape and a title.</p>`);
+<p>The full launch is planned for later. Until then you can <a href="https://test.anniabreen.com/">play the open beta</a>; its characters are wiped before launch, and everyone who plays and adds an email keeps their character names and gets a beta cape and a title.</p>`);
 
 /* ---------------- Markdown prose pages ---------------- */
 for (const p of MDPAGES) {

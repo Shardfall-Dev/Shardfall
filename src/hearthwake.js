@@ -71,14 +71,14 @@ function hwSync() {
 /* ---- drawing: the winter kit's Ludo paintings (src/envkit-art-winter.js, tools/envkit/winter_pack.py), with a few twinkling glints ---- */
 const HW_LIGHTS = ['#ffe28a', '#ff6a52', '#fff4c8', '#ffd24a'];
 function hwDrawTree(g, p) {
-  const id = 'hw_tree_' + (1 + p.seed % 2); envDraw(g, id, p.x, p.y, 0, 1); const s = ENV_SPR[id]; if (!s || !envIm(s[0])) return;
+  const id = 'hw_tree_' + (1 + p.seed % 2); envDraw(g, id, p.x, p.y, 0, tallHides(p) ? .45 : 1); const s = ENV_SPR[id]; if (!s || !envIm(s[0])) return;
   const X = SX(p.x, p.y), Y = SY(p.x, p.y), hgt = s[6];   // the painting's height above its foot
   for (let i = 0; i < 9; i++) { const t = .12 + .72 * (((p.seed * 7 + i * 41) % 100) / 100), w = (1 - t) * s[3] * .36, x = ((((p.seed + i * 29) % 100) / 100) * 2 - 1) * w;
     const k = Math.sin(GT * 2.2 + i * 1.9 + p.seed); if (k < .35) continue;
     g.globalAlpha = (k - .35) * 1.4; g.fillStyle = HW_LIGHTS[i % HW_LIGHTS.length]; g.fillRect(Math.round(X + x) - 1, Math.round(Y - 8 - t * hgt * .85) - 1, 2, 2); }
   g.globalAlpha = 1;
 }
-function hwDrawLantern(g, p) { envDraw(g, 'hw_lantern_' + (1 + p.seed % 2), p.x, p.y, 0, 1); }
+function hwDrawLantern(g, p) { envDraw(g, 'hw_lantern_' + (1 + p.seed % 2), p.x, p.y, 0, tallHides(p) ? .45 : 1); }
 
 /* ---- snow on the ground: guarded town ground and HW_SNOW_REACH tiles round it, patchy, and the streets kept readable ----
    UX-04 (player-experience QA, 2026-12-18): the first cut laid deep snow over grass and near-full trodden snow over roads and plazas,
