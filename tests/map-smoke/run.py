@@ -1,7 +1,7 @@
 # Browser checks for the turned maps (v0.93): the minimap and the world map are turned 45° like the isometric camera, as UO's
 # radar is, so walking left on screen walks left on both maps (up is up, right is right, down is down) and north points up-right.
 # usage: python3 tests/map-smoke/run.py Shardfall_vX.html [/path/to/chrome] [screenshot-dir]
-import sys, os, json, math
+import re, sys, os, json, math
 from playwright.sync_api import sync_playwright
 f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.92.html'); chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 shots = sys.argv[3] if len(sys.argv) > 3 else os.environ.get('MAP_SHOTS', '/tmp/map-shots'); os.makedirs(shots, exist_ok=True)
@@ -49,6 +49,16 @@ with sync_playwright() as p:
     p0 = ev('() => __SF.mapPt(__SF.P.x, __SF.P.y)'); c = ev("() => { const c = document.querySelector('#mapc'); return [c.width, c.height]; }")
     check(0 <= p0[0] <= c[0] and 0 <= p0[1] <= c[1], 'Fit keeps the player on the turned map', [p0, c])
     pg.keyboard.press('m')
+    # distances in words (2026-12-27): upstairs you are over the house, not out in the sealed sea the upper floors are kept in, and a
+    # place in a dungeon is named, never measured across the map's pockets
+    r = ev("""() => { const S = __SF, P = S.P, up = S.STAIRS.find(o => S.storeyOf(o.to.x, o.to.y)), st = S.storeyOf(up.to.x, up.to.y), dg = S.STAIRS.find(o => !S.storeyOf(o.to.x, o.to.y) && !S.storeyOf(o.x, o.y));
+      P.x = up.to.x; P.y = up.to.y; const down = [P.x - st.dx, P.y - st.dy], out = { fromUpstairs: S.howFar(down[0] + 100, down[1]) };
+      P.x = down[0] + 100; P.y = down[1]; out.toUpstairs = S.howFar(up.to.x, up.to.y); out.dungeon = [S.howFar(dg.x, dg.y), S.howFar(dg.to.x, dg.to.y)]; return out; }""")
+    check(r['fromUpstairs'] == '100 m' and r['toUpstairs'] == '100 m', 'a distance from or to an upper floor is measured from the house under it', r)
+    check(any(w.startswith('in ') for w in r['dungeon']), 'a place in a dungeon is named, not measured', r['dungeon'])
+    ev("() => { const S = __SF, up = S.STAIRS.find(o => S.storeyOf(o.to.x, o.to.y)); S.P.x = up.to.x; S.P.y = up.to.y; }"); pg.keyboard.press('m'); pg.wait_for_timeout(500)
+    line = ev("() => document.querySelector('#mapwhere').textContent"); n = [int(v) for v in re.findall(r'(\d+) m ', line)]
+    check(n and n[0] < 1500 and 'goal' in line, 'and so is the goal on the world map', line); pg.keyboard.press('m')
     check(not errs, 'no page errors', errs[:3])
     b.close()
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

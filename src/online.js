@@ -2623,10 +2623,7 @@ function owPartyMember(id) { return !!(owInParty() && ONW.party.members.some(m =
 function owPartyLeads() { return !!(owInParty() && ONW.party.leader === ONW.charId); }
 /* your own bodies that still hold something (the server's list, newest first): the map marks them, and you are told where the newest is */
 function owBodies() { return ONW && ONW.bodies ? ONW.bodies.filter(b => b.until > GT) : []; }
-function owBodyWhere(b) {
-  const lv = (x, y) => levelAt(Math.floor(x), Math.floor(y)), z = ZONE_NAME[zoneAt(Math.floor(b.x), Math.floor(b.y))];
-  return lv(b.x, b.y) === lv(P.x, P.y) ? Math.round(dist(b, P)) + ' m away' : z ? 'in ' + z.replace(/ · (wilderness|protected)$/, '') : 'underground';
-}
+function owBodyWhere(b) { return awayWords(b.x, b.y); }
 function owBodyLine(lead) { const b = owBodies()[0]; return b ? `${lead}Your body lies ${owBodyWhere(b)} with your belongings, for ${Math.max(1, Math.round((b.until - GT) / 60))} more min. The map (M) marks it.` : ''; }
 function owPartyNews(p) {
   const W = ONW; if (!W) return;
@@ -2645,7 +2642,7 @@ function owPartyPanel() {
     const lead = owPartyLeads(), me = W.party.members.find(m => m.id === W.charId);
     h += `<div class="sec">Party (${W.party.members.length}/${(ONP && ONP.PARTY_MAX) || 10})</div>` + W.party.members.map(m => {
       const self = m.id === W.charId, st = self ? null : W.pstat.get(m.nid), f = self ? P.hp / SF.maxHp(P) : st ? st.hp / 100 : null;
-      const sub = self ? 'You' : !st ? 'far away' : st.ghost ? 'ghost' : Math.round(Math.hypot(st.x - P.x, st.y - P.y)) + ' m';
+      const sub = self ? 'You' : !st ? 'far away' : st.ghost ? 'ghost' : howFar(st.x, st.y);
       return `<div class="row"><span class="nm">${m.id === W.party.leader ? '★ ' : ''}${esc(m.name || 'Someone')} <small>${sub}${m.loot ? ' · may be looted' : ''}</small></span>${f !== null && !(st && st.ghost) ? hpBar(f) : ''}${lead && !self ? btn('premove', 'Remove', { id: m.id }) : ''}</div>`; }).join('')
       + `<div class="row"><span class="nm">Let my party loot my body</span>${btn('ploot', me && me.loot ? 'On' : 'Off', { on: me && me.loot ? 0 : 1 }, me && me.loot ? 'on' : '')}</div>`
       + `<p class="note">${lead ? 'You lead: choose another player, press ⋯ and Invite to party.' : 'Only the leader invites.'} There is no party chat: speak aloud as always.</p>`
@@ -3082,7 +3079,8 @@ function owGuideNews(p) {
 }
 /* "140 m north-east": the way to a point on screen terms (north is up-right on the turned map, so the words follow the world) */
 function owGuideWay(at) {
-  if (!at) return ''; const dx = at[0] - P.x, dy = at[1] - P.y, d = Math.hypot(dx, dy); if (d < 3) return 'beside you';
+  if (!at) return ''; const t = howFar(at[0], at[1]); if (!/ m$/.test(t)) return t;   // in a dungeon, or you are: its name
+  const a = storeyOf(at[0], at[1]), q = a ? storeyHostPt(a, at[0], at[1]) : { x: at[0], y: at[1] }, v = viewPos(), dx = q.x - v.x, dy = q.y - v.y, d = Math.hypot(dx, dy); if (d < 3) return 'beside you';
   const dirs = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
   return Math.round(d) + ' m ' + dirs[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
 }
