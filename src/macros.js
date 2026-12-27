@@ -78,7 +78,9 @@ PANELS.macros = () => {
   kitCss(); if (kitLess()) return ['Macros', '<p class="note">Macros are not available on this server yet.</p>'];
   if (KITUI.lastMac && performance.now() < KITUI.holdT) return KITUI.lastMac;
   const i = MAC.open, m = macOf(i), at = macAt(i), key = pwKey('act:macro_' + (i + 1));
-  let h = kitTabs('macros') + '<p class="note">A macro is a list of actions on one key. Each press does the next step; nothing runs by itself.</p><div class="mactabs" role="group" aria-label="Macros">'
+  let h = kitTabs('macros') + '<p class="note">A macro is a list of actions on one key. Each press does the next step; nothing runs by itself.</p>'
+    + (MAC.rec ? `<div class="ktb"><span class="note">● Recording ${esc(macName(MAC.rec.i))}</span>${btn('macstop', 'Stop', {}, 'ac')}${btn('macdrop', 'Cancel')}</div>` : '')   // the strip's two, within reach of a controller, which only moves inside windows
+    + '<div class="mactabs" role="group" aria-label="Macros">'
     + kitOf().macros.map((x, k) => btn('macopen', (k + 1) + (x && x.n ? ' ' + esc(x.n) : ''), { i: k }, (k === i ? 'ac' : '') + (x ? '' : ' none'))).join('') + '</div><div class="kitset">';
   if (m) {
     h += `<div class="kth"><b>${i + 1}</b><input data-macname="${i}" maxlength="${SF_LOADOUT.NAME_MAX}" value="${esc(m.n)}" placeholder="Macro ${i + 1}" autocomplete="off" aria-label="Name of macro ${i + 1}"></div>`;

@@ -48,6 +48,9 @@ with sync_playwright() as p:
     ev("() => { __SF.MAC.rec.s.length = 0; }"); [click(q) for q in ('#b-war', '#b-atk', '#b-war')]; b3 = ev("() => __SF.MAC.rec.s.slice()"); check(b3 == ['act:war', 'act:arm', 'act:war'], 'the War and Attack buttons are steps too, once each', b3); ev("r => { __SF.MAC.rec.s = r; }", r)
     click('#macrec [data-a=macstop]'); check(mac(0) == {'n': '', 's': r} and ev("() => document.querySelector('#panel').dataset.kind") == 'macros', 'Stop keeps the steps and shows them', mac(0))
     click('#panel [data-a=macrec]'); check(ev("() => !__SF.MAC.rec"), 'recording over a macro asks once more'); click('#panel [data-a=macrec]'); check(ev("() => !!__SF.MAC.rec"), 'the second press records'); click('#macrec [data-a=macdrop]'); check(mac(0)['s'] == r, 'Cancel keeps the old steps')
+    # a controller moves only inside windows: the Macros window stops and cancels a recording too
+    click('#panel [data-a=macrec]'); click('#panel [data-a=macrec]'); ev("() => __SF.openPanel('macros')"); pg.wait_for_timeout(150)
+    check(ev("() => !!__SF.MAC.rec && !!document.querySelector('#panel [data-a=macstop]')"), 'while recording the Macros window has Stop'); click('#panel [data-a=macdrop]'); check(ev("() => !__SF.MAC.rec && !document.querySelector('#panel [data-a=macstop]')") and mac(0)['s'] == r, 'its Cancel ends the recording')
     # ---------- editing ----------
     pg.select_option('#macpick', 'tgt:self'); click('#panel [data-a=macadd]'); check(mac(0)['s'][-1] == 'tgt:self' and ev("() => document.querySelector('#macpick').value") == 'tgt:self', 'a step can be added from the list')
     click('#panel [data-a=macup][data-k="3"]'); click('#panel [data-a=macdel][data-k="0"]'); check(mac(0)['s'] == ['tgt:prevhostile', 'tgt:self', 'act:hide'], 'steps move and go', mac(0))
