@@ -243,7 +243,6 @@ dialog.lightbox button{float:right;font:600 15px/1 var(--display);padding:9px 14
 .reel .play-tr[hidden]{display:none}
 .reel figcaption{margin:6px 0 0;font-size:13px;opacity:.8}
 .reel .vid-msg{font-size:14px}
-@media (min-width:760px){.masthead:not(.slim) .mast-inner{display:flex;flex-direction:column}.masthead:not(.slim) .mast-inner>.mast-actions{order:1}}
 @media (max-width:759px){.masthead:not(.slim) .mast-inner{text-align:center;padding-top:12px}.masthead:not(.slim) .mast-logo-big{width:190px;margin:0 auto 8px}.mast-discord{margin-top:10px}}
 .mast-actions{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin:16px 0 0}
 .beta-play{flex:0 1 260px}
@@ -268,9 +267,22 @@ dialog.lightbox button{float:right;font:600 15px/1 var(--display);padding:9px 14
   .mast-actions .discord-btn small{display:none}
   .mast-actions .discord-btn svg{width:28px;height:22px}
 }
-/* Play now comes first and biggest, Discord beside it, the beta's small print under both. */
-@media (min-width:760px){.mast-actions{align-items:center}.beta-play{display:contents}.mast-actions .btn.beta{width:260px}.mast-actions .beta-note{order:1;flex-basis:100%;max-width:34em}}
-@media (max-width:759px){.mast-actions{justify-content:center;margin:10px 0 16px}.mast-actions .beta-note{margin-top:0}
-  .mast-actions .btn.beta{min-height:56px;padding:6px 8px;font-size:21px}.mast-actions .discord-btn{padding:6px 8px}
-  .mast-actions .beta-note{font-size:15px;line-height:1.35}
+/* Home masthead: one compact, centred group, logo to beta small print, on one screen of a phone or a laptop (owner, 2026-12-27). */
+.masthead:not(.slim){min-height:0;background-position:center 45%}
+.masthead:not(.slim)::before{background:radial-gradient(ellipse at center,rgba(15,11,8,.88) 0%,rgba(15,11,8,.66) 45%,rgba(15,11,8,.3) 100%)}
+.masthead:not(.slim) .mast-inner{max-width:760px;margin:0 auto;padding:18px 24px 16px;text-align:center}
+.masthead:not(.slim) .mast-logo-big{width:230px;margin:0 auto 8px}
+.masthead:not(.slim) .tagline{font-size:22px;margin:0 0 4px;text-wrap:balance}
+.masthead:not(.slim) .lede{font-size:17px;line-height:1.4;margin:0 auto;max-width:38em;text-wrap:balance}
+.masthead:not(.slim) .mast-actions{justify-content:center;align-items:center;gap:10px;margin:12px 0 0}
+.masthead:not(.slim) .beta-play{display:contents}
+.masthead:not(.slim) .mast-actions .btn.beta{width:260px;min-height:52px}
+.masthead:not(.slim) .mast-actions .discord-btn{min-height:52px;padding:6px 16px}
+.masthead:not(.slim) .mast-actions .discord-btn small{display:none}
+.masthead:not(.slim) .mast-actions .beta-note{order:1;flex-basis:100%;font-size:14px;line-height:1.35;text-wrap:balance;margin:0}
+.masthead:not(.slim) .seal{justify-content:center;margin-top:10px}
+@media (max-width:759px){.masthead:not(.slim) .mast-inner{padding:12px 16px 14px}.masthead:not(.slim) .mast-logo-big{width:170px;margin-bottom:6px}
+  .masthead:not(.slim) .tagline{font-size:18px}.masthead:not(.slim) .lede{font-size:15px;line-height:1.35}
+  .masthead:not(.slim) .mast-actions{gap:8px;margin-top:10px}.masthead:not(.slim) .mast-actions .btn.beta{width:100%;font-size:21px}
+  .masthead:not(.slim) .mast-actions .discord-btn{min-height:44px}
   .reel .play-tr span{font-size:14px;padding:8px 12px}}

@@ -139,9 +139,10 @@ function reelHtml(pre) {
 function masthead(rel, pre, page) {
   const home = !!page.home;
   if (!home) return `<div class="masthead slim" role="region" aria-label="Anniabreen Online"><a href="${pre}index.html" class="mast-logo"><img src="${pre}assets/img/logo-horizontal.svg" alt="Anniabreen Online" width="300" height="121"></a></div>`;
-  return `<div class="masthead" role="region" aria-label="Anniabreen Online"><div class="mast-inner"><h1 class="mast-h1"><img class="mast-logo-big" src="${pre}assets/img/logo.svg" alt="Anniabreen Online" width="360" height="145"></h1><div class="mast-actions">` + betaButton() + MAST_DISCORD + `</div>` +
+  return `<div class="masthead" role="region" aria-label="Anniabreen Online"><div class="mast-inner"><h1 class="mast-h1"><img class="mast-logo-big" src="${pre}assets/img/logo.svg" alt="Anniabreen Online" width="360" height="145"></h1>` +
     `<p class="tagline">${esc(page.mast.tagline || 'A world worth living in. A world worth dying for.')}</p><p class="lede">${esc(page.mast.lede || '')}</p>` +
-    `<p class="seal"><img src="${pre}assets/img/seal-1.webp" alt="" width="64" height="64"><span>${esc(page.mast.seal || SEAL)}</span></p>` +
+    `<div class="mast-actions">` + betaButton() + MAST_DISCORD + `</div>` +
+    (BETA_URL ? '' : `<p class="seal"><img src="${pre}assets/img/seal-1.webp" alt="" width="64" height="64"><span>${esc(page.mast.seal || SEAL)}</span></p>`) +   // "Open beta: play now" would only repeat the button
     `</div></div>`;
 }
 function shot(id) { return SHOTS.find(s => s.id === id); }
@@ -308,7 +309,8 @@ function render(page) {
   ] : page.news ? crumbLd.concat([{ '@context': 'https://schema.org', '@type': 'NewsArticle', headline: page.fm.title, datePublished: page.date, description: desc, url: canonical, image: og, author: { '@type': 'Organization', name: 'Anniabreen Online' }, publisher: { '@type': 'Organization', name: 'Anniabreen Online', logo: { '@type': 'ImageObject', url: SITE_URL + 'assets/img/logo-mark-180.png' } } }]) : crumbLd;
   const jsonld = ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>\n`).join('');
   const vars = { prefix: pre, version: VERSION, message: esc(SEAL), topplay: topPlay(), analytics_note: ANALYTICS.footNote(SITE_CFG) };
-  const rail = fill(RAIL, Object.assign({}, vars, { play: playButton(pre), featured: featuredHtml(pre), dispatches: dispatchesRail(pre) }));
+  // one Discord invite on the home page, the masthead's (owner, 2026-12-27: not one every few centimetres)
+  const rail = fill(page.home ? RAIL.replace(/<section class="panel discord">[\s\S]*?<\/section>\s*/, '') : RAIL, Object.assign({}, vars, { play: playButton(pre), featured: featuredHtml(pre), dispatches: dispatchesRail(pre) }));
   const stubOrDead = page.stub || page.notFound || page.newsIndex && !newsList.length;
   return fill(LAYOUT, {
     prefix: pre, title: esc(title), description: esc(desc), canonical, og_type: page.news ? 'article' : 'website', og_image_meta, og_title: esc(page.home ? 'Anniabreen Online: play now, free in your browser' : page.fm.title),
