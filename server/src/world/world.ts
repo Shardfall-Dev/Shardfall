@@ -4769,8 +4769,19 @@ export class World {
   private rideHue(a: Actor): { rh?: string; rc?: number } { const r = this.rideRow(a); if (!r) return {}; if (r.coat === undefined) r.coat = coatOfNid(a.nid); return { ...(r.hue ? { rh: r.hue } : {}), rc: r.coat }; }   // rc: its ordinary coat (a horse ridden since before coats were kept gets one now)
   /* what the character's pets column holds: the live rows (petRows) and, UOR-5a, the stabled ones (pets.ts StabledRow) */
   savedPets(a: Actor): (PetRow | StabledRow)[] | undefined {
-    const live = this.petRows(a); if (!live) return undefined;
+    const live = this.petRows(a); if (!live) return undefined; this.petIdsApart(a, live);
     return a.stabled && a.stabled.length ? (live as (PetRow | StabledRow)[]).concat(a.stabled) : live;
+  }
+  /* no two of a character's animals share an id: a row read back with an id already seen is dropped (cleanRows, cleanStabled). Two can come
+     to share one after a crash: the world comes back as it was a few seconds earlier, so an animal just tamed and stabled runs wild again
+     and can be tamed a second time, and the id counter hands out a number again. The one standing in the world keeps the id. */
+  private petIdsApart(a: Actor, live: PetRow[]) {
+    const out = new Set(this.livePets(a).map(c => c.pet!.row)), seen = new Set<string>(), standing = (r: PetRow) => !r.rd && !r.gh && out.has(r.id);
+    for (const r of live.filter(standing)) seen.add(r.id);
+    for (const r of (live.filter(r => !standing(r)) as { id: string; type: string }[]).concat(a.stabled || [])) {
+      while (seen.has(r.id)) r.id = this.coreOf(a.realmId).ids.seq('mon:' + r.type);
+      seen.add(r.id);
+    }
   }
   private petsIn(a: Actor, raw: unknown) {
     const p = this.population(a.realmId); if (!p) return;
