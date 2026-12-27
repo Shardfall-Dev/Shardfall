@@ -135,7 +135,7 @@ class Bot:
       if f['d'] > 13 or not tip and f['d'] > 3: await s.go(f['x'], f['y'], 7 if v['ranged'] or 'pick one' in tip else 1.3, 8); continue
       m = re.search(r'Hurt\? Press (.+?) to bandage', tip)
       if m: await s.walk(0, 0); await s.press(m[1]); await asyncio.sleep(.4); continue
-      if 'Tap Bandage on your bar' in tip: await s.tapbar('andage'); await asyncio.sleep(.4); continue
+      if 'Tap Bandage on your bar' in tip: await s.tapbar('Bandage'); await asyncio.sleep(.4); continue
       m = re.match(r'Tap one, then tap (.+?) on your bar', tip)
       if m or tip.startswith('Now tap the'):
         await s.walk(0, 0)
@@ -161,7 +161,7 @@ class Bot:
     if not ok: await s.shot('lost-' + name.replace(' ', '-')); s.say('  now:', json.dumps(await s.p.evaluate("() => ({ log: __SF.LOG.slice(-2).map(l => l.t), did: __SF.INPUT.trace.slice(-2).map(x => x.id + x.t), now: performance.now(), pad: [__SF.GP.on, __SF.GP.mode, __SF.GP.prev, (window.__pad || {}).buttons && __pad.buttons.map(b => +b.pressed).join('')], pl: [__SF.PL.lt, __SF.PL.rt, __SF.PL.lb, __SF.PL.rb, !!__SF.PL.cap, !!__SF.PL.conf, __SF.PL.last], scope: (__SF.gpScope() || {}).id, screen: __SF.SCREEN, panel: __SF.PANEL, bandage: !!__SF.P.bandage })"))[:1500])
     return ok
   async def tapbar(s, word):
-    i = await s.p.evaluate("w => { const v = e => e.getClientRects().length > 0; const L = [...document.querySelectorAll('#act .slot, #abars button, .tusq, [data-a=slot]')].filter(v); const i = L.findIndex(e => (e.textContent + ' ' + (e.title || '') + ' ' + (e.getAttribute('aria-label') || '')).toLowerCase().includes(w.toLowerCase())); if (i < 0) return null; const r = L[i].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }", word)
+    i = await s.p.evaluate("w => { const S = __SF, i = S.P.hotbar.findIndex(h => h && (h.k === 'item' ? (S.SF.ITEMS[h.id] || {}).n : h.k === 'spell' ? S.SF.SPELL[h.id].n : '') === w), e = [...document.querySelectorAll(`#abar .abs[data-i='${i}'], #act .slot[data-i='${i}']`)].find(e => e.getClientRects().length); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }", word)
     if not i:
       if word not in s.marks: s.marks[word] = 1; s.say('NOT ON THE BAR:', word)
       return
