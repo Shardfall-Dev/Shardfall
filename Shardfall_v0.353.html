@@ -5,7 +5,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.352</title>
+<title>Anniabreen Online v0.353</title>
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAwFBMVEWecRz/wS29iyowLzb/qBrMjRo7NTJVT0+qhT3/wDD/0i///39uUhydgkXjsUMMCw8AAAD9uy5KSlL/wy7ZlRr//wA9QlT/tzEqKjClg0AZFhf+02v/qlXImDb+vC75zWXmnRoVExYuJBb/fwD/uy7/vS4mHRE7O0KYfEGuhzb/AAD/uSxWUlP/qgAdHCF0ZEmGXhb/uy7+x0pQOxb/vC7/4XL//1ViWU1oXUuCbUfbpzXorC//zDP/wC9rTRiPZhk4DH2lAAAAQHRSTlP/Yv//Bf+OjYS9/wL////+APv+/v8B/hL+/pD/A/91/////wJPzf////8BKf8D////kv//rf8Di/////8HxP//tDyjsgAAAuBJREFUeNrtllt3ojAUhdHa+8yQGC46CorgDVCng1Wrtf3//6q5cknUAr7Mw5zVxQOwv+xzdmLRwIUybXK1zUvvaOcfhX18CQJ86Yc1AERuB0eEjkHrEuIcgMjdMUIQIjR2W/RGBcDCFHJSGNGwgbkoDfDxakEqFwhswi8FCPNyRP8yRPg9AGcWrVO5s1o5KWId0ceXARuwcGEmb+PKENBd4BcuAXwTREfxdnPX5rVrCsQxAqZ/HtAHvsvcI8RWF7VyxH3XL5rIA2wQPfKV9lw+XS6nHLHnjx4jYJ8E4OkHfBk4E3Idl0DMIDcR5NNIAXifCPtObGXyDGHFjmiD7DQJgEfzUly+o+eqUzTxQsZdAJh9od/vLEWeIqzdXhD6ZgHQEnqHNe/pSnlsFI4gbPKAdP15++Ty+T7mqYcMQOZP73ap/aV+ppa0jS57NwALAXgOIzp/NKf6gv3JqNAGJVAPCEbhMwf0wRpl/Rfb1+a6QmBzQGvahEbOD2vgEKv6iTMYqYT4wJvYUIDvjynxzVL0+p9hb6YrBOuNCsbkXGl4FFEWoDT/iWH0JAssCxZmhMUaPhluamCqywaMwatkQZ+mFlws1oDPRgjJBG4UA8bgtAXIxugDzQTvZASsA9UABigWRA9o/A5MDLDpTyfZAycMYIBi4YbvBQTtHIBswo5qgABkCx2+Hb8DUAMEIFsoC6AGaAuShZIAZoA6kCyUBDADDFC0UA7ADTBA0UI5ADdgUH3v9WdVgHfLHfxl9cur6uCTO+D/3z8rtzAy8gBYfQa6NswAaF4jxiQPSOrsxGYKQE6trfwxTAE/6h2mWw5AB68WgCVJAFq948ySlDOsAqBJyhlWAiQMkNQGkCTlDKsBcJIQfVwBwEnCg3cFAP8qyBlWBIwMOcOKAPn7oDogSa4EnPnY+g/4FwEIPXXbcVwWEMft7hMWccC7i6vxcL/d3v0uVXfb7f1Dg6jINxK4sr4ATR8u5AgW1eoAAAAASUVORK5CYII=">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -3344,6 +3345,7 @@ SF.ITEMS.rune_tome = { id: 'rune_tome', n: 'Rune tome', kg: 1, cat: 'magic', tra
 if (SF.PRICES) SF.PRICES.rune_tome = 250;
 MG.TOME = { RUNES: 16, CHARGES: 10, RECALL: 'magery.32', GATE: 'magery.52' };
 MG.tomeRunes = t => Array.isArray(t && t.runes) ? t.runes : [];
+MG.chargesText = t => MG.tomeCharges(t) + (MG.tomeCharges(t) === 1 ? ' charge' : ' charges');
 MG.tomeCharges = t => t && Number.isSafeInteger(t.charges) && t.charges > 0 ? Math.min(t.charges, MG.TOME.CHARGES) : 0;
 MG.tomeEntry = (t, i) => { const L = MG.tomeRunes(t); return Number.isSafeInteger(i) && i >= 0 && i < L.length && L[i] && Number.isFinite(L[i].x) && Number.isFinite(L[i].y) ? L[i] : null; };
 /* the mark a travel spell goes to: a rune's own, or a tome's entry i */
@@ -3378,7 +3380,7 @@ SF.RECIPES_TOME = { id: 'insc_rune_tome', name: 'Rune tome', out: 'rune_tome', q
 
 const baseName = SF.itemName;
 SF.itemName = it => it.id === 'rune' ? (it.mark ? 'Recall rune · ' + it.mark.name : 'Blank recall rune') : it.id === 'spellbook' ? 'Spellbook (' + (it.spells || []).length + ' spells)'
-  : it.id === 'rune_tome' ? 'Rune tome (' + MG.tomeRunes(it).length + ' / ' + MG.TOME.RUNES + ' runes, ' + MG.tomeCharges(it) + ' charges)' : baseName(it);
+  : it.id === 'rune_tome' ? 'Rune tome (' + MG.tomeRunes(it).length + ' / ' + MG.TOME.RUNES + ' runes, ' + MG.chargesText(it) + ')' : baseName(it);
 
 SF.MAGERY = MG;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -6520,7 +6522,7 @@ W.ROLE_ALIAS = { smith: 'blacksmith', qsmith: 'blacksmith', miner: 'merchant', t
   // Abeerdoom (v0.77, src/abeerdoom.js)
   king: 'royal', chamberlain: 'noble', herald: 'noble', carpenter: 'woodcutter', jeweller: 'merchant', customs: 'assayer', shipwright: 'woodcutter', harbour: 'captain_sea', royalboat: 'captain_sea', priest: 'priest' };
 // town-life profession (e.life.prof) → role, for residents whose npc.role is the generic 'resident'
-W.PROF_ALIAS = { fisher: 'fisher', dockhand: 'sailor', townsfolk: 'villager', miner: 'miner', woodcutter: 'woodcutter', student: 'student',
+W.PROF_ALIAS = { fisher: 'fisher', dockhand: 'sailor', townsfolk: 'villager', local: 'villager', miner: 'miner', woodcutter: 'woodcutter', student: 'student',
   crewA: 'miner', crewB: 'miner', carter: 'miner', apprentice: 'blacksmith', courier: 'villager', foreman: 'villager', recruit: 'villager', surveyor: 'villager', orderly: 'priest', caravaner: 'trader', cook: 'cook', washer: 'villager',
   // Abeerdoom's people (src/abeerdoom-life.js): citizens are villagers (then varied per person in ACTOR_ROLE); the working crews dress for the work
   citizen: 'villager', porter: 'woodcutter', docker: 'sailor', netmender: 'fisher', gardener: 'farmer', scullion: 'cook', groom: 'farmer', traveller: 'traveller', hauler: 'miner', lodger: 'villager' };
@@ -9545,10 +9547,14 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
      be spoofed with a right-to-left override or hidden characters */
   H.cleanName = (s, fallback) => { const t = Array.from(String(s == null ? '' : s).replace(/[\uD800-\uDFFF]/gu, '').normalize('NFC')
     .replace(/[\u0000-\u001f\u007f-\u009f<>\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, '').replace(/\s+/g, ' ').trim()).slice(0, H.NAME_MAX).join('').trim(); return t || String(fallback || 'A house').slice(0, H.NAME_MAX); };
-  /* a house's default name ("Halden's timber cottage", what placing gives it) */
-  H.defaultName = (ownerName, planId) => { const p = H.plan(planId); return p ? H.cleanName(String(ownerName || '') + '\'s ' + p.n.toLowerCase(), p.n) : null; };
+  /* a house's default name ("Halden's timber cottage", what placing gives it); one too long for the sign keeps the plan's last word
+     only ("Wilhelminabeth's cottage"), never a word cut in half */
+  const fullName = (ownerName, p) => String(ownerName || '') + '\'s ' + p.n.toLowerCase();
+  H.defaultName = (ownerName, planId) => { const p = H.plan(planId); if (!p) return null; const full = fullName(ownerName, p);
+    return H.cleanName(Array.from(full).length <= H.NAME_MAX ? full : String(ownerName || '') + '\'s ' + p.n.toLowerCase().split(' ').pop(), p.n); };
   /* owner call 2026-12-13 (playtest): when a house changes hands, a default name follows the new owner; a name someone chose stays */
-  H.nameAfter = (name, oldOwner, newOwner, planId) => name === H.defaultName(oldOwner, planId) ? H.defaultName(newOwner, planId) : name;
+  H.nameAfter = (name, oldOwner, newOwner, planId) => { const p = H.plan(planId);   // the second test: a sign placed while long names were cut at NAME_MAX
+    return p && (name === H.defaultName(oldOwner, planId) || name === H.cleanName(fullName(oldOwner, p), p.n)) ? H.defaultName(newOwner, planId) : name; };
 
   /* ---- the housing mask (section 4.1): one byte per tile, 0 where a footprint tile (or its margin) may stand, else the first
      fixed reason it may not. Exported by tools/export-world.py into resources.json `housing`. ---- */
@@ -10798,8 +10804,9 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   RL.CRY = { every: 40, hear: 18, newsHours: 6, keep: 24 };   // seconds between calls; earshot; news is called for this many game hours; at most this many kept
   const HOURS = ['Midnight', 'One o\'clock', 'Two o\'clock', 'Three o\'clock', 'Four o\'clock', 'Five o\'clock', 'Six o\'clock', 'Seven o\'clock', 'Eight o\'clock', 'Nine o\'clock', 'Ten o\'clock', 'Eleven o\'clock',
     'Noon', 'One o\'clock', 'Two o\'clock', 'Three o\'clock', 'Four o\'clock', 'Five o\'clock', 'Six o\'clock', 'Seven o\'clock', 'Eight o\'clock', 'Nine o\'clock', 'Ten o\'clock', 'Eleven o\'clock'];
+  /* the nearest hour: at two minutes to nine the call is nine, not eight (the clock on the map is in sight) */
   RL.hourCall = (hour, townName) => {
-    const h = Math.floor(((hour % 24) + 24) % 24), night = h < 5 || h >= 21;
+    const h = Math.floor((((hour + .5) % 24) + 24) % 24), night = h < 5 || h >= 21;
     return 'Oyez! ' + HOURS[h] + (night ? ', and the watch is set in ' + townName + '!' : h === 12 ? ' in ' + townName + ', and all\'s well!' : h < 7 ? ', and dawn over ' + townName + '!' : ', and all\'s well in ' + townName + '!');
   };
   RL.FLAVOUR = {
@@ -10810,18 +10817,22 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     moonglen: ['The tower library is open to scholars!', 'Reagents fresh from the marsh!', 'Mind the tide on the causeway!'],
     quay: ['The Quay forge takes apprentices!', 'Boats for Vespar from the long pier!', 'Bind at the shrine before you sail!'],
     southwatch: ['The watch needs riders for the southern road!', 'Water and bread for travellers at the gate!', 'Beasts on the heath! Travel in company!'] };
-  RL.FLAVOUR_ANY = ['Hear ye, hear ye!', 'Lost: one grey mule, answers to Turnip. Reward at the market!', 'Keep your blades sheathed in town, by order of the watch!', 'Rooms to let at the inn, clean straw, no fleas!'];
+  RL.UNWALLED = { southwatch: 1 };   // no inn, and no watch to keep the peace: its crier promises neither
+  RL.FLAVOUR_INN = ['Keep your blades sheathed in town, by order of the watch!', 'Rooms to let at the inn, clean straw, no fleas!'];
+  RL.FLAVOUR_ANY = ['Hear ye, hear ye!', 'Lost: one grey mule, answers to Turnip. Reward at the market!'];
   /* ships expected in the ports, on a timetable of the clock: [town, ship, from, hour of arrival] */
   RL.SHIPS = [['abeerdoom', 'the Gilded Heron', 'Vespar', 10], ['abeerdoom', 'the Saltwind', 'the Quay', 16], ['vespar', 'the Moon Barge', 'Moonglen', 9],
     ['vespar', 'the Gilded Heron', 'Abeerdoom', 15], ['quay', 'the Saltwind', 'Abeerdoom', 11], ['moonglen', 'the Moon Barge', 'Vespar', 14]];
+  const capAll = s => s.replace(/(^|[!?.] )([a-z])/g, (_, a, b) => a + b.toUpperCase());   // "the Saltwind" and "the Slate Warden" open a sentence with a capital
   RL.shipLine = (town, hour) => {
     const h = ((hour % 24) + 24) % 24;
-    for (const [t, ship, from, at] of RL.SHIPS) if (t === town && h >= at - 2 && h < at + 1) return h < at ? `A sail on the water! ${ship} from ${from} is sighted, due at the docks by ${HOURS[at].toLowerCase()}!` : `${ship} is in from ${from}! Goods on the quay!`;
+    for (const [t, ship, from, at] of RL.SHIPS) if (t === town && h >= at - 2 && h < at + 1) return capAll(h < at ? `A sail on the water! ${ship} from ${from} is sighted, due at the docks by ${HOURS[at].toLowerCase()}!` : `${ship} is in from ${from}! Goods on the quay!`);
     return null;
   };
   /* news of the realm: { k, t (absolute game hours), …detail } → what a crier calls. Kinds:
      raid {road}, camp {camp}, boss {boss, place}, war {a, b}, murder {victim}, enc {what, near}, expedition {party, place}, house {name, near, lib} (SBX-2) */
-  RL.newsLine = (n, townName) => {
+  RL.newsLine = (n, townName) => { const s = newsText(n, townName); return s && capAll(s); };
+  const newsText = (n, townName) => {
     switch (n.k) {
       case 'raid': return `Hear ye! Brigands fell upon the merchant's cart on the ${n.road || 'cart road'}! Travel armed!`;
       case 'camp': return `Hear ye! ${n.camp || 'A camp of brigands'} has been cleared by brave hands! The roads are safer for it!`;
@@ -10849,7 +10860,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     const fresh = (news || []).filter(n => absH - n.t <= RL.CRY.newsHours && absH >= n.t - .01);
     if (turn === 1 && fresh.length) { const n = fresh[fresh.length - 1 - (Math.floor(k / 3) % fresh.length)]; return RL.newsLine(n, townName); }
     const ship = RL.shipLine(town, hour); if (ship && k % 2 === 0) return ship;
-    return pickOf((RL.FLAVOUR[town] || []).concat(RL.FLAVOUR_ANY), town + ':' + k);
+    return pickOf((RL.FLAVOUR[town] || []).concat(RL.FLAVOUR_ANY, RL.UNWALLED[town] ? [] : RL.FLAVOUR_INN), town + ':' + k);
   };
 
   /* ---------------- encounters ---------------- */
@@ -10881,7 +10892,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     pedlar: { role: 'pedlar', n: [1, 1], names: ['Jory Tinwhistle', 'Marta Pinsworth', 'Old Abner Sack', 'Fenwick Lacey'], tag: 'pedlar',
       lines: ['Pins, ribbons, pots and news! The news is free.', 'Bound for {town}. Best market this side of the river.', '{rumour}', 'Buy nothing, then. But hear this: {rumour}'] },
     lost: { role: 'traveller', n: [1, 1], names: ['Corbin Hale-of-nowhere', 'Ysa the cooper', 'Dunstan Moor', 'Petra Quillon'], tag: 'traveller',
-      lines: ['Pardon! Is this the way to {town}? I\'ve walked in circles since noon.', 'These trees all look the same…', 'Ah, {town} is that way? Bless you!', 'If I see that crossroads one more time…'] } };
+      lines: ['Pardon! Is this the way to {town}? I\'ve walked in circles for hours.', 'These trees all look the same…', 'Ah, {town} is that way? Bless you!', 'If I see that crossroads one more time…'] } };
   RL.BANDIT_LINES = ['Your purse or your life!', 'Stand and deliver!', 'Nice boots. Hand them over.', 'Ambush! Take them!'];
   const span = (min, max, s) => min + hash(s) % (max - min + 1);
   /* the roll of cell (cx, cy) in slot (world seconds / ENC.slot): null, or { kind, people?: { role, names[], tag }, beasts?: [[type, n]], ang, seed } */
@@ -11237,15 +11248,18 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   const RAIN_CRY_INN = ['Rain! I am for the inn.', 'To the fire, before we drown.', 'Well, that settles it. The inn.'];
 
   const pickOf = (l, n) => l && l.length ? l[((n % l.length) + l.length) % l.length] : '';
+  /* a town with no harbour does not talk of its quay */
+  const INLAND = { mynoc: 1 }, SHORE = /\b(quay|boats|river)\b/;
+  const pickIn = (ctx, l, n) => pickOf(l && INLAND[ctx.town] ? l.filter(s => !SHORE.test(s)) : l, n);
   const mix = n => { let h = (n | 0) ^ 0x5bd1e995; h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = Math.imul(h ^ h >>> 12, 0x297a2d39); return (h ^ h >>> 15) >>> 0; };
 
   /* a remark for what the speaker is doing, or '' (say one of the old lines) */
   function line(ctx, n) {
     const h = mix(n), r = h % 100, k = h >>> 8;
     if (ctx.news && SAID_NEWS[ctx.news] && r < 35) return pickOf(SAID_NEWS[ctx.news], k);
-    if (ctx.sky && SAID_SKY[ctx.sky] && r < 60) return pickOf(SAID_SKY[ctx.sky][ctx.roof ? 'roof' : 'open'], k);
+    if (ctx.sky && SAID_SKY[ctx.sky] && r < 60) return pickIn(ctx, SAID_SKY[ctx.sky][ctx.roof ? 'roof' : 'open'], k);
     const byAct = SAID[ctx.act], l = byAct && byAct[part(ctx.hour)];
-    return l && r < 85 ? pickOf(l, k) : '';
+    return l && r < 85 ? pickIn(ctx, l, k) : '';
   }
   /* a remark and its answer at a meal or the evening's gathering, or null (a single remark then) */
   function exchange(ctx, n) {
@@ -11261,7 +11275,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   function greet(ctx, n) {
     const h = mix(n ^ 0x7654321), r = h % 100, k = h >>> 8;
     if (ctx.news && GREET_NEWS[ctx.news] && r < 40) return pickOf(GREET_NEWS[ctx.news], k);
-    if (ctx.sky && GREET_SKY[ctx.sky] && r < 70 && !(ctx.roof && wet(ctx.sky) && r < 20)) return pickOf(GREET_SKY[ctx.sky], k);
+    if (ctx.sky && GREET_SKY[ctx.sky] && r < 70 && !(ctx.roof && wet(ctx.sky) && r < 20)) return pickIn(ctx, GREET_SKY[ctx.sky], k);
     return pickOf(GREET[part(ctx.hour)], k);
   }
   const rainCry = (n, inn) => pickOf(inn ? RAIN_CRY.concat(RAIN_CRY_INN) : RAIN_CRY, mix(n) >>> 8);
@@ -13628,7 +13642,7 @@ function mageryUi() {
     mtomeadd: d => { const t = P.pack.items.find(i => i.uid === +d.u); let n = 0; for (const r of runes().filter(r => r.mark)) { const x = MG.tomeAdd(P.pack, t, r); if (!x.ok) { if (!n) log(x.reason, '#ffb070'); break; } n++; }
       if (n) { log(`${n} rune${n === 1 ? '' : 's'} put into the tome.`, '#ffe08a'); snd('ui.page'); save(); } renderPanel(); },
     mtomeout: d => { const t = P.pack.items.find(i => i.uid === +d.u), r = MG.tomeTake(P.pack, t, +d.e, cap()); log(r.ok ? `You take the rune for ${r.name} out of the tome.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
-    mtomecharge: d => { const t = tomeOf(d.u), r = MG.tomeCharge(P.pack, t, isLib(t)); log(r.ok ? `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.tomeCharges(t)} charges).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
+    mtomecharge: d => { const t = tomeOf(d.u), r = MG.tomeCharge(P.pack, t, isLib(t)); log(r.ok ? `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.chargesText(t)}).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
     mtomego: d => { closePanel(); castSlot(MG.TOME.RECALL, { charge: { u: d.u, e: d.e } }); }, mmarkok: d => { closePanel(); if (P.held) releaseHeld({ rune: true }, { rune: d.u, confirm: true }); },
     mform: d => { if (P.held) releaseHeld(P, { form: d.f }); }, mgate: stepGate, mcancel: cancelCast,
     /* UOR-7: a wand or a worn charm (the item card's Use button); online castSlot sends it to the server (src/online.js owCast) */
@@ -14772,7 +14786,8 @@ function dyePanel() {
 function bookPanel() {
   const b = P.pack.items.find(i => i.uid === BK.uid && i.id === 'book'); if (!b) return null; const B = SF.BOOK, pages = B.pages(b), signed = B.signed(b), u = b.uid;
   const total = Math.max(1, signed ? pages.length : Math.min(B.PAGES, pages.length + 1)); BK.page = Math.max(0, Math.min(BK.page, total - 1));
-  const text = Object.hasOwn(BK.drafts, BK.page) ? BK.drafts[BK.page] : (pages[BK.page] || '');
+  for (const i in BK.drafts) if (B.clean(BK.drafts[i], B.PAGE_CHARS) === (pages[i] || '')) delete BK.drafts[i];   // it is in the book
+  const text = !signed && Object.hasOwn(BK.drafts, BK.page) ? BK.drafts[BK.page] : (pages[BK.page] || '');
   let s = signed ? `<p><b>${esc(B.title(b))}</b><br><span class="note">by ${esc(B.author(b))} · signed, it can never be changed</span></p>`
     : `<div class="row"><span class="nm">Title <input id="booktitle" type="text" maxlength="${B.TITLE}" value="${esc(B.title(b))}" style="width:14em" aria-label="Book title" autocomplete="off"></span>${btn('btitle', 'Set title', { u })}</div>`;
   s += `<p class="note">Page ${BK.page + 1} of ${total}</p>`;
@@ -14795,6 +14810,12 @@ function blessPanel() {
 function blessSure(d) { if (BLS.t === +d.t) { BLS.t = null; return true; } BLS.t = +d.t; renderPanel(); return false; }
 function dyebooksItemActions(it) { return it.id === SF.BLESS.DEED ? btn('blessopen', 'Bless clothing…', { u: it.uid }) : it.id === 'dye_tub' ? btn('dtub', 'Open', { u: it.uid }) : it.id === 'book' ? btn('bopen', SF.BOOK.signed(it) ? 'Read' : 'Open', { u: it.uid }) : ''; }
 function bookStash() { const el = document.getElementById('bookpage'); if (el) BK.drafts[BK.page] = el.value; }
+/* what is typed and not yet in the book: signing locks it for good, so every page and the title go in first (bug hunt 2026-12-27:
+   text typed on another page, and a title typed but not set, were lost) */
+function bookUnsaved(b) {
+  bookStash(); const saved = SF.BOOK.pages(b), el = document.getElementById('booktitle'), title = el && el.value.trim() !== SF.BOOK.title(b) ? el.value : null;
+  return { title, pages: Object.keys(BK.drafts).map(Number).sort((x, y) => x - y).filter(i => SF.BOOK.clean(BK.drafts[i], SF.BOOK.PAGE_CHARS) !== (saved[i] || '')).map(i => [i, BK.drafts[i]]) };
+}
 function dyeBooksUi() {
   if (SHOPS.tailor && !SHOPS.tailor.includes('dye_tub')) SHOPS.tailor.push('dye_tub', ...SF.DYE.HUES.map(h => SF.DYE.POT + h[0]), 'book');
   for (const k of ['mage', 'apothecary']) if (SHOPS[k] && !SHOPS[k].includes('book')) SHOPS[k].push('book');
@@ -14808,10 +14829,12 @@ function dyeBooksUi() {
     ddye: d => { const it = dyePieces().map(x => x.it).find(i => i.uid === +d.t), r = SF.DYE.apply(P.pack, P.pack.items.find(i => i.uid === +d.u), it); log(r.ok ? `The ${SF.ITEMS[it.id].n.toLowerCase()} takes the ${r.hue.n.toLowerCase()} dye (${r.left} use${r.left === 1 ? '' : 's'} left).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); } renderPanel(); },
     dwash: d => { const it = dyePieces().map(x => x.it).find(i => i.uid === +d.t), r = SF.DYE.wash(P.pack, it); log(r.ok ? `You wash the dye out of the ${SF.ITEMS[it.id].n.toLowerCase()}.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { save(); } renderPanel(); },
     bopen: d => { BK.uid = +d.u; BK.page = 0; BK.drafts = {}; openPanel('book'); },
-    bgo: d => { bookStash(); BK.page = Math.max(0, BK.page + +d.d); renderPanel(); },
+    bgo: d => { const b = P.pack.items.find(i => i.uid === BK.uid), n = b ? SF.BOOK.pages(b).length : 0; bookStash(); if (+d.d > 0 && BK.page >= n && BK.drafts[BK.page] && BK.page < SF.BOOK.PAGES - 1) log('Save this page first, then turn to a new one.', '#ffb070'); BK.page = Math.max(0, BK.page + +d.d); renderPanel(); },
     bsave: () => { const b = P.pack.items.find(i => i.uid === BK.uid), el = document.getElementById('bookpage'), r = SF.BOOK.write(P.pack, b, BK.page, el ? el.value : ''); log(r.ok ? 'The page is written.' : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { delete BK.drafts[BK.page]; snd('ui.page'); save(); } renderPanel(); },
     btitle: () => { const b = P.pack.items.find(i => i.uid === BK.uid), el = document.getElementById('booktitle'), r = SF.BOOK.setTitle(P.pack, b, el ? el.value : ''); log(r.ok ? 'The title is set.' : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
-    bsign: () => { const b = P.pack.items.find(i => i.uid === BK.uid); bookStash(); if (BK.drafts[BK.page] !== undefined) { const w = SF.BOOK.write(P.pack, b, BK.page, BK.drafts[BK.page]); if (!w.ok) { log(w.reason, '#ffb070'); return renderPanel(); } delete BK.drafts[BK.page]; }
+    bsign: () => { const b = P.pack.items.find(i => i.uid === BK.uid), un = bookUnsaved(b);
+      for (const [i, t] of un.pages) { const w = SF.BOOK.write(P.pack, b, i, t); if (!w.ok) { log(w.reason, '#ffb070'); return renderPanel(); } delete BK.drafts[i]; }
+      if (un.title !== null) SF.BOOK.setTitle(P.pack, b, un.title);
       const r = SF.BOOK.sign(P.pack, b, P.name); log(r.ok ? `You sign the book "${SF.BOOK.title(b)}". It can never be changed now.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); } renderPanel(); } });
 }
 /* Anniabreen Online potion keg panel (CRAFT-09; docs/design/ALCHEMY.md). The rules are src/alchemy.js (SF.ALCH). Offline these actions
@@ -16214,7 +16237,7 @@ function* tdAuthored(town) {
 const TD_SWAP = { well: 'td_well', bench: 'td_bench_wood', noticeboard: 'td_notice_board', trough: 'td_trough', hay: 'td_hay_bales', crates: 'td_crates', sacks: 'td_sacks',
   cartwheel: 'td_cart_wheel', laundry: 'td_washing_line', hide_frame: 'td_hide_rack', hides: 'td_hide_rack', casks: 'td_cask_rack', armour_stand: 'td_armor_plate', block: 'td_butcher_block',
   hitch: 'td_hitching_rail', lamps: 'td_candelabra', wagon: 'td_hay_wagon', rack: 'td_weapon_rack', sign: 'td_signpost', butt: 'td_barrels', ab_banner: 'td_banner_red', bigtree: ['tree_woak_a', 'tree_noak_a', 'tree_wbeech', 'tree_noak_c', 'tree_woak_b', 'tree_nash_a'],
-  awning: ['td_stall_produce', 'td_stall_cloth', 'td_stall_bread', 'td_stall_pottery', 'td_stall_fish', 'td_stall_meat'], stall: ['td_stall_produce', 'td_stall_pottery', 'td_stall_bread'] };
+  awning: ['td_stall_produce', 'td_stall_cloth', 'td_stall_bread', 'td_stall_pottery', 'td_stall_fish', 'td_stall_meat'], stall: ['td_hay_bales', 'td_hitching_rail', 'td_trough'] };   // a horse's box in a stable, not a market stall
 function tdSwap() {
   for (const a of PIECES.values()) for (const p of a) { const w = p.lm && TD_SWAP[p.lm]; if (!w) continue;
     const id = Array.isArray(w) ? w[hash(Math.round(p.x * 4), Math.round(p.y * 4)) % w.length] : w; if (!tdHas(id)) continue;
@@ -16703,14 +16726,18 @@ function annTick() {
   const g = annNearGate(.8); if (!g) { if (!annNearGate(1.9)) st.out = true; if (PANEL === 'mgpick' && MGPICK && Math.hypot(MGPICK.x - P.x, MGPICK.y - P.y) > 3.3) { MGPICK = null; closePanel(); } return; }
   if (st.out && PANEL !== 'mgpick') { st.out = false; annOpenGate(g); }
 }
-function annInteract() { if (frontierInteract()) return true; if (typeof bwInteract === 'function' && bwInteract()) return true; if (typeof altInteract === 'function' && altInteract()) return true; if (wpInteract()) return true; const g = annNearGate(3.1); if (g) { annOpenGate(g); return true; } const s = annNearSign(2.2); if (s) { log('The sign reads: ' + s.lines.join(' · '), '#e8d8b0'); return true; } return false; }
+function annInteract() { if (frontierInteract()) return true; if (typeof bwInteract === 'function' && bwInteract()) return true; if (typeof altInteract === 'function' && altInteract()) return true; if (wpInteract()) return true; const g = annNearGate(3.1); if (g) { annOpenGate(g); return true; } const s = annNearSign(2.2); if (s) { log('The sign reads: ' + signText(s.lines.join(' · ')), '#e8d8b0'); return true; } return false; }
 function annCanInteract() { return !!(P && (frontierCanInteract() || (typeof bwCanInteract === 'function' && bwCanInteract()) || annNearGate(3.1) || annNearSign(2.2))); }
+/* a sign's arrows are written by the map's axes (↑ is north) and read on the turned view, where north lies up and to the right:
+   every arrow turns an eighth clockwise as it is shown, or "↑ Mynoc" sent people up the screen, beside the road */
+const SIGN_TURN = { '↑': '↗', '↗': '→', '→': '↘', '↘': '↓', '↓': '↙', '↙': '←', '←': '↖', '↖': '↑' };
+const signText = t => t.replace(/[↑↗→↘↓↙←↖]/g, a => SIGN_TURN[a]);
 const annNearSign = r => ANN.signs.find(s => Math.hypot(s.x - P.x, s.y - P.y) <= r);
 
 /* ---------------- overlay, minimap and map symbols ---------------- */
 function annOverlay(g, S) {
   if (!P || P.ghost) return; g.textAlign = 'center';
-  for (const s of ANN.signs) { const d = Math.hypot(s.x - P.x, s.y - P.y); if (d > 8) continue; const [x, y] = S(s.x, s.y); g.font = `bold 12px ${PXF}`; s.lines.forEach((t, i) => { const yy = y - 58 / CAM.f - (s.lines.length - 1 - i) * 15; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(t, x, yy); g.fillStyle = '#f4e2b0'; g.fillText(t, x, yy); }); }
+  for (const s of ANN.signs) { const d = Math.hypot(s.x - P.x, s.y - P.y); if (d > 8) continue; const [x, y] = S(s.x, s.y); g.font = `bold 12px ${PXF}`; s.lines.forEach((l, i) => { const t = signText(l), yy = y - 58 / CAM.f - (s.lines.length - 1 - i) * 15; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(t, x, yy); g.fillStyle = '#f4e2b0'; g.fillText(t, x, yy); }); }
   for (const q of ANN.gates) { const d = Math.hypot(q.x - P.x, q.y - P.y); if (d > 9) continue; const [x, y] = S(q.x, q.y); g.font = `bold 12px ${PXF}`; const yy = y - 92 / CAM.f; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText('Moongate · ' + q.n, x, yy); g.fillStyle = '#a8c8ff'; g.fillText('Moongate · ' + q.n, x, yy); }
 }
 function annMiniDraw(g) { for (const q of ANN.gates) { const dx = q.x - P.x, dy = q.y - P.y; if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = '#7aa8ff'; g.beginPath(); g.arc(dx, dy, 2.2, 0, 7); g.fill(); } }
@@ -17315,7 +17342,7 @@ function* genAbeerdoom(carve, disc) {   // in steps (genWorldSteps, src/game.js)
   sign(306.5, 1107.5, ['West Gate · the King’s Mews', '← the West Road to Westwatch', '↙ the Sunken Bell (a short walk)', '→ the Royal Docks · Exchange Square']);
   sign(361.5, 872.5, ['North Road', '↖ Abeerdoom Cemetery (unguarded)', '→ North Bridge · Lute Quarter']);
   sign(700.5, 826.5, ['↙ Abeerdoom, the royal capital', '→ Brackenwold landing · the forest road']);
-  sign(946.5, 872.5, ['↖ Abeerdoom, the royal capital', '↓ Brackenwold ferry']);
+  sign(946.5, 872.5, ['← Abeerdoom, the royal capital', '↓ Brackenwold ferry']);
   // 10. hearth and window light where people gather at night
   for (const [x, y, rr] of [[313.5, 950, 6], [426, 877, 5], [454, 979, 6], [397, 1069, 5], [429, 1100, 6], [563, 875, 5], [400, 1026, 4], [562, 1038, 4], [567, 975, 6], [402, 901, 5]]) LIGHTS.push({ x, y, r: rr });
   // 11. zones, the town marker, labels, the moongate, the boat
@@ -23995,9 +24022,9 @@ function musicTick(z) {
 const AMB_WINDY = { beacon: 1, pine: 1, ridge: 1, greyspine: 1, barrows: 1, reach: 1, ford: 0 }, AMB_FOREST = { pine: 1, woods: 1, mglen: 1, vale: 1 };
 SFXA.ambState = () => {
   if (typeof P === 'undefined' || !P || !P.x) return null;
-  const x = Math.floor(P.x), y = Math.floor(P.y), L = levelOf(x, y), z = zoneAt(x, y), nm = ZONE_NAME[z] || '';
+  const at = viewPos(), x = Math.floor(at.x), y = Math.floor(at.y), L = levelOf(x, y), z = zoneAt(x, y), nm = ZONE_NAME[z] || '';   // upstairs: the house below, or the inn's bedrooms had surf and the sea's tune (their pocket lies in open water)
   const frac = f => { let n = 0, c = 0; for (let dy = -12; dy <= 12; dy += 4) for (let dx = -12; dx <= 12; dx += 4) { c++; if (f(tAt(x + dx, y + dy))) n++; } return n / c; };
-  let forge = null; for (const s of STATIONS) if (s.k === 'forge' || s.k === 'anvil') { const dx = s.x + .5 - P.x, dy = s.y + .5 - P.y, d = Math.hypot(dx, dy); if (d < 24 && (!forge || d < forge.d)) forge = { dx, dy, d }; }
+  let forge = null; for (const s of STATIONS) if (s.k === 'forge' || s.k === 'anvil') { const dx = s.x + .5 - at.x, dy = s.y + .5 - at.y, d = Math.hypot(dx, dy); if (d < 24 && (!forge || d < forge.d)) forge = { dx, dy, d }; }
   const b = L ? null : insideBuildTile(x, y);
   return { zone: z, hour: hourOfDay(), ghost: !!P.ghost, town: /protected/.test(nm), dungeon: !!L, dg: L ? L.dg : null, depth: L ? LEVELS.filter(l => l.dg === L.dg && l.id <= L.id).length : 0,
     inside: b ? (/inn|tavern/.test((b.kind || '') + (b.role || '') + (b.svc || '')) ? 'inn' : 'house') : null, water: L ? 0 : frac(t => t === T.WA), marsh: L ? 0 : frac(t => t === T.SH || t === T.RB || t === T.MR),
@@ -24013,7 +24040,7 @@ function sndTick() {
       .forEach(([, s], i) => SFXA.bed('fire' + s.x + ',' + s.y, 'world.fire', { pos: { x: s.x + .5, y: s.y + .5 }, range: 11, gain: 1 / (1 + i) }));
   }
   if (z !== SND.zone) { if (SND.zone !== null) SFXA.cancelPending(); SND.zone = z; SND.ambNext = GT + 2; }
-  if (GT < SND.ambNext || !AC) return; const r = SFXA.rand; SND.ambNext = GT + 4 + r() * 6;
+  if (GT < SND.ambNext || !AC) return; if (storeyOf(P.x, P.y)) { SND.ambNext = GT + 4; return; } /* nothing near an upper floor but the open water its pocket lies in */ const r = SFXA.rand; SND.ambNext = GT + 4 + r() * 6;
   const near = (test, rad) => { for (let k = 0; k < 28; k++) { const a = r() * 6.283, d = 3 + r() * rad, tx = Math.floor(P.x + Math.cos(a) * d), ty = Math.floor(P.y + Math.sin(a) * d); if (test(tAt(tx, ty), tx, ty)) return { x: tx + .5, y: ty + .5 }; } return null; };
   const still = SND.ambPos && Math.hypot(P.x - SND.ambPos.x, P.y - SND.ambPos.y) < 4, opts = [], lv = levelAt(x, y);
   if (lv) { const p = near(t => t === T.CF, 12); if (p) opts.push(['world.drip', p, 3]); }
@@ -24212,6 +24239,15 @@ function surfaceOf(x, y, to) {
   if (!SURF_ST || SURF_ST.n !== STAIRS.length) { SURF_ST = STAIRS.map(s => [s.x, s.y, s.to.x, s.to.y]); SURF_ST.n = STAIRS.length; SURF_BOX = LEVELS.map(L => [L.x0, L.y0, L.x0 + LV, L.y0 + LV]); if (typeof STOREY_SEA !== 'undefined') SURF_BOX.push([STOREY_SEA.x0, STOREY_SEA.y0, STOREY_SEA.x1, STOREY_SEA.y1]); }
   return SF_COLLISION.surface(SURF_ST, SURF_BOX, x, y, to);
 }
+/* howFar(x, y): how far off a place is, in words: "140 m" over the ground when you stand on the same ground (an upper floor counts as the
+   house under it), else the name of where it is ("in Wyrmhold 4"). Never the metres across the sealed pockets of the map: a party
+   member in a dungeon was "2143 m" off, and so was the goal seen from upstairs (2026-12-27). */
+function howFar(x, y) {
+  const lv = (a, b) => levelAt(Math.floor(a), Math.floor(b)), on = (a, b) => { const s = storeyOf(a, b); return s ? storeyHostPt(s, a, b) : { x: a, y: b }; };
+  if (lv(x, y) === lv(P.x, P.y)) { const a = on(P.x, P.y), b = on(x, y); return Math.round(Math.hypot(a.x - b.x, a.y - b.y)) + ' m'; }
+  const z = ZONE_NAME[zoneAt(Math.floor(x), Math.floor(y))]; return z ? 'in ' + z.replace(/ · (wilderness|protected)$/, '') : 'underground';
+}
+const awayWords = (x, y) => { const t = howFar(x, y); return / m$/.test(t) ? t + ' away' : t; };
 /* nearestRes(o): the nearest shrine or healer to o, a place above ground */
 let SHRINE_ISLES = null;
 function nearestRes(o = surfaceOf(P.x, P.y)) {
@@ -24237,7 +24273,7 @@ function resurrect(where) {
   const body = ghostBody(), safe = !!P.deathSafe; P.deathSafe = false;
   P.ghost = false; P.report = null; lawRestoredLoss();   // a murderer with five short-term counts pays the classic penalty (shared/law.js statLoss)
   P.hp = Math.ceil(SF.maxHp(P) * GH.restored(P.greenhand)); P.stam = Math.ceil(SF.maxStam(P) * .2); P.mana = Math.ceil(SF.maxMana(P) * .2);
-  const tail = safe ? ' You kept your belongings: nothing was left on a body.' : body && body.cont.items.length ? ` Your body still holds your belongings, ${Math.round(dist(body, P))} m away.` : body ? ' Your body is already empty.' : ' Your body has crumbled away; whatever it held is gone.';
+  const tail = safe ? ' You kept your belongings: nothing was left on a body.' : body && body.cont.items.length ? ` Your body still holds your belongings, ${awayWords(body.x, body.y)}.` : body ? ' Your body is already empty.' : ' Your body has crumbled away; whatever it held is gone.';
   FX.push({ k: 'ring', x: P.x, y: P.y, c: '#fff2b0', t0: GT, dur: .8 }); log(`You are restored to life at ${Math.round(100 * GH.restored(P.greenhand))}% health.` + tail, '#ffe08a'); snd('player.revive'); save(); refreshHud();
 }
 
@@ -25044,7 +25080,7 @@ function interact() {
   if (typeof fnStationRefused === 'function' && fnStationRefused()) return;   // SBX-1b: someone else's house station
   { const n = errandNode(); if (n) { P.sel = n; return startGather(n); } }   // what the errand asks for, before a nearer tree or crop
   for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const n = nodeAt(Math.floor(P.x) + dx, Math.floor(P.y) + dy); if (n && n.skill !== 'fishing' && Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y) <= 2) { P.sel = n; return startGather(n); } }
-  for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (tAt(x, y) === T.WA && SF.count(P.pack, 'rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water', auto: true }; P.sel = n; return startGather(n); } }   // auto: water nobody chose, so a ferryman beside you comes before it next time
+  for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (fishWater(x, y) && SF.count(P.pack, 'rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water', auto: true }; P.sel = n; return startGather(n); } }   // auto: water nobody chose, so a ferryman beside you comes before it next time
   if (sel && sel.kind === 'node') return log('Move closer to the ' + (sel.skill === 'mining' || sel.skill === 'lumberjacking' ? nodeLabel(sel) : sel.name) + '.');
   log(nothingHere());
 }
@@ -25056,6 +25092,8 @@ function helpKeys() {
 /* QA-19 (QA PR #708): the target card's own button (Talk / Trade / Bank / Loot / Mine / Fish…) acts on that target and nothing else.
    E (interact above) stays contextual. Out of reach or out of sight it says so: it never falls through to a door, a shrine, a chest,
    a station or the nearest node. Reaches are the contextual ones (2.5 m a person, 2 m remains, 2 m a node, 8 m fishing water). */
+/* water you could cast into from where you stand: upstairs there is none, only the open sea its pocket lies in */
+const fishWater = (x, y) => tAt(x, y) === T.WA && !storeyOf(P.x, P.y);
 function tgtActReach(t) { return t.kind === 'npc' ? 2.5 : t.kind === 'corpse' ? 2 : t.kind === 'node' ? (t.skill === 'fishing' ? 8 : 2) : 0; }
 function tgtActDist(t) { return t.kind === 'node' ? Math.hypot(t.x + .5 - P.x, t.y + .5 - P.y) : dist(t, P); }
 function tgtActName(t) { return t.kind === 'node' ? (t.skill === 'mining' || t.skill === 'lumberjacking' ? nodeLabel(t) : t.name) : String(t.name || 'them').split(',')[0]; }
@@ -26523,8 +26561,9 @@ function stairFollowers() { return ents.filter(p => p.kind === 'pet' && !p.gone 
 function stairStep() {
   const tx = Math.floor(P.x), ty = Math.floor(P.y), t = tAt(tx, ty);
   const hs = STOREY_STAIRK.size ? STOREY_STAIRK.get(ty * W + tx) : null;   // a house stair (src/storeys.js): no fade, you keep your target
-  if ((t === T.SD || t === T.SU || hs) && GT > (P.stairCd || 0)) { const s = hs || STAIRS.find(o => o.x === tx && o.y === ty); if (s && hs) { P.stairCd = GT + .8; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x, y: P.y }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } }
-    else if (s) { P.stairCd = GT + 1.5; P.stairT = GT; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x - .6, y: P.y + .6 }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); } }
+  if ((t === T.SD || t === T.SU || hs) && GT > (P.stairCd || 0)) { const x0 = P.x, y0 = P.y, s = hs || STAIRS.find(o => o.x === tx && o.y === ty); if (s && hs) { P.stairCd = GT + .8; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x, y: P.y }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } }
+    else if (s) { P.stairCd = GT + 1.5; P.stairT = GT; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x - .6, y: P.y + .6 }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); }
+    if (s && typeof BDS !== 'undefined' && BDS.esc && Math.hypot(BDS.esc.e.x - x0, BDS.esc.e.y - y0) <= 24) bdCarry(); }   // a traveller in your care takes the stair with you, as online (world.ts tookStair)
 }
 function worldTick(dt) {
   if (typeof shipsTick === 'function') shipsTick(dt);   // player ships sail and carry everyone aboard (src/ships.js)
@@ -26706,7 +26745,7 @@ function canInteract() {
   for (const c of CHESTS.values()) if (Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y) <= 2) return true;
   for (const s of STATIONS) if (Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) <= 2) return true;
   const sel = P.sel; if (sel && sel.kind === 'node') return true;
-  const fx = Math.floor(P.x), fy = Math.floor(P.y); for (let y = fy - 1; y <= fy + 1; y++) for (let x = fx - 1; x <= fx + 1; x++) { const t = tAt(x, y); if (NODE[t] || t === T.SD || t === T.SU) return true; if (t === T.WA && SF.count(P.pack, 'rod')) return true; }
+  const fx = Math.floor(P.x), fy = Math.floor(P.y); for (let y = fy - 1; y <= fy + 1; y++) for (let x = fx - 1; x <= fx + 1; x++) { const t = tAt(x, y); if (NODE[t] || t === T.SD || t === T.SU) return true; if (t === T.WA && SF.count(P.pack, 'rod') && fishWater(x, y)) return true; }
   return false;
 }
 /* where the HUD stands, for the golden arrow; read a few times a second */
@@ -26723,7 +26762,7 @@ function arrowHud() {
 function questMarkers(g, S) {
   const o = questObjective(); const mk = (wx, wy, ch, h) => { const [x, y] = S(wx, wy); const yy = y - h / CAM.f - 14 + Math.sin(GT * 4) * 3; g.font = `bold 22px ${PXF}`; g.lineWidth = 4; g.strokeStyle = '#000'; g.strokeText(ch, x, yy); g.fillStyle = '#ffd23a'; g.fillText(ch, x, yy); };
   const s = Q().beacon, qw = ents.find(e => e.role === 'quaywarden');
-  if (qw && (s === 0 || s === 2 || (s === 1 && !hasWick()) || beaconOwed())) mk(qw.x, qw.y, s === 2 || beaconOwed() ? '?' : '!', 80);
+  if (qw && (s === 0 || s === 2 || (s === 1 && !hasWick()) || beaconOwed())) mk(qw.x, qw.y, s === 2 || beaconOwed() ? '?' : '!', 94);
   if (s === 1 && hasWick()) mk(LM.beacon.x + .5, LM.beacon.y + .5, '!', 70);
   for (const G of GUILDS) { if (!G.npc) continue; const n = gqNpc(GQD[G.q[0]]); if (!n || n.gone || n.far) continue; let ch = null;
     for (const id of G.q) { const q = gq(id), d = GQD[id]; if (gqSeasonOff(id)) continue; if (gqReady(id) || (q.s === 'done' && gqOwed(id))) { ch = '?'; break; } if (!ch && q.s === 'none' && sv(d.skill) >= d.min && (!d.after || gq(d.after).s === 'done') && !gqShut(id)) ch = '!'; }
@@ -26748,7 +26787,7 @@ function questMarkers(g, S) {
   else { const via = arrowVia(o.at.kind ? o.at.x : o.at.x + .5, o.at.kind ? o.at.y : o.at.y + .5);
     if (via) { mk(via.x, via.y, '!', 54); arrow(via.x, via.y, via.n); }
     else if (!o.at.kind) { mk(o.at.x + .5, o.at.y + .5, '!', 54); arrow(o.at.x + .5, o.at.y + .5, (o.at.name || '').split(',')[0]); }
-    else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 80); arrow(o.at.x, o.at.y, o.at.name.split(',')[0]); } }
+    else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 94); arrow(o.at.x, o.at.y, o.at.name.split(',')[0]); } }
 }
 /* the arrow's way through a doorway (first ten minutes, 2026-12-23). Straight at its goal it led a newcomer into the wall of the room
    they stood in (from the throne to the barracks: into the Great Hall's corner) or to the back wall of the house the goal is in.
@@ -27826,7 +27865,7 @@ function gcTiles(g, r, up, dun) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y)) continue; const t = tAt(x, y), gid = kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, 0); if (gid) envDraw(g, gid, x, y); else g.drawImage(ground(t, x, y, 0), X - 34, Y - 2); }
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y)) continue; envOverlay(g, tAt(x, y), x, y); }
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (!hit(X, Y)) continue; worldDecor(g, tAt(x, y), x, y); }
-  if (!up && typeof hwGround === 'function') hwGround(g, x0, x1, y0, y1, cx, cy, w, h, hit);   // only the tiles that touch the strips (a scroll used to repaint the whole layer's snow)
+  if (typeof hwGround === 'function') hwGround(g, x0, x1, y0, y1, cx, cy, w, h, hit);   // only the tiles that touch the strips (a scroll used to repaint the whole layer's snow)
   g.restore();
 }
 function groundCached(g0, camX, camY, vw, vh, up, dun) {
@@ -27852,7 +27891,7 @@ function render() {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y >= camY + vh + TH) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); { const gid = ENVOK ? (!inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : dunGroundId(t, x, y)) : null; if (gid) { envDraw(ctx, gid, x, y); if (inDun) dunGroundOver(ctx, t, x, y); } else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } }
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; worldDecor(ctx, tAt(x, y), x, y); }
-  if (!inDun && !ST && typeof hwGround === 'function') hwGround(ctx, x0, x1, y0, y1, camX, camY, vw, vh);   // Hearthwake: snow on the ground in towns (src/hearthwake.js)
+  if (!inDun && typeof hwGround === 'function') hwGround(ctx, x0, x1, y0, y1, camX, camY, vw, vh);   // Hearthwake: snow on the ground in towns (src/hearthwake.js)
   }
   if (ENVOK && inDun && !(gc && !GCACHE.moves.has(inDun))) dunfGround(ctx, inDun, camX, camY, vw, vh);   // what lies on a dungeon's floor (src/dungeonfurnish.js)
   if (inDun) DMOOD.ground(ctx, camX, camY, vw, vh);   // the mist on a dungeon's floor (src/dungeonmood.js)
@@ -28059,7 +28098,7 @@ function refreshHud() {
   P.hbPage = P.hbPage || 0; setTxt($('#b-page'), 'Bar ' + (P.hbPage + 1) + '/' + HOTBAR_PAGES);
   document.querySelectorAll('.slot').forEach((b, i0) => { const i = i0 + P.hbPage * 3; const s = P.hotbar[i]; const [a, c] = slotLabel(s); setTxt(b.querySelector('b'), a); setTxt(b.querySelector('small'), c); const held = s && s.k === 'spell' && P.held && P.held.sp.id === s.id, prep = s && s.k === 'spell' && P.prep && P.prep.sp.id === s.id; b.classList.toggle('held', !!held); b.classList.toggle('prep', !!prep); let cd = 0; if (s && s.k === 'item' && SF.CONSUMABLES[s.id] && P.cd) cd = Math.max(0, (P.cd[SF.CONSUMABLES[s.id].fam] || 0) - GT); setTxt(b.querySelector('em'), cd ? Math.ceil(cd) : ''); }); magicSlots();
   const g = $('#ghost'); g.hidden = !P.ghost;
-  if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(), away = !body && typeof owBodies === 'function' && owBodies()[0]; setTxt(g.querySelector('p'), (away ? `Your body lies ${owBodyWhere(away)}, crumbling in ${Math.ceil((away.until - GT) / 60)} min. ` : body ? `Your body is ${Math.round(dist(body, P))} m away, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'); const b = g.querySelector('button'); b.disabled = left > 0; setTxt(b, left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`);  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) setTxt(rb, 'Report murder by ' + P.report.name); }
+  if (P.ghost) { const left = 12 - (GT - P.ghostAt); const s = SHRINES.find(z => z.id === P.bound); const body = ghostBody(), away = !body && typeof owBodies === 'function' && owBodies()[0]; setTxt(g.querySelector('p'), (away ? `Your body lies ${owBodyWhere(away)}, crumbling in ${Math.ceil((away.until - GT) / 60)} min. ` : body ? `Your body is ${awayWords(body.x, body.y)}, crumbling in ${Math.ceil((body.expires - GT) / 60)} min. ` : '') + 'Walk to a shrine or healer, or return to your bound shrine.'); const b = g.querySelector('button'); b.disabled = left > 0; setTxt(b, left > 0 ? `Return to ${s.n} in ${Math.ceil(left)} s` : `Return to ${s.n} now`);  const rb = g.querySelector('[data-a=report]'); rb.hidden = !P.report; if (P.report) setTxt(rb, 'Report murder by ' + P.report.name); }
   $('#b-int').hidden = !canInteract(); $('#b-cancel').hidden = !((AIM && !P.held) || P.task);
   const o = questObjective(), ob = $('#obj'), jl = !o && document.body.classList.contains('online'); ob.hidden = !o && !jl; if (o || jl) setTxt(ob.querySelector('span'), o ? o.t : 'Journal');   // online there is no menu button, so with nothing tracked this line stays as the way into the journal (a phone has no L key)
   document.body.classList.toggle('pan-open', !!PANEL && !['loot', 'picker', 'quest'].includes(PANEL));
@@ -29091,13 +29130,13 @@ const GQD = {
     reward: { gold: 45, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“She says she did not dream last night. I did not ask what that means to her. Bind yourself; you look as if you carried it back.”',
     next: 'The candle is still burning.' },
   DW1: { id: 'DW1', guild: 'mgheal', npc: 'healer', town: 'moonglen', giver: 'Sister Moira', arms: true, skill: 'tactics', min: 80, n: 'Those Who Asked for Bread',
-    say: '“Two students went east to the old fortress in Greyspine because someone told them it feeds the hungry. It does, and it takes a tithe for it. I cannot swear to either banner, but I can ask you. Break three of the Tithe, acolytes or worse. Bring bandages: bind three wounds, yours or anyone’s you find.”',
+    say: '“Two students went south to the old fortress in Greyspine because someone told them it feeds the hungry. It does, and it takes a tithe for it. I cannot swear to either banner, but I can ask you. Break three of the Tithe, acolytes or worse. Bring bandages: bind three wounds, yours or anyone’s you find.”',
     grant: [],
     steps: [
       { t: 'In Wyrmhold, defeat 3 of the Crimson Tithe with your own weapon', short: 'Defeat 3 of the Tithe', need: 3, ev: e => e.type === 'kill' && e.mon.startsWith('tithe_') ? 1 : 0, at: () => delve(TITHE, 1985.5, 1206.5) },
       { t: 'Bind 3 wounds with bandages, your own or another’s', short: 'Bind 3 wounds', need: 3, ev: e => e.type === 'bandage' && e.kind === 'heal' ? 1 : 0, at: () => gqNpc(GQD.DW1) }],
     reward: { gold: 45, items: [{ id: 'bandage', qty: 10, n: '10 bandages' }] }, done: '“One of them has written. He is coming home, thin and ashamed, which is the best way to come home. Thank you.”',
-    next: 'The road east is a little safer.' },
+    next: 'The road south is a little safer.' },
   /* The Winter Ledger (docs/lore/THE_WINTER_LEDGER.md): one story in six chapters, through Abeerdoom, Moonglen, Mynoc, Vespar and
      Brackenwold and all six dungeons, each chapter after the one before. The last chapter is a choice of three (not: the other
      two): the crown, the charter towns or the dead. Whichever is taken first shuts the others for good, and each ends differently. */
@@ -29683,7 +29722,7 @@ function tapWorld(sx, sy) {
   const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return useDoor(dr); return log('Walk up to the door.'); }
   const tl = tallAt(w.wx, w.wy); const tx = tl ? tl.x : Math.floor(w.x), ty = tl ? tl.y : Math.floor(w.y);
   const n = nodeAt(tx, ty); if (n) { P.sel = n; return; }
-  if (tAt(tx, ty) === T.WA && SF.count(P.pack, 'rod')) { P.sel = { kind: 'node', x: tx, y: ty, t: T.WA, skill: 'fishing', name: 'fishing water' }; return; }
+  if (fishWater(tx, ty) && SF.count(P.pack, 'rod')) { P.sel = { kind: 'node', x: tx, y: ty, t: T.WA, skill: 'fishing', name: 'fishing water' }; return; }
 }
 let PT = null, PT2 = null;   // PT2: a second finger on the world while the first one walks; it taps (a target, a held spell's mark), it never steers
 cv.addEventListener('pointerdown', e => {
@@ -30027,7 +30066,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { BDS, gqLead, gqNextLead, placeWay, patch, errandNode, errandHere, doorYields, gqChoices, leadCard, giverWay, haunt, grounds, delve, workplace, crossing, gqTooHard, gqWarnText, gqAll, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, surfaceOf, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { howFar, signText, BDS, gqLead, gqNextLead, placeWay, patch, errandNode, errandHere, doorYields, gqChoices, leadCard, giverWay, haunt, grounds, delve, workplace, crossing, gqTooHard, gqWarnText, gqAll, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, surfaceOf, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)
@@ -30210,9 +30249,9 @@ function wmTag(g, t, x, y, px, col, D) { g.font = `600 ${px}px ${WM_HAND}`; cons
 function wmLive(g, c) {
   const D = DPR, cw = c.width, ch = c.height, you = wmYou(), goal = wmGoal(), has = you.x !== undefined, px = has ? mapPt(you.x, you.y) : null, pulse = (GT * .9) % 1, f = 12 * D;
   const zn = (($('#zone') || {}).textContent || '').split(' · ');   // the HUD's own place line, so the two never disagree
-  let line = 'You are ' + (you.below ? 'below ground, in ' + you.below : (zn[0] ? 'at ' + zn[0] : 'in the wilds') + (zn[1] ? ' (' + zn[1] + ')' : '')) + '.';
+  let line = 'You are ' + (you.below ? 'below ground, in ' + you.below : (zn[0] === 'Open water' ? 'on open water' : zn[0] ? 'at ' + zn[0] : 'in the wilds') + (zn[1] ? ' (' + zn[1] + ')' : '')) + '.';
   g.save(); g.lineJoin = g.lineCap = 'round';
-  if (goal && !you.below) { const [gx, gy] = mapPt(goal.x, goal.y), m = Math.round(Math.hypot(goal.x - P.x, goal.y - P.y)), dir = wmDir(goal.x - you.x, goal.y - you.y), inside = gx > 16 * D && gy > 16 * D && gx < cw - 16 * D && gy < ch - 16 * D;
+  if (goal && !you.below) { const [gx, gy] = mapPt(goal.x, goal.y), m = Math.round(Math.hypot(goal.x - you.x, goal.y - you.y)), dir = wmDir(goal.x - you.x, goal.y - you.y), inside = gx > 16 * D && gy > 16 * D && gx < cw - 16 * D && gy < ch - 16 * D;
     line += ' Your goal: ' + goal.t + (m > 2 ? ', ' + m + ' m ' + WM_DIRS[dir] : ', right here') + '.';
     if (has && m > 4) { g.strokeStyle = 'rgba(154,42,28,.9)'; g.lineWidth = 2.2 * D; g.setLineDash([7 * D, 6 * D]); g.lineDashOffset = -GT * 14 * D; g.beginPath(); g.moveTo(px[0], px[1]); g.lineTo(gx, gy); g.stroke(); g.setLineDash([]); }
     if (inside) { const k = 7 * D, b = Math.sin(GT * 4) * 2 * D;   // the spot: a red cross in ink, a gold seal bobbing over it
@@ -33819,7 +33858,7 @@ function shipHoldPanel() {
   let h = `<div class="note">${c.items.length} of ${hc.slots} stacks · ${wt(SF.containerKg(c))} of ${wt(hc.kg)} wt · you carry ${typeof carriedText === 'function' ? carriedText() : ''}</div>`;
   const row = (it, act, verb, fit, label) => `<div class="row"><span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${wt(SF.itemKg(it))} wt</span>${partField(act, it, fit, label) ? partField(act, it, fit, label) + btn(act, verb, { u: it.uid, part: 1 }) + btn(act, verb + ' all', { u: it.uid }) : btn(act, verb, { u: it.uid })}</div>`;
   h += c.items.length ? c.items.map(it => row(it, 'shiptake', 'Take', SF.fitQty(P.pack, it, SF.EQ.capFor(P)), 'How many to take')).join('') : '<p class="note">The hold is empty.</p>';
-  const mine = P.pack.items.filter(it => it.id !== 'gold' || it.qty > 0);
+  const mine = P.pack.items.filter(it => (it.id !== 'gold' || it.qty > 0) && (SF.ITEMS[it.id] || {}).trade !== false);   // what cannot leave you (the skill journal) has no Stow
   h += '<p class="note">Stow from your pack:</p>' + mine.map(it => row(it, 'shipstow', 'Stow', SF.fitQty(c, it, hc), 'How many to stow')).join('');
   return [s.name + ' · hold', h];
 }
@@ -33853,6 +33892,9 @@ function shipFishing() { const n = P.sel; return !!(n && n.kind === 'node' && n.
 function shipInteract() {
   if (!SHIPV.list.length) return false;
   const s = shipOf(P);
+  /* 2026-12-27: a body with something in it lies beside you on the deck: it first (interact opens it). Her hatch and planks are within
+     reach from everywhere on a sloop, so E never reached a body there. The helm bar has Hold and Go ashore meanwhile */
+  if (s && !P.ghost && ents.some(e => !e.gone && e.kind === 'corpse' && dist(e, P) <= 2 && (e === P.sel || e.full || (e.cont && e.cont.items && e.cont.items.length)))) return false;
   if (s) { const h = SHX.holdAt(s); if (!P.ghost && Math.hypot(h[0] - P.x, h[1] - P.y) <= SHX.HOLD_REACH) { shipHoldOpen(s); return true; }
     if (shipNearPlank(s, P.x, P.y).d <= SHX.BOARD_REACH) { shipLeave(s); return true; }
     log(shipKey(s) ? 'Say an order to the tillerman (Forward, Turn left, Stop, Drop anchor) or use the helm bar.' : 'Walk to a plank to go ashore, or to the hatch to open the hold.', '#9fd0ff'); return true; }
@@ -39594,7 +39636,7 @@ function* hwMaskSteps() {
   const M = new Uint8Array(N); for (let i = 0; i < N; i++) M[i] = D[i] > R ? 0 : Math.round(255 * (1 - D[i] / (R + 1)));
   const C = new Int8Array(N).fill(-1); yield* hwCover(M, C, [[0, 0, W, H]]); HWK.cov = C; HWK.mask = M; hwBuilt();
 }
-const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, 1], [T.TR, 1], [T.BS, 1], [T.BC, 1]]);   // how much snow each kind of open ground keeps (a tree or a bush stands on grass: without them each stood on a green diamond)
+const HW_GROUND = new Map([[T.G, 1], [T.DI, 1], [T.SA, .9], [T.RD, 1], [T.TR, 1], [T.BS, 1], [T.BC, 1], [T.GV, 1], [T.RK, 1], [T.FN, 1], [T.LP, 1]]);   // how much snow each kind of open ground keeps (a tree, a bush, a grave, a rock, a fence or a lamp stands on grass: without them each stood on a green diamond)
 const HW_LANE = t => t === T.RD || t === T.DI;   // trodden: roads, plazas and dirt paths
 const HW_ROOFED = { ab_gazebo: 1.4, ab_bandstand: 1.3, awning: 1.2 };   // roofed landmarks (tile radius kept clear)
 /* is there snow under this foot? (footsteps) */
@@ -39615,7 +39657,7 @@ function* hwCover(M, C, boxes) {   // into C, for the tiles of these boxes, in s
     const a = m / 255 * f * (.92 + .12 * hs(x, y)) + (vn(x, y) - .5) * .36;
     let c = a > .78 ? 3 : a > .55 ? 2 : a > .33 ? 1 : a > .12 ? 0 : -1; if (c < 0) continue;
     const n4 = [i - 1, i + 1, i - W, i + W];
-    if (HW_LANE(t)) {   // a lane: scattered patches, a few more on its edge (snow pushed aside); none far out of town
+    if (HW_LANE(t) || (t === T.LP && !n4.some(snowy))) {   // a lane (a lamp in the middle of one is the lane's): scattered patches, a few more on its edge (snow pushed aside); none far out of town
       const edge = n4.some(snowy); c = Math.min(c, edge ? 1 : 0); if (!edge && a < .3) continue; C[i] = c + 4; continue; }
     if (n4.some(j => HW_LANE(map[j]) && HW_GROUND.has(map[j]))) c = Math.min(c, 2);   // beside a lane: a ragged rim, not the tile's diamond
     if (roof[i] === 1) c = Math.min(c, 2);   // under the eaves of a gazebo or awning: a ragged rim
@@ -41872,7 +41914,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.352","protocol":8,"rules":"63ed6636c7e0e849664b6e057e5c5866dd37cb22f4e483b55ff7a30dc333c692"};
+const SF_RELEASE = {"build":"0.353","protocol":8,"rules":"abf36c79d3e1866869e9ad2e8786ef880a5d7c39b1158b85150c0d7a345804ef"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -42040,6 +42082,7 @@ function onTake(L, ws) {
     else if (m.type === 'error' && m.id === 'hello' && m.p.code === 'try_later') { L.status = 'reconnecting'; L.note = m.p.message; try { ws.close(1000, 'try later'); } catch (e) { } }   // a character still being saved, a database away, a server moving: the close that follows tries again
     else if (m.type === 'error' && m.id === 'hello') { L.stop = true; L.status = 'ended'; L.note = m.p.message; }
     else if (m.type === 'error' && m.p && m.p.code === 'muted') { if (ONW) log(m.p.message, '#ff9a7a'); }   // PL-11-01: a muted player is told why nobody hears them
+    else if (m.type === 'error' && m.p && ONW) owErrorSaid(ONW, m.p);
     if (ONW) { if (L.status === 'ended') owEnded(L.note); else owBar(); return; }
     onLobbyPaint();
   };
@@ -43198,12 +43241,23 @@ function onInnSource() {
    town's centre, or Abeerdoom's walled box (ablJur: AB_PLAN.box and 6 m beyond its gates) without the cemetery's tiles ('abgrave'). */
 function onWatchSource() {
   const r = v => Math.round(v * 100) / 100, posts = [], jur = {};
+  /* 2026-12-27: a wall or a lamp put down after a guard left his post inside it, and online he could never take a step toward anyone:
+     a post is the nearest spot that can be stood on */
+  const free = (x, y) => canStand({ kind: 'player' }, x, y);
+  const clearOf = p => { if (free(p.x, p.y)) return p; for (let q = .25; q <= 3; q += .25) for (let k = 0; k < 16; k++) { const x = r(p.x + Math.cos(k / 8 * Math.PI) * q), y = r(p.y + Math.sin(k / 8 * Math.PI) * q); if (free(x, y)) return { x, y }; } return p; };
   for (const e of LIFE.npcs) { const L = e.life; if (!L || L.prof !== 'guard' || L.escort || !e.npcFight || !e.npcFight.fights) continue;
-    const p = L.post || e; posts.push([r(p.x), r(p.y), L.town, String(e.name)]); }
+    const p = clearOf(L.post || e); posts.push([r(p.x), r(p.y), L.town, String(e.name)]); }
   for (const t of new Set(posts.map(p => p[2]))) { const G = lifeTownGeo(t);
     if (G.jur === ablJur) jur[t] = { box: AB_PLAN.box.slice(), k: 6, holes: [AB_PLAN.grave.slice()] };   // a hole holds whole tiles (abIn on the tile)
     else jur[t] = { c: [r(G.center.x), r(G.center.y)], r: NPC_JURISDICTION }; }
-  return Object.assign({ posts, jur, sight: NPC_GUARD_SIGHT, call: NPC_CALL_RANGE, wide: NPC_CALL_WIDE, witness: LAW_WITNESS }, onShiftSource(posts));
+  /* 2026-12-27: the shift guards' round stops on the very spots where the standing guards have their posts, and one stood inside the other a
+     good part of the day: a standing guard keeps a step aside, on the free side farthest from the round */
+  const sh = onShiftSource(posts), walkers = new Set((sh.shifts || []).map(q => q.i)), legs = (sh.sites || []).flatMap(q => q.legs), stops = (sh.sites || []).flatMap(q => q.route);
+  const off = (x, y) => { let m = 1e9; for (const l of legs) for (let i = 1; i < l.length; i++) { const [ax, ay] = l[i - 1], bx = l[i][0] - ax, by = l[i][1] - ay, k = Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1))); m = Math.min(m, Math.hypot(ax + bx * k - x, ay + by * k - y)); } return m; };
+  posts.forEach((p, i) => { if (walkers.has(i) || !stops.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < .6)) return; let best = null, bd = .3;
+    for (let k = 0; k < 16; k++) { const x = r(p[0] + Math.cos(k / 8 * Math.PI) * .95), y = r(p[1] + Math.sin(k / 8 * Math.PI) * .95); if (!free(x, y) || !free((x + p[0]) / 2, (y + p[1]) / 2)) continue; const d = off(x, y); if (d > bd + .01) { bd = d; best = [x, y]; } }
+    if (best) { p[0] = best[0]; p[1] = best[1]; } });
+  return Object.assign({ posts, jur, sight: NPC_GUARD_SIGHT, call: NPC_CALL_RANGE, wide: NPC_CALL_WIDE, witness: LAW_WITNESS }, sh);
 }
 /* MP-04-03c: Abeerdoom's shift guards (src/abeerdoom-life.js ABL_SITES, ablGuardThink) for the server. Each patrol site once: its name
    and route (the anchors, the first is the post where the shift changes) and every leg of the round, route[j] → route[j + 1], as a
@@ -43604,6 +43658,11 @@ addEventListener('pointerdown', e => { if (ONW) OW_TAP = { x: e.clientX, y: e.cl
 /* the connection is gone, with the steps on their way. A command nobody answered may or may not have been done: the player is told, and it
    is never sent again (a second purchase is worse than a question) */
 function owCut(W) { W.pending = []; W.batch = []; if (W.ask) { if (W.ask.at) W.unsure = true; W.ask.at = W.ask.ping = 0; owAskTick(W); } }
+/* a press the server could not take (an amount left empty, a slip on its side): said, never swallowed, and at most once in two seconds */
+function owErrorSaid(W, p) {
+  const t = p.code === 'bad_payload' ? 'That could not be done: ' + p.message + '.' : p.code === 'server_error' ? 'Something went wrong on the server, so that may not have happened. Try again in a moment.' : p.code === 'rate_limited' ? 'That was too much at once. Wait a moment.' : ''; if (!t) return;
+  const now = performance.now(); if (now - (W.errorAt || -1e9) < 2000) return; W.errorAt = now; log(t.replace(/\.\.$/, '.'), '#ffb070');
+}
 function owUnsent(W) { const now = performance.now(); if (W.L.status === 'ended' || now - (W.unsentAt || -1e9) < 2000) return; W.unsentAt = now; log('You are not connected right now, so nothing happened. Try again in a moment.', '#ffb070'); }
 /* the line, in words, while it is quiet or gone (the online bar shows no words on a phone) */
 function owNet(L) {
@@ -44163,8 +44222,13 @@ function owDyeBookAct(a, d) {
   if (a === 'dwash') { const it = owSidOf(d.t); return void (it && owItemCmd('undye', { item: it })); }
   const b = P.pack.items.find(i => i.uid === BK.uid && i.id === 'book'), sid = b && b.sid; if (!sid) return log('Your book is not in your pack.', '#ffb070');
   if (a === 'btitle') return void owItemCmd('booktitle', { item: sid, text: val('booktitle') });
-  if (a === 'bsave' || (a === 'bsign' && document.getElementById('bookpage') && val('bookpage') !== (SF.BOOK.pages(b)[BK.page] || ''))) { owItemCmd('bookwrite', { item: sid, page: BK.page, text: val('bookpage') }); delete BK.drafts[BK.page]; }
-  if (a === 'bsign') owItemCmd('booksign', { item: sid });
+  /* the typed text stays a draft until the server has written the page (bookPanel drops it then), so a refusal or a dropped line loses nothing */
+  if (a === 'bsave') { bookStash(); return void owItemCmd('bookwrite', { item: sid, page: BK.page, text: val('bookpage') }); }
+  if (a === 'bsign') {
+    const un = bookUnsaved(b); for (const [i, t] of un.pages) owItemCmd('bookwrite', { item: sid, page: i, text: String(t).slice(0, 2000) });
+    if (un.title !== null) owItemCmd('booktitle', { item: sid, text: un.title.slice(0, 2000) });
+    owItemCmd('booksign', { item: sid });
+  }
 }
 /* UOR-1b, rune tomes: putting runes in, taking one out and binding Recall scrolls are item commands; a charge is a Recall
    preparation the server spends from the tome (cast { op: 'prep', spell, tome, entry }) */
@@ -44497,10 +44561,7 @@ function owPartyMember(id) { return !!(owInParty() && ONW.party.members.some(m =
 function owPartyLeads() { return !!(owInParty() && ONW.party.leader === ONW.charId); }
 /* your own bodies that still hold something (the server's list, newest first): the map marks them, and you are told where the newest is */
 function owBodies() { return ONW && ONW.bodies ? ONW.bodies.filter(b => b.until > GT) : []; }
-function owBodyWhere(b) {
-  const lv = (x, y) => levelAt(Math.floor(x), Math.floor(y)), z = ZONE_NAME[zoneAt(Math.floor(b.x), Math.floor(b.y))];
-  return lv(b.x, b.y) === lv(P.x, P.y) ? Math.round(dist(b, P)) + ' m away' : z ? 'in ' + z.replace(/ · (wilderness|protected)$/, '') : 'underground';
-}
+function owBodyWhere(b) { return awayWords(b.x, b.y); }
 function owBodyLine(lead) { const b = owBodies()[0]; return b ? `${lead}Your body lies ${owBodyWhere(b)} with your belongings, for ${Math.max(1, Math.round((b.until - GT) / 60))} more min. The map (M) marks it.` : ''; }
 function owPartyNews(p) {
   const W = ONW; if (!W) return;
@@ -44519,7 +44580,7 @@ function owPartyPanel() {
     const lead = owPartyLeads(), me = W.party.members.find(m => m.id === W.charId);
     h += `<div class="sec">Party (${W.party.members.length}/${(ONP && ONP.PARTY_MAX) || 10})</div>` + W.party.members.map(m => {
       const self = m.id === W.charId, st = self ? null : W.pstat.get(m.nid), f = self ? P.hp / SF.maxHp(P) : st ? st.hp / 100 : null;
-      const sub = self ? 'You' : !st ? 'far away' : st.ghost ? 'ghost' : Math.round(Math.hypot(st.x - P.x, st.y - P.y)) + ' m';
+      const sub = self ? 'You' : !st ? 'far away' : st.ghost ? 'ghost' : howFar(st.x, st.y);
       return `<div class="row"><span class="nm">${m.id === W.party.leader ? '★ ' : ''}${esc(m.name || 'Someone')} <small>${sub}${m.loot ? ' · may be looted' : ''}</small></span>${f !== null && !(st && st.ghost) ? hpBar(f) : ''}${lead && !self ? btn('premove', 'Remove', { id: m.id }) : ''}</div>`; }).join('')
       + `<div class="row"><span class="nm">Let my party loot my body</span>${btn('ploot', me && me.loot ? 'On' : 'Off', { on: me && me.loot ? 0 : 1 }, me && me.loot ? 'on' : '')}</div>`
       + `<p class="note">${lead ? 'You lead: choose another player, press ⋯ and Invite to party.' : 'Only the leader invites.'} There is no party chat: speak aloud as always.</p>`
@@ -44540,7 +44601,8 @@ function owPartyAct(a, d) {
 /* the minimap (game.js drawMini): party members out of sight as green dots */
 function owPartyMini(g, VP) {
   if (!ONW || !owInParty() || !ONW.pstat.size) return;
-  for (const st of ONW.pstat.values()) { const dx = st.x - VP.x, dy = st.y - VP.y; if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = st.ghost ? '#a8b8a8' : '#5fd068'; g.fillRect(dx - 1.6, dy - 1.6, 3.2, 3.2); }
+  for (const st of ONW.pstat.values()) { const up = storeyOf(st.x, st.y), q = up ? storeyHostPt(up, st.x, st.y) : st, dx = q.x - VP.x, dy = q.y - VP.y;   /* upstairs: over the house, as you are drawn */
+    if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = st.ghost ? '#a8b8a8' : '#5fd068'; g.fillRect(dx - 1.6, dy - 1.6, 3.2, 3.2); }
 }
 
 /* MP-08c (server/src/world/guilds.ts, docs/server/GUILDS.md): guilds and guild wars, the old-school way. A guild is founded at a
@@ -44786,7 +44848,7 @@ function owGuildPanel() {
   const master = g.rank === 'master', officer = g.rank === 'officer', name = id => { const m = g.members.find(x => x.id === id); return m ? m.name : ''; };
   h += `<div class="sec">${esc(g.name)} [${esc(g.abbr)}]${g.pending ? ' <small>(sealing the charter…)</small>' : ''}</div>`;
   h += `<p class="note">${g.charter ? esc(g.charter) : master ? 'No charter written yet.' : ''}</p>`;
-  if (master) h += `<div class="row"><input id="gchart" type="text" maxlength="200" placeholder="Write the guild charter" style="flex:1;min-width:0">${btn('gcharter', 'Set', {})}</div>`;
+  if (master) h += `<div class="row"><input id="gchart" type="text" maxlength="200" value="${esc(g.charter || '')}" placeholder="Write the guild charter" style="flex:1;min-width:0">${btn('gcharter', 'Set', {})}</div>`;
   h += `<div class="sec">Members (${g.members.length})</div>` + g.members.slice().sort((a, b) => ['master', 'officer', 'member'].indexOf(a.rank) - ['master', 'officer', 'member'].indexOf(b.rank) || a.name.localeCompare(b.name)).map(m => {
     const self = m.id === W.charId, acts = [];
     if (master && !self) { acts.push(m.rank === 'officer' ? btn('grank', 'Make member', { id: m.id, r: 'member' }) : btn('grank', 'Make officer', { id: m.id, r: 'officer' })); acts.push(btn('grank', 'Hand over', { id: m.id, r: 'master' })); acts.push(btn('gtitle', 'Title', { id: m.id })); }
@@ -44885,7 +44947,7 @@ function owBoardAct(a, d) {
   if (a === 'bdclaim') return owSend('counter', { op: 'escort', at, act: 'claim' });
   if (a === 'bddrop') return owSend('counter', { op: 'escort', at, act: 'drop' });
   /* SBX-4: contracts and bounties; the server answers with the board again (or a refusal) */
-  if (a === 'ctpost') { const o = ctVals(); return owSend('contract', Object.assign({ op: 'post', at }, o)); }
+  if (a === 'ctpost') { const o = ctVals(), why = SF.CONTRACT.postRefusal(Object.assign({}, o, { town: BDS.v && BDS.v.town, gold: Infinity, target: o.target ? { red: true } : null })); if (why) return log(why, '#ffb070'); return owSend('contract', Object.assign({ op: 'post', at }, o)); }
   if (a === 'ctcollect') return owSend('contract', { op: 'collect', at });
   if (['ctcancel', 'cttake', 'ctdrop', 'ctclaim', 'ctdeliver'].includes(a)) return owSend('contract', { op: a.slice(2) === 'deliver' ? 'deliver' : a.slice(2), at, id: String(d.id) });
 }
@@ -44956,7 +45018,8 @@ function owGuideNews(p) {
 }
 /* "140 m north-east": the way to a point on screen terms (north is up-right on the turned map, so the words follow the world) */
 function owGuideWay(at) {
-  if (!at) return ''; const dx = at[0] - P.x, dy = at[1] - P.y, d = Math.hypot(dx, dy); if (d < 3) return 'beside you';
+  if (!at) return ''; const t = howFar(at[0], at[1]); if (!/ m$/.test(t)) return t;   // in a dungeon, or you are: its name
+  const a = storeyOf(at[0], at[1]), q = a ? storeyHostPt(a, at[0], at[1]) : { x: at[0], y: at[1] }, v = viewPos(), dx = q.x - v.x, dy = q.y - v.y, d = Math.hypot(dx, dy); if (d < 3) return 'beside you';
   const dirs = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
   return Math.round(d) + ' m ' + dirs[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
 }
@@ -45783,7 +45846,7 @@ function owArmPet(t) {
 function owTapNode(w) {   // game.js tapWorld: a node or fishing water under the finger becomes the selection
   const tl = tallAt(w.wx, w.wy), tx = tl ? tl.x : Math.floor(w.x), ty = tl ? tl.y : Math.floor(w.y);
   const n = nodeAt(tx, ty); if (n) { P.sel = n; return true; }
-  if (tAt(tx, ty) === T.WA && findTool('rod')) { P.sel = { kind: 'node', x: tx, y: ty, t: T.WA, skill: 'fishing', name: 'fishing water' }; return true; }
+  if (fishWater(tx, ty) && findTool('rod')) { P.sel = { kind: 'node', x: tx, y: ty, t: T.WA, skill: 'fishing', name: 'fishing water' }; return true; }
   return false;
 }
 const owNodeReach = n => n.skill === 'fishing' ? 8 : 2, owNodeDist = n => Math.hypot(n.x + .5 - P.x, n.y + .5 - P.y);
@@ -45852,7 +45915,7 @@ function owInteract(survey) {
   if (!survey && ONW.bannerOn && owTrapNear(1.5)) return openPanel('bwtraps');   // BW-08b: a side trap you can see beside you
   if (!survey) {   // game.js interact → annInteract: a sealed way, a public moongate, a signpost
     if (frontierInteract()) return; const g = ONW.voyages ? annNearGate(3.1) : null; if (g) return annOpenGate(g);
-    const s = annNearSign(2.2); if (s) return log('The sign reads: ' + s.lines.join(' · '), '#e8d8b0');
+    const s = annNearSign(2.2); if (s) return log('The sign reads: ' + signText(s.lines.join(' · ')), '#e8d8b0');
   }
   if (!survey && nearBeacon()) return owBeacon();   // MP-05-10c: game.js interact → useBeacon
   if (!survey && ONW.chests && owSnareNear()) return owDeviceAbil('untrap');   // game.js interactExtra: a snare you have found beside you
@@ -45869,7 +45932,7 @@ function owInteract(survey) {
   if (survey) return log('Select a rock face or a tree to survey.');
   { const n = errandNode(); if (n) { P.sel = n; return owGatherAt(n); } }   // game.js interact: what the errand asks for first
   for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const n = nodeAt(Math.floor(P.x) + dx, Math.floor(P.y) + dy); if (n && owNodeDist(n) <= 2) { P.sel = n; return owGatherAt(n); } }
-  for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (tAt(x, y) === T.WA && findTool('rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water', auto: true }; P.sel = n; return owGatherAt(n); } }   // auto: water nobody chose, so a ferryman beside you comes before it next time
+  for (let r = 1; r <= 7; r++) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.floor(P.x + Math.cos(a) * r), y = Math.floor(P.y + Math.sin(a) * r); if (fishWater(x, y) && findTool('rod')) { const n = { kind: 'node', x, y, t: T.WA, skill: 'fishing', name: 'fishing water', auto: true }; P.sel = n; return owGatherAt(n); } }   // auto: water nobody chose, so a ferryman beside you comes before it next time
   if (sel && sel.kind === 'node') return log('Move closer to the ' + (sel.skill === 'mining' || sel.skill === 'lumberjacking' ? nodeLabel(sel) : sel.name) + '.');
   if (owInteractRest()) return;
   if (away) return was.kind === 'corpse' ? owTouchRemains(was) : owOpenCounter(was);   // nothing here: how far the one you chose is
@@ -46329,7 +46392,9 @@ function wxDrops(n, LW, LH) { const d = WX.drops; while (d.length < n) d.push({ 
 function wxDraw(g, LW, LH) {
   WX.frame++;
   const mode = wxMode(), w = mode === 'off' ? null : wxHere(); WX.here = w && w.i > .02 ? { kind: w.kind, i: w.i } : null; WX.wind = w ? w.wind : .3;
-  wxStep(w, mode); wxNews(w); wxSound(w, mode);
+  wxStep(w, mode);
+  const vp = viewPos(), over = mode === 'off' ? null : wxAt(vp.x, vp.y);   // upstairs nothing of it is drawn, but the rain is still on the roof
+  if (over) wxNews(over); wxSound(over, mode);   // a dungeon has no weather, so none "clears" on the way down
   if (!w || insideBuild(P.x, P.y)) return;   // under a roof nothing of the weather is drawn over the room (its sound carries on, muffled)
   const i = w.i > .02 && w.kind !== 'clear' ? w.i : 0, t = WX_TINT[w.kind], light = mode === 'light';
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
@@ -46361,6 +46426,7 @@ function wxNews(w) {
 /* sound made in code on the ambience bus: a rain bed (filtered noise), wind (lower noise) in storms and snow, thunder after a flash */
 function wxNoise(ctx) { const n = ctx.sampleRate * 2, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); let l = 0; for (let k = 0; k < n; k++) { const r = Math.random() * 2 - 1; l = (l + .02 * r) / 1.02; d[k] = r * .6 + l * 3; } return b; }
 function wxSound(w, mode) {
+  const vp = viewPos();
   if (typeof SFXA === 'undefined' || !SFXA.audioGraph) return; const gr = SFXA.audioGraph(); if (!gr || gr.ctx.state !== 'running') return;
   const ctx = gr.ctx; let S = WX.snd;
   if (!S) { const buf = wxNoise(ctx), bed = (type, f, q) => { const src = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), gn = ctx.createGain(); src.buffer = buf; src.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; gn.gain.value = 0; src.connect(fl); fl.connect(gn); gn.connect(gr.bus); src.start(ctx.currentTime + Math.random()); return gn; };
@@ -46369,12 +46435,12 @@ function wxSound(w, mode) {
     const roofed = ctx.createBiquadFilter(); roofed.type = 'lowpass'; roofed.frequency.value = 18000; roofed.connect(gr.bus);   // under a roof the rain is heard through it
     const drum = rec || bed('bandpass', 2600, .5); drum.disconnect(); drum.connect(roofed);
     S = WX.snd = { buf, rec: !!rec, roofed, rain: drum, wind: gale || bed('lowpass', 420, .7), gale: !!gale }; }
-  const on = w && mode !== 'off' && w.i > .02, roof = on && !!insideBuild(P.x, P.y), damp = roof ? .35 : 1, t = ctx.currentTime;
+  const on = w && mode !== 'off' && w.i > .02, roof = on && !!(insideBuild(P.x, P.y) || storeyOf(P.x, P.y)), damp = roof ? .35 : 1, t = ctx.currentTime;
   const rain = on && (w.kind === 'rain' || w.kind === 'storm') ? (w.kind === 'storm' ? .34 : .22) * w.i * damp : 0;
   const wind = on ? ({ storm: .22, snow: .12, rain: .05 }[w.kind] || 0) * w.i * damp * (.55 + .9 * WXFX.gust) : 0;   // the same gusts that bend the trees
   if ((WX.frame & 7) === 0) { S.rain.gain.setTargetAtTime(rain * (S.rec ? 7 : 1), t, .8); S.wind.gain.setTargetAtTime(wind * (S.gale ? 10 : 1), t, .7); S.roofed.frequency.setTargetAtTime(roof ? 900 : 18000, t, .4); }
   if (!on || w.kind !== 'storm') return;
-  const age = wxStrikeAge(P.x, P.y); if (age < 0 || age > 400) return;
+  const age = wxStrikeAge(vp.x, vp.y); if (age < 0 || age > 400) return;
   const at = wxNowMs() - age; if (at === WX.strikeAt) return; WX.strikeAt = at;
   const delay = .5 + SF_WEATHER.hash3(Math.floor(at / 1000), 7, 3) * 2.2;
   if (SFXA.has('world.thunder')) { SFXA.play('world.thunder', { amb: true, delay, gain: w.i * damp, prio: 2, late: 1 }); return; }
@@ -47206,7 +47272,7 @@ function hsStoreHtml(s) {
   if (!s.inside) h += '<p class="note">Step inside to use what the house holds.</p>';
   for (const o of s.lib || []) {   // SBX-2: the rune libraries this character may use
     const it = HS_LIB.items.get(o.id), near = hsReach(o, SF_HOUSING.LIBRARY.REACH), M = SF.MAGERY;
-    h += `<div class="sec">Rune library <span class="note">${M.tomeRunes(o.props || {}).length} places · ${M.tomeCharges(o.props || {})} charges</span></div>`;
+    h += `<div class="sec">Rune library <span class="note">${M.tomeRunes(o.props || {}).length} place${M.tomeRunes(o.props || {}).length === 1 ? '' : 's'} · ${M.chargesText(o.props || {})}</span></div>`;
     h += it && near && s.inside ? `<div class="acts">${btn('mtome', 'Open', { u: it.uid }, 'ac')}</div>` : '<p class="note">Walk up to the tome to travel from it.</p>';
   }
   for (const b of s.boxes || []) {
@@ -47378,6 +47444,8 @@ function hoSurvey(s) {
 }
 
 /* ---- raising and taking down ---- */
+/* what leaves the house by its door: no height and no mirroring in a pack or a ruin (SBX-1c, as the server's) */
+const hoOut = h => h.things.map(t => SF.FURN ? SF.FURN.unplace(t.it) : t.it);
 const hoById = id => HO.list.find(h => h.id === id) || null;
 const hoOf = d => d && d.house ? hoById(d.house) : null;
 function hoRaise(h) {
@@ -47411,7 +47479,7 @@ function hoPlace() {
   const s = hsSpot(); if (!s) return; const a = hoCheck(plan, s.x, s.y, HSU.side, false);
   if (!a.ok) { HSU.ans = { key: hsKey(plan, s.x, s.y, HSU.side), ok: false, msg: a.msg, tiles: a.tiles }; log(a.msg, '#ffb070'); return hsBarRender(); }
   const p = HOX.plan(plan), h = { id: 'h' + Date.now().toString(36) + Math.floor(R() * 1e6).toString(36), plan, x: s.x, y: s.y, side: HSU.side,
-    name: HOX.cleanName(P.name + '\'s ' + p.n.toLowerCase()), door: 0, up: HOX.fresh(plan, GT), things: [] };
+    name: HOX.defaultName(P.name, plan), door: 0, up: HOX.fresh(plan, GT), things: [] };
   if (!hoRaise(h)) { log('The house could not be built there.', '#ffb070'); return; }
   P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++;
   HO.list.push(h); hoClear(h); hsStop(); WFX.built(hoRects(h));
@@ -47436,7 +47504,7 @@ function hoTick() {
   }
 }
 function hoFall(h, why) {
-  const items = h.things.map(t => t.it), q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side));
+  const items = hoOut(h), q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side));
   hoRaze(h); HO.list.splice(HO.list.indexOf(h), 1);
   if (items.length) { const cont = SF.newContainer('pile'); cont.items = items; addEnt({ kind: 'corpse', pile: true, name: 'ruins of ' + h.name, x: q.x, y: q.y, cont, expires: GT + HO_RUIN_S }); }
   log(why === 'visit' ? `${h.name} stood empty too long and has fallen. What it held lies in the ruins for anyone.` : `${h.name} has fallen for want of upkeep. What it held lies in the ruins for anyone.`, '#ff6a5a');
@@ -47502,7 +47570,7 @@ function hoStorePanel() {
   const h = hoCur(); if (!h) return null; const p = HOX.plan(h.plan), inside = hoInside(h, P.x, P.y), c = HOX.condition(h.up, GT);
   let s = `<p class="note">Lock downs ${h.things.length}/${p.lockdowns}. A lock down stays where you stood when you set it down; it can then be moved, raised, lowered and turned (or use Decorate in the house).${c.noNewLockdowns ? ' The house owes three weeks of upkeep: nothing more can be locked down until it is paid.' : ''}</p>`;
   if (!inside) s += '<p class="note">Step inside to set things down or take them up.</p>';
-  if (inside && typeof libTomes === 'function') for (const t of libTomes()) s += `<div class="sec">Rune library <span class="note">${SF.MAGERY.tomeRunes(t).length} places · ${SF.MAGERY.tomeCharges(t)} charges</span></div><div class="acts">${btn('mtome', 'Open', { u: t.uid }, 'ac')}</div>`;   // SBX-2: a locked-down rune tome within reach
+  if (inside && typeof libTomes === 'function') for (const t of libTomes()) s += `<div class="sec">Rune library <span class="note">${SF.MAGERY.tomeRunes(t).length} place${SF.MAGERY.tomeRunes(t).length === 1 ? '' : 's'} · ${SF.MAGERY.chargesText(t)}</span></div><div class="acts">${btn('mtome', 'Open', { u: t.uid }, 'ac')}</div>`;   // SBX-2: a locked-down rune tome within reach
   s += h.things.map((t, i) => `<div class="row">${rowIcon(t.it)}<span class="nm">${esc(iname(t.it))}</span>${inside ? btn('horelease', 'Release', { i }) : ''}</div>` + (inside && SF.FURN && typeof fnArrangeBtns === 'function' ? `<div class="acts">${fnArrangeBtns(t.it, 'hoarrange', { i })}</div>` : '')).join('') || '<p class="note">Nothing is locked down yet.</p>';
   if (inside && !c.noNewLockdowns && h.things.length < p.lockdowns) {
     const goods = P.pack.items.filter(it => it && !hoStoreRefusal(it));
@@ -47547,7 +47615,7 @@ function hoDemolish() {
   const h = hoCur(); if (!h) return; if (HO.arm !== 'down') { HO.arm = 'down'; return renderPanel(true); } HO.arm = '';
   const q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side)), left = [];
   hoRaze(h); HO.list.splice(HO.list.indexOf(h), 1);
-  for (const it of [SF.newItem(HOX.deedId(h.plan), 1)].concat(h.up.purse > 0 ? [SF.newItem('gold', Math.floor(h.up.purse))] : [], h.things.map(t => t.it))) { const r = SF.addItem(P.pack, it, cap()); if (!r.ok) left.push(it); }
+  for (const it of [SF.newItem(HOX.deedId(h.plan), 1)].concat(h.up.purse > 0 ? [SF.newItem('gold', Math.floor(h.up.purse))] : [], hoOut(h))) { const r = SF.addItem(P.pack, it, cap()); if (!r.ok) left.push(it); }
   if (left.length) { const cont = SF.newContainer('pile'); cont.items = left; addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: q.x, y: q.y, cont, expires: GT + HO_RUIN_S }); }
   closePanel(); log(`You take ${h.name} down. The deed is back in your backpack${left.length ? '; what did not fit lies at the door' : ''}.`, '#e8d8b0'); save();
 }
@@ -47598,7 +47666,7 @@ function hoLoad(rows) {
     const things = (Array.isArray(v.things) ? v.things : []).filter(t => t && t.it && SF.ITEMS[t.it.id] && Number.isFinite(t.x) && Number.isFinite(t.y));
     const h = { id: v.id, plan: v.plan, x: v.x, y: v.y, side: v.side, name: HOX.cleanName(v.name, 'A house'), door: v.door ? 1 : 0, up, things }, look = HOX.cleanLook(v.plan, v.look); if (look) h.look = look;   // look: additive (src/houselooks.js); a save from before looks has none
     if (hoRaise(h)) HO.list.push(h);
-    else if (things.length) { const q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side)), cont = SF.newContainer('pile'); cont.items = things.map(t => t.it); addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: q.x, y: q.y, cont, expires: GT + HO_RUIN_S }); }   // never lose what it held
+    else if (things.length) { const q = HOX.outside(HOX.doorOf(h.plan, h.x, h.y, h.side)), cont = SF.newContainer('pile'); cont.items = hoOut(h); addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: q.x, y: q.y, cont, expires: GT + HO_RUIN_S }); }   // never lose what it held
   }
 }
 
