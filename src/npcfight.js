@@ -20,6 +20,7 @@ const NPC_DOWN_TIME = 60;          // seconds lying wounded before getting up
 const NPC_GUARD_SIGHT = 16;        // a guard notices a fight this far away (and in line of sight)
 const NPC_JURISDICTION = 60;       // guards defend this far from their town's centre; a creature beyond JUR + 12 is let go
 const NPC_CALL_WIDE = 120;       // Abeerdoom's guards answer a cry this far away (the whole city, by a clear walk)
+const NPC_COMING = 20;             // answering a cry from beyond his sight he keeps coming for twice the walk and this many seconds (server watch.ts WATCH.stairs)
 const NPC_CALL_RANGE = 30;         // a cry for help reaches guards this far away
 /* fighting profiles by profession; skills are UO values (0–100) */
 const NPC_FIGHT = {
@@ -89,7 +90,7 @@ function npcCallGuards(victim, foe) {
     const d = dist(g, victim), gw = wide && g.life.town === 'abeerdoom'; if (d > (gw ? NPC_CALL_WIDE : NPC_CALL_RANGE) && !(victim.life && victim.life.town === g.life.town && d < NPC_CALL_RANGE * 1.6)) continue;
     if (!npcInJurisdiction(g, foe, 0)) continue;
     if (gw && d > NPC_CALL_RANGE && !ablClearLine(g, victim)) continue;
-    if (npcEngage(g, foe, 'answered ' + (victim === P ? 'your' : (victim.name || 'a').split(',')[0] + '\'s') + ' cry for help')) n++; if (n >= (gw ? 3 : 2)) break; }
+    if (npcEngage(g, foe, 'answered ' + (victim === P ? 'your' : (victim.name || 'a').split(',')[0] + '\'s') + ' cry for help')) { n++; if (d > NPC_GUARD_SIGHT) g.foeDue = GT + d / SF.WALK * 2 + NPC_COMING; } if (n >= (gw ? 3 : 2)) break; }
   if (n) { NPCF.calls++; if (foe === P) LAWF.guardCalls++; }
 }
 /* knocked down: out of the fight, lying where they fell, until NPC_DOWN_TIME has passed */
@@ -135,6 +136,7 @@ function npcEngage(g, c, why) {
   if (!npcUp(g) || !g.npcFight.fights || !c || !fighterAlive(c)) return false;
   if (c.kind !== 'mon' && !lawGuardTarget(g, c)) return false;   // people only when the law allows it
   if (g.foe !== c) { NPCF.guardFights++; simEmit('CombatStarted', { actor: aidOf(g), target: aidOf(c), x: g.x, y: g.y, detail: { why } }); if (P && dist(g, P) < 22) say(g, pick(c === P ? (notoOf(P) === 'murderer' ? ['Murderer! You will hang!', 'There is the killer!'] : ['Halt, criminal!', 'Stop in the name of the law!', 'You there! Halt!']) : ['Halt, beast!', 'For the town!', 'Stand back, I have it!'])); }
+  if (g.foe !== c) g.foeDue = 0;
   g.foe = c; g.foeSeen = GT; g.nav = null; if (g.life) { g.life.mind.why = why; g.life.doing = 'fight'; }
   return true;
 }
@@ -149,9 +151,10 @@ function guardFightTick(g, dt) {
   }
   const c = g.foe; if (!c) return false;
   const pardoned = c.kind !== 'mon' && fighterAlive(c) && !lawGuardTarget(g, c);   // you stopped being a lawful target (the flag ran out)
-  const lost = !fighterAlive(c) || c.hidden || pardoned || (c.kind === 'mon' && c.pacified > GT) || !npcInJurisdiction(g, c, 12) || dist(g, c) > NPC_GUARD_SIGHT * 1.5;
-  if (!lost && los(g, c)) g.foeSeen = GT;
-  if (lost || GT - g.foeSeen > 6 || g.hp < g.max * .2) {   // won, lost it, or too hurt: back to the patrol
+  const coming = GT < (g.foeDue || 0);   // on his way to a cry from far off: neither the distance nor a corner between makes him give up
+  const lost = !fighterAlive(c) || c.hidden || pardoned || (c.kind === 'mon' && c.pacified > GT) || !npcInJurisdiction(g, c, 12) || (!coming && dist(g, c) > NPC_GUARD_SIGHT * 1.5);
+  if (!lost && los(g, c)) { g.foeSeen = GT; if (dist(g, c) <= NPC_GUARD_SIGHT) g.foeDue = 0; }
+  if (lost || (!coming && GT - g.foeSeen > 6) || g.hp < g.max * .2) {   // won, lost it, or too hurt: back to the patrol
     if (c && c.kind === 'mon' && !alive(c)) NPCF.guardKills++;
     simEmit('CombatEnded', { actor: aidOf(g), target: aidOf(c), x: g.x, y: g.y, detail: { outcome: !fighterAlive(c) ? 'won' : pardoned ? 'pardoned' : g.hp < g.max * .2 ? 'withdrew' : 'lost sight' } });
     g.foe = null; g.nav = null; if (L) { L.goal = null; L.mind.why = 'back to the patrol'; L.thinkAt = 0; } return false; }

@@ -16,7 +16,12 @@ From the new-player report of 27 December (`docs/audits/2026-12-27-new-player-re
 - **Easier to see:** a tree or lamp in front of you fades, names stand back while a practice creature is near you, and Talk waits until you can see the person.
 - **Practice creatures** leave no empty window to loot, and the yard sends only as many rats as you still need.
 
-## vNEXT — The way to the king
+## v0.354 — Weapon changes, the capital's watch, the Winter Ledger's fourth chapter, the way to the king, and a new-player opening
+
+- **Changing weapons** between blows no longer brings a slow weapon round sooner: a weapon put on is ready once its own delay has passed since your last blow. Changing after that costs nothing, as before. Game and server alike (`SF.swingEquip`).
+- **Abeerdoom's guards** come when they are called from far down a street. The capital's watch was meant to answer from 120 m, but a guard more than 24 m away gave up as soon as he set out (`server/src/world/watch.ts`, `src/npcfight.js`).
+- **The Winter Ledger: By the Maw** is easier for now. Quill gives you five antidotes against the serpents' poison, and two giant serpents are enough instead of three. Measured in `docs/design/QUEST_DIFFICULTY.md`.
+- Tests: `tests/combat.test.js`, `tests/combat-smoke/swaps.js`, `tests/abeerdoom-smoke/life.py`, and in `tests/server/unit/` `watch`, `procs` and `quests`.
 
 The first walk of the game, from the rats at the market to Lord Scottish, is easier to follow and has something on it.
 

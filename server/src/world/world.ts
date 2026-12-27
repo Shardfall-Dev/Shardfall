@@ -1459,7 +1459,7 @@ export class World {
     if (now - a.lastCombat >= COMBAT.inCombat) { const mx = SF.maxHp(a.ch), rate = regenPerSec(this.uses.get(a.characterId), now, COMBAT.regenPerSec); if (a.hp < mx && rate > 0) { const before = Math.ceil(a.hp); a.hp = Math.min(mx, a.hp + rate * MV.STEP); if (Math.ceil(a.hp) !== before) a.dirty = true; } }
     const w = weaponOf(SF, a.ch).w; SF.swingTick(a.sw, now, a.s.stam, w, dexOf(a.ch), a.ctx.stamMax);   // V1.1 timer, as game.js swingDelayOf (MP-05-02b)
     const wi = (a.ch.equip && a.ch.equip.weapon) || null;   // MP-05-02 (game.js weaponChanged): a weapon change never resets proc cooldowns, and locks procs for SF.PROC.SWAP_LOCK s
-    if (a.wRef !== undefined && a.wRef !== wi) { if (!a.sw.ready) a.sw.t = now; SF.PROC.swapped(this.procCd(a), now); }   // SF.swingEquip: taken up during recovery, the new weapon's timer starts over (it did not online)
+    if (a.wRef !== undefined && a.wRef !== wi) { SF.swingEquip(a.sw, now, a.s.stam, w, dexOf(a.ch), a.ctx.stamMax); SF.PROC.swapped(this.procCd(a), now); }   // taken up during recovery, the new weapon's timer starts over; a ready swing waits out the new weapon's own delay
     a.wRef = wi;
     if (!a.armed) return;
     if (!a.war) { a.armed = 0; return; }   // no swing from peace (CLAUDE.md, war mode)

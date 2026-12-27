@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.353",
+ "build": "0.354",
  "world": "e856847b",
  "W": 2620,
  "H": 1520,
@@ -3591,7 +3591,12 @@
     "after": "WL3",
     "season": null,
     "not": [],
-    "grant": [],
+    "grant": [
+     {
+      "id": "antidote",
+      "qty": 5
+     }
+    ],
     "reward": {
      "gold": 45,
      "items": [
@@ -3603,7 +3608,7 @@
     },
     "steps": [
      {
-      "need": 3
+      "need": 2
      },
      {
       "need": 1

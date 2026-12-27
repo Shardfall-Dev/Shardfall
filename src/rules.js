@@ -281,12 +281,13 @@ SF.MACE_STAM = [3, 5];
 
 /* the swing timer: one readiness state per fighter. The timer runs from the last swing (or equip restart) against the delay of the weapon
    in hand now, at current stamina. Once it completes the swing is ready and stays ready (a held swing survives unequipping, a new
-   target or a held spell). Equipping while not ready restarts the timer for the new weapon: no fresh swing per equip, but a ready
-   swing carries over (T2A weapon cycling). */
+   target or a held spell). Equipping while not ready restarts the timer for the new weapon: no fresh swing per equip. A ready swing carries
+   over only as far as the new weapon's own delay has passed since the timer started (owner, 2026-12-27): changing to a quick weapon between
+   blows never brings a slow one round sooner, and changing back costs nothing. */
 SF.newSwing = () => ({ t: -1e9, ready: true });
 SF.swingTick = (st, now, stam, w, dex, mx) => { if (!st.ready && now - st.t >= SF.swingDelay(stam, w, dex, mx) - 1e-9) st.ready = true; return st.ready; };
 SF.swingSpend = (st, now) => { st.t = now; st.ready = false; };
-SF.swingEquip = (st, now, stam, w, dex, mx) => { if (!SF.swingTick(st, now, stam, w, dex, mx)) st.t = now; return st.ready; };
+SF.swingEquip = (st, now, stam, w, dex, mx) => { const was = st.ready; st.ready = false; if (!SF.swingTick(st, now, stam, w, dex, mx) && !was) st.t = now; return st.ready; };
 SF.swingLeft = (st, now, stam, w, dex, mx) => st.ready ? 0 : Math.max(0, SF.swingDelay(stam, w, dex, mx) - (now - st.t));
 /* Stagger: the next attack comes up to `d` seconds later (a ready swing becomes `d` seconds from ready) */
 SF.swingDelayBy = (st, now, stam, w, dex, mx, d) => { if (st.ready) { st.ready = false; st.t = now - SF.swingDelay(stam, w, dex, mx) + d; } else st.t += d; };

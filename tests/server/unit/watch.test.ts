@@ -111,6 +111,21 @@ test('"Guards!": nothing in the wild, nothing without a criminal in sight; in to
   assert.ok(guards(w).some(g => g.foe === c.characterId && g.town === 'vespar'));
 });
 
+/* owner, 2026-12-27: the capital's watch hears a cry 120 m off. A guard who set out from over 24 m away used to give up on the next tick */
+test('Abeerdoom: a guard called from far down the street comes all the way, strikes, and goes home again', () => {
+  const { w } = world(), jur = WD.jur.abeerdoom, [x0, y0, x1, y1] = jur.box!; join(w, 'Seer', post('mynoc')[0], post('mynoc')[1]); w.step(); const W = w.watches.get('realm') as any, ab = guards(w).filter(g => g.town === 'abeerdoom');
+  let spot: { x: number; y: number; d: number } | null = null;   // the spot farthest from every guard that one of them still has a clear walk to
+  for (let x = x0 + 2.5; x < x1; x += 4) for (let y = y0 + 2.5; y < y1; y += 4) { if (!inJur(jur, x, y) || !COL.canStand(T.world, x, y) || !COL.canStand(T.world, x + .8, y)) continue;
+    const near = Math.min(...ab.map(g => Math.hypot(g.s.x - x, g.s.y - y))); if (near < 32 || near <= (spot ? spot.d : 0)) continue;
+    if (ab.some(g => { const d = Math.hypot(g.s.x - x, g.s.y - y); return d < 100 && W.clearLine(g.s.x, g.s.y, x, y); })) spot = { x, y, d: near }; }
+  assert.ok(spot, 'a street that far from any guard');
+  const a = join(w, 'Caller', spot!.x, spot!.y), b = join(w, 'Rogue', spot!.x + .8, spot!.y), full = b.hp; w.step(); crime(w, b); w.cry(a.characterId); w.step();
+  const g = guards(w).filter(q => q.foe === b.characterId); assert.ok(g.length >= 1, 'the watch answers'); const start = Math.min(...g.map(q => Math.hypot(q.s.x - b.s.x, q.s.y - b.s.y))); assert.ok(start > 30, 'from ' + start.toFixed(0) + ' m');
+  let hit = false; for (let i = 0; i < 90 / MV.STEP && !hit; i++) { w.step(); if (i % 500 === 0) crime(w, b); hit = b.hp < full || b.ghost; }
+  assert.ok(hit, 'and reaches him'); assert.equal(a.hp, SF.maxHp(a.ch), 'never the caller');
+  w.lawOf('realm'); (w as any).tick += Math.round((LAWC.DEFAULTS.criminal + 1) / MV.STEP); steps(w, 2); assert.ok(!guards(w).some(q => q.foe), 'the flag gone, they let him be');
+});
+
 test('a crime seen by a guard brings him at once; one out of sight and reach does not see it', () => {
   const { w } = world(), [px, py] = post('mynoc'), s = near(w, px, py, 5), a = join(w, 'Ann', s.x, s.y), b = join(w, 'Bo', s.x + .8, s.y);
   w.step(); a.war = true; w.setWar(a.characterId, true); w.target(a.characterId, b.nid);
