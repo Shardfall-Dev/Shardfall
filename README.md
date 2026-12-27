@@ -4,6 +4,18 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The first fight, and help that stays
+
+From the new-player report of 27 December (`docs/audits/2026-12-27-new-player-retention-v0353.md`, notes in `docs/design/NEWCOMER_TIPS.md`).
+
+- **One line of help under your errand**, for a Greenhand: how your own character fights (a mage is told about the spell, not the fists), when to bandage, how to put on the first cap, which button talks or opens the door, how a ghost comes back. It names your keys, your thumb buttons or your controller's buttons, and goes with "Stop tracking".
+- **The first rats suit the hand that fights them.** With little fighting skill the practice creatures of the opening have fewer hit points; from 30.0 they are as before.
+- **Attack does what you meant.** The first press no longer stands down a fight that began by itself, and with another creature picked it goes to that one. Never to a person, a pet or a friend.
+- **A full pack keeps the reward.** The opening errands pay as soon as there is room, once, and the journal shows what is waiting with a Claim button.
+- **The journal** counts the opening errands, keeps what the king said, and shows other ways to go once you have done three.
+- **Easier to see:** a tree or lamp in front of you fades, names stand back while a practice creature is near you, and Talk waits until you can see the person.
+- **Practice creatures** leave no empty window to loot, and the yard sends only as many rats as you still need.
+
 ## vNEXT — The way to the king
 
 The first walk of the game, from the rats at the market to Lord Scottish, is easier to follow and has something on it.
