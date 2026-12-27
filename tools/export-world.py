@@ -169,7 +169,7 @@ async def main():
     print(f"ok   {len(fx['list'])} dungeon fixtures: {kinds['hoard']} hoards, {kinds['tomb']} tombs, {kinds['shrine']} shrines, {kinds['cage']} cages, {kinds['bowl']} bowls (MP-05-09d)")
     sm = rv['summons']
     if len(sm['risen']) != 4 or not sm['altar'] or not sm['pools']: raise SystemExit(f"FAIL the Lich's rising places or the Archdaemon's altar and pools are missing: {sm}")
-    if not all(any(s['key'] == f'sm:{t}' for s in a['spawners']) for t in ('wyrm_brood', 'risen_knight', 'bound_daemon')): raise SystemExit('FAIL a summoned creature has no spawner (MP-05-09e)')
+    if not all(any(s['key'] == f'sm:{t}' for s in a['spawners']) for t in ('kings_reflection', 'wyrm_brood', 'risen_knight', 'bound_daemon')): raise SystemExit('FAIL a summoned creature has no spawner (MP-05-09e)')
     print(f"ok   summons: {len(sm['risen'])} places the risen knights rise, the altar and {len(sm['pools'])} flood pools (MP-05-09e)")
     wd = rv['wades']
     if not wd or any(len(b) != 4 or b[2] <= b[0] or b[3] <= b[1] for b in wd): raise SystemExit(f"FAIL Wyrmhold's blood channels are missing or malformed (MP-05-09g): {wd}")

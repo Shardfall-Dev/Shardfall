@@ -43266,7 +43266,7 @@ function onSummonSource() {
 }
 /* one spawner for each kind of called creature that never fills by itself (max 0, like a fixture's): the Gilded Wyrm's brood, the
    Lich's risen knights and the bound daemons the Tithe-priests and the Archdaemon call; it stands at the first summoner's post */
-const ON_SUMMONED = { gilded_wyrm: 'wyrm_brood', sorrow_lich: 'risen_knight', archdaemon: 'bound_daemon', tithe_priest: 'bound_daemon', tithe_high_priest: 'bound_daemon' };
+const ON_SUMMONED = { false_king: 'kings_reflection', gilded_wyrm: 'wyrm_brood', sorrow_lich: 'risen_knight', archdaemon: 'bound_daemon', tithe_priest: 'bound_daemon', tithe_high_priest: 'bound_daemon' };
 function onSummonSpawners() {
   const out = [], seen = new Set();
   for (const s of SPAWNS) { const t = ON_SUMMONED[s.type]; if (!t || seen.has(t) || !MON[t] || s.quest) continue; seen.add(t); out.push({ key: `sm:${t}`, type: t, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: 1, max: 0 }); }
@@ -43795,7 +43795,7 @@ function owFolkTalk(e) {
   say(e, (met ? pick(['Hello again, ', 'Oh, ', 'Good day, ']) + first + '. ' : '') + pick(LIFE_LINES[L.doing] || LIFE_LINES[act] || LIFE_LINES.wander));
 }
 /* MP-05-09e: the dungeons' summoners online (server/src/world/summons.ts), shown with the offline lines (gmTick, srTick, whTick) */
-const OW_SUMMON = { gilded_wyrm: ['The Gilded Wyrm hisses, and the gold around it begins to crawl: its brood!', '#b8e04a'],
+const OW_SUMMON = { false_king: ['The False King\'s image splits: two reflections step out of him.', '#d8b0ff'], gilded_wyrm: ['The Gilded Wyrm hisses, and the gold around it begins to crawl: its brood!', '#b8e04a'],
   sorrow_lich: ['The Lich of Sorrowstone lifts its hands, and the sarcophagi grind open: grave knights rise!', '#a8d8ff'],
   archdaemon: ['The Archdaemon tears two bound daemons out of the altar fire!', '#ff6a4a'] };
 function owFlood(left) {
