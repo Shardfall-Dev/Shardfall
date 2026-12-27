@@ -111,6 +111,9 @@ jobs:
           select 'S chars saved since 01:30:', c.name, c.updated_at::timestamp(0), c.last_played_at::timestamp(0) from game.characters c where c.updated_at >= '2026-12-27 01:30+00' or c.last_played_at >= '2026-12-27 01:30+00';
           select 'S accounts since 01:30:', a.created_at::timestamp(0), a.guest_until is not null, (to_jsonb(a)->>'first_played_at') from game.accounts a where a.created_at >= '2026-12-27 01:30+00';
           select 'S treasure-like items:', i.created_at::timestamp(0), left(to_jsonb(i)::text, 200) from game.items i where to_jsonb(i)::text ilike any (array['%treasure%','%mimic%','%chest%']) and i.created_at >= '2026-12-27 01:30+00' limit 10;
+          select 'Q steps:', day, step, n from game.step_counts where day between '2026-12-24' and '2026-12-27' order by day, step;
+          select 'Q errors:', day, n, build, browser, place, left(message,300), left(stack,400) from game.browser_errors where day between '2026-12-24' and '2026-12-27' order by day, n desc;
+          select 'Q player:', c.name, a.guest_until is not null, c.created_at::timestamp(0), c.last_played_at::timestamp(0), c.updated_at::timestamp(0), (to_jsonb(a)->>'greenhand_s'), (to_jsonb(a)->>'came_from'), (to_jsonb(a)->>'came_country'), (to_jsonb(a)->>'came_device'), c.hp, c.position::text, c.quests::text, (select string_agg(k||'='||round((v->>'v')::numeric/10,1), ',' order by (v->>'v')::numeric desc) from (select * from jsonb_each(case when jsonb_typeof(c.skills)='object' then c.skills else '{}'::jsonb end) t(k,v) order by (v->>'v')::numeric desc nulls last limit 6) x), (select string_agg(coalesce(to_jsonb(i)->>'kind', to_jsonb(i)->>'item_id', to_jsonb(i)->>'type', '?'), ',') from game.items i where i.character_id=c.id) from game.characters c join game.accounts a on a.id=c.account_id where c.created_at >= '2026-12-24' and a.id <> 'f8e26829-d85d-42db-97b3-83e61a8cbc0a' and a.auth_subject not like 'loadbot:%' and c.name <> 'Testguest' order by c.created_at;
           select 'told rows:', day, step, n from game.step_counts where step = 'told';
           select 'steps:', day, step, n from game.step_counts where day >= '2026-12-25' order by day, step;
           select 'errors:', day, n, build, browser, place, left(message,200), first_at::timestamp(0), last_at::timestamp(0) from game.browser_errors order by day, n desc;
@@ -119,7 +122,7 @@ jobs:
           select 'sessions since 08:20:', s.created_at::timestamp(0), s.revoked_at::timestamp(0), (select string_agg(c.name, ',') from game.characters c where c.account_id = s.account_id), a.guest_until is not null from game.sessions s join game.accounts a on a.id = s.account_id where s.created_at >= '2026-12-26 08:20+00' order by s.created_at;
           select 'auth users since 00:50 (made, confirmed, plus-address):', created_at::timestamp(0), email_confirmed_at is not null, email like 'anniabreen+%' from auth.users where created_at >= '2026-12-26 08:20+00' order by 1;
           SQL
-          flyctl logs -a "$APP" --no-tail 2>/dev/null | grep -iE "error|warn|enter|stuck|mimic|treasure|chest|timeout" | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/<addr>/g' | tail -80 >> /tmp/r.txt || true
+          flyctl logs -a "$APP" --no-tail 2>/dev/null | grep -iE "error|warn|enter|stuck|timeout|connect|close|socket|ws|left|joined|code" | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/<addr>/g' | tail -400 >> /tmp/r.txt || true
           k=$(openssl rand -hex 32)
           openssl enc -aes-256-cbc -pbkdf2 -salt -pass pass:"$k" -in /tmp/r.txt | base64 -w0 > /tmp/r.b64
           printf '%s' "$k" | openssl pkeyutl -encrypt -pubin -inkey tmp-private-pub.pem -pkeyopt rsa_padding_mode:oaep | base64 -w0 > /tmp/k.b64
