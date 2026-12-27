@@ -50,7 +50,7 @@ function macStop(drop) {
   uiOpen('macros');
 }
 function macStrip() {   // the small bar at the top while recording
-  kitCss(); let el = MAC.el; if (!el) { el = MAC.el = document.createElement('div'); el.id = 'macrec'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  kitCss(); let el = MAC.el; if (!el) { el = MAC.el = document.createElement('div'); el.id = 'macrec'; el.setAttribute('role', 'status'); const w = document.getElementById('panel'); if (w) w.before(el); else document.body.appendChild(el); }   // before the window, with no z-index: an open window lies over the strip, never under it (its title and × stay usable)
   const r = MAC.rec; el.hidden = !r; if (!r) return;
   el.innerHTML = `<b>● Recording</b><span>${r.s.length ? r.s.length + ': ' + esc(macStep(r.s[r.s.length - 1]).n) : 'press what the macro should do'}</span>${btn('macstop', 'Stop', {}, 'ac')}${btn('macdrop', 'Cancel')}`;
   macPlace();
