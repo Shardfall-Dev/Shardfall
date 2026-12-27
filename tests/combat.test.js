@@ -63,7 +63,10 @@ eq([SF.swingTick(st, 2.4, 100, S), SF.swingTick(st, 2.5, 100, S)], [false, true]
 eq(SF.swingTick(st, 2.6, 10, S), true, 'a ready swing stays ready when stamina falls');
 SF.swingSpend(st, 10); SF.swingEquip(st, 11, 100, G); eq([SF.swingTick(st, 15.2, 100, G), SF.swingTick(st, 15.25, 100, G)], [false, true], 'equipping during recovery restarts the timer for the new weapon (no free swing)');
 SF.swingSpend(st, 20); SF.swingEquip(st, 20.25, 100, F); eq(SF.swingTick(st, 22.5, 100, F), true, 'swap to fists after a halberd blow: the 2.25 s wrestling timer completes');
-eq(SF.swingEquip(st, 22.6, 100, G), true, 'a ready swing carries over when the halberd goes back on (weapon cycling)');
+eq([SF.swingEquip(st, 22.6, 100, G), SF.swingTick(st, 24.45, 100, G), SF.swingTick(st, 24.5, 100, G)], [false, false, true], 'the halberd put back on a ready swing still waits out its own 4.25 s: no blow sooner by weapon cycling (owner, 2026-12-27)');
+eq([SF.swingEquip(st, 24.6, 100, F), SF.swingEquip(st, 24.7, 100, G)], [true, true], 'once a weapon\'s own delay has passed the ready swing carries over');
+{ const D = SF.WEAPONS.dagger, blows = (cyc) => { const s = SF.newSwing(); let w = G, n = 0; for (let i = 0; i < 2400; i++) { const now = i * .05; SF.swingTick(s, now, 100, w, 100, 100); if (cyc && w === D && s.ready) { w = G; SF.swingEquip(s, now, 100, w, 100, 100); } if (w === G && s.ready) { n++; SF.swingSpend(s, now); if (cyc) { w = D; SF.swingEquip(s, now, 100, w, 100, 100); } } else if (cyc && w === G && !s.ready) { w = D; SF.swingEquip(s, now, 100, w, 100, 100); } } return n; };
+  const plain = blows(false); eq(plain > 20 && blows(true) <= plain, true, 'two minutes of changing to a dagger between halberd blows lands no more halberd blows than keeping it in hand'); }
 SF.swingSpend(st, 30); eq([SF.swingEquip(st, 30.5, 100, F), SF.swingEquip(st, 30.6, 100, S), SF.swingTick(st, 33.0, 100, S), SF.swingTick(st, 33.1, 100, S)], [false, false, false, true], 'repeated equips never grant a swing: each restarts the timer');
 SF.swingSpend(st, 40); near(SF.swingLeft(st, 41.4, 100, S), 1.1, 'time left is visible');
 SF.swingSpend(st, 50); SF.swingDelayBy(st, 50, 100, S, 100, 100, .4); eq([SF.swingTick(st, 52.8, 100, S), SF.swingTick(st, 52.9, 100, S)], [false, true], 'Stagger delays the next swing by 0.4 s');

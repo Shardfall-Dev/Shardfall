@@ -149,9 +149,10 @@ test('an arrow in flight strikes with the bow that loosed it, whatever the arche
   assert.ok(hits > 3, hits + ' hits'); assert.equal(JSON.stringify(sword), sc, 'the sword struck nothing'); assert.notEqual(JSON.stringify(bow), bc, 'the bow wears');
 });
 
-test('a weapon taken up during recovery starts its own timer over; a ready swing carries over', () => {
+test('a weapon taken up during recovery starts its own timer over; a ready swing carries over once the new weapon’s own delay has passed', () => {
   const { w, a } = setup(); const spear = SF.newItem('halberd', 1), dagger = SF.newItem('dagger', 1), sw = (a as any).sw; a.s.stam = a.ctx.stamMax;
   a.ch.equip.weapon = spear; w.step(); SF.swingSpend(sw, w.now); for (let i = 0; i < 10; i++) w.step(); assert.equal(sw.ready, false);
   a.ch.equip.weapon = dagger; w.step(); assert.equal(sw.ready, false); assert.equal(sw.t, w.now, 'the dagger waits its own full delay');
-  fightTo(w, () => sw.ready, 200); assert.ok(sw.ready); a.ch.equip.weapon = spear; w.step(); assert.ok(sw.ready, 'ready stays ready');
+  fightTo(w, () => sw.ready, 200); assert.ok(sw.ready); a.ch.equip.weapon = spear; w.step(); assert.equal(sw.ready, false, 'not the slow one yet (owner, 2026-12-27)');
+  fightTo(w, () => sw.ready, 200); assert.ok(sw.ready); a.ch.equip.weapon = dagger; w.step(); assert.ok(sw.ready); a.ch.equip.weapon = spear; w.step(); assert.ok(sw.ready, 'ready stays ready');
 });

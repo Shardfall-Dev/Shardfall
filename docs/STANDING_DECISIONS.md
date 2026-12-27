@@ -550,3 +550,10 @@ within 10 seconds of a fight, never takes another item of the same kind, and onl
 step, the next press the next. No loops, no timers, no runs that go on by themselves, and the server must not be a way round it. A step
 goes through the same checks as pressing its own button. `docs/design/MACROS.md`. This stands beside the ruling of 2026-12-18 that
 macroing is allowed: it says what the game itself offers.
+
+## Balance calls after the night bug hunt (owner, 2026-12-27)
+
+"1 2 yes, 3 easier for now." (1) Changing weapons between blows must not
+bring a slow weapon round sooner (`SF.swingEquip`, game and server). (2) Abeerdoom's guards really answer a cry from 120 m, though it makes
+the capital safer. (3) The Winter Ledger's fourth chapter is easier for one person in iron chain; "for now", so it may be made harder again
+(`docs/design/QUEST_DIFFICULTY.md`).
