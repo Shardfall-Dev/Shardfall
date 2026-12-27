@@ -33,14 +33,49 @@ Never print either into a GitHub Actions log: the repository is public.
 | `character` | the account's first character was made | server |
 | `world` | the account entered the world for the first time | server |
 | `rats` | a new character was paid for the first errand, Rats at the Market (from 2026-12-27) | server |
+| `bigrat` | a new character was paid for the second errand, The Big One | server |
 | `court` | a new character met Lord Scottish for the first time (from 2026-12-27) | server |
+| `errand` | a new character was paid for the first errand somebody gave them | server |
+| `fell` | a Greenhand died; every death counts | server |
 | `min1` `min5` `min10` `min30` | a new account has played that long in all | server |
+| `again` | an account that played on an earlier day came into the world; once a day. New and old accounts | server |
+| `day1` | the part of `again` whose account was made the day before. Compare it with `world` of that day | server |
 
 A day ends at midnight in Warsaw. `open` to `form` include returning players; from `signup` on it is new players. People who
 sign up today and confirm tomorrow are on two days, so read a week rather than a day. A sign-up for an address that already has
 an account still counts as `signup` (the page answers the same, and so does this). `rats` and `court`
 count characters, so a second character of one account counts again. The minutes are the account's Greenhand time:
 somebody who renounces it early stops counting there.
+
+## How and where their visits end
+
+From 2026-12-27 on (nothing before that can be filled in). When a Greenhand's character leaves the world, the stay counts once as
+`end:<how>:<mark>` and once as `stop:<where>`. The mark is the last one the account had reached in all its play: `min0` (under a
+minute), `min1`, `min5`, `min10`, `min30`. So `end:closed:min0` = 4 means four stays ended by a closed page within the first minute.
+
+| How | Meaning |
+| --- | --- |
+| `left` | pressed Leave world, or signed out: on purpose |
+| `closed` | the page was closed, or left for another (the browser said goodbye) |
+| `lost` | the line broke and nobody came back: a dead network, a phone that put the page to sleep, a crashed browser |
+| `error` | the page or the line ended within a minute after an error of the game in that browser: our fault first |
+| `restart` | the server restarted under them |
+| `other` | another character, a Game Master, too slow a line |
+
+`resume:<how>` counts who was back before the character left the world: a reload (`resume:closed`) or a repaired line (`resume:lost`).
+It is not an ending. **Where:** `start` before the first market rat, `rats` among them, `king` on the way to the king, `court` after
+him with no errand of anybody's done, `errands` later, `ghost` dead at that moment.
+
+A character stays in the world for some minutes after its player is gone (LOGOUT.md), so an ending is counted then, not at once.
+
+Read with care: these are stays, not people (one person who comes three times ends three stays). `lost` is mostly what cannot be told apart:
+a browser killed by a phone says nothing. A proxy may also turn a goodbye into `lost`; compare the two in the first days after a
+deploy before trusting the split. `error` goes by address and browser, so two people behind one address with the same
+browser can be mixed up. Below some tens of newcomers a day no percentage here means anything.
+
+```sql
+select step, sum(n) from game.step_counts where (step like 'end:%' or step like 'stop:%' or step like 'resume:%') and day > current_date - 7 group by 1 order by 2 desc;
+```
 
 ## Which ad brought them
 
@@ -108,6 +143,8 @@ The page's own steps cannot know an account, so the owner opening the page count
   with the account's deletion. The account export shows them. Never an address, a full link or a city.
 - To count a visitor once a day the server keeps a keyed hash of step (and ad), address prefix and browser in memory. The key is random,
   made anew each day and never written. A restart forgets it, so a visitor may count twice on a day with a deploy.
+- The same kind of keyed mark, of address prefix and browser, remembers for a minute that a browser met an error, so that an ending
+  after it counts as `error`. In memory only.
 - Error texts are cleaned on the server (`scrub`): email addresses, IP addresses, link queries, long codes and long quotations go.
   They are deleted after 30 days. The browser is kept only as "Safari 18, iPhone".
 - The page stores nothing in the browser. The offline build sends nothing at all.

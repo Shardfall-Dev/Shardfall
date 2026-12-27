@@ -73,7 +73,7 @@ import { cleanIgnores, changeIgnores, ignores } from '../world/ignore';   // MP-
 import { refuseClient, UPDATE_MESSAGE, type Release } from '../release';
 import { lingerLine } from '../world/logout';   // D-05
 import type { PlayerAlerts } from '../ops/player-alerts';
-import type { Steps } from '../ops/steps';
+import { endOf, stageOf, type End, type Steps } from '../ops/steps';
 import HS = require('../../../shared/housing');   // MP-08h-02
 import WX = require('../../../shared/weather');   // UOR-9a: the welcome carries the server's wall clock (src/weather.js wxSync)
 import { isHouseTaken, type House, type HouseStore, type HouseItemWrite } from '../world/housing';
@@ -95,10 +95,10 @@ interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
   seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; urgent: boolean; ps: { p: { tick: number; you: unknown; moves: unknown[] }; seq: number; id?: string; texts: string[] | null } | null; closed: boolean; noGrace: boolean; leaving?: boolean; log: any; resyncAt?: number; resyncWait?: ReturnType<typeof setTimeout> | null;
   openedAt: number; bytesIn: number; bytesOut: number; msgsOut: number;   // traffic of this connection, for the health metrics
-  ip: string; helloTimer: NodeJS.Timeout | null; lined: boolean; guest: boolean; asked?: boolean; country: string | null; device: Device; actedAt: number;   // lined: let in by the waiting line, its character not yet in the world
+  ip: string; helloTimer: NodeJS.Timeout | null; lined: boolean; guest: boolean; asked?: boolean; country: string | null; device: Device; ua: string; actedAt: number;   // lined: let in by the waiting line, its character not yet in the world
                             // admission (MP-01-03)
 }
-interface Entry { since: number; characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null; leaveAt?: number; lingering?: boolean;
+interface Entry { since: number; characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null; ended?: End; counted?: boolean; leaveAt?: number; lingering?: boolean;
   pos: { x: number; y: number } | null; chat: ReturnType<typeof CHAT.limiter>; heard?: Heard[] }   // heard: MP-08d, the overhead lines this character's page was shown
 
 /* what a character visibly wears (item ids and their look-relevant fields), for others to draw it */
@@ -864,7 +864,7 @@ export class Gateway implements PageWorld, GuideWorld {
     const c: Conn = { id: this.nextId++, socket, sessionId: req.sess!.id, sessionToken: req.sessToken!, accountId: req.sess!.account_id, characterId: null, realmId: null, joining: null,
       seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, urgent: false, ps: null, closed: false, noGrace: false, log: this.log.child({ conn: 0 }), openedAt: Date.now(), bytesIn: 0, bytesOut: 0, msgsOut: 0,
       ip: req.ip, helloTimer: null, lined: false, guest: !!req.sess!.guest_until,
-      country: countryOf(this.cfg.originSecret, req.headers), device: deviceOf(String(req.headers['user-agent'] || '')), actedAt: Date.now() };   // for the owner's live page, in memory only
+      country: countryOf(this.cfg.originSecret, req.headers), device: deviceOf(String(req.headers['user-agent'] || '')), ua: String(req.headers['user-agent'] || ''), actedAt: Date.now() };   // for the owner's live page, in memory only
     c.log = this.log.child({ conn: c.id, account: c.accountId });
     /* MP-01-03: counted here, where adding the connection cannot interleave with another open (the upgrade check above can) */
     const A = this.cfg.admission, refuse = this.admit(c, this.isGm(req.sess!));
@@ -877,7 +877,7 @@ export class Gateway implements PageWorld, GuideWorld {
     } else this.helloDeadline(c, A.helloMs);
     socket.on('pong', () => { c.alive = true; });
     socket.on('message', (data: any, isBinary: boolean) => { this.onMessage(c, data, isBinary).catch(e => { c.log.error({ err: (e as Error).message }, 'ws message failed'); this.error(c, 'server_error', 'Something went wrong.'); }); });
-    socket.on('close', (code: number) => this.onClose(c, code));
+    socket.on('close', (code: number, reason: Buffer) => this.onClose(c, code, String(reason || '')));
     socket.on('error', (e: Error) => c.log.warn({ err: e.message }, 'ws error'));
   }
 
@@ -1263,6 +1263,7 @@ export class Gateway implements PageWorld, GuideWorld {
     const info = P.presenceOf({ id: ch.id, name: ch.name, body: ch.body, appearance: ch.appearance, startingTown: ch.startingTown, title: ch.title });
     if (e) {
       if (e.graceTimer) { clearTimeout(e.graceTimer); e.graceTimer = null; e.lingering = false; e.leaveAt = undefined; resumed = true; this.counters.reconnects++; }
+      if (e.ended) { const gh = this.world.actors.get(characterId)?.gh; if (gh && GH.active(gh)) void this.steps?.resumed(e.accountId, e.ended); e.ended = undefined; }
       if (e.conn && e.conn !== c) { this.counters.takeovers++; const old = e.conn; e.conn = null; this.kick(old, 'taken_over'); resumed = true; }
       e.conn = c; e.info = info;
     } else {
@@ -1590,13 +1591,13 @@ export class Gateway implements PageWorld, GuideWorld {
 
   private others(c: Conn) { return [...this.presence.values()].filter(e => e.realmId === c.realmId && e.characterId !== c.characterId).map(e => Object.assign({ connected: !!e.conn }, e.info)); }
 
-  private onClose(c: Conn, code: number) {
+  private onClose(c: Conn, code: number, reason = '') {
     if (c.closed && !this.conns.has(c)) return;
     c.closed = true; this.conns.delete(c); this.counters.closed++; if (c.lined) { c.lined = false; this.line.closed(c.accountId); } if (c.helloTimer) { clearTimeout(c.helloTimer); c.helloTimer = null; }
     c.log.info({ code }, 'ws closed');
     const e = c.characterId ? this.presence.get(c.characterId) : null;
     if (!e || e.conn !== c) return;                        // taken over, or never joined
-    e.conn = null; this.stopStuck(e.characterId, null);   // MP-08d: a journey waiting needs its player
+    e.ended = endOf(c, code, reason, !!this.steps?.brokeNear(c.ip, c.ua)); e.conn = null; this.stopStuck(e.characterId, null);   // MP-08d: a journey waiting needs its player
     this.guideLeave(e.characterId);   // UOR-9c: a call or a guide needs its player
     if (c.noGrace) return this.removeEntry(e);
     /* D-05: resting safely, a sign-out leaves at once and a dropped connection keeps only the reconnect grace; anywhere else the
@@ -1618,9 +1619,14 @@ export class Gateway implements PageWorld, GuideWorld {
     if (this.presence.get(e.characterId) !== e) return;
     this.presence.delete(e.characterId);
     this.alerts?.left(e.accountId);
-    const a = this.world.remove(e.characterId);
+    const a = this.world.remove(e.characterId); this.countEnd(e, a, e.ended || 'other');
     if (a) { this.removals.set(e.characterId, (this.removals.get(e.characterId) || 0) + 1); if (a.ch) void this.saveItems(a); void this.persist([a]); }
     this.broadcast(e.realmId, 'presence.leave', { characterId: e.characterId }, e.characterId);
+  }
+
+  /* where newcomers stop (ops/steps.ts): a Greenhand's stay in the world is over */
+  private countEnd(e: Entry, a: Actor | null, how: End) {
+    if (e.counted || !a || !a.gh || !GH.active(a.gh)) return; e.counted = true; void this.steps?.ended(a.accountId, how, a.gh.s, stageOf(a.ch?.quests, !!a.ghost, new Set(this.world.quests?.D.quests.filter(q => q.auto).map(q => q.id))));
   }
 
   private broadcast(realmId: string, type: string, payload: object, except?: string) {
@@ -1878,7 +1884,7 @@ export class Gateway implements PageWorld, GuideWorld {
     for (const a of this.world.actors.values()) if (a.ch) void this.saveItems(a);
     this.retryUnsaved();   // characters that left with a failed write (SF-QA-018)
     await this.persist([...this.world.actors.values()]); await this.saves.drain(); this.stopping = true;   // everything is saved; late socket closes save nothing more
-    for (const e of this.presence.values()) if (e.graceTimer) clearTimeout(e.graceTimer);
+    for (const e of this.presence.values()) { if (e.graceTimer) clearTimeout(e.graceTimer); this.countEnd(e, this.world.actors.get(e.characterId) || null, e.conn ? 'restart' : e.ended || 'other'); }
     for (const c of [...this.conns]) { c.noGrace = true; this.send(c, 'kicked', { reason: 'server_restart' }, undefined, true); try { c.socket.close(P.CLOSE.GOING_AWAY, 'server restart'); } catch { /* */ } }
   }
 }

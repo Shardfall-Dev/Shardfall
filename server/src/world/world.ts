@@ -1459,7 +1459,7 @@ export class World {
     if (now - a.lastCombat >= COMBAT.inCombat) { const mx = SF.maxHp(a.ch), rate = regenPerSec(this.uses.get(a.characterId), now, COMBAT.regenPerSec); if (a.hp < mx && rate > 0) { const before = Math.ceil(a.hp); a.hp = Math.min(mx, a.hp + rate * MV.STEP); if (Math.ceil(a.hp) !== before) a.dirty = true; } }
     const w = weaponOf(SF, a.ch).w; SF.swingTick(a.sw, now, a.s.stam, w, dexOf(a.ch), a.ctx.stamMax);   // V1.1 timer, as game.js swingDelayOf (MP-05-02b)
     const wi = (a.ch.equip && a.ch.equip.weapon) || null;   // MP-05-02 (game.js weaponChanged): a weapon change never resets proc cooldowns, and locks procs for SF.PROC.SWAP_LOCK s
-    if (a.wRef !== undefined && a.wRef !== wi) { if (!a.sw.ready) a.sw.t = now; SF.PROC.swapped(this.procCd(a), now); }   // SF.swingEquip: taken up during recovery, the new weapon's timer starts over (it did not online)
+    if (a.wRef !== undefined && a.wRef !== wi) { SF.swingEquip(a.sw, now, a.s.stam, w, dexOf(a.ch), a.ctx.stamMax); SF.PROC.swapped(this.procCd(a), now); }   // taken up during recovery, the new weapon's timer starts over; a ready swing waits out the new weapon's own delay
     a.wRef = wi;
     if (!a.armed) return;
     if (!a.war) { a.armed = 0; return; }   // no swing from peace (CLAUDE.md, war mode)
@@ -1743,6 +1743,7 @@ export class World {
     if (a.ch && a.ch.mount) this.guard('pets', () => this.rideDown(a, this.SF.SK.RIDE_LINES.died, 'died'));   // UOR-5c: the horse waits by the body (src/mounts.js rideDied)
     this.guard('banner', () => this.bannerFall(a, from));   // BW-05/06: kill points to the enemy who answers for it; a carried standard falls
     this.guard('banner', () => this.bannerWeary(a, by, from));   // BW-04: a sworn character felled by an enemy (or by its own hand) is war-weary
+    if (GH.active(a.gh)) this.onNewcomer?.(a.accountId, 'fell');
     this.lawDied(a);   // PvP: the victim may report the characters who murdered it (docs/design/PVP_LAW.md)
     this.tradeLeft(a.characterId, 'died'); a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.gmHidden = false; a.quiet = null; a.hiding = null; a.stealing = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
     a.ctx = Object.assign({}, a.ctx, { ghost: true });
@@ -4041,7 +4042,7 @@ export class World {
     if (over) { a.dirty = true; this.greenhandOver(a, 'ended', GH.LINES.ended); return; }
     if (Math.floor(g.s / 60) !== m0) a.dirty = true;   // the minute count is saved with the next position write
   }
-  onNewcomer: ((accountId: string, step: 'rats' | 'court') => void) | null = null;   // a new character finished the first errand, or met the king (ops/steps.ts)
+  onNewcomer: ((accountId: string, step: 'rats' | 'bigrat' | 'court' | 'errand' | 'fell') => void) | null = null;   // a new character finished the first or second errand, met the king, finished a first errand of somebody's, or died (ops/steps.ts)
   onPlayed: ((accountId: string, from: number, to: number) => void) | null = null;   // a new account's seconds of play went on (ops/steps.ts)
   /* the standing is over: the character is told, and everyone in view sees the name lose its green */
   private greenhandOver(a: Actor, ph: 'ended' | 'renounced', msg: string) {
@@ -9195,7 +9196,10 @@ export class World {
     if (k) this.sink(a, 'counter', this.counterView(a, k));
     this.onTrade({ characterId: a.characterId, op: 'quest.' + cmd.act, keeper: k ? k.post.key : 'market', itemDef: d.id, gold: r.gold || undefined });
     if (cmd.act === 'accept') this.drills.delete(a.characterId);
-    if (cmd.act === 'claim' && d.id === 'RM1') this.onNewcomer?.(a.accountId, 'rats');
+    if (cmd.act === 'claim' && GH.active(a.gh)) {
+      const q = questsOf(ch), later = !d.auto && Object.keys(q).filter(id => q[id].s === 'done' && id !== COURT.ID && !B.byId.get(id)?.auto).length === 1;
+      if (d.id === 'RM1' || d.id === 'RM2' || later) this.onNewcomer?.(a.accountId, d.id === 'RM1' ? 'rats' : d.id === 'RM2' ? 'bigrat' : 'errand');
+    }
     return null;
   }
   /* what the server resolved for this character moved a quest step (game.js questEvent). saved: inside a command whose write

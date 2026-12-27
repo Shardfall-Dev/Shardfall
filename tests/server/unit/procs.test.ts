@@ -164,3 +164,14 @@ test('in a real fight procs fire on their own, and a weapon swap locks them brie
   const cd = (w as any).procCd(a); a.ch.equip.weapon = SF.newItem('mace', 1, { cond: 100, maxc: 100 }); w.step();
   assert.ok(cd._swap > w.now, 'a swap locks procs'); assert.ok(cd.bleeding !== undefined, 'without forgetting the scimitar’s cooldown');
 });
+
+/* owner, 2026-12-27: a weapon put on never lands a blow sooner than its own delay after the last one, whatever was in hand between */
+test('changing weapons between blows never brings the slow one round sooner; long enough after a blow it is ready at once', () => {
+  const { w } = world(12); const o = openPatch(12), G = SF.newItem('glaive', 1, { cond: 100, maxc: 100 }), D = SF.newItem('dagger', 1, { cond: 100, maxc: 100 }), ch = fighter(); ch.str = 100; ch.equip.weapon = G;
+  const a = join(w, 'Swapper', o.x, o.y, ch), steps = (s: number) => { for (let i = 0; i < Math.ceil(s / MV.STEP); i++) { w.step(); a.s.stam = a.ctx.stamMax; } }; steps(.2);
+  const slow = swingDelay(SF, ch, a.ctx.stamMax, a.ctx.stamMax); ch.equip.weapon = D; const quick = swingDelay(SF, ch, a.ctx.stamMax, a.ctx.stamMax); ch.equip.weapon = G; assert.ok(slow - quick > .8, slow + ' ' + quick);
+  SF.swingSpend(a.sw, w.now); const t0 = w.now; ch.equip.weapon = D; steps(quick + .2); assert.equal(a.sw.ready, true, 'the dagger is ready after its own delay');
+  ch.equip.weapon = G; w.step(); assert.equal(a.sw.ready, false, 'the halberd is not');
+  while (!a.sw.ready && w.now - t0 < 20) { w.step(); a.s.stam = a.ctx.stamMax; } assert.ok(w.now - t0 >= slow - 1e-6 && w.now - t0 < slow + .3, 'ready after its own delay: ' + (w.now - t0).toFixed(2) + ' of ' + slow);
+  ch.equip.weapon = D; w.step(); assert.equal(a.sw.ready, true); ch.equip.weapon = G; w.step(); assert.equal(a.sw.ready, true, 'both have waited long enough: nothing lost by changing');
+});

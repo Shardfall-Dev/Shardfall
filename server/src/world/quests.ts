@@ -193,7 +193,7 @@ export const STEP_RULES: Record<string, Rule> = {
   'WL2.1': e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0,
   'WL3.0': e => e.type === 'kill' ? (e.mon === 'hollow_mother' ? 3 : e.mon === 'earth_elemental' ? 1 : 0) : 0,
   'WL3.1': e => e.type === 'talk' && e.npc.startsWith('Bess Kettleby') ? 1 : 0,
-  'WL4.0': e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 3 : e.mon === 'giant_serpent' ? 1 : 0) : 0,
+  'WL4.0': e => e.type === 'kill' ? (e.mon === 'gilded_wyrm' ? 2 : e.mon === 'giant_serpent' ? 1 : 0) : 0,
   'WL4.1': e => e.type === 'talk' && e.npc.startsWith('Old Cray') ? 1 : 0,
   'WL5.0': e => e.type === 'kill' ? (e.mon === 'sorrow_lich' || e.mon === 'grave_knight' ? 2 : e.mon === 'pale_wraith' ? 1 : 0) : 0,
   'WL5.1': e => e.type === 'talk' && e.npc.startsWith('Maeve') ? 1 : 0,

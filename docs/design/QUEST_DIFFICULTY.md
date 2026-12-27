@@ -35,3 +35,22 @@ Runs that finished the quest, of all runs:
 3. **Made.** The Tactics the story names is what one person needs: WL2 45 to 75, WL4 65 to 95, WL5 70 and WL6K 80 to "for company of three or more" (`band`). It is a warning, never a bar, but the game no longer suggests a chapter below its number.
 4. **Made.** Sorrowstone asks for 2 instead of 4 (one grave knight, the Lich, or two wraiths). Not made: thinning the skeletal knights on its first floor, which is what still kills one alone.
 5. **Made.** A kill by your own pet or summon, with you alive and within 20 m, counts for the Winter Ledger's dungeon steps, and for your party beside you. Not made: a creature a bard has set on another.
+
+## The Gilt Maw made easier (owner, 2026-12-27: "easier for now")
+
+One person in iron chain, at the Tactics the chapter names, nearly always died in WL4. Two things changed, and nothing else: the Maw and its creatures are the same for everyone.
+
+- Quill gives five antidotes with the work. The giant serpents' poison is what kills there: a bandage used on it heals nothing.
+- Two giant serpents are enough instead of three; the Gilded Wyrm still settles it alone. Whoever already had two is done with that step.
+
+24 runs each, alone, same method; "now" drinks the antidotes as soon as poisoned (last argument of `quest_walk.ts`):
+
+| WL4, alone | Before | Two serpents, no antidotes | Now |
+|---|---|---|---|
+| Iron chain, Tactics 95 | 3 of 24 | 11 of 24 | 20 of 24 |
+| Iron chain, Tactics 80 | 0 of 24 | not run | 11 of 24 |
+| Iron plate, Tactics 95 | 19 of 24 | 23 of 24 | 24 of 24 |
+| Iron plate, Tactics 80 | not run | not run | 21 of 24 |
+| Shop armour, Tactics 95 | 1 of 16 | not run | 14 of 24 |
+
+"For now": to make it harder again, change `need` and `grant` of `WL4` in `src/game.js`. The named Tactics stays 95.
