@@ -695,7 +695,7 @@ function mageryUi() {
     mtomeadd: d => { const t = P.pack.items.find(i => i.uid === +d.u); let n = 0; for (const r of runes().filter(r => r.mark)) { const x = MG.tomeAdd(P.pack, t, r); if (!x.ok) { if (!n) log(x.reason, '#ffb070'); break; } n++; }
       if (n) { log(`${n} rune${n === 1 ? '' : 's'} put into the tome.`, '#ffe08a'); snd('ui.page'); save(); } renderPanel(); },
     mtomeout: d => { const t = P.pack.items.find(i => i.uid === +d.u), r = MG.tomeTake(P.pack, t, +d.e, cap()); log(r.ok ? `You take the rune for ${r.name} out of the tome.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
-    mtomecharge: d => { const t = tomeOf(d.u), r = MG.tomeCharge(P.pack, t, isLib(t)); log(r.ok ? `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.tomeCharges(t)} charges).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
+    mtomecharge: d => { const t = tomeOf(d.u), r = MG.tomeCharge(P.pack, t, isLib(t)); log(r.ok ? `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.chargesText(t)}).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
     mtomego: d => { closePanel(); castSlot(MG.TOME.RECALL, { charge: { u: d.u, e: d.e } }); }, mmarkok: d => { closePanel(); if (P.held) releaseHeld({ rune: true }, { rune: d.u, confirm: true }); },
     mform: d => { if (P.held) releaseHeld(P, { form: d.f }); }, mgate: stepGate, mcancel: cancelCast,
     /* UOR-7: a wand or a worn charm (the item card's Use button); online castSlot sends it to the server (src/online.js owCast) */

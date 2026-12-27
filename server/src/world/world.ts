@@ -2361,7 +2361,7 @@ export class World {
     let msg: string, lookChanged = false;
     if (op === 'dyepour') {
       const pot = inPack(sid), r = D.pour(ch.pack, inPack(into), pot); if (!r.ok) return r.reason;
-      this.moved.push({ sid: pot.sid, def: r.pot, qty: 1, from: a.characterId }); msg = `You pour ${r.hue.n.toLowerCase()} into the tub (${r.uses} uses).`;
+      this.moved.push({ sid: pot.sid, def: r.pot, qty: 1, from: a.characterId }); msg = `You pour ${r.hue.n.toLowerCase()} into the tub (${r.uses} use${r.uses === 1 ? '' : 's'}).`;
     } else if (op === 'dye') {
       const it: any = inPack(sid) || worn(sid), r = D.apply(ch.pack, inPack(into), it); if (!r.ok) return r.reason;
       lookChanged = !!worn(sid); msg = `The ${SF.ITEMS[it.id].n.toLowerCase()} takes the ${r.hue.n.toLowerCase()} dye (${r.left} use${r.left === 1 ? '' : 's'} left in the tub).`;
@@ -2413,7 +2413,7 @@ export class World {
       this.moved.push({ def: 'rune', qty: 1, to: a.characterId }); msg = `You take the rune for ${r.name} out of the tome.`;
     } else {
       const tome = inPack(sid), r = MG.tomeCharge(ch.pack, tome); if (!r.ok) return r.reason;
-      this.moved.push({ def: r.scroll, qty: r.n, from: a.characterId }); msg = `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.tomeCharges(tome)} charges).`;
+      this.moved.push({ def: r.scroll, qty: r.n, from: a.characterId }); msg = `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.chargesText(tome)}).`;
     }
     this.inventoryChanged(a, true);
     this.sink(a, 'combat', { k: 'tome', op, msg });

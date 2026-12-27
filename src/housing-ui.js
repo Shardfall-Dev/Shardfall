@@ -331,7 +331,7 @@ function hsStoreHtml(s) {
   if (!s.inside) h += '<p class="note">Step inside to use what the house holds.</p>';
   for (const o of s.lib || []) {   // SBX-2: the rune libraries this character may use
     const it = HS_LIB.items.get(o.id), near = hsReach(o, SF_HOUSING.LIBRARY.REACH), M = SF.MAGERY;
-    h += `<div class="sec">Rune library <span class="note">${M.tomeRunes(o.props || {}).length} places · ${M.tomeCharges(o.props || {})} charges</span></div>`;
+    h += `<div class="sec">Rune library <span class="note">${M.tomeRunes(o.props || {}).length} place${M.tomeRunes(o.props || {}).length === 1 ? '' : 's'} · ${M.chargesText(o.props || {})}</span></div>`;
     h += it && near && s.inside ? `<div class="acts">${btn('mtome', 'Open', { u: it.uid }, 'ac')}</div>` : '<p class="note">Walk up to the tome to travel from it.</p>';
   }
   for (const b of s.boxes || []) {
