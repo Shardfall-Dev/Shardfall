@@ -106,6 +106,9 @@ As `src/magic.js` applyStats / armorBoon / recomputeStats (`server/src/world/mag
   id, x, y, r, hexed | warded: [nid], amt | armor }`. The character whose stats changed hears `combat { k: 'status', str, dex, int,
   base, mods: [{ s, v, left }], armor?: { v, left }, rose? }` (rose: a natural stat that rose under a boon); the page shows them as
   the offline chips.
+- Told again on every new connection (`World.welcomeBack`, after the welcome): the `status`, the poison in the character (`use { id: 'poison',
+  ph: 'poisoned', tier }`), a spell being prepared (`spell { ph: 'prep', dur }`) or held (`spell { ph: 'held', hold }`) with the seconds left, and
+  a murder still to report. The page forgets what it held first, so nothing that ended during a dropped line stays on it.
 - Not saved, as offline. Not online yet: a strength drop does not yet move gear the character can no longer carry to the pack
   (`SF.EQ.overStrength`, offline SF-QA-030).
 
