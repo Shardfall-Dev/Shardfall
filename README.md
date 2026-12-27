@@ -14,11 +14,9 @@ A new player's first real adventure after the king (owner's choice, `docs/design
 - **What you do with the letter is yours:** return it to Hale (35 gold and 5 bandages), sell it to Nell Cutter at the docks (50 gold), or break the seal, read it and keep it. One of the three, once, and people remember.
 - **Attack goes for your errand's foe** when only a harmless animal stands closer.
 
-## vNEXT — Where new players' visits end
+## v0.355 — Where new players' visits end
 
 - **For the realm's owner:** the morning post and the Game Master page now say how each new player's visit ended (pressed Leave, closed the page, lost the line, after an error, server restart), how long they had played, which errand they stood before, how many were back after a break, and how many came back on a later day. Day totals only, no names (`docs/server/NEWCOMER_STEPS.md`).
-
-## vNEXT — The first fight, and help that stays
 
 From the new-player report of 27 December (`docs/audits/2026-12-27-new-player-retention-v0353.md`, notes in `docs/design/NEWCOMER_TIPS.md`).
 
