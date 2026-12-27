@@ -10810,7 +10810,9 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     moonglen: ['The tower library is open to scholars!', 'Reagents fresh from the marsh!', 'Mind the tide on the causeway!'],
     quay: ['The Quay forge takes apprentices!', 'Boats for Vespar from the long pier!', 'Bind at the shrine before you sail!'],
     southwatch: ['The watch needs riders for the southern road!', 'Water and bread for travellers at the gate!', 'Beasts on the heath! Travel in company!'] };
-  RL.FLAVOUR_ANY = ['Hear ye, hear ye!', 'Lost: one grey mule, answers to Turnip. Reward at the market!', 'Keep your blades sheathed in town, by order of the watch!', 'Rooms to let at the inn, clean straw, no fleas!'];
+  RL.UNWALLED = { southwatch: 1 };   // no inn, and no watch to keep the peace: its crier promises neither
+  RL.FLAVOUR_INN = ['Keep your blades sheathed in town, by order of the watch!', 'Rooms to let at the inn, clean straw, no fleas!'];
+  RL.FLAVOUR_ANY = ['Hear ye, hear ye!', 'Lost: one grey mule, answers to Turnip. Reward at the market!'];
   /* ships expected in the ports, on a timetable of the clock: [town, ship, from, hour of arrival] */
   RL.SHIPS = [['abeerdoom', 'the Gilded Heron', 'Vespar', 10], ['abeerdoom', 'the Saltwind', 'the Quay', 16], ['vespar', 'the Moon Barge', 'Moonglen', 9],
     ['vespar', 'the Gilded Heron', 'Abeerdoom', 15], ['quay', 'the Saltwind', 'Abeerdoom', 11], ['moonglen', 'the Moon Barge', 'Vespar', 14]];
@@ -10851,7 +10853,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     const fresh = (news || []).filter(n => absH - n.t <= RL.CRY.newsHours && absH >= n.t - .01);
     if (turn === 1 && fresh.length) { const n = fresh[fresh.length - 1 - (Math.floor(k / 3) % fresh.length)]; return RL.newsLine(n, townName); }
     const ship = RL.shipLine(town, hour); if (ship && k % 2 === 0) return ship;
-    return pickOf((RL.FLAVOUR[town] || []).concat(RL.FLAVOUR_ANY), town + ':' + k);
+    return pickOf((RL.FLAVOUR[town] || []).concat(RL.FLAVOUR_ANY, RL.UNWALLED[town] ? [] : RL.FLAVOUR_INN), town + ':' + k);
   };
 
   /* ---------------- encounters ---------------- */
@@ -11239,15 +11241,18 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   const RAIN_CRY_INN = ['Rain! I am for the inn.', 'To the fire, before we drown.', 'Well, that settles it. The inn.'];
 
   const pickOf = (l, n) => l && l.length ? l[((n % l.length) + l.length) % l.length] : '';
+  /* a town with no harbour does not talk of its quay */
+  const INLAND = { mynoc: 1 }, SHORE = /\b(quay|boats|river)\b/;
+  const pickIn = (ctx, l, n) => pickOf(l && INLAND[ctx.town] ? l.filter(s => !SHORE.test(s)) : l, n);
   const mix = n => { let h = (n | 0) ^ 0x5bd1e995; h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = Math.imul(h ^ h >>> 12, 0x297a2d39); return (h ^ h >>> 15) >>> 0; };
 
   /* a remark for what the speaker is doing, or '' (say one of the old lines) */
   function line(ctx, n) {
     const h = mix(n), r = h % 100, k = h >>> 8;
     if (ctx.news && SAID_NEWS[ctx.news] && r < 35) return pickOf(SAID_NEWS[ctx.news], k);
-    if (ctx.sky && SAID_SKY[ctx.sky] && r < 60) return pickOf(SAID_SKY[ctx.sky][ctx.roof ? 'roof' : 'open'], k);
+    if (ctx.sky && SAID_SKY[ctx.sky] && r < 60) return pickIn(ctx, SAID_SKY[ctx.sky][ctx.roof ? 'roof' : 'open'], k);
     const byAct = SAID[ctx.act], l = byAct && byAct[part(ctx.hour)];
-    return l && r < 85 ? pickOf(l, k) : '';
+    return l && r < 85 ? pickIn(ctx, l, k) : '';
   }
   /* a remark and its answer at a meal or the evening's gathering, or null (a single remark then) */
   function exchange(ctx, n) {
@@ -11263,7 +11268,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   function greet(ctx, n) {
     const h = mix(n ^ 0x7654321), r = h % 100, k = h >>> 8;
     if (ctx.news && GREET_NEWS[ctx.news] && r < 40) return pickOf(GREET_NEWS[ctx.news], k);
-    if (ctx.sky && GREET_SKY[ctx.sky] && r < 70 && !(ctx.roof && wet(ctx.sky) && r < 20)) return pickOf(GREET_SKY[ctx.sky], k);
+    if (ctx.sky && GREET_SKY[ctx.sky] && r < 70 && !(ctx.roof && wet(ctx.sky) && r < 20)) return pickIn(ctx, GREET_SKY[ctx.sky], k);
     return pickOf(GREET[part(ctx.hour)], k);
   }
   const rainCry = (n, inn) => pickOf(inn ? RAIN_CRY.concat(RAIN_CRY_INN) : RAIN_CRY, mix(n) >>> 8);
@@ -41860,7 +41865,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.351","protocol":8,"rules":"484e0c222731ef1132f367a8b8cc29c8bbc5379405ba632005ff7b43146f8ab0"};
+const SF_RELEASE = {"build":"0.351","protocol":8,"rules":"9fe7d507b5ba7b82aed41f11d659e3dc12d744354b80e75c2714b93580d6778d"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

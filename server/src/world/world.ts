@@ -4683,7 +4683,7 @@ export class World {
   /* the self-help journey's end: beside the nearest town shrine (from a dungeon level or another sealed pocket: the capital) */
   helpTownOf(characterId: string): { name: string; x: number; y: number } | null {
     const a = this.actors.get(characterId), t = this.terrain; if (!a || !t || !t.shrines.length) return null;
-    const pocket = !!this.res && inPocket(this.res.pockets || [], Math.floor(a.s.x), Math.floor(a.s.y));
+    const pocket = this.upFloor(a.s) || !!this.res && inPocket(this.res.pockets || [], Math.floor(a.s.x), Math.floor(a.s.y));
     let best = pocket ? t.shrines.find(sh => sh.id === 'abeerdoom') || null : null;
     if (!best) { let bd = Infinity; for (const sh of t.shrines) { const d = Math.hypot(sh.x + .5 - a.s.x, sh.y + .5 - a.s.y); if (d < bd) { bd = d; best = sh; } } }
     return best ? { name: TOWN_NAMES[best.id] || best.id, x: best.x + .5, y: best.y + 1.7 } : null;
