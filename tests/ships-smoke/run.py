@@ -114,7 +114,7 @@ with sync_playwright() as p:
   r = J("""() => { const S = __SF, P = S.P, id = q => q && q.name, cont = { items: [S.SF.newItem('gold', 9)], ver: 0 };
     const jr = P.pack.items.find(i => i.id === 'journal'); S.openPanel && S.openPanel('shiphold'); const noStow = !jr || !document.querySelector('[data-a=shipstow][data-u="' + jr.uid + '"]');
     const e = { kind: 'corpse', id: 999001, name: 'a drowned body', x: P.x + .3, y: P.y, cont, expires: S.GT + 900, t0: S.GT, sect: 0 }; S.ents.push(e);
-    P.sel = null; S.PANEL = null; S.interact(); const opened = P.opening && S.PANEL !== 'shiphold' ? id(P.sel) : null; P.opening = 0; cont.items.length = 0; P.sel = null; P.lootOpen = null; S.interact(); const then = S.PANEL;
+    P.sel = null; S.closePanel(); S.interact(); const opened = P.opening && S.PANEL !== 'shiphold' ? id(P.sel) : null; P.opening = 0; cont.items.length = 0; P.sel = null; P.lootOpen = null; S.closePanel(); S.interact(); const then = S.PANEL;
     S.ents.splice(S.ents.indexOf(e), 1); return { opened, then, noStow }; }""")
   check(r['opened'] == 'a drowned body' and r['then'] == 'shiphold', 'a body on deck comes before the hold under your feet, an emptied one does not', r)
   check(r['noStow'], 'the hold does not offer to stow the skill journal, which never leaves you', r)
