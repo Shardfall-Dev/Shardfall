@@ -98,9 +98,10 @@ with sync_playwright() as p:
       SF.addItem(P.pack, SF.newItem('deed_cottage_timber', 1)); SF.addItem(P.pack, SF.newItem('gold', 5000));
       P.x = s.sx; P.y = s.sy; const it = P.pack.items.find(i => i.id === 'deed_cottage_timber'); S.ACT.hsuse({ u: it.uid }); S.HSU.pin = { x: s.x + 2.5, y: s.y + 3 }; S.HSU.side = 'S'; S.render();
       __CLR(s.x + 2.5, s.y + 3); S.hoPlace(); const h = S.HO.list[0]; if (!h) return { none: true }; P.x = h.x + 2.5; P.y = h.y + 2.5; S.HO.signFor = h.id; S.hoPrepay(); const g0 = SF.count(P.pack, 'gold');
-      const k = SF.newItem('dagger', 1); SF.addItem(P.pack, k); S.hoDown(k.uid); S.hoDemolish(); S.hoDemolish();
-      return { n: S.HO.list.length, deed: SF.count(P.pack, 'deed_cottage_timber'), gold: SF.count(P.pack, 'gold') - g0, dagger: SF.count(P.pack, 'dagger') }; }""", spot)
+      const k = SF.newItem('dagger', 1); SF.addItem(P.pack, k); S.hoDown(k.uid); const up = S.hoArrange(S.HO.list[0].things.length - 1, 'up'), high = SF.FURN.height(k); S.hoDemolish(); S.hoDemolish();
+      return { n: S.HO.list.length, deed: SF.count(P.pack, 'deed_cottage_timber'), gold: SF.count(P.pack, 'gold') - g0, dagger: SF.count(P.pack, 'dagger'), up, high, flat: SF.FURN.height(k) }; }""", spot)
     check(r.get('n') == 0 and r.get('deed') == 1 and r.get('gold', 0) > 0 and r.get('dagger', 0) >= 1, 'taking the house down (asked twice) gives back the deed, the purse and the lock downs', r)
+    check(r.get('up') is None and r.get('high', 0) > 0 and r.get('flat') == 0, 'a piece that was raised lies flat again in the pack', r)
     # a format-10 save loads: houses added, the old save kept as .prev10
     r = pg.evaluate("""() => { const S = __SF; S.save(); const s = JSON.parse(localStorage.getItem('shardfall.save.v1')); s.v = 10; delete s.houses; localStorage.setItem('shardfall.save.v1', JSON.stringify(s)); localStorage.removeItem('shardfall.save.v1.prev10'); return s.v; }""")
     pg.reload(); pg.wait_for_timeout(500); pg.click('[data-c=cont]'); pg.wait_for_timeout(1200)
