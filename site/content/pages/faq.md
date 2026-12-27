@@ -31,8 +31,10 @@ has been announced.
 
 ### Can I play it now?
 Yes. The **open beta** is free, runs in your browser and is for players **16 or older**; no key is needed. Press
-**[Play now](https://test.anniabreen.com/)**, create an account and join our [Discord](https://discord.gg/g5gNRxPzNM). There are
-**200 places** and **50 players can be online at once**; when the places are gone no new accounts can be made. It is a beta: the server may restart or go down, and **all characters and everything they own
+**[Play now](https://test.anniabreen.com/)** and then **Play**: you can start as a guest with no email, and join our
+[Discord](https://discord.gg/g5gNRxPzNM). A guest character is deleted after 7 days unless you add an email and a password, which
+keeps the same character. There are **200 places** for accounts with an email and **50 players can be online at once**; when the
+places are gone no new accounts can be made. It is a beta: the server may restart or go down, and **all characters and everything they own
 are wiped before launch**. Your character names stay yours; see "What do I keep from the beta?" below.
 
 The first start loads a few MB and usually takes a few seconds. More art and sound load as you explore, so Wi-Fi is nicer the first time. At most five new
