@@ -317,6 +317,15 @@ with sync_playwright() as p:
       S.closePanel && S.closePanel(); delete S.PANELS.typetest; return { kept, focus, fresh, caret, sent }; }""")
     check(r['kept'] == ['Iron', '77', ''] and r['focus'] == 'tt2' and r['fresh'][1] == '9' and r['caret'] == 3 and r['sent'][0] == '', 'a redraw keeps what you are typing, takes a changed value, and clears once you press a button', r)
     check(J(pg, UNITS) == units0 and not errs, 'the old save loads unchanged, no errors', errs[:3])
+    # an online trade window (stubbed): Escape means what × means, so a trade is never left open out of sight.
+    # All in one task: no game step runs on the stub.
+    r = J(pg, """() => { const S = __SF, side = () => ({ items: [], gold: 0, ok: false }), sent = [];
+      const L = { status: 'connected', ws: { readyState: 1, send: m => sent.push((JSON.parse(m).p || {}).op) } };
+      S.owStdOnw({ L, trading: true, trade: { id: 1, with: { name: 'Ann' }, mine: side(), theirs: side() } }); S.openPanel('trade');
+      const opened = !document.querySelector('#panel').hidden;
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      S.owStdOnw(null); S.closePanel(); return { opened, sent }; }""")
+    check(r['opened'] and r['sent'].count('cancel') == 1, 'Escape on the trade window cancels the trade, like its ×', r)
     ctx.close()
     b.close()
 

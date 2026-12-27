@@ -35913,7 +35913,8 @@ addEventListener('keydown', e => {
   if (SCREEN) return;                                                   // the map screen: the game's own handler closes it
   const top = winTop(); if (!top) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  if (top === 'panel') { closePanel(); snd('ui.close'); } else if (WIN.close && WIN.close[top]) WIN.close[top](); else toggleEqWin(false);   // WIN.close: other windows say how they close (the Pets window, src/petwin.js)
+  if (top === 'panel' && PANEL === 'trade' && $('#panel .ph .x')) $('#panel .ph .x').click();   // Escape means what × means: the trade is cancelled, not left open out of sight
+  else if (top === 'panel') { closePanel(); snd('ui.close'); } else if (WIN.close && WIN.close[top]) WIN.close[top](); else toggleEqWin(false);   // WIN.close: other windows say how they close (the Pets window, src/petwin.js)
   const next = winTop(); if (next) try { document.getElementById(next).focus({ preventScroll: true }); } catch (_) { }
   refreshHud();
 }, true);
@@ -45562,6 +45563,7 @@ function owCounterAct(a, d) {
    acceptances back. The page only names items by their server id and sends the revision it shows with Accept. */
 const OW_TRADE_ACTS = new Set(['tropen', 'tradd', 'trrem', 'trgold', 'tracc', 'trunacc', 'trcan', 'trpet', 'trunpet', 'trhouse', 'trunhouse']);   // MP-08h-06: trhouse / trunhouse, your house's title deed   // UOR-3g: trpet / trunpet, a pet on your side
 function owTradeOpen() {
+  if (ONW.trade) return openPanel('trade');   // a trade covered by another window comes back (the server would only say "You are already trading")
   const t = P.sel; if (!t || t.kind !== 'remote') return log('Tap another player, then press Trade.', '#ffb070');
   if (P.ghost) return log('Ghosts cannot trade.', '#ffb070'); if (t.ghost) return log('You cannot trade with a ghost.', '#ffb070');
   if (dist(t, P) > 3) return log(`Walk up to ${t.name} to trade.`);
