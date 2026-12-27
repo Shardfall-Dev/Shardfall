@@ -133,4 +133,6 @@ test('back on a new page the character hears again what still works on it: boons
   assert.equal(held.ph, 'held'); assert.ok(held.hold < 30 && held.hold > 25, 'the seconds it has left: ' + held.hold); assert.deepEqual([sick.ph, sick.tier], ['poisoned', 2]);
   g.held = null; g.prep = { id: 'magery.05', scroll: false, t0: w.now, t1: w.now + 1.5, x0: a.s.x, y0: a.s.y, mp: 4 }; out.length = 0; w.welcomeBack('Back');
   assert.deepEqual(out.map(m => m[2]).filter(p => p.k === 'spell').map(p => [p.ph, p.dur]), [['prep', 1.5]]);
+  a.ghost = true; (a as any).report = { key: 'k', at: w.now, list: [{ id: 'x', name: 'Rook' }] }; out.length = 0; w.welcomeBack('Back');
+  assert.deepEqual(out.map(m => m[2]).filter(p => p.k !== 'status').map(p => [p.k, p.ph, p.list[0].name]), [['law', 'report', 'Rook']], 'a ghost may still report its murderer; no spell and no poison on it');
 });

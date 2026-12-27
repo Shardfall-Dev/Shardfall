@@ -4581,7 +4581,8 @@ export class World {
      (the status), the poison in it, and a spell being prepared or held with the seconds it has left */
   welcomeBack(characterId: string) {
     const a = this.actors.get(characterId); if (!a || !a.ch) return; const g = a.mg, u = this.uses.get(characterId), sp = (id: string) => ({ k: 'spell', id });
-    this.restat(a, true); if (a.ghost) return;
+    this.restat(a, true); if (a.report && this.now - a.report.at <= LAWRULE.reportSeconds) this.sink(a, 'combat', { k: 'law', ph: 'report', list: a.report.list });   // a murder still to report
+    if (a.ghost) return;
     if (u && u.poison) this.sink(a, 'combat', { k: 'use', id: 'poison', ph: 'poisoned', tier: u.poison.tier });
     if (g.prep) this.sink(a, 'combat', Object.assign(sp(g.prep.id), { ph: 'prep', dur: Math.max(.1, Math.round((g.prep.t1 - this.now) * 10) / 10) }));
     else if (g.held) this.sink(a, 'combat', Object.assign(sp(g.held.id), { ph: 'held', hold: Math.max(1, Math.round(g.held.until - this.now)) }));
