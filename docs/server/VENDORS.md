@@ -117,8 +117,8 @@ world, everything goes into the hirer's bank in the hirer's own transaction (`Wo
 character's bank.
 
 **No house.** A vendor whose house is not in the realm (its owner's account deleted, a house that will fall or be demolished)
-fails closed: only its hirer may deal with it (take, collect, dismiss), and once the realm's houses are loaded the pulse makes it
-quit.
+fails closed: nobody may buy from it, and once the realm's houses are loaded the pulse sends it home as above: it leaves the world and
+its goods and gold go into its hirer's bank.
 
 ## Restore
 
@@ -131,7 +131,6 @@ vendors and overwriting their goods and gold. Each vendor becomes a keeper again
 
 ## Open
 
-- House fall and demolition (MP-08h-05/-06) must make their vendors quit and hand goods back (bank) in the same transaction.
 - Deleting a character that has a hired vendor, or an account with one, is refused (409 `hires_vendor`, beside housing's
   `owns_house`): dismiss it first. A vendor left without its house still quits and fails closed.
 - One row per vendor (a `game.vendors` table or a key each) before a realm needs more than about a hundred full stalls.

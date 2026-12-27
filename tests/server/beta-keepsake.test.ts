@@ -2,7 +2,7 @@
    the list goes to a launch realm with a fresh database, and there the same address gets its names, title and cape. */
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, signUp, Client, WsClient, uniqueEmail, waitForEmail, creation, sleep, PASSWORD, type TestServer } from './helpers';
+import { untilDeletable, startServer, signUp, Client, WsClient, uniqueEmail, waitForEmail, creation, sleep, PASSWORD, type TestServer } from './helpers';
 import P = require('../../shared/protocol');
 import { exportList, importList, type BetaList } from '../../server/src/ops/beta-list';
 
@@ -84,7 +84,8 @@ test('launch: a kept name is refused to others; the player gets it with the titl
 
 test('launch: who only made a character in the beta gets nothing; deleting the account frees the names', async () => {
   const i = await signIn(launch, idle); assert.equal((await roster(i)).beta.keeper, false);
-  const c = await signIn(launch, played), d = await c.req('DELETE', '/api/account', { confirm: 'DELETE MY ACCOUNT' });
+  const c = await signIn(launch, played); for (const ch of (await roster(c)).characters) await untilDeletable(launch, ch.id);
+  const d = await c.req('DELETE', '/api/account', { confirm: 'DELETE MY ACCOUNT' });
   assert.equal(d.status, 200, d.text);
   assert.equal((await launch.db.query('select 1 from game.beta_keepers')).rowCount, 0); assert.equal((await launch.db.query('select 1 from game.beta_names')).rowCount, 0);
 });

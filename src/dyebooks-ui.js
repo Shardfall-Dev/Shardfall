@@ -19,7 +19,8 @@ function dyePanel() {
 function bookPanel() {
   const b = P.pack.items.find(i => i.uid === BK.uid && i.id === 'book'); if (!b) return null; const B = SF.BOOK, pages = B.pages(b), signed = B.signed(b), u = b.uid;
   const total = Math.max(1, signed ? pages.length : Math.min(B.PAGES, pages.length + 1)); BK.page = Math.max(0, Math.min(BK.page, total - 1));
-  const text = Object.hasOwn(BK.drafts, BK.page) ? BK.drafts[BK.page] : (pages[BK.page] || '');
+  for (const i in BK.drafts) if (B.clean(BK.drafts[i], B.PAGE_CHARS) === (pages[i] || '')) delete BK.drafts[i];   // it is in the book
+  const text = !signed && Object.hasOwn(BK.drafts, BK.page) ? BK.drafts[BK.page] : (pages[BK.page] || '');
   let s = signed ? `<p><b>${esc(B.title(b))}</b><br><span class="note">by ${esc(B.author(b))} · signed, it can never be changed</span></p>`
     : `<div class="row"><span class="nm">Title <input id="booktitle" type="text" maxlength="${B.TITLE}" value="${esc(B.title(b))}" style="width:14em" aria-label="Book title" autocomplete="off"></span>${btn('btitle', 'Set title', { u })}</div>`;
   s += `<p class="note">Page ${BK.page + 1} of ${total}</p>`;
@@ -42,6 +43,12 @@ function blessPanel() {
 function blessSure(d) { if (BLS.t === +d.t) { BLS.t = null; return true; } BLS.t = +d.t; renderPanel(); return false; }
 function dyebooksItemActions(it) { return it.id === SF.BLESS.DEED ? btn('blessopen', 'Bless clothing…', { u: it.uid }) : it.id === 'dye_tub' ? btn('dtub', 'Open', { u: it.uid }) : it.id === 'book' ? btn('bopen', SF.BOOK.signed(it) ? 'Read' : 'Open', { u: it.uid }) : ''; }
 function bookStash() { const el = document.getElementById('bookpage'); if (el) BK.drafts[BK.page] = el.value; }
+/* what is typed and not yet in the book: signing locks it for good, so every page and the title go in first (bug hunt 2026-12-27:
+   text typed on another page, and a title typed but not set, were lost) */
+function bookUnsaved(b) {
+  bookStash(); const saved = SF.BOOK.pages(b), el = document.getElementById('booktitle'), title = el && el.value.trim() !== SF.BOOK.title(b) ? el.value : null;
+  return { title, pages: Object.keys(BK.drafts).map(Number).sort((x, y) => x - y).filter(i => SF.BOOK.clean(BK.drafts[i], SF.BOOK.PAGE_CHARS) !== (saved[i] || '')).map(i => [i, BK.drafts[i]]) };
+}
 function dyeBooksUi() {
   if (SHOPS.tailor && !SHOPS.tailor.includes('dye_tub')) SHOPS.tailor.push('dye_tub', ...SF.DYE.HUES.map(h => SF.DYE.POT + h[0]), 'book');
   for (const k of ['mage', 'apothecary']) if (SHOPS[k] && !SHOPS[k].includes('book')) SHOPS[k].push('book');
@@ -55,9 +62,11 @@ function dyeBooksUi() {
     ddye: d => { const it = dyePieces().map(x => x.it).find(i => i.uid === +d.t), r = SF.DYE.apply(P.pack, P.pack.items.find(i => i.uid === +d.u), it); log(r.ok ? `The ${SF.ITEMS[it.id].n.toLowerCase()} takes the ${r.hue.n.toLowerCase()} dye (${r.left} use${r.left === 1 ? '' : 's'} left).` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); } renderPanel(); },
     dwash: d => { const it = dyePieces().map(x => x.it).find(i => i.uid === +d.t), r = SF.DYE.wash(P.pack, it); log(r.ok ? `You wash the dye out of the ${SF.ITEMS[it.id].n.toLowerCase()}.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { save(); } renderPanel(); },
     bopen: d => { BK.uid = +d.u; BK.page = 0; BK.drafts = {}; openPanel('book'); },
-    bgo: d => { bookStash(); BK.page = Math.max(0, BK.page + +d.d); renderPanel(); },
+    bgo: d => { const b = P.pack.items.find(i => i.uid === BK.uid), n = b ? SF.BOOK.pages(b).length : 0; bookStash(); if (+d.d > 0 && BK.page >= n && BK.drafts[BK.page] && BK.page < SF.BOOK.PAGES - 1) log('Save this page first, then turn to a new one.', '#ffb070'); BK.page = Math.max(0, BK.page + +d.d); renderPanel(); },
     bsave: () => { const b = P.pack.items.find(i => i.uid === BK.uid), el = document.getElementById('bookpage'), r = SF.BOOK.write(P.pack, b, BK.page, el ? el.value : ''); log(r.ok ? 'The page is written.' : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { delete BK.drafts[BK.page]; snd('ui.page'); save(); } renderPanel(); },
     btitle: () => { const b = P.pack.items.find(i => i.uid === BK.uid), el = document.getElementById('booktitle'), r = SF.BOOK.setTitle(P.pack, b, el ? el.value : ''); log(r.ok ? 'The title is set.' : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) save(); renderPanel(); },
-    bsign: () => { const b = P.pack.items.find(i => i.uid === BK.uid); bookStash(); if (BK.drafts[BK.page] !== undefined) { const w = SF.BOOK.write(P.pack, b, BK.page, BK.drafts[BK.page]); if (!w.ok) { log(w.reason, '#ffb070'); return renderPanel(); } delete BK.drafts[BK.page]; }
+    bsign: () => { const b = P.pack.items.find(i => i.uid === BK.uid), un = bookUnsaved(b);
+      for (const [i, t] of un.pages) { const w = SF.BOOK.write(P.pack, b, i, t); if (!w.ok) { log(w.reason, '#ffb070'); return renderPanel(); } delete BK.drafts[i]; }
+      if (un.title !== null) SF.BOOK.setTitle(P.pack, b, un.title);
       const r = SF.BOOK.sign(P.pack, b, P.name); log(r.ok ? `You sign the book "${SF.BOOK.title(b)}". It can never be changed now.` : r.reason, r.ok ? '#ffe08a' : '#ffb070'); if (r.ok) { snd('ui.page'); save(); } renderPanel(); } });
 }

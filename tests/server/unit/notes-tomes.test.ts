@@ -132,6 +132,7 @@ test('online rune tomes: runes go in and come out, Recall scrolls become charges
   t.runes = Array.from({ length: MG.TOME.RUNES }, (_, i) => ({ x: 100 + i, y: 300, name: 'p' + i }));
   assert.match(w.item('Ilse', { op: 'tomeadd', item: back.sid, into: t.sid })!, /holds 16 runes/);
   assert.equal(SF.itemName(t), 'Rune tome (16 / 16 runes, 10 charges)');
+  assert.equal(SF.itemName({ ...t, charges: 1 }), 'Rune tome (16 / 16 runes, 1 charge)');
 });
 
 test('Rune Recall and Rune Gate to a tome entry; Mark Rune refuses a tome', () => {

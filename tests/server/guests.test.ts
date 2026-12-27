@@ -156,7 +156,9 @@ test('what guests may not do: account routes, houses, vendors, contracts, banner
   const w = await enter(s, g.c, g.id), W = s.app.world as any, a = W.actors.get(g.id); assert.equal(a.guest, true);
   assert.match(W.houseWho(a, null, 0, 0, 's'), /Guests/); assert.match(W.transferWhy({}, a, a), /Guests/); assert.match(W.vendorPlace(a, {}), /Guests/); assert.equal(W.bannerCannot(a, 'oath'), 'guest');
   assert.match(W.houseTradeWhy({ owner: g.id, realmId: a.realmId, account: a.accountId, lists: { coowners: [], friends: [], bans: [] } }, a, a, true), /Guests/);
-  w.close(); await untilDeletable(s, g.id);
+  const del = () => g.c.req('DELETE', '/api/account', { confirm: 'DELETE MY ACCOUNT' });
+  assert.equal(code(await del()), 'in_world', 'not while playing'); w.ws.terminate(); await sleep(300); assert.equal(code(await del()), 'in_world', 'nor while the body still stands there'); assert.ok(await acct(s, g.id));
+  const back = await enter(s, g.c, g.id); back.close(); await untilDeletable(s, g.id);
   assert.equal((await g.c.req('DELETE', '/api/account', { confirm: 'DELETE MY ACCOUNT' })).status, 200); assert.equal(await acct(s, g.id), undefined);
 });
 

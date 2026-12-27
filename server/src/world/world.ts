@@ -2366,7 +2366,7 @@ export class World {
     let msg: string, lookChanged = false;
     if (op === 'dyepour') {
       const pot = inPack(sid), r = D.pour(ch.pack, inPack(into), pot); if (!r.ok) return r.reason;
-      this.moved.push({ sid: pot.sid, def: r.pot, qty: 1, from: a.characterId }); msg = `You pour ${r.hue.n.toLowerCase()} into the tub (${r.uses} uses).`;
+      this.moved.push({ sid: pot.sid, def: r.pot, qty: 1, from: a.characterId }); msg = `You pour ${r.hue.n.toLowerCase()} into the tub (${r.uses} use${r.uses === 1 ? '' : 's'}).`;
     } else if (op === 'dye') {
       const it: any = inPack(sid) || worn(sid), r = D.apply(ch.pack, inPack(into), it); if (!r.ok) return r.reason;
       lookChanged = !!worn(sid); msg = `The ${SF.ITEMS[it.id].n.toLowerCase()} takes the ${r.hue.n.toLowerCase()} dye (${r.left} use${r.left === 1 ? '' : 's'} left in the tub).`;
@@ -2418,7 +2418,7 @@ export class World {
       this.moved.push({ def: 'rune', qty: 1, to: a.characterId }); msg = `You take the rune for ${r.name} out of the tome.`;
     } else {
       const tome = inPack(sid), r = MG.tomeCharge(ch.pack, tome); if (!r.ok) return r.reason;
-      this.moved.push({ def: r.scroll, qty: r.n, from: a.characterId }); msg = `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.tomeCharges(tome)} charges).`;
+      this.moved.push({ def: r.scroll, qty: r.n, from: a.characterId }); msg = `${r.n} scroll${r.n === 1 ? '' : 's'} bound into the tome (${MG.chargesText(tome)}).`;
     }
     this.inventoryChanged(a, true);
     this.sink(a, 'combat', { k: 'tome', op, msg });
@@ -3076,7 +3076,7 @@ export class World {
     const i = ch.pack.items.indexOf(deed); if (i < 0) return 'That deed is not in your backpack.';
     if (deed.qty > 1) return 'That deed cannot be used.';   // deeds never stack; a stacked one is not a deed this build made
     const now = this.houseClock(a.realmId);
-    const h: House = { id: crypto.randomUUID(), realmId: a.realmId, plan: planId, x: x!, y: y!, side, name: HS.cleanName(a.info.name + '\'s ' + plan.n.toLowerCase(), plan.n),
+    const h: House = { id: crypto.randomUUID(), realmId: a.realmId, plan: planId, x: x!, y: y!, side, name: HS.defaultName(a.info.name, planId)!,
       owner: a.characterId, account: a.accountId, ownerName: a.info.name, lists: { coowners: [], friends: [], bans: [], names: {} }, up: HS.fresh(planId, now), createdAt: now, pending: { by: a.characterId, deed },
       flags: { keyId: newHouseKeyId(), open: false }, rev: 1, saved: 1, dirtyBy: new Set<string>(), doorOpen: false, doorUntil: 0, doorCd: 0,
       store: new Map(), unsaved: new Map(), irev: 0 };
@@ -3356,9 +3356,11 @@ export class World {
   vendorPulse(realmId: string) {
     const B = this.vendorBooks.get(realmId), now = Date.now(), last = this.vendorClock.get(realmId) ?? now; this.vendorClock.set(realmId, now);
     if (!B || !B.byId.size || B.frozen) return;
-    /* a vendor whose house is gone (its owner's account deleted, or demolished) stops trading: it quits, keeping goods and gold */
-    if (this.houseStore && this.housesLoaded.has(realmId)) for (const v of B.byId.values()) if (!v.gone && !v.quit && !v.dirtyBy && !this.vendorHouse(v)) {
-      v.quit = true; v.rev++; this.stats.vendorsQuit++; this.event(realmId, v.x, v.y, { k: 'vendor', t: v.keeper.nid, quit: true });
+    /* a vendor whose house is gone (fallen, demolished, its owner's account deleted) quits and goes home to its hirer's bank, as one that
+       was sent away does (below): left standing, the next house built on the spot shut its hirer out of goods and gold for good */
+    if (this.houseStore && this.housesLoaded.has(realmId)) for (const v of B.byId.values()) if (!v.gone && !v.away && !v.dirtyBy && !this.vendorHouse(v)) {
+      if (!v.quit) this.stats.vendorsQuit++; this.event(realmId, v.x, v.y, { k: 'vendor', t: v.keeper.nid, quit: true });
+      v.away = v.quit = true; v.rev++; this.vendorUnkeep(v);
     }
     /* PL-05-06: a vendor sent away by a house's owner goes home to its hirer's bank, once the hirer is here and free to be written */
     for (const v of B.byId.values()) {
@@ -3444,7 +3446,7 @@ export class World {
     v.goods = []; v.gold = 0; v.gone = !v.kept.length;
     if (this.ledger) this.ledger.character(me, { realm: a.realmId, op: 'vendor.home', moves: gold ? { [H]: -gold, [me]: gold } : {}, items: moved, detail: { vendor: v.id, gold, bankItems: moved.length, bankGold: gold } });
     this.inventoryChanged(a, true);
-    this.sink(a, 'combat', { k: 'vendor', op: 'gone', id: v.id, nid: v.keeper.nid, msg: v.name + ' was sent away by the owner of the house.' + (moved.length || gold ? ' ' + moved.length + ' good' + (moved.length === 1 ? '' : 's') + (gold ? ' and ' + gold.toLocaleString('en-GB') + ' gold' : '') + ' went to your bank.' : '') });
+    this.sink(a, 'combat', { k: 'vendor', op: 'gone', id: v.id, nid: v.keeper.nid, msg: v.name + (this.vendorHouse(v) ? ' was sent away by the owner of the house.' : ' has left: the house they stood in is gone.') + (moved.length || gold ? ' ' + moved.length + ' good' + (moved.length === 1 ? '' : 's') + (gold ? ' and ' + gold.toLocaleString('en-GB') + ' gold' : '') + ' went to your bank.' : '') });
     return null;
   }
   private vendorPlace(a: Actor, cmd: VendorCmd): string | null {
@@ -3569,7 +3571,7 @@ export class World {
           const r = SF.addItem(ch.pack, g.it, cap); if (!r.ok) { const b = SF.addItem(ch.bank, g.it); if (!b.ok) throw new Error('vendor dismiss: the bank refused an item'); banked++; moved.push({ sid, def, qty, from: H, to: 'bank' }); }
           else moved.push({ sid, def, qty, from: H, to: me });
         }
-        const gold = v.gold; v.goods = []; v.gold = 0; v.gone = true;
+        const gold = v.gold; v.goods = []; v.gold = 0; if (v.kept.length) v.away = v.quit = true; else v.gone = true;   // goods kept aside for a Game Master keep the row (as vendorHome)
         const toBank = gold ? this.vendorPay(ch, gold, cap) : 0;
         journal('dismiss', gold ? { [H]: -gold, [me]: gold } : {}, moved, { gold, ...(banked || toBank ? { bankItems: banked, bankGold: toBank } : {}) });
         this.vendorUnkeep(v); this.stats.vendorsDismissed++;
@@ -4775,8 +4777,19 @@ export class World {
   private rideHue(a: Actor): { rh?: string; rc?: number } { const r = this.rideRow(a); if (!r) return {}; if (r.coat === undefined) r.coat = coatOfNid(a.nid); return { ...(r.hue ? { rh: r.hue } : {}), rc: r.coat }; }   // rc: its ordinary coat (a horse ridden since before coats were kept gets one now)
   /* what the character's pets column holds: the live rows (petRows) and, UOR-5a, the stabled ones (pets.ts StabledRow) */
   savedPets(a: Actor): (PetRow | StabledRow)[] | undefined {
-    const live = this.petRows(a); if (!live) return undefined;
+    const live = this.petRows(a); if (!live) return undefined; this.petIdsApart(a, live);
     return a.stabled && a.stabled.length ? (live as (PetRow | StabledRow)[]).concat(a.stabled) : live;
+  }
+  /* no two of a character's animals share an id: a row read back with an id already seen is dropped (cleanRows, cleanStabled). Two can come
+     to share one after a crash: the world comes back as it was a few seconds earlier, so an animal just tamed and stabled runs wild again
+     and can be tamed a second time, and the id counter hands out a number again. The one standing in the world keeps the id. */
+  private petIdsApart(a: Actor, live: PetRow[]) {
+    const out = new Set(this.livePets(a).map(c => c.pet!.row)), seen = new Set<string>(), standing = (r: PetRow) => !r.rd && !r.gh && out.has(r.id);
+    for (const r of live.filter(standing)) seen.add(r.id);
+    for (const r of (live.filter(r => !standing(r)) as { id: string; type: string }[]).concat(a.stabled || [])) {
+      while (seen.has(r.id)) r.id = this.coreOf(a.realmId).ids.seq('mon:' + r.type);
+      seen.add(r.id);
+    }
   }
   private petsIn(a: Actor, raw: unknown) {
     const p = this.population(a.realmId); if (!p) return;

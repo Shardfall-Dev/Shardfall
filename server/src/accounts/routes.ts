@@ -17,7 +17,8 @@ const HELD = {
   holds_contract: 'A character of this account has a contract on a board, or gold or goods waiting at a bank. Take the contract down or collect first. Nothing was deleted.',
 };
 
-export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, onSessionsEnded: (ids: string[]) => void, onAccountGone: (accountId: string) => void, release?: { build: string | null; commit: string | null }, guests: Guests | null = null) {
+export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, onSessionsEnded: (ids: string[]) => void, onAccountGone: (accountId: string, characterIds: string[]) => void, release?: { build: string | null; commit: string | null }, guests: Guests | null = null,
+  deleteRefusal: (characterId: string) => string | null = () => null) {
   const notice = 'Online play is an open beta. Everyone shares one living world on the server: walking, fighting, items, trade and every coin. Things may still break or change.';
 
   /* public: what this server offers (the client decides which buttons to show) */
@@ -97,12 +98,17 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
          turned back into its deed (MP-08h-06), or the co-owner leaves the list at the sign: no standing house is left to a deleted account.
          UOR-4a: nor while a character has a hired vendor (its goods and gold would be left with nobody). SBX-4: nor while one has a
          contract on a board or something waiting at the bank */
+      /* nor while one of its characters is in the world (playing, or its body still standing there after a logout, D-05) or being saved,
+         as for one character (PL-05-02): the body stayed without an account behind it and every save of it failed */
+      const ids = (await db.query('select id from game.characters where account_id = $1', [s.account_id])).rows.map((r: any) => r.id as string), why = ids.map(deleteRefusal).find(Boolean);
+      if (why === 'in_world') throw fail(409, 'in_world', 'A character of this account is still in the world. Leave the world and wait until it has left (up to five minutes outside an inn), then try again. Nothing was deleted.');
+      if (why) throw fail(409, 'saving', 'A character of this account is still being saved. Try again in a moment. Nothing was deleted.');
       const held = await heldInWorld(db, s.account_id); if (held) throw fail(409, held, HELD[held]);
       // the identity goes first: if Supabase Auth refuses, nothing in the game is touched
       if (!guest) try { await sessions.from(req.ip).auth.adminDeleteUser(s.auth_subject); }
       catch (e) { if ((e as AuthError).status !== 404) throw fail(502, 'deletion_failed', 'The account could not be deleted. Nothing was changed; try again later.'); }
       const ended = await tx(db, c => eraseAccount(c, s.account_id));
-      clearSessionCookie(cfg, reply); onSessionsEnded(ended); onAccountGone(s.account_id);
+      clearSessionCookie(cfg, reply); onSessionsEnded(ended); onAccountGone(s.account_id, ids);
       return { ok: true };
     });
 }

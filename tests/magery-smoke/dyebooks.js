@@ -20,7 +20,9 @@
   document.getElementById('booktitle').value = 'Tide Notes'; out.titled = click('btitle'); out.title = book.title;
   document.getElementById('bookpage').value = 'The tide came in at dusk.\n\n\n\nGulls everywhere.'; out.saved = click('bsave'); out.page0 = book.pages[0];
   out.next = click('bgo', '[data-d="1"]'); document.getElementById('bookpage').value = 'Second page.'; click('bsave'); out.pages = book.pages.length;
-  out.signed = click('bsign'); out.by = book.by; out.name = SF.itemName(book);
+  /* signing takes in everything typed: another page's text and a title not yet set (bug hunt 2026-12-27) */
+  click('bgo', '[data-d="-1"]'); document.getElementById('bookpage').value = 'Dawn, not dusk.'; click('bgo', '[data-d="1"]'); document.getElementById('booktitle').value = 'Dawn Notes';
+  out.signed = click('bsign'); out.typedKept = book.pages[0] === 'Dawn, not dusk.' && book.pages[1] === 'Second page.' && book.title === 'Dawn Notes'; out.by = book.by; out.name = SF.itemName(book);
   out.readOnly = !document.getElementById('bookpage') && !document.getElementById('booktitle'); out.cannotEdit = !SF.BOOK.write(P.pack, book, 0, 'x').ok;
   S.closePanel();
   return out;
