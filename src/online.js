@@ -2284,8 +2284,13 @@ function owDyeBookAct(a, d) {
   if (a === 'dwash') { const it = owSidOf(d.t); return void (it && owItemCmd('undye', { item: it })); }
   const b = P.pack.items.find(i => i.uid === BK.uid && i.id === 'book'), sid = b && b.sid; if (!sid) return log('Your book is not in your pack.', '#ffb070');
   if (a === 'btitle') return void owItemCmd('booktitle', { item: sid, text: val('booktitle') });
-  if (a === 'bsave' || (a === 'bsign' && document.getElementById('bookpage') && val('bookpage') !== (SF.BOOK.pages(b)[BK.page] || ''))) { owItemCmd('bookwrite', { item: sid, page: BK.page, text: val('bookpage') }); delete BK.drafts[BK.page]; }
-  if (a === 'bsign') owItemCmd('booksign', { item: sid });
+  /* the typed text stays a draft until the server has written the page (bookPanel drops it then), so a refusal or a dropped line loses nothing */
+  if (a === 'bsave') { bookStash(); return void owItemCmd('bookwrite', { item: sid, page: BK.page, text: val('bookpage') }); }
+  if (a === 'bsign') {
+    const un = bookUnsaved(b); for (const [i, t] of un.pages) owItemCmd('bookwrite', { item: sid, page: i, text: String(t).slice(0, 2000) });
+    if (un.title !== null) owItemCmd('booktitle', { item: sid, text: un.title.slice(0, 2000) });
+    owItemCmd('booksign', { item: sid });
+  }
 }
 /* UOR-1b, rune tomes: putting runes in, taking one out and binding Recall scrolls are item commands; a charge is a Recall
    preparation the server spends from the tome (cast { op: 'prep', spell, tome, entry }) */
