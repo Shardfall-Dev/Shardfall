@@ -11,7 +11,7 @@
        with the guard's fighting profile (NPC_FIGHT.guard: Swordsmanship 90, Tactics 90, Anatomy 70) through the one blow resolver
        (combat.ts characterSwing) against the character's own armour, parrying and wards;
      · he gives up when it dies, hides, leaves the realm, stops being a lawful target (the grey flag runs out), runs 12 m past the
-       jurisdiction, more than 24 m away, or out of his sight for 6 s; then he walks back to his post (unseen, he is simply there).
+       jurisdiction, more than 24 m away (not while he is on his way to a cry from farther off, `due`), or out of his sight for 6 s; then he walks back to his post (unseen, he is simply there).
    · creatures too (MP-04-03b, npcThreat): a creature fighting a character, a pet or a townsperson (stalking it, winding up or
      recovering from a blow), or one hostile to townsfolk within 5 m of the guard, inside his town and in his sight, is his foe
      before any grey or red; he only looks for one where a character could see him (nothing is fought for nobody).
@@ -208,12 +208,14 @@ export class Watch {
   engage(g: Guard, o: Offender): boolean {
     if (!this.within(g.town, o.x, o.y)) return false;
     if (g.foe !== o.id) { this.stats.engaged++; const l = LINES[o.noto]; this.host.told(g, l[(g.nid + Math.floor(this.host.now())) % l.length]); }
+    if (g.foe !== o.id) g.due = undefined;
     g.foe = o.id; g.beast = 0; g.foeSeen = this.host.now(); return true;
   }
   /* the guard goes for a creature (npcEngage on a creature): the first time, his line overhead */
   engageBeast(g: Guard, b: Beast): boolean {
     if (!this.within(g.town, b.x, b.y)) return false;
     if (g.beast !== b.nid) { this.stats.beasts++; const l = LINES.beast; this.host.told(g, l[(g.nid + Math.floor(this.host.now())) % l.length]); }
+    if (g.beast !== b.nid) g.due = undefined;
     g.beast = b.nid; g.foe = null; g.foeSeen = this.host.now(); return true;
   }
   /* a cry for help at (x, y) against o (npcCallGuards): who answers. victimTown: the caller's town, when a townsperson cries */
@@ -228,7 +230,7 @@ export class Watch {
       if (d > (up ? WATCH.upRange : gw ? this.d.wide : this.d.call) && !(victimTown === g.town && d < this.d.call * 1.6)) continue;
       if (!this.within(g.town, o.x, o.y)) continue;
       if (gw && !up && d > this.d.call && !this.clearLine(g.s.x, g.s.y, x, y)) continue;
-      if (this.engage(g, o)) { n++; if (up) g.due = this.host.now() + d / this.walk * 2 + WATCH.stairs; } if (n >= (up ? WATCH.upstairs : gw ? 3 : 2)) break;
+      if (this.engage(g, o)) { n++; if (up || d > this.d.sight) g.due = this.host.now() + d / this.walk * 2 + WATCH.stairs; } if (n >= (up ? WATCH.upstairs : gw ? 3 : 2)) break;
     }
     this.stats.calls++; if (n) this.stats.answered++; return n;
   }
@@ -263,7 +265,7 @@ export class Watch {
       const same = !!at && this.floorAt(at.x, at.y) === this.floorAt(g.s.x, g.s.y), d = at ? this.apart(at.x, at.y, g.s.x, g.s.y) : Infinity;
       const coming = g.due !== undefined && now < g.due, lost = !at || !this.within(g.town, at.x, at.y, WATCH.letGo) || (!coming && d > this.d.sight * WATCH.farMul);
       const sees = !!at && same && H.los(this.realmId, g.s.x, g.s.y, at.x, at.y);
-      if (!lost && sees) { g.foeSeen = now; g.due = undefined; }
+      if (!lost && sees) { g.foeSeen = now; if (d <= this.d.sight) g.due = undefined; }   // 2026-12-27: down a long street he sees his man well before he is there, and used to give up on the spot
       if (lost || (!coming && now - g.foeSeen > (same ? WATCH.unseen : WATCH.stairs))) { g.foe = null; g.beast = 0; g.due = undefined; this.navDone(g); this.stats.lost++; }
       else if (d > H.reach() * WATCH.reachMul || !sees) this.navTo(g, at!.x, at!.y, dt);
       else {

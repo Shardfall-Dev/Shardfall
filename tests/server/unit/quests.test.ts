@@ -663,7 +663,7 @@ test('The Winter Ledger: each chapter waits for the one before, and the ending t
   assert.ok(accept(SF, B, ch, 'WL1', 1).ok); talk('Aldous Penwright, West Bank banker'); kill('sentinel'); assert.equal(currentStep(SF, B, ch, 'WL1'), 1); kill('captain'); done('WL1');
   assert.ok(accept(SF, B, ch, 'WL2', 1).ok); kill('false_king'); talk('Astronomer Iska'); done('WL2');
   assert.ok(accept(SF, B, ch, 'WL3', 1).ok); kill('earth_elemental'); kill('earth_elemental'); kill('ogre'); assert.equal(ch.quests.WL3.p[0], 2, 'only the hill’s own count'); kill('earth_elemental'); talk('Bess Kettleby, publican'); done('WL3');
-  assert.ok(accept(SF, B, ch, 'WL4', 1).ok); kill('giant_serpent'); kill('gilded_wyrm'); talk('Old Cray, fishmonger'); done('WL4');
+  const cures = SF.count(ch.pack, 'antidote'); assert.ok(accept(SF, B, ch, 'WL4', 1).ok); assert.equal(SF.count(ch.pack, 'antidote'), cures + 5, 'Quill gives antidotes (2026-12-27)'); kill('giant_serpent'); kill('giant_serpent'); assert.equal(currentStep(SF, B, ch, 'WL4'), 1, 'two serpents are enough'); talk('Old Cray, fishmonger'); done('WL4');
   assert.ok(accept(SF, B, ch, 'WL5', 1).ok); kill('pale_wraith'); assert.equal(ch.quests.WL5.p[0], 1); kill('pale_wraith'); assert.equal(ch.quests.WL5.p[0], 2, 'two wraiths are enough (four until 2026-12-26)'); talk('Maeve, innkeeper'); done('WL5');
   /* all three stand open until one is taken */
   for (const id of ['WL6K', 'WL6T', 'WL6C']) assert.deepEqual(B.byId.get(id)!.not!.slice().sort(), ['WL6K', 'WL6T', 'WL6C'].filter(x => x !== id).sort());
