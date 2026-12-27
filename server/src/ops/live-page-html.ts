@@ -30,7 +30,7 @@ function mins(m){return m<1?'under a minute':m<60?m+' min':Math.floor(m/60)+' h'
 function ago(iso,now){var m=Math.max(0,Math.floor((now-Date.parse(iso))/6e4));return m<1?'just now':m<1440?mins(m)+' ago':Math.floor(m/1440)+(m<2880?' day ago':' days ago')}
 function at(iso,now){var d=new Date(iso),t=d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});return d.toDateString()===new Date(now).toDateString()?t:d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+', '+t}
 function row(dl,k,v){if(v){dl.appendChild(el('dt','',k));dl.appendChild(el('dd','',v))}}
-function played(p){return (p.more?'at least ':'')+mins(p.minutes)}
+function played(p){return (p.more&&p.minutes>0?'at least ':'')+mins(p.minutes)}
 function quests(q){return (q.done?q.done+' done':'none done')+(q.now.length?', now '+q.now.slice(0,3).join(', ')+(q.now.length>3?' and '+(q.now.length-3)+' more':''):'')}
 function whence(p){return [p.from||'site not known',p.country,p.device].filter(Boolean).join(' · ')}
 function card(name,tags,cls){var c=el('div','p'+(cls||'')),t=el('div','top');t.appendChild(el('span','name',name));tags.forEach(function(x){t.appendChild(el('span','tag',x))});c.appendChild(t);return c}
