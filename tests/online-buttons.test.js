@@ -119,4 +119,11 @@ test('the realm\'s changed ground is read before the online state exists: a new 
   tiles({}, [[0, 0, T.CH], [1, 0, T.GR], [3, 0, T.GR]]);
   assert.ok(CHESTS.get(0).treasure); assert.ok(!CHESTS.has(1)); assert.ok(!CHESTS.has(3));
   tiles({}, [[1, 0, T.CH]]); assert.equal(CHESTS.get(1).tier, 2, 'the same chest comes back');
+test('your own body with your things in it comes before the chest you fell beside', () => {
+  const game = fs.readFileSync(path.join(SRC, 'game.js'), 'utf8'), at = game.indexOf('function ownBodyNear()'), P = { x: 0, y: 0, sel: null }, ents = [];
+  const near = new Function('P', 'ents', 'dist', game.slice(at, game.indexOf('\n}', at) + 2) + '; return ownBodyNear;')(P, ents, (a, b) => Math.hypot(a.x - b.x, a.y - b.y));
+  const body = (o) => Object.assign({ kind: 'corpse', mine: true, full: true, x: 1, y: 0, cont: { items: [] } }, o), own = body({}), wolf = body({ mine: false, x: .5 });
+  ents.push(wolf, body({ full: false }), body({ x: 3 })); assert.equal(near(), null, 'a bare one, a far one and a wolf are not it');
+  ents.push(own); assert.equal(near(), own); P.sel = wolf; assert.equal(near(), null, 'a body chosen by hand stays chosen');
+  const act = online.slice(online.indexOf('function owInteract(')); assert.ok(act.indexOf('ownBodyNear()') < act.indexOf('owDevice()'));
 });

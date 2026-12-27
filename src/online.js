@@ -3953,6 +3953,7 @@ function owInteract(survey) {
   if (ONW && P.ghost && !survey && typeof bwNearStone === 'function') { const bs = bwNearStone(2.5); if (bs) return owBannerOpen(bs); }   // BW-08: a ghost at its side's stone asks the healer
   if (ONW && P.ghost && !survey) { if (owNearShrine()) owSend('resurrect', { at: 'shrine' }); else log('Walk to a shrine or healer to be restored. Follow the golden arrow.', '#ffe08a'); return; }   // game.js interact
   if (!ONW || P.ghost) return;
+  if (!survey) { const b = ownBodyNear(); if (b) { P.sel = b; return owTouchRemains(b); } }   // game.js interact: your own fallen body first
   const was = P.sel, away = !survey && was && ((was.kind === 'corpse' && was.online && dist(was, P) > 2.2) || (was.kind === 'npc' && was.keeper && dist(was, P) > OW_COUNTER_REACH)), sel = away || (!survey && was && was.auto && (owNearest() || atStation())) ? null : was;   // still selected, but out of reach: what is beside you comes first, as game.js interact
   if (!survey && sel && sel.kind === 'corpse' && sel.online) return owTouchRemains(sel);
   if (!survey && !(sel && (sel.kind === 'corpse' || sel.kind === 'npc') && dist(sel, P) <= 2.5) && !shipFishing() && shipInteract()) return;   // UOR-6: board, the hold, go ashore (src/ships.js)

@@ -1298,9 +1298,17 @@ function stationFirst(n) {
   if (!SERVED || SERVED !== n) return false;
   const s = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); return !!s && Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y) < dist(n, P);
 }
+/* your own body beside you with things still in it comes before all else E could mean: fallen at a locked chest, a lever or a
+   station, the key went to the chest ("You need lockpicks") while the picks lay in the body. Another body chosen by hand stays chosen. */
+function ownBodyNear() {
+  if (P.sel && P.sel.kind === 'corpse' && !P.sel.gone && dist(P.sel, P) <= 2) return null;
+  let best = null, bd = 2; for (const e of ents) if (e.kind === 'corpse' && e.mine && !e.gone && !e.pile && (e.full || (e.cont && e.cont.items.length))) { const d = dist(e, P); if (d <= bd) { bd = d; best = e; } }
+  return best;
+}
 function interact() {
   if (AIM) { AIM = null; return; }
   if (P.ghost) { const r = nearestRes(); if (r && Math.hypot(r.x - P.x, r.y - P.y) <= 2.5) return resurrect(); return log('Walk to a shrine or healer to be restored. Follow the golden arrow.'); }
+  { const b = ownBodyNear(); if (b) { P.sel = b; return openCorpse(b); } }
   if (nearBeacon()) return useBeacon();
   if (annInteract()) return;
   if (typeof shipInteract === 'function' && !shipFishing() && shipInteract()) return;   // player ships: board, the hold, go ashore (src/ships.js)
