@@ -4,6 +4,19 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — A night of bug hunting: items, trade, houses and accounts
+
+- **Pets after a server crash.** Two animals of one character could end up with the same id, and one of them was dropped at the next login. Each now gets its own. Tests: `tests/server/pets-campaign.test.ts`.
+- **Hired vendors.** A vendor whose house is gone goes home and leaves its goods and gold in its hirer's bank, instead of standing on land where someone else's new house could shut its hirer out. An empty contract of hire says what is missing. Tests: `tests/server/unit/vendors.test.ts`, `tests/e2e/house_flow.py`; `docs/server/VENDORS.md`.
+- **Contracts board.** A post that is refused says why, and a press the server cannot take is always answered.
+- **Books.** Signing takes in every page and the title you have typed; if a save is refused, your text stays in the window. Tests: `tests/magery-smoke/dyebooks.js`.
+- **Guild charter.** The box opens with the charter in it, so Set cannot wipe it by accident.
+- **Deleting an account** waits until its characters have left the world and are saved, and says so. Before, a body could be left standing with nobody behind it. Tests: `tests/server/guests.test.ts`, `tests/server/beta-keepsake.test.ts`.
+- **House signs.** An owner with a long name gets "Wilhelmina's cottage" when the full name does not fit, never a word cut in half. Tests: `tests/server/unit/housing.test.ts`.
+- **Offline houses.** A piece you had raised lies flat again once it leaves the house. Tests: `tests/housing-smoke/offline.py`.
+- One charge is "1 charge" on rune tomes and in rune libraries, and a dye tub says "1 use". Tests: `tests/server/unit/notes-tomes.test.ts`.
+- For builders: in the conservation test (`npm run test:conservation`) every bot now plays again after a restart; about half used to be left outside.
+
 ## v0.351 — Gear sets, the bank restock, a live page of who is playing, and macros
 
 - **Macros.** Eight per character, up to twelve steps each: spells, skills, items, targets, pet orders, gear sets, one exact weapon. Press Record and play, or pick the steps from a list; name them, move them, take one out.
