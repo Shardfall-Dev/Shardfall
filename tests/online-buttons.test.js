@@ -100,3 +100,10 @@ test('the house plan bar lies under an open window and over the action bar; a gh
   const css = fs.readFileSync(path.join(SRC, 'head.html'), 'utf8'), z = +css.match(/#hsbar\{[^}]*z-index:(\d+)/)[1];
   assert.ok(z > 9 && z < 11, 'z-index ' + z); assert.match(css, /#hsbar\{[^}]*width:max-content/); assert.match(css, /#owbar \.ccb\[data-ow=report\]\{display:none\}/);
 });
+test('the realm\'s changed ground is read before the online state exists: a new chest and a chest that is gone', () => {
+  const at = online.indexOf('const OW_HIDDEN'), src = online.slice(at, online.indexOf('\n}', at) + 2), T = { CH: 9, FP: 8, WL: 7, GR: 1 }, map = [1, 9, 1, 9], CHESTS = new Map([[1, { x: 1, tier: 2 }], [3, { x: 3, treasure: 1 }]]);
+  const tiles = new Function('ONW', 'T', 'W', 'CHESTS', 'STATIONS', 'VOID', 'tAt', 'tSet', 'SF_COLLISION', src + '; return owTiles;')(null, T, 4, CHESTS, [], [], x => map[x], (x, y, t) => { map[x] = t; }, { setTile() { } });
+  tiles({}, [[0, 0, T.CH], [1, 0, T.GR], [3, 0, T.GR]]);
+  assert.ok(CHESTS.get(0).treasure); assert.ok(!CHESTS.has(1)); assert.ok(!CHESTS.has(3));
+  tiles({}, [[1, 0, T.CH]]); assert.equal(CHESTS.get(1).tier, 2, 'the same chest comes back');
+});
