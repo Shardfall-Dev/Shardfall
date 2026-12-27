@@ -40,9 +40,17 @@ with sync_playwright() as p:
     ev("() => { const S = __SF; S.P.hotbar[7] = { k: 'act', id: 'hide' }; S.P.hotbar[8] = { k: 'act', id: 'macro_2' }; S.refreshHud(); }"); pg.wait_for_timeout(300)
     press('8'); press('Shift+q'); click('.abs[data-i="7"]'); press('b'); press('Escape'); press('9')
     r = ev("() => __SF.MAC.rec.s"); check(r == ['act:hide', 'tgt:prevhostile', 'act:hide'], 'a slot key, an action key and a bar click are one step each; windows and other macros are not steps', r)
+    # the online bar stands at the top of the screen and lay over the strip: Stop could not be pressed
+    ev("() => { const b = document.createElement('div'); b.id = 'owbar'; b.style.cssText = 'position:fixed;left:50%;top:8px;width:600px;height:46px;transform:translateX(-50%);z-index:40'; document.body.appendChild(b); }"); pg.wait_for_timeout(500)
+    at = ev("() => { const b = document.querySelector('#macrec [data-a=macstop]'), r = b.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return [b.contains(t), r.y]; }"); check(at[0] and at[1] >= 54, 'Stop stands clear of the online bar', at)
+    ev("() => document.querySelector('#owbar').remove()"); pg.wait_for_timeout(500)
     if shots: pg.screenshot(path=os.path.join(shots, 'macro-recording.png'))
+    ev("() => { __SF.MAC.rec.s.length = 0; }"); [click(q) for q in ('#b-war', '#b-atk', '#b-war')]; b3 = ev("() => __SF.MAC.rec.s.slice()"); check(b3 == ['act:war', 'act:arm', 'act:war'], 'the War and Attack buttons are steps too, once each', b3); ev("r => { __SF.MAC.rec.s = r; }", r)
     click('#macrec [data-a=macstop]'); check(mac(0) == {'n': '', 's': r} and ev("() => document.querySelector('#panel').dataset.kind") == 'macros', 'Stop keeps the steps and shows them', mac(0))
     click('#panel [data-a=macrec]'); check(ev("() => !__SF.MAC.rec"), 'recording over a macro asks once more'); click('#panel [data-a=macrec]'); check(ev("() => !!__SF.MAC.rec"), 'the second press records'); click('#macrec [data-a=macdrop]'); check(mac(0)['s'] == r, 'Cancel keeps the old steps')
+    # a controller moves only inside windows: the Macros window stops and cancels a recording too
+    click('#panel [data-a=macrec]'); click('#panel [data-a=macrec]'); ev("() => __SF.openPanel('macros')"); pg.wait_for_timeout(150)
+    check(ev("() => !!__SF.MAC.rec && !!document.querySelector('#panel [data-a=macstop]')"), 'while recording the Macros window has Stop'); click('#panel [data-a=macdrop]'); check(ev("() => !__SF.MAC.rec && !document.querySelector('#panel [data-a=macstop]')") and mac(0)['s'] == r, 'its Cancel ends the recording')
     # ---------- editing ----------
     pg.select_option('#macpick', 'tgt:self'); click('#panel [data-a=macadd]'); check(mac(0)['s'][-1] == 'tgt:self' and ev("() => document.querySelector('#macpick').value") == 'tgt:self', 'a step can be added from the list')
     click('#panel [data-a=macup][data-k="3"]'); click('#panel [data-a=macdel][data-k="0"]'); check(mac(0)['s'] == ['tgt:prevhostile', 'tgt:self', 'act:hide'], 'steps move and go', mac(0))

@@ -336,6 +336,7 @@ body:not(.padon) #abar.tch{bottom:calc(env(safe-area-inset-bottom) + 8px + var(-
 body.portrait:not(.padon) #act{bottom:calc(env(safe-area-inset-bottom) + 82px + var(--pb) + var(--abh,99px))}
 #b-war{--x:88px!important;--y:2px!important}#b-run{--x:88px!important;--y:50px!important}#b-ride{--x:88px!important;--y:98px!important}   /* beside Attack: at their desktop place they stood in the middle of a phone, over the character */
 body.portrait:not(.padon) #b-say{bottom:calc(env(safe-area-inset-bottom) + 40px + var(--pb) + var(--abh,99px))}
+body.portrait.mirror:not(.padon) #b-say{bottom:calc(env(safe-area-inset-bottom) + 96px + var(--pb) + var(--abh,99px))}   /* left-handed: it moves to the right, above the target strip (Last, Target, Self), which it lay under */
 body.portrait:not(.padon):has(#abar.two) #qb{bottom:calc(env(safe-area-inset-bottom) + 34px + var(--pb) + var(--abh,99px))}
 body.portrait:not(.padon):has(#abar.two) #log{bottom:calc(env(safe-area-inset-bottom) + 100px + var(--pb) + var(--abh,99px));width:calc(100vw - 220px);max-height:190px}}
 @media (pointer:coarse){#owbar .ccb.sm{min-height:40px;min-width:40px}}   /* QA-434 W3: the online bar's buttons were 19 px tall on a landscape phone */
@@ -646,7 +647,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #eqwin .cstat small{font:600 10px var(--wsans);letter-spacing:.09em;text-transform:uppercase;color:#b9a783}
 #eqwin .cstat b{font:700 18px/1.15 var(--wserif);color:#f3dfa8;white-space:nowrap}#eqwin .cstat b i{font:600 11px var(--wsans);font-style:normal;color:#9fc8ff;margin-left:2px}
 #eqwin .cstat span{font:11px/1.2 var(--wsans);color:#b9a783;white-space:normal;overflow-wrap:anywhere;text-align:center;max-width:100%}   /* UX-08: the weapon name wraps, it is never cut to "Shepherd's c…" */
-#panel.narrow .ph{gap:2px;padding-left:8px}#panel.narrow .ph b{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}   /* too narrow for a title beside the tabs: the active tab shows the page, the title stays for screen readers */
+#panel.narrow .ph{gap:2px;padding-left:8px}#panel.narrow .ph:has(button:not(.x)) b{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}#panel.narrow .ph .x{margin-left:auto}   /* too narrow for a title beside the backpack's header buttons: the active one shows the page, the title stays for screen readers. A window with only its × (the journal) keeps its title, and the × stays on the right */
 #panel.narrow .ph{position:relative}#panel.narrow .ph [data-a]{min-width:34px;padding-left:4px;padding-right:4px}   /* UX-09: a window narrowed to sit beside the Character window keeps its whole title */
 /* UX-08: name and title wrap instead of ending in … ; the title sits under the name (.eqname, equipment-ui.js) and the buttons stay beside them on one row */
 #eqwin .eqh{flex-wrap:nowrap;padding-bottom:3px}#eqwin .eqh b,#eqwin .eqh .note{flex:none;max-width:100%;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;margin:0}#eqwin .eqh b{font-size:13px;letter-spacing:0}#eqwin .eqh>button{flex:none}

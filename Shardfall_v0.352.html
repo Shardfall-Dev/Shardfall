@@ -336,6 +336,7 @@ body:not(.padon) #abar.tch{bottom:calc(env(safe-area-inset-bottom) + 8px + var(-
 body.portrait:not(.padon) #act{bottom:calc(env(safe-area-inset-bottom) + 82px + var(--pb) + var(--abh,99px))}
 #b-war{--x:88px!important;--y:2px!important}#b-run{--x:88px!important;--y:50px!important}#b-ride{--x:88px!important;--y:98px!important}   /* beside Attack: at their desktop place they stood in the middle of a phone, over the character */
 body.portrait:not(.padon) #b-say{bottom:calc(env(safe-area-inset-bottom) + 40px + var(--pb) + var(--abh,99px))}
+body.portrait.mirror:not(.padon) #b-say{bottom:calc(env(safe-area-inset-bottom) + 96px + var(--pb) + var(--abh,99px))}   /* left-handed: it moves to the right, above the target strip (Last, Target, Self), which it lay under */
 body.portrait:not(.padon):has(#abar.two) #qb{bottom:calc(env(safe-area-inset-bottom) + 34px + var(--pb) + var(--abh,99px))}
 body.portrait:not(.padon):has(#abar.two) #log{bottom:calc(env(safe-area-inset-bottom) + 100px + var(--pb) + var(--abh,99px));width:calc(100vw - 220px);max-height:190px}}
 @media (pointer:coarse){#owbar .ccb.sm{min-height:40px;min-width:40px}}   /* QA-434 W3: the online bar's buttons were 19 px tall on a landscape phone */
@@ -646,7 +647,7 @@ body.hh #me,body.hh #obj,body.hh #log,body.hh #act,body.hh #topr,body.hh #tgt,bo
 #eqwin .cstat small{font:600 10px var(--wsans);letter-spacing:.09em;text-transform:uppercase;color:#b9a783}
 #eqwin .cstat b{font:700 18px/1.15 var(--wserif);color:#f3dfa8;white-space:nowrap}#eqwin .cstat b i{font:600 11px var(--wsans);font-style:normal;color:#9fc8ff;margin-left:2px}
 #eqwin .cstat span{font:11px/1.2 var(--wsans);color:#b9a783;white-space:normal;overflow-wrap:anywhere;text-align:center;max-width:100%}   /* UX-08: the weapon name wraps, it is never cut to "Shepherd's c…" */
-#panel.narrow .ph{gap:2px;padding-left:8px}#panel.narrow .ph b{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}   /* too narrow for a title beside the tabs: the active tab shows the page, the title stays for screen readers */
+#panel.narrow .ph{gap:2px;padding-left:8px}#panel.narrow .ph:has(button:not(.x)) b{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}#panel.narrow .ph .x{margin-left:auto}   /* too narrow for a title beside the backpack's header buttons: the active one shows the page, the title stays for screen readers. A window with only its × (the journal) keeps its title, and the × stays on the right */
 #panel.narrow .ph{position:relative}#panel.narrow .ph [data-a]{min-width:34px;padding-left:4px;padding-right:4px}   /* UX-09: a window narrowed to sit beside the Character window keeps its whole title */
 /* UX-08: name and title wrap instead of ending in … ; the title sits under the name (.eqname, equipment-ui.js) and the buttons stay beside them on one row */
 #eqwin .eqh{flex-wrap:nowrap;padding-bottom:3px}#eqwin .eqh b,#eqwin .eqh .note{flex:none;max-width:100%;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;margin:0}#eqwin .eqh b{font-size:13px;letter-spacing:0}#eqwin .eqh>button{flex:none}
@@ -35913,7 +35914,8 @@ addEventListener('keydown', e => {
   if (SCREEN) return;                                                   // the map screen: the game's own handler closes it
   const top = winTop(); if (!top) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  if (top === 'panel') { closePanel(); snd('ui.close'); } else if (WIN.close && WIN.close[top]) WIN.close[top](); else toggleEqWin(false);   // WIN.close: other windows say how they close (the Pets window, src/petwin.js)
+  if (top === 'panel' && PANEL === 'trade' && $('#panel .ph .x')) $('#panel .ph .x').click();   // Escape means what × means: the trade is cancelled, not left open out of sight
+  else if (top === 'panel') { closePanel(); snd('ui.close'); } else if (WIN.close && WIN.close[top]) WIN.close[top](); else toggleEqWin(false);   // WIN.close: other windows say how they close (the Pets window, src/petwin.js)
   const next = winTop(); if (next) try { document.getElementById(next).focus({ preventScroll: true }); } catch (_) { }
   refreshHud();
 }, true);
@@ -35982,7 +35984,7 @@ function hfSig() {
   const log = document.getElementById('log'); return [innerWidth, innerHeight, document.body.className, log ? [log._h, log.childElementCount, log.scrollHeight, log.className, log.style.cssText].join() : '', playerKeepOut().top | 0,
     ...[...HF_ABOVE, ...HF_BELOW, '#owbar'].map(s => { const r = hfRect(s); return r ? [r.left | 0, r.top | 0, r.right | 0, r.bottom | 0].join() : '-'; })].join(';');
 }
-function hfTick() { if (++HF.n % 13 && hfSig() === HF.sig) return; hudFit(); HF.sig = hfSig(); }
+function hfTick() { if (typeof macPlace === 'function') macPlace(); if (++HF.n % 13 && hfSig() === HF.sig) return; hudFit(); HF.sig = hfSig(); }
 /* the errand line stands at a fixed height, and a second line of effects in the player frame (poisoned, a boon, a disguise) ran
    behind it: when the frame grows past that height, the line goes down with it */
 function hfObj() {
@@ -37183,6 +37185,7 @@ function abLaySig() {
 
 /* ---------- tooltip ---------- */
 function abTip(i) {
+  if (typeof QB !== 'undefined' && QB.on) return abTipHide();   // Quick Bind shows its own card for the slot: two cards lay over each other and over its buttons
   const inf = abInfo(P.hotbar[i]), kl = abKeyLabel(i), t = ABX.tipEl; if (!t) return;
   let h; if (!inf) h = `<b>${abSlotName(i)}</b>Empty. Right-click or hold to choose an action, or drag a spell, ability or item here.${kl ? ` <kbd>${esc(kl)}</kbd>` : ''}`;
   else { h = `<b>${esc(inf.name)}</b>${esc(inf.desc)}`; if (inf.sub) h += `<br>${esc(inf.sub)}`; if (inf.cd) h += `<br>Ready in ${Math.ceil(inf.cd)} s`;
@@ -37275,7 +37278,7 @@ function abPageShow() {
 /* ---------- input ---------- */
 function abWire(el) {
   el.addEventListener('click', e => {
-    if (performance.now() < ABX.kill || e.target.closest('.abmv')) { e.preventDefault(); return; }
+    if (performance.now() < ABX.kill || ABX.held || e.target.closest('.abmv')) { e.preventDefault(); return; }   // held: the finger of a long press lifting, however long it stayed
     if (e.target.closest('.cfg')) return abSettings();
     if (e.target.closest('.flip')) { ABX.page = ABX.page ? 0 : 1; abPageShow(); return; }
     const b = e.target.closest('.abs'); if (!b) return; const i = +b.dataset.i;
@@ -37761,7 +37764,7 @@ function gpSend(key, type) {   // a key through the page's own listeners (body t
 /* the window the highlight lives in: the topmost open one, or the title / character screens before you are in the world */
 function gpScope() {
   const vis = el => el && !el.hidden && el.getClientRects().length > 0;   // fixed windows have no offsetParent
-  for (const id of ['owend', 'hsoffer', 'ipop', 'ctxm', 'owline']) { const el = document.getElementById(id); if (vis(el)) return el; }
+  for (const id of ['owend', 'gkeepw', 'hsoffer', 'ipop', 'ctxm', 'owline']) { const el = document.getElementById(id); if (vis(el)) return el; }
   const top = typeof winTop === 'function' ? winTop() : null; if (top && vis(document.getElementById(top))) return document.getElementById(top);
   for (const id of ['menuScr', 'panel', 'eqwin']) { const el = document.getElementById(id); if (vis(el)) return el; }
   { const el = document.getElementById('hdbar'); if (typeof DEC !== 'undefined' && DEC.on && vis(el)) return el; }   // SBX-1c: the house decorator's bar, while it is open (B closes it)
@@ -37871,7 +37874,7 @@ function gpIntent() {
    (pointer-events none) and stays off a touch screen with no controller. */
 for (const t of ['keydown', 'pointerdown']) document.addEventListener(t, e => { if (e.isTrusted && !(t === 'pointerdown' && e.pointerType === 'touch')) GP.mode = 'kb'; }, true);
 const gpEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const gpKeyName = k => !k ? '' : k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k;
+const gpKeyName = k => !k ? '' : typeof kbLabel === 'function' ? kbLabel(k) : k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k;   // kbLabel: a chord reads 'Shift+E', not 'shift+e'
 function gpHintRows(pad) {   // [[glyph, what]]
   if (pad && gpLayered()) {   // controls C10: the diamonds show the actions; the hint only says how to reach them
     const kind = typeof PANEL !== 'undefined' ? PANEL : null, open = document.getElementById('panel') && !document.getElementById('panel').hidden && kind;
@@ -38961,7 +38964,7 @@ function kitCss() {
 .kitrow{display:flex;align-items:center;gap:5px;min-height:40px}.kitrow .nm{flex:1;min-width:0;line-height:1.15}.kitrow .nm .note{display:block}.kitrow input{width:4.6em;text-align:right;min-height:34px}.kitrow .btn{min-width:34px;min-height:34px}
 .kitadd{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.kitadd select{flex:1 1 140px;min-width:0;min-height:36px}.kitadd input{width:5em;min-height:36px}
 .mactabs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.mactabs .btn{min-height:36px;min-width:36px}.mactabs .none{opacity:.6}.kitrow.next{background:rgba(168,208,106,.16);border-radius:4px}.kitrow>b{min-width:18px;text-align:center}
-#macrec{position:fixed;z-index:30;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 16px);padding:5px 8px;color:#efe2c4;background:rgba(43,16,12,.95);border:1px solid #c0644c;border-radius:7px;font:13px var(--wsans,sans-serif)}#macrec[hidden]{display:none}#macrec b{color:#ff9a7a;white-space:nowrap}#macrec span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#macrec .btn{min-height:36px}`;
+#macrec{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 16px);padding:5px 8px;color:#efe2c4;background:rgba(43,16,12,.95);border:1px solid #c0644c;border-radius:7px;font:13px var(--wsans,sans-serif)}#macrec[hidden]{display:none}#macrec b{color:#ff9a7a;white-space:nowrap}#macrec span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#macrec .btn{min-height:36px}`;
   document.head.appendChild(st);
 }
 /* the two windows of saved things, one press apart */
@@ -39071,6 +39074,9 @@ inputRun = macWrap(inputRun, id => id);   // eslint-disable-line no-func-assign
 useEntry = macWrap(useEntry, macIdOf);   // eslint-disable-line no-func-assign
 owRunEntry = macWrap(owRunEntry, macIdOf);   // eslint-disable-line no-func-assign
 castSlot = macWrap(castSlot, id => 'spell:' + id);   // eslint-disable-line no-func-assign
+/* the round buttons by the thumb (and a mouse click on them) do not go through inputRun: on a phone they are how you attack, so they count too */
+const MAC_BTN = { 'b-atk': 'act:arm', 'b-war': 'act:war', 'b-int': 'act:interact' };
+document.addEventListener('click', e => { const b = MAC.rec && !MAC.depth && e.target.closest && e.target.closest('#b-atk, #b-war, #b-int'); if (b) macNote(MAC_BTN[b.id]); }, true);
 function macRecord(i) {
   if (macOf(i) && !kitSure('rec' + i, 'Press again to record over ' + macName(i) + '.')) return;
   MAC.rec = { i, s: [] }; closePanel(); macStrip(); log('Recording. Do what the macro should do, in order; use the target keys (Target self, Last target) for targets. Then press Stop.', '#ffe08a');
@@ -39081,9 +39087,17 @@ function macStop(drop) {
   uiOpen('macros');
 }
 function macStrip() {   // the small bar at the top while recording
-  kitCss(); let el = MAC.el; if (!el) { el = MAC.el = document.createElement('div'); el.id = 'macrec'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  kitCss(); let el = MAC.el; if (!el) { el = MAC.el = document.createElement('div'); el.id = 'macrec'; el.setAttribute('role', 'status'); const w = document.getElementById('panel'); if (w) w.before(el); else document.body.appendChild(el); }   // before the window, with no z-index: an open window lies over the strip, never under it (its title and × stay usable)
   const r = MAC.rec; el.hidden = !r; if (!r) return;
   el.innerHTML = `<b>● Recording</b><span>${r.s.length ? r.s.length + ': ' + esc(macStep(r.s[r.s.length - 1]).n) : 'press what the macro should do'}</span>${btn('macstop', 'Stop', {}, 'ac')}${btn('macdrop', 'Cancel')}`;
+  macPlace();
+}
+/* the strip stands under whatever else holds the top of the screen: the online bar lay over it, and Stop could not be pressed.
+   Placed again by the HUD's own round (src/hudfit.js), as the target card comes and goes while recording */
+function macPlace() {
+  const el = MAC.el; if (!el || el.hidden) return; el.style.top = ''; const me = el.getBoundingClientRect(), home = me.top;
+  const q = hfRoom(me.left, me.right, home, innerHeight, ['#me', '#topr', '#owbar', '#tgt', '#chips', '#ghost', '#obj'].map(hfRect));
+  if (q.top > home) el.style.top = Math.round(q.top) + 'px';
 }
 /* ---- the window ---- */
 function macChanged(i) { MAC.t[i] = undefined; kitChanged(); }   // an edited macro starts at its first step
@@ -39098,7 +39112,9 @@ PANELS.macros = () => {
   kitCss(); if (kitLess()) return ['Macros', '<p class="note">Macros are not available on this server yet.</p>'];
   if (KITUI.lastMac && performance.now() < KITUI.holdT) return KITUI.lastMac;
   const i = MAC.open, m = macOf(i), at = macAt(i), key = pwKey('act:macro_' + (i + 1));
-  let h = kitTabs('macros') + '<p class="note">A macro is a list of actions on one key. Each press does the next step; nothing runs by itself.</p><div class="mactabs" role="group" aria-label="Macros">'
+  let h = kitTabs('macros') + '<p class="note">A macro is a list of actions on one key. Each press does the next step; nothing runs by itself.</p>'
+    + (MAC.rec ? `<div class="ktb"><span class="note">● Recording ${esc(macName(MAC.rec.i))}</span>${btn('macstop', 'Stop', {}, 'ac')}${btn('macdrop', 'Cancel')}</div>` : '')   // the strip's two, within reach of a controller, which only moves inside windows
+    + '<div class="mactabs" role="group" aria-label="Macros">'
     + kitOf().macros.map((x, k) => btn('macopen', (k + 1) + (x && x.n ? ' ' + esc(x.n) : ''), { i: k }, (k === i ? 'ac' : '') + (x ? '' : ' none'))).join('') + '</div><div class="kitset">';
   if (m) {
     h += `<div class="kth"><b>${i + 1}</b><input data-macname="${i}" maxlength="${SF_LOADOUT.NAME_MAX}" value="${esc(m.n)}" placeholder="Macro ${i + 1}" autocomplete="off" aria-label="Name of macro ${i + 1}"></div>`;
@@ -45551,6 +45567,7 @@ function owCounterAct(a, d) {
    acceptances back. The page only names items by their server id and sends the revision it shows with Accept. */
 const OW_TRADE_ACTS = new Set(['tropen', 'tradd', 'trrem', 'trgold', 'tracc', 'trunacc', 'trcan', 'trpet', 'trunpet', 'trhouse', 'trunhouse']);   // MP-08h-06: trhouse / trunhouse, your house's title deed   // UOR-3g: trpet / trunpet, a pet on your side
 function owTradeOpen() {
+  if (ONW.trade) return openPanel('trade');   // a trade covered by another window comes back (the server would only say "You are already trading")
   const t = P.sel; if (!t || t.kind !== 'remote') return log('Tap another player, then press Trade.', '#ffb070');
   if (P.ghost) return log('Ghosts cannot trade.', '#ffb070'); if (t.ghost) return log('You cannot trade with a ghost.', '#ffb070');
   if (dist(t, P) > 3) return log(`Walk up to ${t.name} to trade.`);

@@ -40,6 +40,9 @@ inputRun = macWrap(inputRun, id => id);   // eslint-disable-line no-func-assign
 useEntry = macWrap(useEntry, macIdOf);   // eslint-disable-line no-func-assign
 owRunEntry = macWrap(owRunEntry, macIdOf);   // eslint-disable-line no-func-assign
 castSlot = macWrap(castSlot, id => 'spell:' + id);   // eslint-disable-line no-func-assign
+/* the round buttons by the thumb (and a mouse click on them) do not go through inputRun: on a phone they are how you attack, so they count too */
+const MAC_BTN = { 'b-atk': 'act:arm', 'b-war': 'act:war', 'b-int': 'act:interact' };
+document.addEventListener('click', e => { const b = MAC.rec && !MAC.depth && e.target.closest && e.target.closest('#b-atk, #b-war, #b-int'); if (b) macNote(MAC_BTN[b.id]); }, true);
 function macRecord(i) {
   if (macOf(i) && !kitSure('rec' + i, 'Press again to record over ' + macName(i) + '.')) return;
   MAC.rec = { i, s: [] }; closePanel(); macStrip(); log('Recording. Do what the macro should do, in order; use the target keys (Target self, Last target) for targets. Then press Stop.', '#ffe08a');
@@ -50,9 +53,17 @@ function macStop(drop) {
   uiOpen('macros');
 }
 function macStrip() {   // the small bar at the top while recording
-  kitCss(); let el = MAC.el; if (!el) { el = MAC.el = document.createElement('div'); el.id = 'macrec'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  kitCss(); let el = MAC.el; if (!el) { el = MAC.el = document.createElement('div'); el.id = 'macrec'; el.setAttribute('role', 'status'); const w = document.getElementById('panel'); if (w) w.before(el); else document.body.appendChild(el); }   // before the window, with no z-index: an open window lies over the strip, never under it (its title and × stay usable)
   const r = MAC.rec; el.hidden = !r; if (!r) return;
   el.innerHTML = `<b>● Recording</b><span>${r.s.length ? r.s.length + ': ' + esc(macStep(r.s[r.s.length - 1]).n) : 'press what the macro should do'}</span>${btn('macstop', 'Stop', {}, 'ac')}${btn('macdrop', 'Cancel')}`;
+  macPlace();
+}
+/* the strip stands under whatever else holds the top of the screen: the online bar lay over it, and Stop could not be pressed.
+   Placed again by the HUD's own round (src/hudfit.js), as the target card comes and goes while recording */
+function macPlace() {
+  const el = MAC.el; if (!el || el.hidden) return; el.style.top = ''; const me = el.getBoundingClientRect(), home = me.top;
+  const q = hfRoom(me.left, me.right, home, innerHeight, ['#me', '#topr', '#owbar', '#tgt', '#chips', '#ghost', '#obj'].map(hfRect));
+  if (q.top > home) el.style.top = Math.round(q.top) + 'px';
 }
 /* ---- the window ---- */
 function macChanged(i) { MAC.t[i] = undefined; kitChanged(); }   // an edited macro starts at its first step
@@ -67,7 +78,9 @@ PANELS.macros = () => {
   kitCss(); if (kitLess()) return ['Macros', '<p class="note">Macros are not available on this server yet.</p>'];
   if (KITUI.lastMac && performance.now() < KITUI.holdT) return KITUI.lastMac;
   const i = MAC.open, m = macOf(i), at = macAt(i), key = pwKey('act:macro_' + (i + 1));
-  let h = kitTabs('macros') + '<p class="note">A macro is a list of actions on one key. Each press does the next step; nothing runs by itself.</p><div class="mactabs" role="group" aria-label="Macros">'
+  let h = kitTabs('macros') + '<p class="note">A macro is a list of actions on one key. Each press does the next step; nothing runs by itself.</p>'
+    + (MAC.rec ? `<div class="ktb"><span class="note">● Recording ${esc(macName(MAC.rec.i))}</span>${btn('macstop', 'Stop', {}, 'ac')}${btn('macdrop', 'Cancel')}</div>` : '')   // the strip's two, within reach of a controller, which only moves inside windows
+    + '<div class="mactabs" role="group" aria-label="Macros">'
     + kitOf().macros.map((x, k) => btn('macopen', (k + 1) + (x && x.n ? ' ' + esc(x.n) : ''), { i: k }, (k === i ? 'ac' : '') + (x ? '' : ' none'))).join('') + '</div><div class="kitset">';
   if (m) {
     h += `<div class="kth"><b>${i + 1}</b><input data-macname="${i}" maxlength="${SF_LOADOUT.NAME_MAX}" value="${esc(m.n)}" placeholder="Macro ${i + 1}" autocomplete="off" aria-label="Name of macro ${i + 1}"></div>`;

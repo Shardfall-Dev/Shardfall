@@ -141,6 +141,10 @@ with sync_playwright() as p:
             check(ev("() => __SF.INPUT.trace.map(t => t.id + '/' + t.src)") == ['slot:1/bar'], f'{name}: a tap runs the slot once')
             e5 = pg.locator('#abar .abs[data-i="9"]'); e5.dispatch_event('pointerdown', {'pointerType': 'touch'}); pg.wait_for_timeout(700); e5.dispatch_event('pointerup', {'pointerType': 'touch'}); pg.wait_for_timeout(100)
             check(pg.locator('#abmenu').count() == 1, f'{name}: a long press on a slot opens the picker')
+            # held for over a second, then let go: the click that follows the release must not use what is in the slot
+            pg.evaluate("() => __SF.INPUT.trace.length = 0")
+            slot_.dispatch_event('pointerdown', {'pointerType': 'touch'}); pg.wait_for_timeout(1400); slot_.dispatch_event('pointerup', {'pointerType': 'touch'}); slot_.dispatch_event('click'); pg.wait_for_timeout(100)
+            check(ev("() => __SF.INPUT.trace.length") == 0 and pg.locator('#abmenu').count() == 1, f'{name}: letting go after a long press keeps the picker and uses nothing', ev("() => __SF.INPUT.trace.map(t => t.id)"))
         if shots: pg.screenshot(path=os.path.join(shots, f'bar_{name}.png'))
         ctx.close()
     check(not errs, 'no page errors', errs[:3])
