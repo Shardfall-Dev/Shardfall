@@ -1663,6 +1663,7 @@ function owResume(w) {   // a reconnect: the server's position replaces the pred
   owGates(w.gates);   // MP-05-06b: and the Rune Gates open in the realm
   owFields(W.world, w.fields);   // MP-05-06b: and the fields standing in it
   hsSetAll(w.houses);   // MP-08h-02: and the houses standing now
+  wbReset(); wildCampReset(); roadReset(); owGmDecor(w.gmdecor || null);   // camps, robberies and event props: a new connection is told again what is near, and what went meanwhile is never named
   owBar();
 }
 function owResync(w) {   // a resync on the same connection (SF-QA-022): the server's live self replaces ours; the live inventory ('inv') and every actor in view (actor.enter) follow
