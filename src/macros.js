@@ -40,6 +40,9 @@ inputRun = macWrap(inputRun, id => id);   // eslint-disable-line no-func-assign
 useEntry = macWrap(useEntry, macIdOf);   // eslint-disable-line no-func-assign
 owRunEntry = macWrap(owRunEntry, macIdOf);   // eslint-disable-line no-func-assign
 castSlot = macWrap(castSlot, id => 'spell:' + id);   // eslint-disable-line no-func-assign
+/* the round buttons by the thumb (and a mouse click on them) do not go through inputRun: on a phone they are how you attack, so they count too */
+const MAC_BTN = { 'b-atk': 'act:arm', 'b-war': 'act:war', 'b-int': 'act:interact' };
+document.addEventListener('click', e => { const b = MAC.rec && !MAC.depth && e.target.closest && e.target.closest('#b-atk, #b-war, #b-int'); if (b) macNote(MAC_BTN[b.id]); }, true);
 function macRecord(i) {
   if (macOf(i) && !kitSure('rec' + i, 'Press again to record over ' + macName(i) + '.')) return;
   MAC.rec = { i, s: [] }; closePanel(); macStrip(); log('Recording. Do what the macro should do, in order; use the target keys (Target self, Last target) for targets. Then press Stop.', '#ffe08a');

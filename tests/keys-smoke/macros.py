@@ -45,6 +45,7 @@ with sync_playwright() as p:
     at = ev("() => { const b = document.querySelector('#macrec [data-a=macstop]'), r = b.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return [b.contains(t), r.y]; }"); check(at[0] and at[1] >= 54, 'Stop stands clear of the online bar', at)
     ev("() => document.querySelector('#owbar').remove()"); pg.wait_for_timeout(500)
     if shots: pg.screenshot(path=os.path.join(shots, 'macro-recording.png'))
+    ev("() => { __SF.MAC.rec.s.length = 0; }"); [click(q) for q in ('#b-war', '#b-atk', '#b-war')]; b3 = ev("() => __SF.MAC.rec.s.slice()"); check(b3 == ['act:war', 'act:arm', 'act:war'], 'the War and Attack buttons are steps too, once each', b3); ev("r => { __SF.MAC.rec.s = r; }", r)
     click('#macrec [data-a=macstop]'); check(mac(0) == {'n': '', 's': r} and ev("() => document.querySelector('#panel').dataset.kind") == 'macros', 'Stop keeps the steps and shows them', mac(0))
     click('#panel [data-a=macrec]'); check(ev("() => !__SF.MAC.rec"), 'recording over a macro asks once more'); click('#panel [data-a=macrec]'); check(ev("() => !!__SF.MAC.rec"), 'the second press records'); click('#macrec [data-a=macdrop]'); check(mac(0)['s'] == r, 'Cancel keeps the old steps')
     # ---------- editing ----------
