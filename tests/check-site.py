@@ -41,7 +41,7 @@ check(all(('Open beta' if gate.get('beta') else 'Coming soon™') in h for h in 
 beta = gate.get('beta')
 BETA = r'<a class="(?:btn beta|top-play)" href="%s">Play now</a>' % re.escape(beta['url']) if beta else r'(?!)'
 if beta:
-  mast = re.search(r'<div class="mast-actions">(.*?</p>)</div><p class="tagline">', pages['index.html'], re.S)
+  mast = re.search(r'<div class="mast-actions">(.*?class="mast-discord">.*?</p>)</div>', pages['index.html'], re.S)
   check(bool(mast) and re.search(BETA, mast.group(1)) and 'class="discord-btn"' in mast.group(1) and mast.group(1).index('btn beta') < mast.group(1).index('discord-btn'), 'the home masthead has "Play now" first and Discord second')
   check(bool(mast) and all(w in mast.group(1) for w in ('Free open beta in your browser', '16+', '200 places', '50 online at once', 'wiped before launch', 'keep your character', 'beta cape and a title')), 'under the button: free open beta, 16+, the limits, that characters are wiped and what players keep')
   check(all(re.search(r'class="top-play"', h) for h in pages.values()), 'every page has "Play now" in its top bar')
