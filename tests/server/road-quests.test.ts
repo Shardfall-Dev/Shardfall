@@ -163,3 +163,15 @@ test('DW1 Those Who Asked for Bread: three of the Tithe, three wounds bound', as
   });
   await claim('DW1', 'Sister Moira');
 });
+
+test('company formed and a traveller taken before the work was asked for still count', async () => {
+  delete a.ch.quests?.VS4;
+  W.partyBy.set(id, { id: -1, realmId: REALM, leader: id, members: [{ id, loot: false }, { id: 'a friend', loot: false }] });
+  const J = W.escorts.journeys, has = J.has; J.has = (k: string) => k === id || has.call(J, k);   // a journey in hand, without walking one
+  try {
+    await accept('VS4', 'Adda');
+    assert.equal(step('VS4', 0), 1, 'the party you are already in');
+    assert.equal(step('VS4', 1), 1, 'the traveller already with you');
+    assert.equal(step('VS4', 2), 0);
+  } finally { W.partyBy.delete(id); J.has = has; }
+});

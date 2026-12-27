@@ -9182,6 +9182,10 @@ export class World {
     this.questMoves = r.given.filter(g => g.id !== 'gold').map(g => ({ def: g.id, qty: g.qty, to: a.characterId } as ItemMove)).concat(r.taken.map(t => ({ def: t.def, qty: t.qty, sid: t.sid, from: a.characterId })));
     this.inventoryChanged(a, true);
     this.sink(a, 'combat', { k: 'quest', ph: cmd.act === 'accept' ? 'accepted' : cmd.act === 'claim' ? 'done' : 'more', id: d.id, msg: r.msg, quests: questsOf(ch) });
+    if (cmd.act === 'accept') {   // done in the other order: company already formed or a traveller already at your side counts (friends who partied first had to leave and join again)
+      if ((this.partyBy.get(a.characterId)?.members.length ?? 0) > 1) this.questHappened(a, { type: 'party', op: 'join' });
+      if (this.escorts.journeys.has(a.characterId)) this.questHappened(a, { type: 'escort', op: 'take' });
+    }
     if (k) this.sink(a, 'counter', this.counterView(a, k));
     this.onTrade({ characterId: a.characterId, op: 'quest.' + cmd.act, keeper: k ? k.post.key : 'market', itemDef: d.id, gold: r.gold || undefined });
     if (cmd.act === 'accept') this.drills.delete(a.characterId);

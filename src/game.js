@@ -5575,6 +5575,7 @@ function gqAccept(id) {
   if (!gqGrant(gqGrantList(d))) return log('Your pack is too full to take the practice materials. Make room first.', '#ffb070');
   gqAll()[id] = { s: 'active', p: [], at: GT }; P.cx.track = id; snd('quest.accept');
   log(`Quest accepted: ${d.n}.`, '#ffe08a'); if (id === 'BW1') log(`Hale points out of the door: “The yard, south of the barracks. ${tutMelee(wDef()) ? 'Weapon in hand, war mode, and go.' : 'Take the sword from your pack in hand first.'}”`, '#b6a68a'); if (id === 'CG1') log(tutDay() ? 'The cemetery gate is north of the castle, past the north road. Daylight: a good time to go.' : 'It is night. More of the dead walk in the cemetery now; Hale would wait for day.', '#b6a68a'); if (id === 'ED1') log('Tobias’s anvil stands beside the mine forge. Open crafting there: Weapons, then Dagger, in iron.', '#b6a68a'); if (id === 'FI1') log('Take your own pickaxe to the mountain face by the King’s Mine mouth. Hal Brightwater sells one if you have none.', '#b6a68a'); if (id === 'M1' || id === 'S1') log('You may use the guild pick at the marked Quay faces' + (id === 'S1' ? ', and Mara\'s tongs at her anvil.' : '.'), '#b6a68a');
+  if (typeof BDS !== 'undefined' && BDS.esc) questEvent({ type: 'escort', op: 'take' });   // the traveller taken on before the work was asked for counts (server quests: World.questCounter)
   save(); if (PANEL && P.talkTo && gqAway(id)) closePanel(); else renderPanel(true);
 }
 function gqClaim(id) {
@@ -5652,6 +5653,9 @@ const gqMoreOk = id => id === 'ED1' && gq(id).s === 'active' && gqStep(id) === 0
 const GQ_MORE = { ED1: [{ id: 'ironbar', qty: 2 }, { id: 'strap', qty: 2 }] };   // the one top-up of practice iron (also the server's, MP-05-10: exported with the quests)
 function gqMore(id) { if (!gqMoreOk(id)) return; if (!gqGrant(GQ_MORE[id])) return log('Make room in your pack first.', '#ffb070'); gq(id).more = 1; say(P.talkTo, 'Two more. Steady hands this time.'); save(); renderPanel(true); }
 function npcTip(id) {
+  const st = GQD[id].steps[gqStep(id)], dv = st && st.deliver;   // the piece asked for is in your hand, or gone: say which ("Let me see it" left a player with the dagger equipped, or sold, with no way on)
+  if (dv && P.equip.weapon && dlvOk(dv, P.equip.weapon)) return '“You have it in your hand. Put it away in your pack, then give it here.”';
+  if (id === 'ED1' && dv && !dlvCount(dv) && gq(id).p[0] >= 1) return '“Not in your pack? Then forge me another, in iron.”';
   if (id === 'BW1') return gqStep(id) === 0 ? '“Take the sword in hand first. Open your pack and equip it.”' : '“The yard, south of the barracks. War mode, then strike.”';
   if (id === 'CG1') return tutDay() ? '“North of the castle, past the north road. The gate is in the east fence.”' : '“Night now. The dead are up in numbers; I would wait for daylight.”';
   if (id === 'ED1') { const i = gqStep(id); return i === 0 ? (findTool('tongs') ? '“My anvil, beside the forge. Weapons, then Dagger, in iron.”' : '“No tongs? Hal Brightwater sells them on the square.”') : '“Let me see it.”'; }
