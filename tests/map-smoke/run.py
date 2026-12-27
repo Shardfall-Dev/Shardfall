@@ -59,6 +59,12 @@ with sync_playwright() as p:
     ev("() => { const S = __SF, up = S.STAIRS.find(o => S.storeyOf(o.to.x, o.to.y)); S.P.x = up.to.x; S.P.y = up.to.y; }"); pg.keyboard.press('m'); pg.wait_for_timeout(500)
     line = ev("() => document.querySelector('#mapwhere').textContent"); n = [int(v) for v in re.findall(r'(\d+) m ', line)]
     check(n and n[0] < 1500 and 'goal' in line, 'and so is the goal on the world map', line); pg.keyboard.press('m')
+    # signposts (2026-12-27): the arrow shown points the way it lies on the turned screen, for every town a sign names
+    r = ev("""() => { const S = __SF, A = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'], T = [['Mynoc', 'mynoc'], ['Vespar', 'vespar'], ['Abeerdoom, the royal capital', 'abeerdoom'], ['Vespar Docks', 'vespar']], out = [];
+      for (const g of S.ANN.signs) for (const l of g.lines) { const t = S.signText(l), nm = t.replace(/[→↘↓↙←↖↑↗]/g, '').trim(), k = T.find(q => q[0] === nm); if (!k || t === nm) continue;
+        const sh = S.SHRINES.find(z => z.id === k[1]), dx = sh.x - g.x, dy = sh.y - g.y, want = Math.atan2((dx + dy) / 2, dx - dy) / (Math.PI / 4), got = A.indexOf(t.replace(/[^→↘↓↙←↖↑↗]/g, '')); let off = Math.abs(want - got) % 8; off = Math.min(off, 8 - off); out.push([t, +off.toFixed(2)]); }
+      return out; }""")
+    check(len(r) >= 5 and all(o <= 1.3 for _, o in r), 'signposts point the way the towns lie on the screen', r)
     check(not errs, 'no page errors', errs[:3])
     b.close()
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

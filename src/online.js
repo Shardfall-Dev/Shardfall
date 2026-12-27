@@ -3965,7 +3965,7 @@ function owInteract(survey) {
   if (!survey && ONW.bannerOn && owTrapNear(1.5)) return openPanel('bwtraps');   // BW-08b: a side trap you can see beside you
   if (!survey) {   // game.js interact → annInteract: a sealed way, a public moongate, a signpost
     if (frontierInteract()) return; const g = ONW.voyages ? annNearGate(3.1) : null; if (g) return annOpenGate(g);
-    const s = annNearSign(2.2); if (s) return log('The sign reads: ' + s.lines.join(' · '), '#e8d8b0');
+    const s = annNearSign(2.2); if (s) return log('The sign reads: ' + signText(s.lines.join(' · ')), '#e8d8b0');
   }
   if (!survey && nearBeacon()) return owBeacon();   // MP-05-10c: game.js interact → useBeacon
   if (!survey && ONW.chests && owSnareNear()) return owDeviceAbil('untrap');   // game.js interactExtra: a snare you have found beside you
