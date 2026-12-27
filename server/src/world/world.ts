@@ -3563,7 +3563,7 @@ export class World {
           const r = SF.addItem(ch.pack, g.it, cap); if (!r.ok) { const b = SF.addItem(ch.bank, g.it); if (!b.ok) throw new Error('vendor dismiss: the bank refused an item'); banked++; moved.push({ sid, def, qty, from: H, to: 'bank' }); }
           else moved.push({ sid, def, qty, from: H, to: me });
         }
-        const gold = v.gold; v.goods = []; v.gold = 0; v.gone = true;
+        const gold = v.gold; v.goods = []; v.gold = 0; if (v.kept.length) v.away = v.quit = true; else v.gone = true;   // goods kept aside for a Game Master keep the row (as vendorHome)
         const toBank = gold ? this.vendorPay(ch, gold, cap) : 0;
         journal('dismiss', gold ? { [H]: -gold, [me]: gold } : {}, moved, { gold, ...(banked || toBank ? { bankItems: banked, bankGold: toBank } : {}) });
         this.vendorUnkeep(v); this.stats.vendorsDismissed++;

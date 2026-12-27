@@ -165,6 +165,7 @@ function onTake(L, ws) {
     else if (m.type === 'error' && m.id === 'hello' && m.p.code === 'try_later') { L.status = 'reconnecting'; L.note = m.p.message; try { ws.close(1000, 'try later'); } catch (e) { } }   // a character still being saved, a database away, a server moving: the close that follows tries again
     else if (m.type === 'error' && m.id === 'hello') { L.stop = true; L.status = 'ended'; L.note = m.p.message; }
     else if (m.type === 'error' && m.p && m.p.code === 'muted') { if (ONW) log(m.p.message, '#ff9a7a'); }   // PL-11-01: a muted player is told why nobody hears them
+    else if (m.type === 'error' && m.p && ONW) owErrorSaid(ONW, m.p);
     if (ONW) { if (L.status === 'ended') owEnded(L.note); else owBar(); return; }
     onLobbyPaint();
   };
@@ -1727,6 +1728,11 @@ addEventListener('pointerdown', e => { if (ONW) OW_TAP = { x: e.clientX, y: e.cl
 /* the connection is gone, with the steps on their way. A command nobody answered may or may not have been done: the player is told, and it
    is never sent again (a second purchase is worse than a question) */
 function owCut(W) { W.pending = []; W.batch = []; if (W.ask) { if (W.ask.at) W.unsure = true; W.ask.at = W.ask.ping = 0; owAskTick(W); } }
+/* a press the server could not take (an amount left empty, a slip on its side): said, never swallowed, and at most once in two seconds */
+function owErrorSaid(W, p) {
+  const t = p.code === 'bad_payload' ? 'That could not be done: ' + p.message + '.' : p.code === 'server_error' ? 'Something went wrong on the server, so that may not have happened. Try again in a moment.' : p.code === 'rate_limited' ? 'That was too much at once. Wait a moment.' : ''; if (!t) return;
+  const now = performance.now(); if (now - (W.errorAt || -1e9) < 2000) return; W.errorAt = now; log(t.replace(/\.\.$/, '.'), '#ffb070');
+}
 function owUnsent(W) { const now = performance.now(); if (W.L.status === 'ended' || now - (W.unsentAt || -1e9) < 2000) return; W.unsentAt = now; log('You are not connected right now, so nothing happened. Try again in a moment.', '#ffb070'); }
 /* the line, in words, while it is quiet or gone (the online bar shows no words on a phone) */
 function owNet(L) {
@@ -3000,7 +3006,7 @@ function owBoardAct(a, d) {
   if (a === 'bdclaim') return owSend('counter', { op: 'escort', at, act: 'claim' });
   if (a === 'bddrop') return owSend('counter', { op: 'escort', at, act: 'drop' });
   /* SBX-4: contracts and bounties; the server answers with the board again (or a refusal) */
-  if (a === 'ctpost') { const o = ctVals(); return owSend('contract', Object.assign({ op: 'post', at }, o)); }
+  if (a === 'ctpost') { const o = ctVals(), why = SF.CONTRACT.postRefusal(Object.assign({}, o, { town: BDS.v && BDS.v.town, gold: Infinity, target: o.target ? { red: true } : null })); if (why) return log(why, '#ffb070'); return owSend('contract', Object.assign({ op: 'post', at }, o)); }
   if (a === 'ctcollect') return owSend('contract', { op: 'collect', at });
   if (['ctcancel', 'cttake', 'ctdrop', 'ctclaim', 'ctdeliver'].includes(a)) return owSend('contract', { op: a.slice(2) === 'deliver' ? 'deliver' : a.slice(2), at, id: String(d.id) });
 }
