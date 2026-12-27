@@ -143,7 +143,7 @@ import type { RoadHost, RoadChar } from './roadlife';   // Living World part 2
 import type { Adv, AdvHost, Adventurers, FoeView, PreyView, BodyView } from './adventurers';   // MP-04-04d; MP-04-04e part 3
 import { Raids, type FightRow } from './raids';   // MP-04-01c
 import { Aftermath, type Watcher as SceneWatcher } from './aftermath';   // what a robbery leaves on the cart road
-import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, townAt, guardPayload, type Guard, type Offender, type Beast, type WatchHost, type RouteSearch } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
+import { Watch, WATCH, GUARD_FIGHTER, GUARD_CLOSE, guardPayload, type Guard, type Offender, type Beast, type WatchHost, type RouteSearch } from './watch';   // MP-04-03, the town watch (the PvP law, part 2)
 import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade, type Side as TradeSide, PET_TRADE_LINES, petOfferRefusal, petsAfter, HOUSE_TRADE_LINES, houseFingerprint, type HouseTradeView } from './trade';   // MP-08h-06: a house through the window   // UOR-3g: pets through the window   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 import type { GuideFacts } from './guides';   // UOR-9c
@@ -4351,7 +4351,7 @@ export class World {
   private watchHostFor(_realmId: string): WatchHost {
     const R2 = (this.viewRadius + FOLK.seenPad) ** 2;
     return {
-      now: () => this.now, world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: g => this.place(g),
+      now: () => this.now, world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: g => this.place(g), floors: () => (this.folkData && this.folkData.storeys) || [],
       seen: (r, x, y) => { for (const a of this.actors.values()) if (a.realmId === r && (a.s.x - x) ** 2 + (a.s.y - y) ** 2 <= R2) return true; return false; },
       los: (r, x0, y0, x1, y1) => { const p = this.populations.get(r); return !p || p.los(x0, y0, x1, y1); },
       offenders: (r, x, y, rad) => { const out: Offender[] = [], A = this.advsOf(r); this.near(r, x, y, rad, b => { const o = b.kind === 'player' ? this.offenderOf(b as Actor) : b.kind === 'folk' && A ? this.outlawOffender(r, A.of(b.nid)) : null; if (o) out.push(o); }); return out; },   // MP-04-04e part 3: an outlaw too
@@ -4473,7 +4473,7 @@ export class World {
     const a = this.actors.get(characterId), W = a && this.watches.get(a.realmId); if (!a || !a.ch || a.ghost || !W) return;
     const last = this.cries.get(characterId); if (last !== undefined && this.now - last < WATCH.cryGap) return; this.cries.set(characterId, this.now);
     const tell = (msg: string) => this.sink(a, 'combat', { k: 'law', ph: 'cry', msg });
-    if (!townAt(W.d, a.s.x, a.s.y)) return tell(LAWC.LINES.noGuards);
+    if (!W.townOf(a.s.x, a.s.y)) return tell(LAWC.LINES.noGuards);
     const pop = this.populations.get(a.realmId); let foe: Offender | null = null, bd = 18;
     this.near(a.realmId, a.s.x, a.s.y, bd, b => { if (b.kind !== 'player' || b === a) return; const o = this.offenderOf(b as Actor), d = Math.hypot(b.s.x - a.s.x, b.s.y - a.s.y); if (o && d < bd && (!pop || pop.los(a.s.x, a.s.y, b.s.x, b.s.y))) { bd = d; foe = o; } });
     if (!foe) return tell(LAWC.LINES.noCriminal);
@@ -8438,7 +8438,7 @@ export class World {
   }
   /* crimGuarded: a guard of the watch near enough to see it, or the town's own ground (lawRegion not 'wild') */
   private outlawGuarded(realmId: string, x: number, y: number): boolean {
-    const W = this.watches.get(realmId); if (!W) return false; if (townAt(W.d, x, y)) return true;
+    const W = this.watches.get(realmId); if (!W) return false; if (W.townOf(x, y)) return true;
     const r = this.creatureOpts!.sim.CRIM_CFG.guardWary, pop = this.populations.get(realmId);
     for (const g of W.list) if (Math.hypot(g.s.x - x, g.s.y - y) < r && (!pop || pop.los(g.s.x, g.s.y, x, y))) return true;
     return false;
