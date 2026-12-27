@@ -7188,11 +7188,12 @@ NP.clean = function (s, max) {
   return t;
 };
 
-/* facts: { self, kind, noto ('innocent'|'criminal'|'murderer'|null), owned, summon, hireling, hostile, boss, hidden, ghost, greenhand, guild ('guild'|'ally'|'enemy'|null, MP-08c), guide (UOR-9c: a Greenhand guide) } */
+/* facts: { self, kind, noto ('innocent'|'criminal'|'murderer'|null), owned, foreign, summon, hireling, hostile, boss, hidden, ghost, greenhand, guild ('guild'|'ally'|'enemy'|null, MP-08c), guide (UOR-9c: a Greenhand guide) } */
 NP.relation = function (f) {
   f = f || {}; let rel, tag = null;
   if (f.kind === 'corpse') rel = 'corpse';
   else if (f.owned && !f.self) { rel = 'owned'; tag = f.summon ? NP.TAGS.summoned : f.hireling ? NP.TAGS.hireling : NP.TAGS.tame; }
+  else if (f.foreign) { rel = f.hostile ? 'hostile' : 'neutral'; if (f.summon) tag = NP.TAGS.summoned; }   // another player's pet or summon: never your green, and red only when it is after you or hears nobody
   else if (f.noto) { rel = NP.COLORS[f.noto] ? f.noto : 'innocent'; if (rel === 'criminal' || rel === 'murderer') tag = NP.TAGS[rel]; else if (f.guild === 'enemy' && !f.greenhand) { rel = 'enemy'; tag = NP.TAGS.enemy; } else if (f.guild === 'guild' || f.guild === 'ally') rel = 'ally'; else if (f.greenhand && !f.ghost) { rel = 'greenhand'; tag = NP.TAGS.greenhand; } }   // MP-08c: grey and red first, as in the classic order
   else if (f.kind === 'mon') rel = f.boss ? 'boss' : f.hostile ? 'hostile' : 'neutral';
   else rel = 'neutral';
@@ -23812,9 +23813,9 @@ function npHostile(m) {
   return typeof ecoEnemy === 'function' ? !!ecoEnemy(m, P) : !!MON[m.type] && (MON[m.type].aggro || 0) > 0;
 }
 function npRel(e) {
-  const owned = e !== P && (e.kind === 'pet' || e.kind === 'ally' || !!e.summon || e.owner === P), human = e === P || e.kind === 'npc' || e.kind === 'remote', d = e.kind === 'mon' ? MON[e.type] : null;
-  return NPL.relation({ self: e === P, kind: e.kind, owned, summon: !!e.summon, hireling: e.kind === 'ally', noto: human && !owned ? (notoOf(e) || 'innocent') : null,
-    hostile: !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P, greenhand: e === P ? ghActive() : e.kind === 'remote' && !!e.gh, guide: e === P ? typeof owGuideMe === 'function' && owGuideMe() : e.kind === 'remote' && !!e.gd, guild: typeof owGuildStanding === 'function' ? owGuildStanding(e) : null });   // MP-08c: guildmates and allies green, enemies orange
+  const foreign = !!e.ownedBy && (e.kind === 'mon' || !!e.foreign), owned = e !== P && !foreign && (e.kind === 'pet' || e.kind === 'ally' || !!e.summon || e.owner === P), human = e === P || e.kind === 'npc' || e.kind === 'remote', d = e.kind === 'mon' ? MON[e.type] : null;
+  return NPL.relation({ self: e === P, kind: e.kind, owned, foreign, summon: !!e.summon, hireling: e.kind === 'ally', noto: human && !owned ? (notoOf(e) || 'innocent') : null,
+    hostile: foreign ? e.hp > 0 && (e.target === P || !!(e.summon && e.summon.wild)) : !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P, greenhand: e === P ? ghActive() : e.kind === 'remote' && !!e.gh, guide: e === P ? typeof owGuideMe === 'function' && owGuideMe() : e.kind === 'remote' && !!e.gd, guild: typeof owGuildStanding === 'function' ? owGuildStanding(e) : null });   // MP-08c: guildmates and allies green, enemies orange
 }
 
 /* ---------- log ---------- */

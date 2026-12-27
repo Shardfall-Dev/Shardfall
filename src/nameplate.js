@@ -41,11 +41,12 @@ NP.clean = function (s, max) {
   return t;
 };
 
-/* facts: { self, kind, noto ('innocent'|'criminal'|'murderer'|null), owned, summon, hireling, hostile, boss, hidden, ghost, greenhand, guild ('guild'|'ally'|'enemy'|null, MP-08c), guide (UOR-9c: a Greenhand guide) } */
+/* facts: { self, kind, noto ('innocent'|'criminal'|'murderer'|null), owned, foreign, summon, hireling, hostile, boss, hidden, ghost, greenhand, guild ('guild'|'ally'|'enemy'|null, MP-08c), guide (UOR-9c: a Greenhand guide) } */
 NP.relation = function (f) {
   f = f || {}; let rel, tag = null;
   if (f.kind === 'corpse') rel = 'corpse';
   else if (f.owned && !f.self) { rel = 'owned'; tag = f.summon ? NP.TAGS.summoned : f.hireling ? NP.TAGS.hireling : NP.TAGS.tame; }
+  else if (f.foreign) { rel = f.hostile ? 'hostile' : 'neutral'; if (f.summon) tag = NP.TAGS.summoned; }   // another player's pet or summon: never your green, and red only when it is after you or hears nobody
   else if (f.noto) { rel = NP.COLORS[f.noto] ? f.noto : 'innocent'; if (rel === 'criminal' || rel === 'murderer') tag = NP.TAGS[rel]; else if (f.guild === 'enemy' && !f.greenhand) { rel = 'enemy'; tag = NP.TAGS.enemy; } else if (f.guild === 'guild' || f.guild === 'ally') rel = 'ally'; else if (f.greenhand && !f.ghost) { rel = 'greenhand'; tag = NP.TAGS.greenhand; } }   // MP-08c: grey and red first, as in the classic order
   else if (f.kind === 'mon') rel = f.boss ? 'boss' : f.hostile ? 'hostile' : 'neutral';
   else rel = 'neutral';
