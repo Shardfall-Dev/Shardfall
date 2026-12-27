@@ -2924,6 +2924,8 @@ SK.RIDE_LINES = {
   down: 'You dismount.',
   thrown: 'The blow knocks you from your mount!',
   died: 'Your horse shies away from your body and waits.',
+  theirs: who => 'That horse belongs to ' + (who || 'someone else') + '. Only its owner can ride it, until they give it to you through Trade.',
+  yours: 'The horse is yours to ride: stand beside it and double-tap it, or select it and press Ride.',
   board: 'Dismount before you board a ship.',
   sold: 'Here is thy riding horse. Tap it and press Ride; thou shalt cover twice the ground.',
 };
@@ -32468,11 +32470,16 @@ function rideTarget() {
   let best = null, bd = 1e9; for (const e of ents) if (isRideable(e) && !e.gone && !e.foreign && !e.summon && (!e.owner || !P.charId || e.owner === P.charId)) { const d = dist(e, P); if (d < bd) { bd = d; best = e; } }
   return best;
 }
-function rideToggle() { if (P.mount) return rideDismount(); const t = rideTarget(); if (!t) return log('You have no horse here. Every stablemaster sells a riding horse.', '#ffb070'); rideMount(t); }
+/* someone else's horse under a Ride press or a double-click: say whose it is (it used to say nothing, or that you have no horse).
+   Online another player's pet is a creature with an owner (ownedBy). In war mode the double-click stays an attack (src/dblclick.js). */
+const rideTheirs = e => !!e && !e.gone && !e.summon && !!SF.SK.rideable(e.type) && typeof owTheirPet === 'function' && owTheirPet(e);
+function rideNotYours(e) { const o = owOwnerOf(e); log(SF.SK.RIDE_LINES.theirs(o && o.name), '#ffb070'); }
+function rideToggle() { if (P.mount) return rideDismount(); if (rideTheirs(P.sel)) return rideNotYours(P.sel); const t = rideTarget(); if (!t) return log('You have no horse here. Every stablemaster sells a riding horse.', '#ffb070'); rideMount(t); }
 /* 2026-12-19 (owner: "we need dbl click to mount like in UO"): a double-click (two taps within 0.7 s) on your own horse mounts it, by
    the Ride key's rules (rideMount: yours, in reach, not aboard a ship, alive); true when the double-click was taken. Anything else
    (someone else's horse, a creature, a person) keeps its double-click: a paper doll, an attack in war mode. */
 function rideDbl(e) {
+  if (!P.war && !P.mount && !P.ghost && rideTheirs(e)) { rideNotYours(e); return true; }
   if (!isRideable(e) || e.gone || e.foreign || e.summon || P.mount || (e.owner && P.charId && e.owner !== P.charId)) return false;
   rideMount(e); return true;
 }
@@ -42110,7 +42117,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.356","protocol":8,"rules":"a312b7e9619cbcd3411ae712af62d0a80c77167b5e73fbf87ba7c548223b7981"};
+const SF_RELEASE = {"build":"0.356","protocol":8,"rules":"952ada3a90c7fb885ef97c08d636f4ea21b759d12ecb2cc76995e3dff0346ca1"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -45905,7 +45912,7 @@ function owTrade(p) {
     const hg = p.houses ? hs(p.houses.gave) : [], hr = p.houses ? hs(p.houses.got) : [];
     log(`Trade done. You gave ${join(gave, pg.concat(hg))} and received ${join(got, pr.concat(hr))}.`, '#a0e0a0');
     if (hr.length) log('The house is yours, with everything in it. The locks are new: one key is in your backpack (or bank), the other in your bank.', '#9fd0ff');
-    if (pr.length) log('Your new pet follows you now. Feed it to keep it loyal.', '#9fd0ff'); try { snd('loot.coin'); } catch (x) { } return;
+    if (pr.length) { log('Your new pet follows you now. Feed it to keep it loyal.', '#9fd0ff'); if (p.pets.got.some(x => SF.SK.rideable(x.type))) log(SF.SK.RIDE_LINES.yours, '#9fd0ff'); } try { snd('loot.coin'); } catch (x) { } return;
   }
   if (p.k === 'closed') { if (W.trade && W.trade.id === p.id) { W.trade = null; if (PANEL === 'trade') closePanel(); } log(p.why || 'The trade is cancelled.', '#ffb070'); }
 }

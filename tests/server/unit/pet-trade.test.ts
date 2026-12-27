@@ -91,6 +91,19 @@ test('a pet sold for gold: the pet changes master, the gold moves, both in one p
   assert.equal(cy.armed, 0, 'whoever fought it stands down: a blow now would be an attack on Bo');
 });
 
+test('a traded horse is ridden by its new owner at once, and no longer by the old one', () => {
+  const { w, out, a, b, id } = pair([{ ...boar(1), id: 'mon:horse:71', type: 'horse', hp: 30 }]), c = w.livePets(a)[0];
+  assert.match(w.pet('Bo', { op: 'ride', nid: c.nid }) || '', /one of your horses/, 'not before the trade');
+  assert.equal(w.trade('Ann', { op: 'pet', id, pet: c.nid }), null);
+  assert.equal(w.trade('Ann', { op: 'accept', id, rev: last(out, a).rev }), null);
+  assert.equal(w.trade('Bo', { op: 'accept', id, rev: last(out, b).rev }), null);
+  out.length = 0; w.step();
+  const seen = out.filter(m => m[0] === b && m[1] === 'actor.enter' && m[2].nid === c.nid); assert.equal(seen.length, 1, 'Bo meets it again in the next tick'); assert.equal(seen[0][2].owner, 'Bo');
+  c.s.x = b.s.x + 1; c.s.y = b.s.y;
+  assert.match(w.pet('Ann', { op: 'ride', nid: c.nid }) || '', /one of your horses/);
+  assert.equal(w.pet('Bo', { op: 'ride', nid: c.nid }), null); assert.equal(b.ch.mount, 'horse');
+});
+
 test('refusals: someone else’s pet, a far pet, an unhappy one; the receiver at the follower limit refuses on accept and nothing moves', () => {
   const { w, out, a, b, id } = pair([boar(1), boar(2, 2)], [boar(3), boar(4), boar(5), boar(6), boar(7)]);
   const [c1, c2] = w.livePets(a), bc = w.livePets(b)[0];

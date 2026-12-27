@@ -560,6 +560,8 @@ SK.RIDE_LINES = {
   down: 'You dismount.',
   thrown: 'The blow knocks you from your mount!',
   died: 'Your horse shies away from your body and waits.',
+  theirs: who => 'That horse belongs to ' + (who || 'someone else') + '. Only its owner can ride it, until they give it to you through Trade.',
+  yours: 'The horse is yours to ride: stand beside it and double-tap it, or select it and press Ride.',
   board: 'Dismount before you board a ship.',
   sold: 'Here is thy riding horse. Tap it and press Ride; thou shalt cover twice the ground.',
 };

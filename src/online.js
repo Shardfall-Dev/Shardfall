@@ -3792,7 +3792,7 @@ function owTrade(p) {
     const hg = p.houses ? hs(p.houses.gave) : [], hr = p.houses ? hs(p.houses.got) : [];
     log(`Trade done. You gave ${join(gave, pg.concat(hg))} and received ${join(got, pr.concat(hr))}.`, '#a0e0a0');
     if (hr.length) log('The house is yours, with everything in it. The locks are new: one key is in your backpack (or bank), the other in your bank.', '#9fd0ff');
-    if (pr.length) log('Your new pet follows you now. Feed it to keep it loyal.', '#9fd0ff'); try { snd('loot.coin'); } catch (x) { } return;
+    if (pr.length) { log('Your new pet follows you now. Feed it to keep it loyal.', '#9fd0ff'); if (p.pets.got.some(x => SF.SK.rideable(x.type))) log(SF.SK.RIDE_LINES.yours, '#9fd0ff'); } try { snd('loot.coin'); } catch (x) { } return;
   }
   if (p.k === 'closed') { if (W.trade && W.trade.id === p.id) { W.trade = null; if (PANEL === 'trade') closePanel(); } log(p.why || 'The trade is cancelled.', '#ffb070'); }
 }
