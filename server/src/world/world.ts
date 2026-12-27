@@ -3350,9 +3350,11 @@ export class World {
   vendorPulse(realmId: string) {
     const B = this.vendorBooks.get(realmId), now = Date.now(), last = this.vendorClock.get(realmId) ?? now; this.vendorClock.set(realmId, now);
     if (!B || !B.byId.size || B.frozen) return;
-    /* a vendor whose house is gone (its owner's account deleted, or demolished) stops trading: it quits, keeping goods and gold */
-    if (this.houseStore && this.housesLoaded.has(realmId)) for (const v of B.byId.values()) if (!v.gone && !v.quit && !v.dirtyBy && !this.vendorHouse(v)) {
-      v.quit = true; v.rev++; this.stats.vendorsQuit++; this.event(realmId, v.x, v.y, { k: 'vendor', t: v.keeper.nid, quit: true });
+    /* a vendor whose house is gone (fallen, demolished, its owner's account deleted) quits and goes home to its hirer's bank, as one that
+       was sent away does (below): left standing, the next house built on the spot shut its hirer out of goods and gold for good */
+    if (this.houseStore && this.housesLoaded.has(realmId)) for (const v of B.byId.values()) if (!v.gone && !v.away && !v.dirtyBy && !this.vendorHouse(v)) {
+      if (!v.quit) this.stats.vendorsQuit++; this.event(realmId, v.x, v.y, { k: 'vendor', t: v.keeper.nid, quit: true });
+      v.away = v.quit = true; v.rev++; this.vendorUnkeep(v);
     }
     /* PL-05-06: a vendor sent away by a house's owner goes home to its hirer's bank, once the hirer is here and free to be written */
     for (const v of B.byId.values()) {
@@ -3438,7 +3440,7 @@ export class World {
     v.goods = []; v.gold = 0; v.gone = !v.kept.length;
     if (this.ledger) this.ledger.character(me, { realm: a.realmId, op: 'vendor.home', moves: gold ? { [H]: -gold, [me]: gold } : {}, items: moved, detail: { vendor: v.id, gold, bankItems: moved.length, bankGold: gold } });
     this.inventoryChanged(a, true);
-    this.sink(a, 'combat', { k: 'vendor', op: 'gone', id: v.id, nid: v.keeper.nid, msg: v.name + ' was sent away by the owner of the house.' + (moved.length || gold ? ' ' + moved.length + ' good' + (moved.length === 1 ? '' : 's') + (gold ? ' and ' + gold.toLocaleString('en-GB') + ' gold' : '') + ' went to your bank.' : '') });
+    this.sink(a, 'combat', { k: 'vendor', op: 'gone', id: v.id, nid: v.keeper.nid, msg: v.name + (this.vendorHouse(v) ? ' was sent away by the owner of the house.' : ' has left: the house they stood in is gone.') + (moved.length || gold ? ' ' + moved.length + ' good' + (moved.length === 1 ? '' : 's') + (gold ? ' and ' + gold.toLocaleString('en-GB') + ' gold' : '') + ' went to your bank.' : '') });
     return null;
   }
   private vendorPlace(a: Actor, cmd: VendorCmd): string | null {
