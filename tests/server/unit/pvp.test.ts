@@ -136,3 +136,15 @@ test('the law row goes out with the character and comes back with it; counts age
   assert.equal(back.noto, 'murderer', 'red again'); assert.equal(L.counts(a.characterId, w.now).short, 5, 'short-term counts kept');
   assert.deepEqual(LAWC.cleanState({ flag: 'x', counts: [1, -2, 'a', 1e9] }), { flag: 0, counts: [1] }, 'a damaged row is cleaned');
 });
+
+test('an arrow in flight strikes with the bow that loosed it, whatever the archer takes in hand meanwhile', () => {
+  const { w, out, a, b, o } = setup(); const bow = SF.newItem('shortbow', 1), sword = a.ch.equip.weapon; a.ch.skills.archery.v = 1000;
+  const x = [6, 5, 4, 3, 2].map(d => o.x + d).find(px => COL.canStand(T.world, px, o.y) && w.population('realm')!.los(o.x, o.y, px, o.y))!; assert.ok(x); b.s.x = x; b.s.y = o.y;
+  SF.addItem(a.ch.pack, SF.newItem('arrow', 60)); const sc = JSON.stringify(sword), bc = JSON.stringify(bow); let hits = 0;
+  for (let i = 0; i < 12; i++) {
+    a.ch.equip.weapon = bow; a.s.x = o.x; a.s.y = o.y; b.s.x = x; b.s.y = o.y; b.hp = 90; out.length = 0; w.setWar(a.characterId, true); w.target(a.characterId, b.nid);
+    fightTo(w, () => out.some(m => m[2] && m[2].k === 'shot'), 400); assert.ok(out.some(m => m[2] && m[2].k === 'shot'), 'loosed');
+    a.ch.equip.weapon = sword; w.target(a.characterId, null); fightTo(w, () => out.some(m => m[2] && ['hit', 'miss', 'parry'].includes(m[2].k)), 60); if (out.some(m => m[2] && m[2].k === 'hit')) hits++;
+  }
+  assert.ok(hits > 3, hits + ' hits'); assert.equal(JSON.stringify(sword), sc, 'the sword struck nothing'); assert.notEqual(JSON.stringify(bow), bc, 'the bow wears');
+});

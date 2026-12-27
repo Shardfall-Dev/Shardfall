@@ -238,7 +238,7 @@ export interface GatherTask { op: 'gather' | 'survey' | 'carve' | 'kindling'; sp
    is still alive and in the same place (a stair cancels it, as a level change does offline) */
 export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player' | 'guard'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number; area?: { x: number; y: number; r: number } }
 export interface CastCmd { op: 'prep' | 'release' | 'cancel' | 'meditate'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string; form?: string; entry?: number; tome?: string; wand?: string; house?: string }   // house (SBX-2): the tome is that house's rune library   // entry / tome: rune tomes (UOR-1b)   // rune / x, y / name: the travel spells (travel.ts)
-export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult | null; pvp?: boolean }   // pvp: an arrow at a character, resolved where it lands (characterSwing)
+export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult | null; pvp?: boolean; held?: any; interval?: number }   // held, interval: the bow that loosed it and its delay then (the hand may hold something else when it lands); pvp: an arrow at a character, resolved where it lands (characterSwing)
 /* 8x8 gain squares (src/skills.js SK.MACRO, docs/design/GAIN_SQUARES.md): a player's character → its actor, so the rules can ask
    where a gain happens. Only players are placed; adventurers' and pets' sheets are never in here, so they are never limited. A body on
    a ship's deck stands at the ship's place on the map, so sailing carries it from square to square. */
@@ -4169,7 +4169,7 @@ export class World {
     this.lawAggress(a, v);   // hit or miss, every swing at a person is an aggression record (game.js swingAt → lawAggress)
     if (w.ammo) {
       this.event(a.realmId, a.s.x, a.s.y, { k: 'shot', a: a.nid, t: v.nid, w: w.fam || 'Bow', flight: SF.ARCHERY.flight });
-      this.shots.push({ a, nid: v.nid, at: now + SF.ARCHERY.flight, x0: a.s.x, y0: a.s.y, reach: w.reach, r: null, pvp: true }); return;
+      this.shots.push({ a, nid: v.nid, at: now + SF.ARCHERY.flight, x0: a.s.x, y0: a.s.y, reach: w.reach, r: null, pvp: true, held: a.ch.equip.weapon, interval }); return;
     }
     this.pvpBlow(a, v, interval, false, dd);
   }
@@ -4178,13 +4178,13 @@ export class World {
     if (Math.hypot(a.s.x - sh.x0, a.s.y - sh.y0) > this.SF.ARCHERY.drift) { this.event(a.realmId, v.s.x, v.s.y, { k: 'wide', a: a.nid, t: v.nid }); return; }
     const dd = Math.hypot(v.s.x - a.s.x, v.s.y - a.s.y);
     if (dd > sh.reach + .5 || (pop && !pop.los(a.s.x, a.s.y, v.s.x, v.s.y))) { this.event(a.realmId, v.s.x, v.s.y, { k: 'blocked', a: a.nid, t: v.nid }); return; }
-    this.pvpBlow(a, v, swingDelay(this.SF, a.ch, a.s.stam, a.ctx.stamMax), true, dd);
+    this.pvpBlow(a, v, sh.interval ?? swingDelay(this.SF, a.ch, a.s.stam, a.ctx.stamMax), true, dd, sh.held);
   }
   /* the blow lands (combat.ts characterSwing): both learn, both wear, the struck one may be poisoned by a loaded blade, a mace tires it */
-  private pvpBlow(a: Actor, v: Actor, interval: number, ranged: boolean, dd: number) {
+  private pvpBlow(a: Actor, v: Actor, interval: number, ranged: boolean, dd: number, held?: any) {
     const SF = this.SF, now = this.now;
     const r = characterSwing(SF, a.ch, v.ch, this.crng, now, 'p' + v.nid, { cd: this.procCd(a), interval, fx: v, fxNow: now, mana: v.mana },
-      { dist: dd, moving: v.speed > .5 || now - v.movedAt < 1, hpFrac: v.hp / Math.max(1, SF.maxHp(v.ch)), opening: () => SF.PROC.openingHit(a, v, now), ranged, fx: v, dAr: wardOf(v.mg, now),
+      { dist: dd, moving: v.speed > .5 || now - v.movedAt < 1, hpFrac: v.hp / Math.max(1, SF.maxHp(v.ch)), opening: () => SF.PROC.openingHit(a, v, now), ranged, held, fx: v, dAr: wardOf(v.mg, now),
         ward: ranged ? undefined : (x: number) => reboundHit(SF, v.mg as Wards, x, now) });
     if (!r.hit && r.w.inn && r.w.inn.missRecover && !ranged) a.sw.t -= interval * r.w.inn.missRecover;
     this.learned(a, r.learnedBy); this.wornOut(a, r.wornBy, r.brokeBy);
@@ -5860,7 +5860,7 @@ export class World {
     const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined, roll);   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
     if (!drill) { if (this.cemeterySpawners(realmId, type).some(s => Math.hypot(s.x - x, s.y - y) <= s.r + 8)) items.push(...cemeteryLoot(this.SF, type, this.crng as () => number)); }   // a town cemetery's first loot (game.js cemLoot): a creature of a cemetery spawner, near it, as offline's m.sp.cem
     const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { const m = this.mapMaker(realmId, this.crng)(lvl); if (m) { items.push(m); this.stats.mapsDropped++; } }   // MP-05-09f: game.js killMon's treasure maps
-    const r = this.addRemains(realmId, { name: (practice ? practice.name : d.n) + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
+    const r = this.addRemains(realmId, { name: (practice ? practice.name : d.n).replace(/^the /, '') + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
     if (of) { r.coat = of.pet && of.pet.coat !== undefined ? of.pet.coat : coatOfNid(of.nid); if (of.hue) r.hue = of.hue; }   // it lies in the coat it lived in
     if (roll.find && by) this.rares.found(this.SF, realmId, roll.find, { by: { characterId: by.characterId, name: by.info.name }, source: 'kill', remains: r.id, x, y, mon: type, spawner: sp }, this.now, this.ledger);
     if (drill) r.carved = true;   // SBX-8: nor hides or meat from an event creature raised without its loot, nor (Codex QA 12-23) from a practice creature, whoever killed it: the drill comes back, so its body gives nothing. Saved with the ground row (sk)

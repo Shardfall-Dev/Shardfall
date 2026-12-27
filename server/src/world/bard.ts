@@ -26,6 +26,7 @@ export const BARD = { playCd: 5, busy: 1, reachLag: .5 };
 export const SKILL_OF: Record<BardOp, string> = { play: 'musicianship', peace: 'peacemaking', entice: 'enticement', provoke: 'provocation', discord: 'enticement' };   // SBX-15: Discordance is Enticement's second song
 
 /* the lines the game logs (src/game.js), the bard hears them in combat { k: 'bard', msg } */
+const bare = (n: string) => n.replace(/^the /, '');   // 'the Bellkeeper' is a whole name
 export const BARD_LINES = {
   instrument: 'You need an instrument (a reed lute from the provisioner).',
   playing: 'You are still playing.',
@@ -34,12 +35,12 @@ export const BARD_LINES = {
   peaceFail: 'You attempt to calm everyone, but fail.',
   calm: (n: number) => n ? `You play hypnotic music, calming ${n} creature${n > 1 ? 's' : ''} around you.` : 'You play hypnotic music. All is calm.',
   enticeFail: 'Your music fails to attract the creature, and it notices you.',
-  enticed: (n: string) => `The ${n} is drawn to your music.`,
+  enticed: (n: string) => `The ${bare(n)} is drawn to your music.`,
   provokeFail: 'Your music fails to incite enough anger. They turn on you!',
-  provoked: (a: string, b: string) => `You play your music and the ${a} turns on the ${b}.`,
+  provoked: (a: string, b: string) => `You play your music and the ${bare(a)} turns on the ${bare(b)}.`,
   discordFail: 'Your music fails to unsettle the creature, and it notices you.',
-  discorded: (n: string) => `Your jarring music unsettles the ${n}: it fights worse.`,
-  already: (n: string) => `The ${n} is already in discord.`,
+  discorded: (n: string) => `Your jarring music unsettles the ${bare(n)}: it fights worse.`,
+  already: (n: string) => `The ${bare(n)} is already in discord.`,
   boss: (n: string) => `${n.charAt(0).toUpperCase() + n.slice(1)} cannot be swayed by music.`,
   apart: 'Those two are too far apart.',
   same: 'Choose two different creatures.',
