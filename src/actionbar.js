@@ -295,6 +295,7 @@ function abLaySig() {
 
 /* ---------- tooltip ---------- */
 function abTip(i) {
+  if (typeof QB !== 'undefined' && QB.on) return abTipHide();   // Quick Bind shows its own card for the slot: two cards lay over each other and over its buttons
   const inf = abInfo(P.hotbar[i]), kl = abKeyLabel(i), t = ABX.tipEl; if (!t) return;
   let h; if (!inf) h = `<b>${abSlotName(i)}</b>Empty. Right-click or hold to choose an action, or drag a spell, ability or item here.${kl ? ` <kbd>${esc(kl)}</kbd>` : ''}`;
   else { h = `<b>${esc(inf.name)}</b>${esc(inf.desc)}`; if (inf.sub) h += `<br>${esc(inf.sub)}`; if (inf.cd) h += `<br>Ready in ${Math.ceil(inf.cd)} s`;
