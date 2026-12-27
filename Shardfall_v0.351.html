@@ -2693,7 +2693,7 @@ SK.BOND = { secs: 7200, vet: 80, lore: 80, time: 10, hp: .1, ghosts: 5 };
 SK.bondReady = (secs, bonded) => !bonded && secs >= SK.BOND.secs;
 SK.reviveRefusal = (vet, lore, bandages) => vet < SK.BOND.vet || lore < SK.BOND.lore ? 'Calling a pet\'s spirit back needs ' + SK.BOND.vet + ' Veterinary and ' + SK.BOND.lore + ' Animal Lore.'
   : bandages < 1 ? 'You need a bandage.' : null;
-SK.BOND_LINES = { bonded: n => cap1s(n) + ' has bonded with you!', ghost: n => cap1s(n) + ' has died, but its spirit stays with you. A vet can call it back.',
+SK.BOND_LINES = { bonded: n => cap1s(n) + ' has bonded with you!', ghost: n => cap1s(n) + ' has died, but its spirit stays with you. “Call back a pet” (Bind keys, Pets) returns it, with a bandage, ' + SK.BOND.vet + ' Veterinary and ' + SK.BOND.lore + ' Animal Lore.',
   back: n => cap1s(n) + ' is called back to life!', fail: 'You fail to call the spirit back.', freed: n => 'The spirit of ' + n + ' fades away.', none: 'You have no pet spirit with you.' };
 function cap1s(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
 /* Pets that grow (docs/design/PET_TRAINING.md): as in the classic era, a tamed pet slowly gets better at what it does by doing it.
@@ -9312,7 +9312,7 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
 
   G.LINES = {
     welcome: 'You are a Greenhand: for your first 5 hours of play creatures leave you be unless you strike first, other players cannot harm you, and you keep your belongings when you die. Say "' + G.RENOUNCE_LINE + '" twice to give it up for good.',
-    held: n => 'The ' + n + ' eyes you, but leaves a Greenhand be.',
+    held: n => 'The ' + n.replace(/^the /, '') + ' eyes you, but leaves a Greenhand be.',
     death: 'As a Greenhand you keep your belongings. Your spirit is carried to the nearest healer or shrine.',
     armed: 'Say it once more within 30 seconds to give up your Greenhand status for good.',
     renounced: 'You have revoked your Greenhand status for good. The realm will treat you as any other now.',
@@ -13235,7 +13235,7 @@ function manaSpell(sp, a, ctx) {
   if (srcA === P) P.mana -= n; else srcA.mana -= n; if (dst === P) P.mana += n; else dst.mana += n; floater(dst.x, dst.y, '+' + Math.floor(n) + ' mana', '#8ab0ff'); return true;
 }
 function bindActor(a, M, ctx, sp) {
-  if (a !== P && a.kind === 'mon' && MON[a.type].boss) { floater(a.x, a.y, 'immune', '#c8c8c8'); log('The ' + MON[a.type].n + ' cannot be bound.'); return true; }
+  if (a !== P && a.kind === 'mon' && MON[a.type].boss) { floater(a.x, a.y, 'immune', '#c8c8c8'); log(TheN(MON[a.type].n) + ' cannot be bound.'); return true; }
   const g = mgOf(a); if (g.bound && a.rooted > GT) { floater(a.x, a.y, 'already bound', '#c8c8c8'); return true; }   // QA III #506: no refresh while bound (docs/STANDING_DECISIONS.md)
   if (g.ctlImmune > GT) { floater(a.x, a.y, 'immune', '#c8c8c8'); return true; }
   const dur = MG.ceilTick(MG.bindDuration(a === P, M, rOf(a))); a.rooted = GT + dur; g.bound = true; floater(a.x, a.y, 'bound', '#5fe0d0'); if (a !== P) aggro(a, ctx && ctx.src); return true;
@@ -24203,7 +24203,7 @@ function ghostBody() {
   return mine[0] || null;
 }
 /* ' to an orc', ' to the Hollow Mother', ' to Captain Vane', ' of poison': the end of "You have died" */
-function diedTo(n) { return !n ? '' : n === 'poison' ? ' of poison' : ' to ' + (/^(the|an?) /i.test(n) || /^[A-Z]/.test(n) ? n : (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n); }
+function diedTo(n, other) { return !n ? '' : /^own /.test(n) ? ' to ' + (other ? 'their ' : 'your ') + n : n === 'poison' || n === 'bleeding' ? ' of ' + n : ' to ' + (/^(the|an?) /i.test(n) || /^[A-Z]/.test(n) ? n : (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n); }
 /* above ground: where this place lies in the world outside a dungeon or an upper floor, and the stair that leads there (SF_COLLISION.surface) */
 let SURF_ST = null, SURF_BOX = null;
 function surfaceOf(x, y, to) {
@@ -24333,7 +24333,9 @@ function procFeedback(a, t, def, extra) {
   if (a === P) log(`${def.n}${extra ? ' — ' + extra : ''}.`, '#ffe08a', 'combat'); else if (t === P) log(`${procWho(a)}: ${def.n}${extra ? ' — ' + extra : ''}.`, '#ffb07a', 'combat');
   if (def.snd && SFXA.has(def.snd)) { if (t === P || a === P) snd(def.snd, { gain: .35, key: 'proc' }); else sndAt(def.snd, t, { gain: .3, key: 'proc' + t.id }); }
 }
-const procWho = a => a === P ? 'You' : isAlly(a) ? a.name : a.kind === 'mon' ? 'The ' + ((MON[a.type] && MON[a.type].n) || 'creature') : String(a.name || 'Someone').split(',')[0];
+/* a creature's name in a sentence: 'the orc', but 'the Bellkeeper' and 'Grudmaw the Red' as they stand (never 'the the Bellkeeper') */
+const theN = n => /^(the |[A-Z])/.test(n) ? n : 'the ' + n, TheN = n => { const s = theN(n); return s[0].toUpperCase() + s.slice(1); };
+const procWho = a => a === P ? 'You' : isAlly(a) ? a.name : a.kind === 'mon' ? TheN((MON[a.type] && MON[a.type].n) || 'creature') : String(a.name || 'Someone').split(',')[0];
 /* secondary damage (Double Strike, Cleave, the wide arc, Riposte, bleeding): the target's own armour and halving, once; never a proc,
    never poison, never a skill gain, never weapon wear */
 function secondaryBlow(a, t, value, kind, w) {
@@ -24608,14 +24610,14 @@ function killMon(m, src, hx) {
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
   if (!drill && m.kind === 'mon') { const g = SF_WILDPLACES.spoils(mine ? 'player' : '', SF.RARES.DROPS.place(m.x, m.y).region, d, R); if (g && SF.ITEMS[g[0]]) cont.items.push(SF_WILDPLACES.make(SF, g[0], g[1])); }   // what this region is known for, now and then (shared/wildplaces.js GOODS; the server: items.ts rollLoot)
-  const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: (drill && m.name || d.n) + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: drill || !d.skin, gear: d.scout ? gearSnapOf(m) : null, ...(d.scout ? { fell: m.actorId } : {}), vari: m.vari });
+  const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: (drill && m.name || d.n).replace(/^the /, '') + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: drill || !d.skin, gear: d.scout ? gearSnapOf(m) : null, ...(d.scout ? { fell: m.actorId } : {}), vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
   if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted && cont.items.length) { P.lootHinted = true; log('Tap the body (or press Interact) beside it to loot.', '#ffe08a'); } }   // the hint waits for a first body that holds something: a practice rat's is empty on purpose
   for (const e of ents) if (e.target === m) { e.target = null; if (e.kind === 'mon') e.state = 'return'; }
   if (P.sel === m) { P.sel = mine ? null : corpse; if (!P.armT || P.armT === m) P.armed = false; }   // a swing armed on someone else (controls C8) goes on
   if (mine) { log((d.boss || d.named ? 'You have felled ' : 'You slay the ') + (typeof m.quest === 'string' && m.name || d.n) + '.', '#ffe08a'); if (d.boss) { say(P, d.fallLine || 'The bell falls silent.'); } }
   else if (src && src.kind === 'mon' && dist(m, P) < 22) log(`A ${MON[src.type].n} kills a ${d.n}.`, '#b6a68a');
-  else if (src && src.kind === 'npc' && dist(m, P) < 22) log(`${(src.name || 'A guard').split(',')[0]} kills the ${d.n}.`, '#b6a68a');   // guards fight back (phase 5)   // creatures fight each other (Living World phase 3)
+  else if (src && src.kind === 'npc' && dist(m, P) < 22) log(`${(src.name || 'A guard').split(',')[0]} kills ${theN(d.n)}.`, '#b6a68a');   // guards fight back (phase 5)   // creatures fight each other (Living World phase 3)
 }
 
 /* ---------- monsters: telegraph → committed strike → recovery ---------- */
@@ -24728,7 +24730,7 @@ function monStrike(m, t) {
 function magicStrike(m, t, dmgR, circle) {
   if (!fighterAlive(t) || (t === P && P.hidden)) return; let dmg = rnd(dmgR[0], dmgR[1]);
   if (t === P) { const ch = SF.MAGERY.resistChance(circle, monDiff(m), sv('resistingspells')); if (ch > 0 && svReal('resistingspells') < SF.SK.resistMaxFor(circle)) skillCheck('resistingspells', 0, 120);
-    const res = R() < ch; dmg = Math.max(1, Math.round(dmg / 2 * (res ? .5 : 1))); if (res) floater(P.x, P.y, 'resisted', '#c8a0ff'); log(`The ${MON[m.type].n}'s ${m.mode === 'breath' ? 'breath burns' : 'spell strikes'} you: ${dmg}${res ? ' (resisted)' : ''}.`, '#ff9a8a', 'combat'); }
+    const res = R() < ch; dmg = Math.max(1, Math.round(dmg / 2 * (res ? .5 : 1))); if (res) floater(P.x, P.y, 'resisted', '#c8a0ff'); log(`${TheN(MON[m.type].n)}'s ${m.mode === 'breath' ? 'breath burns' : 'spell strikes'} you: ${dmg}${res ? ' (resisted)' : ''}.`, '#ff9a8a', 'combat'); }
   damageActor(t, dmg, 'spell', m);
 }
 function strikeOne(m, t, dmgR, ranged, area) {
@@ -41841,7 +41843,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.351","protocol":8,"rules":"1ac26af16f601ccf428800ddf1ac7d4ae31e51a3181dee5e32531effd29756fe"};
+const SF_RELEASE = {"build":"0.351","protocol":8,"rules":"32c0ccc213a0a84545c5f11c159e5b3b8517bb7ef686e3b9428d32d51917c35e"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -43950,7 +43952,7 @@ function owCombat(p) {
     if (p.k === 'whiff' || !t) return;
     if (p.k === 'parry' || (p.k === 'hit' && p.dmg > 0)) try { VFX.hit(t, a, p.spell || p.why ? 'spell' : 'phys', { blocked: p.k === 'parry', ranged: !!p.ranged || p.w === 'Bow' || p.w === 'Crossbow', w: { fam: p.w || '' } }, p.hp !== undefined && p.hp <= 0); } catch (e) { }   // sparks and blood (src/spellfx.js), as hitSound does offline
     if (t.kind === 'mon' || t.kind === 'pet') { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; if (p.ward) floater(t.x, t.y - .4, 'ward ' + p.ward, '#e8d090'); if (p.k === 'hit') { t.hitT = GT; floater(t.x, t.y, String(p.dmg), '#ffd27a'); } else floater(t.x, t.y, 'miss', '#c8c8c8'); if (mine) t.nameUntil = GT + 3; }
-    else if (me) { P.lastCombat = GT; if (p.spell && p.k === 'hit') log(`The ${a && a.name || 'creature'}'s spell strikes you: ${p.dmg}${p.resisted ? ' (resisted)' : ''}.`, '#ff9a8a', 'combat'); if (p.resisted) floater(P.x, P.y - .4, 'resisted', '#c8a0ff'); if (p.absorbed) { floater(P.x, P.y - .4, 'absorbed ' + p.absorbed, '#e8c070'); if (!(p.dmg > 0)) { try { wardSound(P); } catch (e) { } refreshHud(); return; } }   /* MP-05-06b: Rebounding Armor soaked the blow */ if (p.k === 'hit' && p.dmg > 0) { P.hp = p.hp; floater(P.x, P.y, '-' + p.dmg, '#ff6a5a'); try { hurtVoice(.8); } catch (e) { } } else floater(P.x, P.y, p.k === 'parry' ? 'parry' : 'dodge', p.k === 'parry' ? '#cfe8ff' : '#c8c8c8'); owWarDefend(a); refreshHud(); }
+    else if (me) { P.lastCombat = GT; if (p.spell && p.k === 'hit') log(`${TheN(a && a.name || 'creature')}'s spell strikes you: ${p.dmg}${p.resisted ? ' (resisted)' : ''}.`, '#ff9a8a', 'combat'); if (p.resisted) floater(P.x, P.y - .4, 'resisted', '#c8a0ff'); if (p.absorbed) { floater(P.x, P.y - .4, 'absorbed ' + p.absorbed, '#e8c070'); if (!(p.dmg > 0)) { try { wardSound(P); } catch (e) { } refreshHud(); return; } }   /* MP-05-06b: Rebounding Armor soaked the blow */ if (p.k === 'hit' && p.dmg > 0) { P.hp = p.hp; floater(P.x, P.y, '-' + p.dmg, '#ff6a5a'); try { hurtVoice(.8); } catch (e) { } } else floater(P.x, P.y, p.k === 'parry' ? 'parry' : 'dodge', p.k === 'parry' ? '#cfe8ff' : '#c8c8c8'); owWarDefend(a); refreshHud(); }
     else if (t.folk) { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; t.hitT = GT; floater(t.x, t.y, p.k === 'hit' ? String(p.dmg) : 'miss', p.k === 'hit' ? '#ffd27a' : '#c8c8c8'); if (mine) t.nameUntil = GT + 3; }   // MP-04-01c: Tobin or Hale struck
     else if (p.k === 'hit') floater(t.x, t.y, '-' + p.dmg, '#ff9a8a');
     return;
@@ -43961,8 +43963,8 @@ function owCombat(p) {
     if (me) { if (P.lootOpen || P.talkTo || PANEL === 'loot') { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; }   // the dead loot and deal with nobody: the window lay over the ghost's own message
       P.hp = 0; P.ghost = true; P.prep = P.held = null; P.poison = null; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`${p.bp ? 'You have been slain by ' + p.by : 'You have died' + diedTo(p.by)}. ${p.gh ? SF_GREENHAND.LINES.death : p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine or healer to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
     else if (t && t.kind === 'pet') t.hp = 0;   // MP-05-07: the owner hears it as combat { k: 'pet', ph: 'died' }
-    else if (t && t.kind === 'mon') { t.hp = 0; try { deathSound(t); } catch (e) { } if (p.by === W.nid) { log('You have slain ' + ((MON[t.type] || {}).named ? '' : 'the ') + (t.name || p.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
-    else if (t) { if (t.kind === 'remote') t.ghost = true; if (P.sel === t) { P.sel = null; P.armed = false; } log(`${p.name || t.name} ${p.bp ? 'has been slain by ' + p.by : 'has died' + (p.by ? ' to a ' + p.by : '')}.`, '#ffb070'); }
+    else if (t && t.kind === 'mon') { t.hp = 0; try { deathSound(t); } catch (e) { } if (p.by === W.nid) { log('You have slain ' + theN(t.name || p.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
+    else if (t) { if (t.kind === 'remote') t.ghost = true; if (P.sel === t) { P.sel = null; P.armed = false; } log(`${p.name || t.name} ${p.bp ? 'has been slain by ' + p.by : 'has died' + diedTo(p.by, true)}.`, '#ffb070'); }
     return;
   }
   if (p.k === 'look' && t && t !== P && t.kind === 'remote') { if (p.equip) t.equip = Object.assign(emptyEquip(), p.equip); if (typeof p.name === 'string') t.name = p.name; if (typeof p.title === 'string') t.title = p.title; if (p.form !== undefined) t.form = OW_FORM(p.form); if (p.look && typeof p.look === 'object') t.look = SF.CREATION.normalizeLook(p.look); return; }   // MP-05-06b: a borrowed name or shape (Veiled Identity, Borrowed Form) begins or ends
@@ -44196,7 +44198,7 @@ function owSpell(p) {   // what the caster hears about its own spell
   if (owChestPhase(p, sp)) return;   // MP-05-06b: a held chest spell aims at a chest
   if (owUnveilPhase(p, sp)) return;   // MP-05-06b: a held Unveil aims at the ground
   if (p.ph === 'prep') { P.prep = { sp, t0: GT, t1: GT + (p.dur || sp.prep), x0: P.x, y0: P.y, scroll: !!p.scroll, online: true }; P.held = null; return; }
-  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ if (sp.id === 'magery.56') openPanel('mform');   /* MP-05-06b: Borrowed Form asks for a shape (or tap yourself: the last one) */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap ${sp.tgt === 'friend' ? 'a person (or yourself)' : sp.tgt === 'anchor' ? 'a person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'a ghost within 2 m' : 'a creature'} to release; ${mgLetGo()}.`, '#ffe08a'); return; }
+  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (p.spent) log('Its last charge is spent.', '#b6a68a'); if (p.self || sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ if (sp.id === 'magery.56') openPanel('mform');   /* MP-05-06b: Borrowed Form asks for a shape (or tap yourself: the last one) */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap ${sp.tgt === 'friend' ? 'a person (or yourself)' : sp.tgt === 'anchor' ? 'a person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'a ghost within 2 m' : 'a creature'} to release; ${mgLetGo()}.`, '#ffe08a'); return; }
   if (PANEL === 'mform') closePanel();   // Borrowed Form: the shape is taken, or the spell is gone
   P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd(launchSnd(sp), { key: 'P' }); } catch (e) { } }
   P.spellReadyAt = GT + SF.MAGERY.RECOVERY;

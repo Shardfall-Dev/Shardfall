@@ -338,7 +338,7 @@ SK.BOND = { secs: 7200, vet: 80, lore: 80, time: 10, hp: .1, ghosts: 5 };
 SK.bondReady = (secs, bonded) => !bonded && secs >= SK.BOND.secs;
 SK.reviveRefusal = (vet, lore, bandages) => vet < SK.BOND.vet || lore < SK.BOND.lore ? 'Calling a pet\'s spirit back needs ' + SK.BOND.vet + ' Veterinary and ' + SK.BOND.lore + ' Animal Lore.'
   : bandages < 1 ? 'You need a bandage.' : null;
-SK.BOND_LINES = { bonded: n => cap1s(n) + ' has bonded with you!', ghost: n => cap1s(n) + ' has died, but its spirit stays with you. A vet can call it back.',
+SK.BOND_LINES = { bonded: n => cap1s(n) + ' has bonded with you!', ghost: n => cap1s(n) + ' has died, but its spirit stays with you. “Call back a pet” (Bind keys, Pets) returns it, with a bandage, ' + SK.BOND.vet + ' Veterinary and ' + SK.BOND.lore + ' Animal Lore.',
   back: n => cap1s(n) + ' is called back to life!', fail: 'You fail to call the spirit back.', freed: n => 'The spirit of ' + n + ' fades away.', none: 'You have no pet spirit with you.' };
 function cap1s(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
 /* Pets that grow (docs/design/PET_TRAINING.md): as in the classic era, a tamed pet slowly gets better at what it does by doing it.
