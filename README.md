@@ -8,14 +8,14 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 - **Signposts point the right way.** Every arrow on a sign was written for a map with north at the top and shown on a view where north lies up and to the right, so "↑ Mynoc" sent people beside the road. Arrows now follow the screen, on the sign and in the journal.
 - **Guards** no longer stand in walls, shelves or each other, a chase goes through a house's doorway instead of stopping at the wall beside it, and standing guards keep out of the way of the rounds.
-- **Townsfolk** in the inns and at the wells no longer stand inside each other. Criers and neighbours only speak of what their town has: no inn at Southwatch, no quay at Mynoc. Stables hold hay, not market stalls.
+- **Townsfolk** in the inns and at the wells no longer stand inside each other. Criers and neighbours only speak of what their town has: no inn at Southwatch, no quay at Mynoc. A murder in a dungeon is cried by the town above it. Stables hold hay, not market stalls.
 - **Upper floors:** a traveller you escort takes the stairs with you, a party member upstairs stays on the minimap, distances are measured from the house below, and the bedrooms of an inn sound like the inn and not like the sea.
 - **Distances in words:** a body, a party member or a goal in a dungeon is named by its place, never by a made-up number of metres.
 - **At sea,** Interact opens a body on deck before the hold, and the hold no longer offers to stow the skill journal, which never leaves you.
 - **Weather** carries on over a roof: the journal no longer says "The weather clears." on every stair in the rain, and upstairs you hear it. Two quest lines and the wiki said Wyrmhold lies east; from Moonglen it is south.
 - **Looks:** snow lies round graves and lamps and is seen from upstairs, the quest mark stands above a name and not on it, the lodger is dressed, and the game page has its tab icon.
 - **Server:** the scan of who is near forgets places nobody stands in; memory used to creep up as people walked about and now stays level.
-- Tests: `tests/map-smoke/run.py`, `tests/magery-smoke/boards.js`, `tests/ships-smoke/run.py`, `tests/world-smoke/weather_sea.py`, and in `tests/server/unit/`: `watch`, `watch-shifts`, `watch-floors`, `townsfolk`, `folktalk`, `roadlife`, `boards-escort`, `crowd`, `gather`.
+- Tests: `tests/map-smoke/run.py`, `tests/magery-smoke/boards.js`, `tests/ships-smoke/run.py`, `tests/world-smoke/weather_sea.py`, and in `tests/server/unit/`: `watch`, `watch-shifts`, `watch-floors`, `townsfolk`, `folktalk`, `roadlife`, `boards-escort`, `crowd`, `gather`, `murder-news`.
 
 ## v0.351 — Gear sets, the bank restock, a live page of who is playing, and macros
 

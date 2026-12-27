@@ -4300,7 +4300,7 @@ export class World {
     r.list.splice(i, 1); if (!r.list.length) a.report = null;
     const L = this.lawOf(a.realmId), res = L.count(id, this.now, r.key + ':' + id); L.reported();
     this.sink(a, 'combat', { k: 'law', ph: 'reported', msg: LAWC.LINES.report(who.name), list: a.report ? a.report.list : [] });
-    if (res.counted) { const rl = this.folk.get(a.realmId)?.roadlife; if (rl) rl.addNews({ k: 'murder', victim: shownName(a.mg as Guise, a.info.name), near: rl.nearTown(a.s.x, a.s.y) });   // Living World part 2: the criers call it
+    if (res.counted) { const rl = this.folk.get(a.realmId)?.roadlife; if (rl) { const o = COL.surface(this.terrain!.world.stairs, this.sealed(), a.s.x, a.s.y); rl.addNews({ k: 'murder', victim: shownName(a.mg as Guise, a.info.name), near: rl.nearTown(o.x, o.y) }); }   // Living World part 2: the criers call it
       k.dirty = true; this.lawSaveNow(k); this.sink(k, 'combat', { k: 'law', ph: 'counted', msg: LAWC.LINES.reported(shownName(a.mg as Guise, a.info.name), res.short || 0, res.long || 0) }); this.lawCheck(k); }
     return null;
   }
