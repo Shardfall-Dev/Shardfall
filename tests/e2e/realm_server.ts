@@ -19,6 +19,11 @@ const uniq = (p: string) => p + crypto.randomBytes(3).toString('hex').replace(/\
   const origin = `http://localhost:${PORT}`;
   const srv = await startServer({ PORT: String(PORT), PUBLIC_URL: origin, SESSION_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), LOGOUT_LINGER_SECONDS: process.env.LINGER || '300' }, { dbUrl: again, keep: true });
   const W = srv.app.world as any, act = (id: string) => W.actors.get(id);
+  /* a new account with no character yet: the test makes one in the creator, as a player does */
+  async function account() {
+    const s = await srv.app.sessions.create({ user: { id: 'rs-' + crypto.randomUUID() }, access_token: 'x', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 36000 } as any);
+    return { token: s.token };
+  }
   /* a new account's character: { tag, x, y, look: {…}, skills: { name: tenths }, stats: [str, dex, int], items: [[def, qty], …], bank: gold } */
   async function player(o: any) {
     const s = await srv.app.sessions.create({ user: { id: 'rs-' + crypto.randomUUID() }, access_token: 'x', refresh_token: 'x', expires_at: Math.floor(Date.now() / 1000) + 36000 } as any);
@@ -45,13 +50,16 @@ const uniq = (p: string) => p + crypto.randomBytes(3).toString('hex').replace(/\
     throw new Error('no open land');
   }
   const put = (id: string, x: number, y: number) => { const a = act(id); a.s.x = x; a.s.y = y; a.inputs = []; a.dirty = a.changed = true; W.place(a); };
+  if (!process.env.LIVE)   // tools/qa/first_adventure.py --online plays in a living one
   /* a quiet world: creatures, townsfolk and raids keep still (a road bandit once killed the actors before the scene began) */
-  for (const m of [W.populations, W.folk]) for (const p of m.values()) p.step = () => {};
-  for (const r of W.raids.values()) r.tick = () => {};
+  if (!process.env.LIVE) {   // LIVE=1: the world as it is (tools/qa/first_adventure.py --online)
+    for (const m of [W.populations, W.folk]) for (const p of m.values()) p.step = () => {};
+    for (const r of W.raids.values()) r.tick = () => {};
+  }
   const AsyncFn = Object.getPrototypeOf(async () => {}).constructor;
   http.createServer((q, r) => {
     let body = ''; q.on('data', d => body += d); q.on('end', async () => {
-      let out: any; try { out = { ok: await new AsyncFn('S', 'W', 'act', 'put', 'player', 'site', 'H', 'COL', 'T', 'q', body)(srv, W, act, put, player, site, H, COL, T, (s: string, a?: any[]) => srv.db.query(s, a).then(x => x.rows)) }; }
+      let out: any; try { out = { ok: await new AsyncFn('S', 'W', 'act', 'put', 'player', 'account', 'site', 'H', 'COL', 'T', 'q', body)(srv, W, act, put, player, account, site, H, COL, T, (s: string, a?: any[]) => srv.db.query(s, a).then(x => x.rows)) }; }
       catch (e) { out = { error: String((e as Error).stack) }; }
       r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(out));
     });

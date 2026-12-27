@@ -230,6 +230,7 @@ function payNote(SF: any, paid: { pack: number; bank: number }, note?: string): 
 /* the bank (game.js ACT.dep / depgold / depeq / wd) */
 export function deposit(SF: any, ch: any, it: any): Result {
   if (!it || !ch.pack.items.includes(it)) return { ok: false, reason: 'That item is not in your backpack.' };
+  { const no = SF.keepRefusal(it); if (no) return { ok: false, reason: no }; }   // QA356-05: the royal letter was banked and asked for again
   const q = it.qty, r = SF.transfer(ch.pack, ch.bank, it.uid, q); return r.ok ? { ok: true, ...(it.id === 'gold' ? { coins: q } : {}) } : { ok: false, reason: cap1(r) };
 }
 export function depositGold(SF: any, ch: any): Result {
@@ -239,6 +240,7 @@ export function depositGold(SF: any, ch: any): Result {
 export function depositWorn(SF: any, ch: any, slot: string): Result {
   if (!Object.hasOwn(SF.EQ.SLOT, slot)) return { ok: false, reason: 'No such slot.' };
   if (!ch.equip[slot]) return { ok: false, reason: 'Nothing is worn there.' };
+  { const no = SF.keepRefusal(ch.equip[slot]); if (no) return { ok: false, reason: no }; }
   const r = SF.EQ.unequipItem(ch, { slot }); if (!r.ok) return { ok: false, reason: cap1(r) };
   const t = SF.transfer(ch.pack, ch.bank, r.uid); return t.ok ? { ok: true } : { ok: false, reason: cap1(t) };
 }

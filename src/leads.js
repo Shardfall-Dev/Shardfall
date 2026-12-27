@@ -233,6 +233,6 @@ const errandHere = n => !!n && SERVED === n && !!errandNode();
 /* badly hurt for the first time: which button helps. Once a session, only while a Greenhand */
 function leadHurt() {
   if (LEAD.hurt || P.ghost || !(P.hp > 0) || P.hp > SF.maxHp(P) * .45 || !ghActive() || !SF.count(P.pack, 'bandage')) return; LEAD.hurt = true;
-  const k = typeof kbKeyOf === 'function' ? kbKeyOf('act:firstaid', 'f') : 'f';
-  logKeep(phoneUI() || !k ? 'You are badly hurt. Tap Bandage on the bar, or run: most beasts give up.' : `You are badly hurt. Press ${typeof kbLabel === 'function' ? kbLabel(k) : k.toUpperCase()} to bandage yourself, or run: most beasts give up.`, '#ffb070', 12);
+  const k = tipBtn('act:firstaid', 'f');   // on a controller its button, not the F of a keyboard nobody has in hand
+  logKeep(tipTouch() ? 'You are badly hurt. Tap Bandage on the bar, or run: most beasts give up.' : `You are badly hurt. ${k ? `Press ${k} to bandage yourself` : tipNone('act:firstaid', 'Bandage').replace(/\.$/, '')}, or run: most beasts give up.`, '#ffb070', 12);
 }

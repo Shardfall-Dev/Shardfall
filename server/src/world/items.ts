@@ -69,7 +69,7 @@ export interface Remains {
      Never saved: after a restart a looter opens it again. fullSent: the last 'full' everyone in view was told. */
   watch: Set<string>; fullSent: boolean;
   /* ground items: the lone thing everyone in view was last told this pile holds ('id:qty', '' for none; world.ts groundOne) */
-  oneSent?: string;
+  oneSent?: string; letterSent?: boolean;   // letterSent: the killer was told their errand's thing lies here (world.ts letterOn)
   /* MP-05-04b: a creature's remains already carved (game.js c.skinned): saved with the ground (row sk) */
   carved?: boolean;
   /* the ids on an NPC's body that it held for others and never owned (npchold.ts): saved with the ground (row kp) */
