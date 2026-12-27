@@ -103,7 +103,7 @@ GitHub Pages keeps publishing the static game: it has no server, so its Play Onl
 | Google / Apple | `GET /api/auth/oauth/google|apple` → Supabase Auth `/authorize` with PKCE → provider → Supabase → `/api/auth/callback`. A button appears only when the provider is enabled in the server environment **and** in Supabase Auth. |
 | Re-authentication | Linking, unlinking, email change, password change from settings and account deletion need a sign-in in the last 10 minutes: `POST /api/auth/reauth` (password) or the provider. |
 | Linking | Explicit only: `POST /api/auth/oauth/:provider/link` after re-authentication (Supabase manual identity linking). The callback checks the returned user is the same account; nothing is ever merged by email or name. |
-| Account deletion | Recent sign-in + typing `DELETE MY ACCOUNT`. The Supabase identity is deleted first (needs `SUPABASE_SERVICE_ROLE_KEY`); then characters and items are removed, the account row is tombstoned and every session revoked. |
+| Account deletion | Recent sign-in + typing `DELETE MY ACCOUNT`. Refused while one of its characters is in the world (also the body that stays after a logout, LOGOUT.md) or is still being saved. The Supabase identity is deleted first (needs `SUPABASE_SERVICE_ROLE_KEY`); then characters and items are removed, the account row is tombstoned and every session revoked. |
 | Export | `GET /api/account/export`: the account, characters, items and the security events, as JSON. |
 
 Sessions expire after 30 days, or 7 days without use, and are re-confirmed with Supabase Auth every 10 minutes (a deleted, banned
