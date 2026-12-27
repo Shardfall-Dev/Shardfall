@@ -124,3 +124,13 @@ test('the pure rules: MG.reactiveHit through the pool; the mirror turns one refl
   const r = creatureBlow(SF, d, ch, () => .01, 0, 'x', undefined, undefined, { ward: v => ({ absorbed: Math.round(v), through: 0, recoil: 2, spent: false }) });
   assert.equal(r.hit, true); assert.equal(r.dmg, 0); assert.ok(r.rebound && r.rebound.absorbed > 0); assert.equal(r.parried, false, 'no parry roll after a soaked blow');
 });
+test('back on a new page the character hears again what still works on it: boons, wards, poison and the spell it holds', () => {
+  const { w, out } = world(), s = openPatch(8), a = join(w, 'Back', s.x, s.y); steps(w, 2);
+  const g = a.mg as any; g.mods = { str: { pos: { v: 10, until: w.now + 100 } } }; g.night = w.now + 60; g.reactive = { pool: 20, until: w.now + 50 }; holdNow(w, a, 'magery.05'); (w as any).poisonOn(a, 2); steps(w, 20);
+  w.detach('Back'); assert.equal(join(w, 'Back', s.x, s.y), a); out.length = 0; w.welcomeBack('Back');
+  const st = statusTo(out, a).at(-1); assert.equal(st.mods[0].v, 10); assert.ok(st.night > 50 && st.night < 60); assert.equal(st.rebound.pool, 20);
+  const said = out.filter(m => m[0] === a).map(m => m[2]), held = said.find(p => p.k === 'spell'), sick = said.find(p => p.k === 'use');
+  assert.equal(held.ph, 'held'); assert.ok(held.hold < 30 && held.hold > 25, 'the seconds it has left: ' + held.hold); assert.deepEqual([sick.ph, sick.tier], ['poisoned', 2]);
+  g.held = null; g.prep = { id: 'magery.05', scroll: false, t0: w.now, t1: w.now + 1.5, x0: a.s.x, y0: a.s.y, mp: 4 }; out.length = 0; w.welcomeBack('Back');
+  assert.deepEqual(out.map(m => m[2]).filter(p => p.k === 'spell').map(p => [p.ph, p.dur]), [['prep', 1.5]]);
+});

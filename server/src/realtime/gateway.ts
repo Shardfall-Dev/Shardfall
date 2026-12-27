@@ -1295,6 +1295,7 @@ export class Gateway implements PageWorld, GuideWorld {
       notice: NOTICE, givers: this.world.givers(), teachers: this.world.teachers(), resumed: resumed || inWorld, character: Array.isArray((ch as any).items) ? Object.assign({}, ch, { items: (ch as any).items.map((i: any) => Object.assign({}, i, { props: shownProps(this.chars.SF, i.itemDef, i.props, characterId) })) }) : ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId), houses: this.world.housesStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
+    if (resumed || inWorld) this.world.welcomeBack(characterId);   // what still works on a character that never left
     this.world.sendGuild(characterId);   // MP-08c: your guild (or none)
     this.world.sendParty(characterId);   // back within the grace, or a reloaded page: the party it is still in (or none)
     this.world.sendBodies(characterId);   // where its own body lies, if one does

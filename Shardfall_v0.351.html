@@ -43511,6 +43511,7 @@ function owResume(w) {   // a reconnect: the server's position replaces the pred
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;   // the old ids mean nothing now; the server re-announces everyone in view
   if (P.task && P.task.online && OW_TASK_STOP[P.task.kind]) { log(`${P.task.label} stopped when the connection dropped.`, '#ffb070'); P.task = null; }   // work the server let go of with the line; its bar would hang here for good
   if (W.trade) { W.trade = null; if (PANEL === 'trade') closePanel(); log('The connection dropped, so the trade was cancelled. Nothing changed hands.', '#ffb070'); }   // the server ended it when the line fell; its window here would answer nothing
+  P.prep = P.held = P.poison = null;   // the server says again what is still so (World.welcomeBack)
   if (y.hp !== undefined) owVitals(y);   // health, ghost and stance as the server holds them
   owDoors(W.world, w.doors);   // the doors as they stand now (they may have moved while we were away)
   owTilesAll(W.world, w.tiles);   // MP-05-09b: and what the dungeon devices changed
