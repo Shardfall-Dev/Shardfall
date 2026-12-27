@@ -1,0 +1,10 @@
+{
+ "channel": "announcements",
+ "embeds": [
+  {
+   "title": "📜  The king has lost a letter",
+   "url": "{site}news/2026-12-27-the-kings-stolen-letter.html",
+   "description": "A new first adventure is in the open beta.\n\n🗡️  **A thief beyond the North Gate** has one of the king's letters, and he will not hand it over\n🤔  **What becomes of it is your choice.** Choose once, and people will remember\n🌱  **A kinder start**: a line of help under your errand, fairer first rats, smarter Attack, and no lost rewards with a full backpack\n\n▶  **[Play now](https://test.anniabreen.com/)**  ·  **[Read the news]({site}news/2026-12-27-the-kings-stolen-letter.html)**\n\nPlease keep the letter's secrets for the next traveller."
+  }
+ ]
+}
