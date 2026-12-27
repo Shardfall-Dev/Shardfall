@@ -176,10 +176,14 @@
      be spoofed with a right-to-left override or hidden characters */
   H.cleanName = (s, fallback) => { const t = Array.from(String(s == null ? '' : s).replace(/[\uD800-\uDFFF]/gu, '').normalize('NFC')
     .replace(/[\u0000-\u001f\u007f-\u009f<>\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, '').replace(/\s+/g, ' ').trim()).slice(0, H.NAME_MAX).join('').trim(); return t || String(fallback || 'A house').slice(0, H.NAME_MAX); };
-  /* a house's default name ("Halden's timber cottage", what placing gives it) */
-  H.defaultName = (ownerName, planId) => { const p = H.plan(planId); return p ? H.cleanName(String(ownerName || '') + '\'s ' + p.n.toLowerCase(), p.n) : null; };
+  /* a house's default name ("Halden's timber cottage", what placing gives it); one too long for the sign keeps the plan's last word
+     only ("Wilhelminabeth's cottage"), never a word cut in half */
+  const fullName = (ownerName, p) => String(ownerName || '') + '\'s ' + p.n.toLowerCase();
+  H.defaultName = (ownerName, planId) => { const p = H.plan(planId); if (!p) return null; const full = fullName(ownerName, p);
+    return H.cleanName(Array.from(full).length <= H.NAME_MAX ? full : String(ownerName || '') + '\'s ' + p.n.toLowerCase().split(' ').pop(), p.n); };
   /* owner call 2026-12-13 (playtest): when a house changes hands, a default name follows the new owner; a name someone chose stays */
-  H.nameAfter = (name, oldOwner, newOwner, planId) => name === H.defaultName(oldOwner, planId) ? H.defaultName(newOwner, planId) : name;
+  H.nameAfter = (name, oldOwner, newOwner, planId) => { const p = H.plan(planId);   // the second test: a sign placed while long names were cut at NAME_MAX
+    return p && (name === H.defaultName(oldOwner, planId) || name === H.cleanName(fullName(oldOwner, p), p.n)) ? H.defaultName(newOwner, planId) : name; };
 
   /* ---- the housing mask (section 4.1): one byte per tile, 0 where a footprint tile (or its margin) may stand, else the first
      fixed reason it may not. Exported by tools/export-world.py into resources.json `housing`. ---- */

@@ -92,7 +92,7 @@ function hoPlace() {
   const s = hsSpot(); if (!s) return; const a = hoCheck(plan, s.x, s.y, HSU.side, false);
   if (!a.ok) { HSU.ans = { key: hsKey(plan, s.x, s.y, HSU.side), ok: false, msg: a.msg, tiles: a.tiles }; log(a.msg, '#ffb070'); return hsBarRender(); }
   const p = HOX.plan(plan), h = { id: 'h' + Date.now().toString(36) + Math.floor(R() * 1e6).toString(36), plan, x: s.x, y: s.y, side: HSU.side,
-    name: HOX.cleanName(P.name + '\'s ' + p.n.toLowerCase()), door: 0, up: HOX.fresh(plan, GT), things: [] };
+    name: HOX.defaultName(P.name, plan), door: 0, up: HOX.fresh(plan, GT), things: [] };
   if (!hoRaise(h)) { log('The house could not be built there.', '#ffb070'); return; }
   P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++;
   HO.list.push(h); hoClear(h); hsStop(); WFX.built(hoRects(h));

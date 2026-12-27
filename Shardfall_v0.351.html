@@ -9543,10 +9543,14 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
      be spoofed with a right-to-left override or hidden characters */
   H.cleanName = (s, fallback) => { const t = Array.from(String(s == null ? '' : s).replace(/[\uD800-\uDFFF]/gu, '').normalize('NFC')
     .replace(/[\u0000-\u001f\u007f-\u009f<>\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, '').replace(/\s+/g, ' ').trim()).slice(0, H.NAME_MAX).join('').trim(); return t || String(fallback || 'A house').slice(0, H.NAME_MAX); };
-  /* a house's default name ("Halden's timber cottage", what placing gives it) */
-  H.defaultName = (ownerName, planId) => { const p = H.plan(planId); return p ? H.cleanName(String(ownerName || '') + '\'s ' + p.n.toLowerCase(), p.n) : null; };
+  /* a house's default name ("Halden's timber cottage", what placing gives it); one too long for the sign keeps the plan's last word
+     only ("Wilhelminabeth's cottage"), never a word cut in half */
+  const fullName = (ownerName, p) => String(ownerName || '') + '\'s ' + p.n.toLowerCase();
+  H.defaultName = (ownerName, planId) => { const p = H.plan(planId); if (!p) return null; const full = fullName(ownerName, p);
+    return H.cleanName(Array.from(full).length <= H.NAME_MAX ? full : String(ownerName || '') + '\'s ' + p.n.toLowerCase().split(' ').pop(), p.n); };
   /* owner call 2026-12-13 (playtest): when a house changes hands, a default name follows the new owner; a name someone chose stays */
-  H.nameAfter = (name, oldOwner, newOwner, planId) => name === H.defaultName(oldOwner, planId) ? H.defaultName(newOwner, planId) : name;
+  H.nameAfter = (name, oldOwner, newOwner, planId) => { const p = H.plan(planId);   // the second test: a sign placed while long names were cut at NAME_MAX
+    return p && (name === H.defaultName(oldOwner, planId) || name === H.cleanName(fullName(oldOwner, p), p.n)) ? H.defaultName(newOwner, planId) : name; };
 
   /* ---- the housing mask (section 4.1): one byte per tile, 0 where a footprint tile (or its margin) may stand, else the first
      fixed reason it may not. Exported by tools/export-world.py into resources.json `housing`. ---- */
@@ -47378,7 +47382,7 @@ function hoPlace() {
   const s = hsSpot(); if (!s) return; const a = hoCheck(plan, s.x, s.y, HSU.side, false);
   if (!a.ok) { HSU.ans = { key: hsKey(plan, s.x, s.y, HSU.side), ok: false, msg: a.msg, tiles: a.tiles }; log(a.msg, '#ffb070'); return hsBarRender(); }
   const p = HOX.plan(plan), h = { id: 'h' + Date.now().toString(36) + Math.floor(R() * 1e6).toString(36), plan, x: s.x, y: s.y, side: HSU.side,
-    name: HOX.cleanName(P.name + '\'s ' + p.n.toLowerCase()), door: 0, up: HOX.fresh(plan, GT), things: [] };
+    name: HOX.defaultName(P.name, plan), door: 0, up: HOX.fresh(plan, GT), things: [] };
   if (!hoRaise(h)) { log('The house could not be built there.', '#ffb070'); return; }
   P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++;
   HO.list.push(h); hoClear(h); hsStop(); WFX.built(hoRects(h));
