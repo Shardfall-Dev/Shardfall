@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.360</title>
+<title>Anniabreen Online v0.361</title>
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAwFBMVEWecRz/wS29iyowLzb/qBrMjRo7NTJVT0+qhT3/wDD/0i///39uUhydgkXjsUMMCw8AAAD9uy5KSlL/wy7ZlRr//wA9QlT/tzEqKjClg0AZFhf+02v/qlXImDb+vC75zWXmnRoVExYuJBb/fwD/uy7/vS4mHRE7O0KYfEGuhzb/AAD/uSxWUlP/qgAdHCF0ZEmGXhb/uy7+x0pQOxb/vC7/4XL//1ViWU1oXUuCbUfbpzXorC//zDP/wC9rTRiPZhk4DH2lAAAAQHRSTlP/Yv//Bf+OjYS9/wL////+APv+/v8B/hL+/pD/A/91/////wJPzf////8BKf8D////kv//rf8Di/////8HxP//tDyjsgAAAuBJREFUeNrtllt3ojAUhdHa+8yQGC46CorgDVCng1Wrtf3//6q5cknUAr7Mw5zVxQOwv+xzdmLRwIUybXK1zUvvaOcfhX18CQJ86Yc1AERuB0eEjkHrEuIcgMjdMUIQIjR2W/RGBcDCFHJSGNGwgbkoDfDxakEqFwhswi8FCPNyRP8yRPg9AGcWrVO5s1o5KWId0ceXARuwcGEmb+PKENBd4BcuAXwTREfxdnPX5rVrCsQxAqZ/HtAHvsvcI8RWF7VyxH3XL5rIA2wQPfKV9lw+XS6nHLHnjx4jYJ8E4OkHfBk4E3Idl0DMIDcR5NNIAXifCPtObGXyDGHFjmiD7DQJgEfzUly+o+eqUzTxQsZdAJh9od/vLEWeIqzdXhD6ZgHQEnqHNe/pSnlsFI4gbPKAdP15++Ty+T7mqYcMQOZP73ap/aV+ppa0jS57NwALAXgOIzp/NKf6gv3JqNAGJVAPCEbhMwf0wRpl/Rfb1+a6QmBzQGvahEbOD2vgEKv6iTMYqYT4wJvYUIDvjynxzVL0+p9hb6YrBOuNCsbkXGl4FFEWoDT/iWH0JAssCxZmhMUaPhluamCqywaMwatkQZ+mFlws1oDPRgjJBG4UA8bgtAXIxugDzQTvZASsA9UABigWRA9o/A5MDLDpTyfZAycMYIBi4YbvBQTtHIBswo5qgABkCx2+Hb8DUAMEIFsoC6AGaAuShZIAZoA6kCyUBDADDFC0UA7ADTBA0UI5ADdgUH3v9WdVgHfLHfxl9cur6uCTO+D/3z8rtzAy8gBYfQa6NswAaF4jxiQPSOrsxGYKQE6trfwxTAE/6h2mWw5AB68WgCVJAFq948ySlDOsAqBJyhlWAiQMkNQGkCTlDKsBcJIQfVwBwEnCg3cFAP8qyBlWBIwMOcOKAPn7oDogSa4EnPnY+g/4FwEIPXXbcVwWEMft7hMWccC7i6vxcL/d3v0uVXfb7f1Dg6jINxK4sr4ATR8u5AgW1eoAAAAASUVORK5CYII=">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -42249,7 +42249,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.360","protocol":8,"rules":"80b87416675062fc46f8598705a7920b0ddb6744255aa0e80a576e96140054cf"};
+const SF_RELEASE = {"build":"0.361","protocol":8,"rules":"80b87416675062fc46f8598705a7920b0ddb6744255aa0e80a576e96140054cf"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -42262,19 +42262,32 @@ const onEsc = s => esc(s == null ? '' : s);
 
 /* ---- HTTP: same-origin cookie session; mutations carry the CSRF token and the client header ---- */
 const ON_ASK_AGAIN = [400, 1500];
-/* told to the server with the browser's other errors (tools/web/steps.js), which request it was and nothing else: a player who can sign
-   in but gets no further leaves no other trace there (2026-12-27) */
-function onUnreached(method, path) { if (window.SF_STEPS) window.SF_STEPS.error('request', 'No answer to ' + method + ' ' + path.split('?')[0].replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id')); }
+const onBrave = () => !!(navigator.brave && navigator.brave.isBrave);
+/* told to the server with the browser's other errors (tools/web/steps.js): which request it was, once each, and how it was lost, nothing
+   else. A player who can sign in but gets no further leaves no other trace there (2026-12-27). "At once" is something in the browser that
+   stops it, seconds are the line; Brave calls itself Chrome in every other way */
+const onLostTold = new Set();
+function onUnreached(method, path, ms, other) {
+  const what = method + ' ' + path.split('?')[0].replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id'), k = what + (other ? '+' : ''); if (!window.SF_STEPS || onLostTold.has(k)) return; onLostTold.add(k);
+  window.SF_STEPS.error('request', `${other ? 'Answered only the older way' : 'No answer to'}${other ? ':' : ''} ${what} (${ms < 100 ? 'at once' : 'after ' + Math.ceil(ms / 1000) + ' s'}${onBrave() ? ', Brave' : ''})`);
+}
+/* a question asked the older way: what puts itself in front of fetch, or cuts its answer short, may leave this alone */
+const onAskOld = (path, h) => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open('GET', path); for (const k in h) x.setRequestHeader(k, h[k]); x.timeout = 15000; x.onerror = x.ontimeout = x.onabort = () => no(new Error('lost')); x.onload = () => ok({ ok: x.status >= 200 && x.status < 300, status: x.status, text: async () => x.responseText }); x.send(); });
 async function onApi(method, path, body, extra) {
   const h = { 'x-shardfall': '1', accept: 'application/json' };
   if (body !== undefined) h['content-type'] = 'application/json';
   if (ON.session && ON.session.csrfToken && method !== 'GET') h['x-csrf-token'] = ON.session.csrfToken;
   Object.assign(h, extra || {});
-  /* a question that got no answer at all is asked twice more: nothing changes by asking again. What changes something is sent once */
-  let res; for (let i = 0; !res; i++) try { res = await fetch(path, { method, headers: h, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' }); }
-  catch (e) { if (method === 'GET' && i < ON_ASK_AGAIN.length) { await new Promise(r => setTimeout(r, ON_ASK_AGAIN[i])); continue; }
-    onUnreached(method, path); throw { status: 0, code: 'offline', message: 'Cannot reach the Anniabreen Online server. Check your connection.' }; }
-  let j = null; try { j = await res.json(); } catch (e) { j = null; }
+  /* a question that got no answer, or only a piece of one, is asked twice more, the last time the older way: nothing changes by asking
+     again. What changes something is sent once */
+  let res, j = null, took = 0; const ask = method === 'GET';
+  for (let i = 0; ; i++) { const t0 = performance.now(); try {
+    res = ask && i === ON_ASK_AGAIN.length ? await onAskOld(path, h) : await fetch(path, { method, headers: h, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
+    try { j = JSON.parse(await res.text()); } catch (e) { j = null; if (ask && res.ok) throw e; }
+    if (ask && i === ON_ASK_AGAIN.length) onUnreached(method, path, took, true); break; }
+  catch (e) {
+    if (!i) took = performance.now() - t0; if (ask && i < ON_ASK_AGAIN.length) { await new Promise(r => setTimeout(r, ON_ASK_AGAIN[i])); continue; }
+    onUnreached(method, path, took); throw { status: 0, code: 'offline', message: 'Cannot reach the Anniabreen Online server. Check your connection.' }; } }
   if (!res.ok) throw { status: res.status, code: j && j.error && j.error.code || 'http_' + res.status, message: j && j.error && j.error.message || 'The server answered ' + res.status + '.', details: j && j.error && j.error.details };
   if (j && j.csrfToken && ON.session) ON.session.csrfToken = j.csrfToken;
   return j;
@@ -42314,12 +42327,13 @@ async function onOpen(view, note) {
   if (ON.view === 'account') return onLoadAccount();
   ccRender(onFocusFor());
 }
-async function onRefreshSession() { try { const s = await onApi('GET', '/api/session'); ON.known = !!s.known; ON.session = s.authenticated ? s : null; ON.unsure = null; } catch (e) { if (e.status === 401) { ON.session = null; ON.unsure = null; } else ON.unsure = e; } }
+async function onRefreshSession() { try { const s = await onApi('GET', '/api/session'); ON.known = !!s.known; ON.session = s.authenticated ? s : null; ON.unsure = null; if (typeof GUEST === 'object') GUEST.lost = ''; } catch (e) { if (e.status === 401) { ON.session = null; ON.unsure = null; } else ON.unsure = e; } }
 /* unsure: the server did not say whether this browser is signed in (a 401 does say: it is not). That is not "signed out": the sign-in form shown in its place sent
    a player round in a circle, each sign-in accepted and the next question lost (2026-12-27) */
 function onStuck() { ON.view = 'unavailable'; ON.err = ''; ON.busy = false; ccRender(); }
+const onLostHint = () => 'something between you and the server may be stopping it: try without a VPN, a blocker or other browser extensions' + (onBrave() ? ', turn Shields off for this page (the lion beside the address)' : '') + ', or try another browser.';
 const onStuckHtml = () => `<p>${ON.unsure ? 'The Anniabreen Online server did not answer when the game asked who you are.' : 'The Anniabreen Online server cannot be reached right now.'} If you have just made an account or signed in, you do not need to do that again.</p>
-    <p>Try again in a moment. If it stays like this, something between you and the server may be stopping it: try without a VPN or a blocker, or in another browser.</p>
+    <p>Try again in a moment. If it stays like this, ${onLostHint()}</p>
     <div class="ccmenu">${ccBtn('on-again', 'Try again', {}, 'pri big')}${ccBtn('on-home', 'Back to the title', {})}</div>`;
 /* no field takes the focus on a touch screen: the keyboard would open over the form and hide its button (phone test 12-23) */
 const onFocusFor = () => window.matchMedia && matchMedia('(pointer: coarse)').matches ? null : ({ signin: '#on-email', register: '#on-email', forgot: '#on-email', reset: '#on-pw' })[ON.view] || null;
@@ -46536,7 +46550,7 @@ window.__ONLINE = ONLINE;   // test hook (the browser flow suite); not a securit
    On the realm's own title a stranger ticks one box and presses one button: a guest account, a ready-made swordsman and the world.
    The character is kept for 7 days; "Keep" asks for an e-mail and a password, on the characters screen or over the running game,
    and the same character stays. Said once on arrival, on the characters screen, and by a quiet button in the online bar. */
-const GUEST = { open: false, name: '', ok: false, err: '', busy: '', asked: false };
+const GUEST = { open: false, name: '', ok: false, err: '', busy: '', asked: false, lost: '' };
 const guestNow = () => ON.session && ON.session.account && ON.session.account.guest || null;
 /* what an e-mail does, said truly: in the beta every character goes before launch */
 const guestStays = () => onBetaOn() ? 'it stays like every other player\'s, with everything on it, until the wipe before launch' : 'it is yours for good, with everything on it';
@@ -46549,12 +46563,20 @@ const GUEST_NAMES = [['Al', 'Bran', 'Cor', 'Dar', 'El', 'Fen', 'Gar', 'Hal', 'Is
   ['', 'a', 'e', 'i', 'o', 'an', 'en', 'or', 'il'], ['ric', 'wyn', 'dor', 'mar', 'beth', 'lin', 'ven', 'thas', 'ner', 'ra', 'mund', 'len', 'ston', 'wick']];
 const guestName = () => GUEST_NAMES.map(l => l[Math.floor(Math.random() * l.length)]).join('');
 
-/* the title asks once whether guests may come in; until the answer is there (or when it is no) it looks as it always did */
-async function guestAsk() {
-  if (GUEST.asked || !onHosted()) return; GUEST.asked = true;
-  try { const [cfg, s] = await Promise.all([onApi('GET', '/api/config'), onApi('GET', '/api/session')]); ON.cfg = cfg; ON.known = !!s.known; ON.session = s.authenticated ? s : null; } catch (e) { return; }
-  GUEST.open = !!(ON.cfg.guest && ON.cfg.guest.open) && !ON.session;
-  if (GUEST.open && CCD.screen === 'home') { GUEST.name = GUEST.name || guestName(); ccRender(); }
+/* the title asks once whether guests may come in and who this browser is; until the answer is there (or when guests may not) it looks as
+   it always did. No answer is said, with a way to ask again: the title without its guest start looked like another game (2026-12-28) */
+async function guestAsk(again) {
+  if (GUEST.asked && !again || !onHosted()) return; GUEST.asked = true; GUEST.lost = ''; if (again) { GUEST.busy = 'Asking…'; ccRender(); }
+  try { [ON.cfg] = await Promise.all([onApi('GET', '/api/config'), onRefreshSession()]); if (ON.unsure) throw ON.unsure; }
+  catch (e) { GUEST.lost = e.status ? onEsc(e.message) : `The server's answer did not arrive, so not everything can be shown here. If it stays like this, ${onLostHint()}`; }
+  GUEST.busy = ''; GUEST.open = !GUEST.lost && !!(ON.cfg.guest && ON.cfg.guest.open) && !ON.session;
+  if (CCD.screen !== 'home') return; if (GUEST.open) GUEST.name = GUEST.name || guestName(); if (GUEST.open || GUEST.lost || again || ON.session) ccRender();
+}
+/* above the Play button when there is no guest start: why */
+function guestWhyHtml() {
+  if (GUEST.open) return ''; if (GUEST.busy) return `<p class="ccnote" role="status">${GUEST.busy}</p>`;
+  if (GUEST.lost) return `<p class="warn" role="alert">${GUEST.lost}</p><div class="ccmenu">${ccBtn('gu-again', 'Try again', {}, '')}</div>`;
+  return ON.session ? `<p class="ccnote">You are signed in${guestNow() ? ' as a guest' : ''}. Press Play to go to your characters.</p>` : '';
 }
 function guestHomeHtml() {
   if (!GUEST.open) return ''; const dis = GUEST.busy ? ' disabled' : '';
@@ -48843,7 +48865,7 @@ function ccHomeHtml() {
   /* the realm's page (src/online.js onHosted, or a realm that is online only): one button into the one world. Playing alone and the
      Game Master sign-in wait behind a line at the foot, which stands open for somebody who has an offline character here */
   if (only || ONLINE.hosted()) return `<div class="cchome">${ccBrandHtml()}${only ? '' : ccRecoverHtml()}
-    <div class="ccmodes one"><section class="ccmode" aria-label="Play">${GUEST.open && onKnown() ? `<div class="ccmenu">${ccBtn('online', 'Sign in', {}, 'pri big')}</div><p class="ccnote">You have used an account here. Sign in to find your characters, or start a new one as a guest:</p>${guestHomeHtml()}` : `${guestHomeHtml()}<div class="ccmenu">${GUEST.open ? ccBtn('online', 'Sign in or create an account', {}, '') : ccBtn('online', 'Play', {}, 'pri big')}</div>`}
+    <div class="ccmodes one"><section class="ccmode" aria-label="Play">${GUEST.open && onKnown() ? `<div class="ccmenu">${ccBtn('online', 'Sign in', {}, 'pri big')}</div><p class="ccnote">You have used an account here. Sign in to find your characters, or start a new one as a guest:</p>${guestHomeHtml()}` : `${guestHomeHtml()}${guestWhyHtml()}<div class="ccmenu">${GUEST.open ? ccBtn('online', 'Sign in or create an account', {}, '') : ccBtn('online', 'Play', {}, 'pri big')}</div>`}
     <p class="ccnote">One shared world, free to play in your browser.</p></section></div>
     <div class="ccmenu cclinks">${sfDiscordHtml()}</div>
     ${only ? '' : `<details class="ccmore"${sv0 || typeof GM !== 'undefined' && GM.on ? ' open' : ''}><summary>Other ways to play</summary><section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play offline</h3>
@@ -48918,6 +48940,7 @@ $('#cc').addEventListener('click', ev => {
   const b = ev.target.closest('[data-c]'); if (!b || b.disabled || b.tagName === 'SELECT' || b.tagName === 'INPUT') return; const c = b.dataset.c; const d = b.dataset;
   if (c === 'cont') return ccContinue();
   if (c === 'online') { snd('ui.page'); sfStep('play'); ONLINE.open(); return; }
+  if (c === 'gu-again') return void guestAsk(true);
   if (c === 'gu-name') return guestAnother();
   if (c === 'gu-own') return void guestStart(true);
   if (c === 'gm') { snd('ui.page'); gmOpenLogin(); return; }

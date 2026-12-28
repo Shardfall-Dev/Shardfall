@@ -20,7 +20,9 @@ Never print either into a GitHub Actions log: the repository is public.
 
 A row with `place` = `request` and a message such as "No answer to GET /api/session" is not an error in the game: the browser sent
 that request (three times, when it only asks) and got no answer. Many such rows from many browsers mean the realm was away; a few from
-one kind of browser point to something on the player's side, such as a blocker, a VPN or a network filter.
+one kind of browser point to something on the player's side, such as a blocker, a VPN or a network filter. In brackets: "at once" was stopped inside the
+browser (a blocker, an extension), "after 3 s" got lost on the line; "Brave" is that browser, whose own line says Chrome. "Answered only
+the older way" got through at the third try, by XMLHttpRequest: something stands in front of that browser's fetch.
 
 ## The steps
 

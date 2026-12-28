@@ -4,6 +4,16 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.361 — A title that says what is wrong
+
+A player could not get past signing in with the Brave browser, on 27 and 28 December, and Chrome worked at once. Real Brave 1.101 plays the game with Shields at their defaults, and neither strict Shields nor all of Brave's own block lists stop anything of ours, so what stopped it in that player's browser is **not known**. What we could mend:
+
+- **The title says when the server's answer did not arrive**, what to try (in Brave: Shields, by name) and offers Try again. Before, it quietly came up without the guest start.
+- **Someone already signed in is told so on the title**, which also explains why there is no guest start there.
+- **A lost question is asked the last time in an older way** (XMLHttpRequest), which some things that get in front of the page leave alone. An answer that is cut short counts as lost too.
+- **For the realm's owner:** the report of a lost request says whether it was stopped at once (something in the browser) or after some seconds (the line), and whether it was Brave (`docs/server/NEWCOMER_STEPS.md`).
+- Tests: `tests/world-smoke/sign_in_lost.py`; it also runs in Brave (give its path as the browser).
+
 ## v0.360 — When the line drops just after you sign in
 
 A player's sign-ins were all accepted, but they never got to make a character (27 December). The page lost its next questions to the server, took that for "signed out" and showed the sign-in form again.
