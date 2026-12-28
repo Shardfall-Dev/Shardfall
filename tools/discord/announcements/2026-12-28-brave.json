@@ -1,0 +1,11 @@
+{
+ "channel": "announcements",
+ "content": "Thank you {@DamJ.NeT} for the report!",
+ "embeds": [
+  {
+   "title": "🔌  When the server does not answer",
+   "url": "{site}news/2026-12-28-when-the-server-does-not-answer.html",
+   "description": "A report from our Discord led to two changes in the open beta.\n\n📢  **The title page says when the server's answer did not arrive**, suggests what to try (Brave's Shields, if you use Brave) and offers Try again\n✅  **Already signed in?** The title tells you so\n🔁  **A connection that drops right after signing in** is retried by itself\n\n▶  **[Play now](https://test.anniabreen.com/)**  ·  **[Read the news]({site}news/2026-12-28-when-the-server-does-not-answer.html)**\n\nIf the game will not start for you, tell us."
+  }
+ ]
+}
