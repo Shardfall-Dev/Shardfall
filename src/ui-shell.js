@@ -69,7 +69,7 @@ function toggleCharacter() {
 
 /* ---------- the panel window: a size for each kind of content, a remembered place, moved by its title bar ---------- */
 const winKey = kind => String(kind || 'panel');
-const PANEL_MAXH = { bag: 600, menu: 620, journal: 620, skills: 680, spells: 680, abilities: 600, log: 600 };   // tall content scrolls inside a window of a sensible height
+const PANEL_MAXH = { bag: 600, menu: 620, journal: 620, skills: 680, spells: 680, abilities: 600, log: 600, chat: 600 };   // tall content scrolls inside a window of a sensible height
 function winSaved(key) { return SETTINGS.winRemember !== false ? (SETTINGS.winPos && SETTINGS.winPos[key]) || null : WIN.tmp[key] || null; }
 function winStore(key, p) { if (SETTINGS.winRemember !== false) { SETTINGS.winPos = SETTINGS.winPos || {}; SETTINGS.winPos[key] = p; } else WIN.tmp[key] = p; }
 /* first place: the backpack beside the Character window (desktop) or at the right, clear of the minimap (phone);

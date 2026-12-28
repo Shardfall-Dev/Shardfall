@@ -1,4 +1,4 @@
-/* Shardfall overhead chat rules (SF_CHAT) — v0.59. Classic Ultima Online speech: no chat window; a line you say appears
+/* Shardfall overhead chat rules (SF_CHAT) — v0.59. Classic Ultima Online speech: a line you say appears
    over your head for a few seconds and only people near you see it. One pure file (no DOM, no network, no clock of its
    own) shared by the game (build.sh puts it into the page) and the server (server/src/realtime/gateway.ts):
      clean(text)          the one sanitiser: control and bidi characters out, one line, trimmed, at most MAX_LEN characters

@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — A chat log you can open
+
+- Missed what someone said? Press **Chat log** by the minimap: every line said near you since you opened the game, with its time and who said it.
+- A gold number on the button counts the lines you have not read. The log stays shut until you press it.
+- It holds only what you could hear. Players you ignore are left out.
+
 ## v0.364 — The phone buttons as they were, and Dismount out of Sprint's way
 
 - On phones **Dismount** stands well above Sprint, so a thumb going for Sprint no longer lands on it.

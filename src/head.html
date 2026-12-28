@@ -409,6 +409,13 @@ body.portrait #ghost{left:8px;top:calc(env(safe-area-inset-top) + 112px);width:c
 @media (min-width:900px) and (min-height:620px) and (pointer:fine){#mini{width:190px;height:190px}}
 #minitip{position:fixed;z-index:40;pointer-events:none;background:rgba(10,16,30,.92);border:1px solid #c8a860;color:#f0e4c4;font:13px var(--px);padding:3px 8px;border-radius:4px;white-space:nowrap}#minitip[hidden]{display:none}   /* a computer: a minimap big enough to tell the shops apart (owner, 12-18) */
 #b-menu{font-size:20px;width:42px;height:42px}
+/* the chat log's button (src/game.js chatKeep): under ☰, in ☰'s place online; the gold count says how many lines you have not read */
+#topr .tcol{display:flex;flex-direction:column;gap:4px}#topr .tcol:not(:has(button:not([hidden]))){display:none}
+#b-heard{position:relative;width:42px;height:42px;font-size:10px;line-height:1.05}#b-heard[hidden]{display:none}#b-heard.new{box-shadow:0 0 0 2px #ffd060,0 2px 5px rgba(0,0,0,.6)}
+#b-heard i{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;padding:0 3px;box-sizing:border-box;border-radius:9px;background:#ffd060;color:#241505;font:700 11px/17px var(--px);font-style:normal;text-shadow:none}#b-heard i[hidden]{display:none}
+@media (max-height:500px) and (orientation:landscape){body.online #b-heard{margin-top:46px}}   /* a phone on its side: the online bar reaches this far right, so the button stands under it */
+@media (max-height:500px) and (orientation:landscape) and (max-width:620px){body.online #b-heard{margin-top:96px}}   /* the smallest phones: the bar is two rows */
+.chl{padding:3px 0;overflow-wrap:anywhere}.chl b{color:#f2dfa8}.chl.own b{color:#9fd0ff}
 #topr .menu{display:none;position:absolute;top:48px;right:0;grid-template-columns:repeat(2,58px);padding:6px;background:rgba(10,16,30,.92);border:1px solid var(--edge);border-radius:10px;z-index:30}
 #topr.open .menu{display:grid}#topr .menu button{width:58px;height:40px}
 #topr.open #b-menu{background:linear-gradient(#8a6a18,#4a3608)}
@@ -1058,7 +1065,7 @@ html .abs{background:radial-gradient(circle at 50% 38%,rgba(160,120,78,.45),rgba
  <div id="chips"></div>
 </div>
 <div id="tgt" class="panel" hidden></div>
-<div id="topr"><button class="round" id="b-menu" data-a="hudmenu" aria-label="Menu" aria-haspopup="dialog" aria-controls="menuScr" aria-expanded="false">☰</button><div class="panel mm" data-a="map" title="Open map"><canvas id="mini" width="380" height="380"></canvas><div id="clock"></div></div></div>
+<div id="topr"><div class="tcol"><button class="round" id="b-menu" data-a="hudmenu" aria-label="Menu" aria-haspopup="dialog" aria-controls="menuScr" aria-expanded="false">☰</button><button class="round" id="b-heard" data-a="chatlog" aria-label="Chat log" hidden>Chat<br>log<i hidden></i></button></div><div class="panel mm" data-a="map" title="Open map"><canvas id="mini" width="380" height="380"></canvas><div id="clock"></div></div></div>
 <button id="obj" data-a="journal" hidden><i>!</i><span></span></button>
 <div id="log"></div>
 <div id="act">

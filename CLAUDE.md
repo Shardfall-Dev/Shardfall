@@ -68,7 +68,7 @@ Session-by-session usage is the cost that matters.
 - War mode: attacks only from the combat stance; peace is default and never saved; Tab toggles, Q cycles targets; the server refuses swings from peace.
 - Precasting: a prepared spell holds about 30 s (`SF.MAGERY.HOLD`); don't shorten it or let weapon swings cancel it; server spells follow the same rule. Preparing any spell needs standing still (owner, 2026-12-28).
 - Movement pace is one constant, `SF.MOVE_SCALE`; tune it there, never per actor. Right mouse walks, Shift runs on computers.
-- Chat is classic overhead speech only; there is no chat window and none may be added unasked. Overhead names are on for every visible actor, drawn via `drawImage` inside `drawEnt`.
+- Chat is classic overhead speech only; no chat window stands on screen and none may be added unasked. The Chat log (owner, 2026-12-28) opens on a press and shows only what you heard. Overhead names are on for every visible actor, drawn via `drawImage` inside `drawEnt`.
 - Human sprites and armour are rendered from 3D models and follow `docs/art/ARMOR_BIBLE.md`: one silhouette per family, recolour masks, `EQ.SLOTS` ids. Creatures get no layered armour, only colour variants.
 - NPCs are drawn from the player's HERO3D sheets (`src/npc3d.js`), dressed by `SF.WARDROBE`; new NPC looks go into the wardrobe data, not the renderer.
 - Creature art: Ludo creatures replace bestiary v1, one at a time; the Ludo orc is the quality standard; never decode every own-layout creature sheet at start (about 28 MB each).
