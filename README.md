@@ -9,6 +9,13 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **Sea and rivers in the snow.** When snow lay on the ground, open water looked like a chessboard: the snow cover was cleared off only a small box in the middle of each water tile, so white corners stayed. The whole tile is cleared now (`wxTileOut`, `src/weather-fx.js`).
 - Tests: `tests/world-smoke/weather_sea.py` (snow on the grass by the sea, none on open water, checked at the tiles' corners).
 
+## v0.364 — The phone buttons as they were, and Dismount out of Sprint's way
+
+- On phones **Dismount** stands well above Sprint, so a thumb going for Sprint no longer lands on it.
+- The words stay inside the Dismount and Attack buttons, the ping no longer splits the online bar's buttons, and the empty strip under the mana bar is gone.
+- On phones the message log is shorter (three lines) and does not repeat the same line.
+- Upright, the two-row action bar and its buttons are back as they were before v0.363. The start-page line about playing sideways stays, and the log stays off your character.
+
 ## v0.363 — A clearer view on a phone held upright
 
 - The message log now sits under your character's feet, so it no longer covers you, your name or the person beside you.
