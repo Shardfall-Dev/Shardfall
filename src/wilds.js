@@ -75,6 +75,7 @@ function* wildsGenerate() {   // in steps (genWorldSteps, src/game.js)
   yield;   wildsBand();
   wildsFirst();
   wildsOldWorkings();
+  wildsHerds();
 }
 
 /* ================= STARTER GROUNDS (owner, 2026-12-03): the fields outside the capital's gates are for new characters =================
@@ -348,4 +349,39 @@ function wildsOldWorkings() {
   spots.sort((a, b) => a[2] - b[2]);
   for (const [x, y] of spots) { if (O.placed.length >= O.posts) break; if (O.placed.some(s => Math.hypot(s.x - x, s.y - y) < O.apart)) continue; const reg = regionAt(x, y);
     const s = { type: 'ratman', x: x + .5, y: y + .5, r: 8, max: 2, pack: 1, n: 0, next: 0, region: reg.id, eco: 1, biome: reg.kind, wilds: 'near', workings: 1 }; SPAWNS.push(s); O.placed.push(s); WILDS.added++; }
+}
+
+/* ================= THE TAMERS' HERDS (2026-12-27, docs/design/TAMING_PACE.md): animals worth taming near every town =================
+   A tamer spent more time looking for the next animal than taming: by Abeerdoom's West Gate lived about four horses, most of the grey
+   wolves, great harts and bears were far off, and timber wolves and black bears were three to five in the whole world. So round every
+   town (round each of Abeerdoom's gates) stand herds of the quiet kinds that teach from about 23 to 84 Animal Taming, HERDS.min to
+   HERDS.max m out. Only kinds that never start a fight; the strong pets (dire wolves, grizzlies, snappers) stay where they were, out in
+   the wilds. Black bears keep outside the starter grounds. The Quay slice keeps its tutorial balance. Own seeded stream, last of all, so
+   nothing else moves. `?wilds=off` leaves it out. */
+const HERDS = { min: 60, max: 260, apart: 32, road: 6, placed: 0, short: 0,
+  gate: [['horse', 3, 3], ['horse', 3, 3], ['timber_wolf', 3, 3], ['black_bear', 2, 1], ['grey_wolf', 3, 3], ['great_hart', 3, 3]],
+  town: [['horse', 3, 3], ['horse', 3, 3], ['timber_wolf', 3, 3], ['black_bear', 2, 1], ['grey_wolf', 3, 3], ['grey_wolf', 3, 3], ['great_hart', 3, 3], ['great_hart', 3, 3]],
+  land: { horse: 'plains', timber_wolf: 'forest', black_bear: 'forest', great_hart: 'forest' } };   // the ground each kind likes, where there is some
+function wildsHerds() {
+  const t0 = performance.now(), S = HERDS, C = ECO_CELL, rng = SIM.stream(2099, 'herds'), gates = wildsStarterGates(), mine = []; WILDS.herds = S; S.placed = S.short = 0;
+  const gateD = (x, y) => gates.length ? Math.min(...gates.map(g => Math.hypot(x - g[0], y - g[1]))) : 1e9;
+  const regionAt = (x, y) => { const cx = Math.floor(x / C), cy = Math.floor(y / C); return ECOS.regions.get('wild:crown' + cx + ',' + cy) || ECOS.regions.get('wild:' + cx + ',' + cy); };
+  const roadBy = (x, y) => { for (let b = -S.road; b <= S.road; b += 2) for (let a = -S.road; a <= S.road; a += 2) if (tAt(x + a, y + b) === T.RD || tAt(x + a, y + b) === T.SBR) return true; return false; };
+  const ground = (x, y) => { if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || (x < SW && y < SW) || levelAt(x, y) || VOID[y * W + x] || protAt(x, y)) return false; const t = tAt(x, y); if (t !== T.G && t !== T.DI) return false;
+    const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'causeway' || z === 'abgrave')) return false; return canStand({ kind: 'mon' }, x + .5, y + .5) && ecoFarFromProt(x, y, ECO_EDGE_GAP) && !roadBy(x, y); };
+  const walk = g => {   // where the townsman's own feet take him from here, on a 4 m grid out to HERDS.max m (over bridges, never over water)
+    const Q = 4, R = Math.ceil(S.max / Q) + 2, N = 2 * R + 1, seen = new Uint8Array(N * N), q = [R * N + R]; seen[q[0]] = 1;
+    const free = (a, b) => { const x = g[0] + (a - R) * Q, y = g[1] + (b - R) * Q; for (const [u, v] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) if (x + u > 1 && y + v > 1 && x + u < W - 1 && y + v < H - 1 && canStand({ kind: 'npc' }, x + u, y + v)) return true; return false; };
+    for (let h = 0; h < q.length; h++) { const a = q[h] % N, b = (q[h] / N) | 0; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const A = a + u, B = b + v; if (A < 0 || B < 0 || A >= N || B >= N || seen[B * N + A]) continue; seen[B * N + A] = 1; if (free(A, B)) q.push(B * N + A); else seen[B * N + A] = 2; } }
+    return (x, y) => seen[(Math.round((y - g[1]) / Q) + R) * N + Math.round((x - g[0]) / Q) + R] === 1; };
+  const camps = [...ECOS.camps.values()].filter(c => Number.isFinite(c.x) && Number.isFinite(c.y)), dead = SPAWNS.filter(s => s.cem);
+  const homes = gates.map(g => ({ at: g, list: S.gate })).concat(wildsTowns().filter(s => s.id !== WILDS_STARTER.town && !(s.x < SW && s.y < SW)).map(s => ({ at: [s.x, s.y], list: S.town })));
+  for (const { at, list } of homes) { const near = walk(at); for (const [type, max, pack] of list) { if (!MON[type]) continue; let spare = null, spot = null;
+    for (let k = 0; k < 500 && !spot; k++) { const a = rng() * 6.283, r = S.min + rng() * (S.max - S.min), x = Math.floor(at[0] + Math.cos(a) * r), y = Math.floor(at[1] + Math.sin(a) * r);
+      if (!ground(x, y) || (gates.length && !WILDS_STARTER.fair.includes(type) && gateD(x, y) < WILDS_STARTER.safe) || !near(x, y)) continue; const reg = regionAt(x, y); if (!reg) continue;
+      if (mine.some(s => Math.hypot(s.x - x, s.y - y) < S.apart) || dead.some(s => Math.hypot(s.x - x, s.y - y) < 40) || camps.some(c => Math.hypot(c.x - x, c.y - y) < WILDS_SPREAD.campClear)) continue;
+      if (!S.land[type] || reg.kind === S.land[type] || k > 250) spot = [x, y, reg]; else if (!spare) spare = [x, y, reg]; }
+    spot = spot || spare; if (!spot) { S.short++; continue; }
+    const [x, y, reg] = spot, s = { type, x: x + .5, y: y + .5, r: 12, max, pack, n: 0, next: 0, region: reg.id, eco: 1, biome: reg.kind, wilds: 'near', herd: 1 }; SPAWNS.push(s); mine.push(s); WILDS.added++; S.placed++; } }
+  S.ms = Math.round(performance.now() - t0);
 }

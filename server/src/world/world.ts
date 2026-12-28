@@ -688,7 +688,7 @@ export class World {
   wallNow: () => number = () => Date.now();
   private stableNote: { pet: string; type: string } | null = null;
   private deedMoves: ItemMove[] | null = null;   // owner 12-19: the pet deed a stable command wrote or took   // what the last stable command moved, for its journal row
-  private tames = new Map<string, { nid: number; realm: string; t1: number; x0: number; y0: number }>();
+  private tames = new Map<string, { nid: number; realm: string; t1: number; x0: number; y0: number; hurt0: number }>();
   private tameCd = new Map<string, number>();
   /* MP-05-06b: the summons of characters in the world (each also a live pet) */
   private conjured = new Set<Creature>();
@@ -4837,17 +4837,20 @@ export class World {
     this.petRows(a);
     for (const c of this.livePets(a)) { this.petLive.delete(c.nid); const p = this.populations.get(c.realmId); if (p) p.banish(c); }
   }
+  /* too angry to be tamed by this character (game.js tameAngry): it is after them because it was struck, or because an attempt of theirs
+     failed badly (SF.TAME). One that goes for them only on sight can be tamed while it does (docs/design/TAMING_PACE.md) */
+  private tameAngry(p: Population, c: Creature, nid: number) { return c.target === nid && c.state !== 'idle' && c.state !== 'return' && (p.now - c.lastHurt < this.SF.TAME.anger || (c.spurned || 0) > p.now); }
   private tameStart(a: Actor, nid: number): string | null {
     const p = this.populations.get(a.realmId), c = p && p.byNid.get(nid); if (!p || !c || c.dead) return 'No valid target.';
     if (this.tames.has(a.characterId)) return 'You are already taming.';
     const SF = this.SF, k = c.sp.key, called = k.startsWith('sm:') || k.startsWith('fx:') || k.startsWith('mimic:') || !!c.practice || (k.startsWith('gm:') && !(c.gm && c.hue));   // SBX-8: an event creature is never a pet, except (owner 12-19) a Game Master's rare-coated animal, the event's prize
     const why = tameRefusal(SF, { type: c.type, d: c.d, owned: !!c.pet, called, dist: Math.max(0, Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) - CARE.reachLag), los: p.los(a.s.x, a.s.y, c.s.x, c.s.y),
-      skill: SF.SK.value(a.ch, 'animaltaming'), angry: c.target === a.nid && c.state !== 'idle' && c.state !== 'return', pets: followerSlots(SF, a.pets), cdLeft: (this.tameCd.get(a.characterId) ?? -1e9) - this.now });
+      skill: SF.SK.value(a.ch, 'animaltaming'), angry: this.tameAngry(p, c, a.nid), pets: followerSlots(SF, a.pets), cdLeft: (this.tameCd.get(a.characterId) ?? -1e9) - this.now });
     if (why) return why;
     if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.pick) this.endPick(a, null); if (this.vets.has(a.characterId)) this.endVet(a, null);   // one task at a time (game.js P.task)
     this.tameCd.set(a.characterId, this.now + PET.tameCd);
     c.held = p.now + SF.TAME.time + .5;   // game.js m.taming: it holds still for the attempt
-    this.tames.set(a.characterId, { nid, realm: a.realmId, t1: this.now + SF.TAME.time, x0: a.s.x, y0: a.s.y });
+    this.tames.set(a.characterId, { nid, realm: a.realmId, t1: this.now + SF.TAME.time, x0: a.s.x, y0: a.s.y, hurt0: c.lastHurt });
     this.sink(a, 'combat', { k: 'pet', ph: 'taming', t: nid, dur: SF.TAME.time });
     return null;
   }
@@ -4859,11 +4862,12 @@ export class World {
   private tameStep(a: Actor) {
     const t = this.tames.get(a.characterId)!; if (a.ghost || !a.ch || a.realmId !== t.realm) return this.endTame(a, null);
     if (Math.hypot(a.s.x - t.x0, a.s.y - t.y0) > PET.still) return this.endTame(a, 'You stop taming.');
-    if (this.now < t.t1) return;
     const SF = this.SF, p = this.populations.get(t.realm), c = p && p.byNid.get(t.nid);
+    if (c && !c.dead && !c.pet && c.lastHurt !== t.hurt0) return this.endTame(a, 'The animal is too angry to continue taming.');   // a blow, whoever struck it, ends the attempt and its hold: a tamer never holds a beast for others to kill
+    if (this.now < t.t1) return;
     if (!p || !c || c.dead || c.pet) return this.endTame(a, 'The creature is gone.');
     if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > SF.TAME.range + .5) return this.endTame(a, 'You are too far away to continue taming.');
-    if (c.target === a.nid && c.state !== 'idle' && c.state !== 'return') return this.endTame(a, 'The animal is too angry to continue taming.');
+    if (this.tameAngry(p, c, a.nid)) return this.endTame(a, 'The animal is too angry to continue taming.');
     { const full = SF.SK.slotRefusal(followerSlots(SF, a.pets), c.type); if (full) return this.endTame(a, full); }   // SBX-14: control slots
     this.tames.delete(a.characterId); c.held = 0;
     let ok = false;
@@ -4877,7 +4881,7 @@ export class World {
       if (why) return this.endTame(a, why);
     } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
     if (!ok) {   // TASKS.tame: by its bite chance the beast turns on you
-      const bit = this.crng() < (BITE[c.type] || 0); if (bit) { c.state = 'stalk'; c.target = a.nid; c.why = 'angered by a tamer'; }
+      const bit = this.crng() < (BITE[c.type] || 0); if (bit) { c.state = 'stalk'; c.target = a.nid; c.why = 'angered by a tamer'; c.spurned = p.now + SF.TAME.spurned; }
       this.sink(a, 'combat', { k: 'pet', ph: 'failed', t: c.nid, angry: bit || undefined }); return;
     }
     const row: PetRow = { id: c.id, type: c.type, hp: Math.ceil(c.hp), order: 'follow', x: rnd2(c.s.x), y: rnd2(c.s.y), loyal: SF.SK.LOYALTY.max, fedAgo: 0, ...(c.hue ? { hue: c.hue } : {}), ...(c.q !== undefined ? { q: c.q } : {}) };   // owner 12-19: its rare coat and its quality grade go on the row

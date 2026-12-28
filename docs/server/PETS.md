@@ -12,9 +12,11 @@ Online, Animal Taming and pets are the server's. The rules are the offline game'
 
 - only kinds with a taming minimum (`SF.SK.TAME_MIN`: hare, rat, deer, boar, hound, bear, mire spider, giant spider, mud
   snapper, dire wolf), never a boss or a called creature (summons, fixtures, mimics), never someone's pet;
-- within 3 m (`SF.TAME.range`) and in sight, with at least the minimum in Animal Taming, not while it is fighting you, with a
+- within 3 m (`SF.TAME.range`) and in sight, with at least the minimum in Animal Taming, not while it is too angry (it is after you
+  and was struck in the last `SF.TAME.anger` 10 s, or a failed attempt turned it on you in the last `SF.TAME.spurned` 20 s; one that
+  goes for you only on sight can be tamed, `docs/design/TAMING_PACE.md`), with a
   pet slot free (`SF.SK.PET_LIMIT`, 5), and at most one try every 10 s;
-- the attempt takes 4 s (`SF.TAME.time`); moving more than half a metre, `pet { op: 'stop' }` or dying ends it. The creature
+- the attempt takes 4 s (`SF.TAME.time`); moving more than half a metre, `pet { op: 'stop' }`, a blow at the creature (by anyone) or dying ends it. The creature
   holds still while it lasts;
 - then the skill check on the taming window (minimum − 25 to minimum + 25), which can teach Animal Taming. Success: "It seems to
   accept you as master." The creature leaves the wild (its spawner refills at its own pace, its pack lets it go, whoever fought

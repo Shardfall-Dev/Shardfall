@@ -1257,7 +1257,7 @@ function onHousingSource() {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (node[i] !== 2) continue;
       const x0 = Math.max(0, x - 3), y0 = Math.max(0, y - 3), x1 = Math.min(W, x + 4), y1 = Math.min(H, y + 4);
       node[i] = S(x1, y1) - S(x0, y1) - S(x1, y0) + S(x0, y0) >= G ? 1 : 0; } }
-  const spawn = SPAWNS.map(s => [s.x, s.y]); for (const c of ECOS.camps.values()) spawn.push([c.x, c.y]);
+  const spawn = SPAWNS.filter(s => !s.herd).map(s => [s.x, s.y]);   /* the tamers' herds (src/wilds.js wildsHerds) take no ground from houses */ for (const c of ECOS.camps.values()) spawn.push([c.x, c.y]);
   const site = []; for (const s of SHRINES) site.push([s.x, s.y]); for (const o of STAIRS) site.push([o.x, o.y]); for (const s of STATIONS) site.push([s.x, s.y]);
   if (typeof FRONT !== 'undefined') for (const s of FRONT.sites) { if (s.k === 'camp') spawn.push([s.x, s.y]); else site.push([s.x, s.y]); }
   for (const p of onEconomySource().posts) site.push([p.x, p.y]);
@@ -1493,7 +1493,7 @@ function onPopulationSource() {
   for (const s of SPAWNS) {
     if (s.quest || !MON[s.type] || ((s.starterMoved || s.ringMoved || s.bandMoved) && !s.max && !s.nightMax)) continue;   // a post the starter grounds or the spread pass emptied (src/wilds.js) spawns nothing
     const o = { key: s.key, type: s.type, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: s.r, max: s.max };
-    if (s.nightMax) o.nightMax = s.nightMax; if (s.pack > 1) o.pack = s.pack; if (s.region) o.region = s.region; if (s.camp) o.camp = s.camp.id; if (s.boss) o.boss = true; if (s.delay) o.delay = s.delay;
+    if (s.nightMax) o.nightMax = s.nightMax; if (s.pack > 1) o.pack = s.pack; if (s.region) o.region = s.region; if (s.camp) o.camp = s.camp.id; if (s.boss) o.boss = true; if (s.delay) o.delay = s.delay; if (s.herd) o.herd = true;
     spawners.push(o); types.add(s.type);
   }
   /* MP-05-09b: each mimic chest wakes as one mimic (src/liarskeep.js lkSpring): a spawner that never fills by itself (max 0), so a

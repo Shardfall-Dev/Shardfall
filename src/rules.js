@@ -1014,7 +1014,9 @@ SF.PICK_RANGE = 1.5; SF.PICK_TIME = 1.4; SF.PICK_COOLDOWN = 20; SF.PICK_MAX_UNIT
 // §5 supporting defaults
 SF.CHEST_DIFF = [25, 55, 80]; SF.LOCK_TIME = 2;
 SF.TRAP = { place: 1.5, arm: 1, life: 180, dmg: 6, slow: .25, slowFor: 2, max: 2, spacing: 4 };
-SF.TAME = { time: 4, range: 3, slots: 2 };
+/* anger: a beast you (or your pet) struck in the last `anger` seconds is too angry to tame; so is one a failed attempt turned on you, for
+   `spurned` seconds. One that only goes for you on sight can be tamed while it does (docs/design/TAMING_PACE.md) */
+SF.TAME = { time: 4, range: 3, slots: 2, anger: 10, spurned: 20 };
 SF.VET = { range: 1.5, time: 3, heal: v => 10 + .35 * v };
 SF.weaponOf = it => SF.WEAPONS[it && SF.ITEMS[it.id] && SF.ITEMS[it.id].wpn] || null;
 /* the damage an item's swing carries before the wielder's skills: base range, plus quality (Poor -4, Exceptional +4) and the metal bonus.

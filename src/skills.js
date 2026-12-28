@@ -75,6 +75,12 @@ SF.sv = SK.value;                                   // every rules caller (craft
    Under 10.0 real every eligible use teaches 0.1–0.4. No same-target limit and no recipe taper: repetition is how you train.
    SK.POLICY is a separate, switched-off anti-automation hook for a future multiplayer server; progression never depends on it. */
 SK.GAIN = { rate: 1, floor: .01, fastBelow: 100 };   // rate: single-player tuning multiplier (documented config, 1 = reference)
+/* a skill that learns more readily than the reference (docs/design/TAMING_PACE.md): [factor, up to this real skill, factor at 100.0], falling
+   evenly between the two. Animal Taming gets one try in ten seconds and a walk to the next animal, where a sword gets a swing every two
+   or three, so at the reference chance it was by far the slowest skill of all (2026-12-27: "would discourage people"). The gain's size,
+   its 1 % floor, the gain squares and the keen hour are as for every skill. */
+SK.GAIN.ease = { animaltaming: [3, 60, 1.5] };
+SK.gainEase = (key, real10) => { const e = SK.GAIN.ease[key]; if (!e) return 1; const v = real10 / 10; return v <= e[1] ? e[0] : e[0] + (e[2] - e[0]) * Math.min(1, (v - e[1]) / (SF.SKILL_MAX / 10 - e[1])); };
 SK.POLICY = { antiMacro: false, window: 600, max: 3 };
 /* 8x8 gain squares (owner, 2026-12-18, "8x8 uo read about this"; docs/design/GAIN_SQUARES.md): the old game's anti-macro rule. The
    land is cut into SK.MACRO.size-metre squares; in one square a character gains a skill at most SK.MACRO.allowance times in
@@ -118,7 +124,7 @@ SK.powerClock = (st, day, dt) => {
 };
 SK.powerGc = (gc, on) => on && SK.POWER.on ? Math.min(1, gc * SK.POWER.mult) : gc;
 SK.windowChance = (value, min, max) => value < min ? 0 : value >= max ? 1 : (value - min) / (max - min);
-SK.gainChance = (real10, chance, success) => Math.max(SK.GAIN.floor, ((SF.SKILL_MAX - real10) / SF.SKILL_MAX + (1 - chance) * (success ? .5 : .2)) / 2 * SK.GAIN.rate);
+SK.gainChance = (real10, chance, success, key) => Math.min(1, Math.max(SK.GAIN.floor, ((SF.SKILL_MAX - real10) / SF.SKILL_MAX + (1 - chance) * (success ? .5 : .2)) / 2 * SK.GAIN.rate * (key ? SK.gainEase(key, real10) : 1)));
 /* learn from one eligible use. Returns { gained, amount, lowered, stat, reason }. ctx = { rng, now, target } */
 SK.learn = (ch, key, chance, success, ctx) => {
   ctx = ctx || {}; const rng = ctx.rng || Math.random, s = ch.skills && ch.skills[key], out = { gained: false, chance, success };
@@ -129,7 +135,7 @@ SK.learn = (ch, key, chance, success, ctx) => {
     if (L.length >= SK.POLICY.max) { ch.gainLog[k] = L; out.reason = 'anti-automation limit'; return out; } L.push(ctx.now); ch.gainLog[k] = L;
   }
   const power = ctx.power !== undefined ? !!ctx.power : !!(SK.powerOf && SK.powerOf(ch));
-  const gc = SK.powerGc(SK.gainChance(s.v, chance, success), power); out.gc = gc; if (power) out.power = true;   // the keen hour
+  const gc = SK.powerGc(SK.gainChance(s.v, chance, success, key), power); out.gc = gc; if (power) out.power = true;   // the keen hour
   if (!(s.v < SK.GAIN.fastBelow || rng() < gc)) { out.reason = 'no gain this time'; return out; }
   { const lim = SK.macroLimited(ch, key, s, ctx); if (lim) { out.reason = SK.MACRO_REASON; out.square = lim; if (lim === 2 && SK.onSquare) SK.onSquare(ch, key, ctx); return out; } }   // 8x8 gain squares: move on
   // the gain event: the skill rises if it can, and the stats may rise with it (stats can still rise at 100.0 or at the 700 cap)

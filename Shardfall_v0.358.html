@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.357</title>
+<title>Anniabreen Online v0.358</title>
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAwFBMVEWecRz/wS29iyowLzb/qBrMjRo7NTJVT0+qhT3/wDD/0i///39uUhydgkXjsUMMCw8AAAD9uy5KSlL/wy7ZlRr//wA9QlT/tzEqKjClg0AZFhf+02v/qlXImDb+vC75zWXmnRoVExYuJBb/fwD/uy7/vS4mHRE7O0KYfEGuhzb/AAD/uSxWUlP/qgAdHCF0ZEmGXhb/uy7+x0pQOxb/vC7/4XL//1ViWU1oXUuCbUfbpzXorC//zDP/wC9rTRiPZhk4DH2lAAAAQHRSTlP/Yv//Bf+OjYS9/wL////+APv+/v8B/hL+/pD/A/91/////wJPzf////8BKf8D////kv//rf8Di/////8HxP//tDyjsgAAAuBJREFUeNrtllt3ojAUhdHa+8yQGC46CorgDVCng1Wrtf3//6q5cknUAr7Mw5zVxQOwv+xzdmLRwIUybXK1zUvvaOcfhX18CQJ86Yc1AERuB0eEjkHrEuIcgMjdMUIQIjR2W/RGBcDCFHJSGNGwgbkoDfDxakEqFwhswi8FCPNyRP8yRPg9AGcWrVO5s1o5KWId0ceXARuwcGEmb+PKENBd4BcuAXwTREfxdnPX5rVrCsQxAqZ/HtAHvsvcI8RWF7VyxH3XL5rIA2wQPfKV9lw+XS6nHLHnjx4jYJ8E4OkHfBk4E3Idl0DMIDcR5NNIAXifCPtObGXyDGHFjmiD7DQJgEfzUly+o+eqUzTxQsZdAJh9od/vLEWeIqzdXhD6ZgHQEnqHNe/pSnlsFI4gbPKAdP15++Ty+T7mqYcMQOZP73ap/aV+ppa0jS57NwALAXgOIzp/NKf6gv3JqNAGJVAPCEbhMwf0wRpl/Rfb1+a6QmBzQGvahEbOD2vgEKv6iTMYqYT4wJvYUIDvjynxzVL0+p9hb6YrBOuNCsbkXGl4FFEWoDT/iWH0JAssCxZmhMUaPhluamCqywaMwatkQZ+mFlws1oDPRgjJBG4UA8bgtAXIxugDzQTvZASsA9UABigWRA9o/A5MDLDpTyfZAycMYIBi4YbvBQTtHIBswo5qgABkCx2+Hb8DUAMEIFsoC6AGaAuShZIAZoA6kCyUBDADDFC0UA7ADTBA0UI5ADdgUH3v9WdVgHfLHfxl9cur6uCTO+D/3z8rtzAy8gBYfQa6NswAaF4jxiQPSOrsxGYKQE6trfwxTAE/6h2mWw5AB68WgCVJAFq948ySlDOsAqBJyhlWAiQMkNQGkCTlDKsBcJIQfVwBwEnCg3cFAP8qyBlWBIwMOcOKAPn7oDogSa4EnPnY+g/4FwEIPXXbcVwWEMft7hMWccC7i6vxcL/d3v0uVXfb7f1Dg6jINxK4sr4ATR8u5AgW1eoAAAAASUVORK5CYII=">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2111,7 +2111,9 @@ SF.PICK_RANGE = 1.5; SF.PICK_TIME = 1.4; SF.PICK_COOLDOWN = 20; SF.PICK_MAX_UNIT
 // §5 supporting defaults
 SF.CHEST_DIFF = [25, 55, 80]; SF.LOCK_TIME = 2;
 SF.TRAP = { place: 1.5, arm: 1, life: 180, dmg: 6, slow: .25, slowFor: 2, max: 2, spacing: 4 };
-SF.TAME = { time: 4, range: 3, slots: 2 };
+/* anger: a beast you (or your pet) struck in the last `anger` seconds is too angry to tame; so is one a failed attempt turned on you, for
+   `spurned` seconds. One that only goes for you on sight can be tamed while it does (docs/design/TAMING_PACE.md) */
+SF.TAME = { time: 4, range: 3, slots: 2, anger: 10, spurned: 20 };
 SF.VET = { range: 1.5, time: 3, heal: v => 10 + .35 * v };
 SF.weaponOf = it => SF.WEAPONS[it && SF.ITEMS[it.id] && SF.ITEMS[it.id].wpn] || null;
 /* the damage an item's swing carries before the wielder's skills: base range, plus quality (Poor -4, Exceptional +4) and the metal bonus.
@@ -2439,6 +2441,12 @@ SF.sv = SK.value;                                   // every rules caller (craft
    Under 10.0 real every eligible use teaches 0.1–0.4. No same-target limit and no recipe taper: repetition is how you train.
    SK.POLICY is a separate, switched-off anti-automation hook for a future multiplayer server; progression never depends on it. */
 SK.GAIN = { rate: 1, floor: .01, fastBelow: 100 };   // rate: single-player tuning multiplier (documented config, 1 = reference)
+/* a skill that learns more readily than the reference (docs/design/TAMING_PACE.md): [factor, up to this real skill, factor at 100.0], falling
+   evenly between the two. Animal Taming gets one try in ten seconds and a walk to the next animal, where a sword gets a swing every two
+   or three, so at the reference chance it was by far the slowest skill of all (2026-12-27: "would discourage people"). The gain's size,
+   its 1 % floor, the gain squares and the keen hour are as for every skill. */
+SK.GAIN.ease = { animaltaming: [3, 60, 1.5] };
+SK.gainEase = (key, real10) => { const e = SK.GAIN.ease[key]; if (!e) return 1; const v = real10 / 10; return v <= e[1] ? e[0] : e[0] + (e[2] - e[0]) * Math.min(1, (v - e[1]) / (SF.SKILL_MAX / 10 - e[1])); };
 SK.POLICY = { antiMacro: false, window: 600, max: 3 };
 /* 8x8 gain squares (owner, 2026-12-18, "8x8 uo read about this"; docs/design/GAIN_SQUARES.md): the old game's anti-macro rule. The
    land is cut into SK.MACRO.size-metre squares; in one square a character gains a skill at most SK.MACRO.allowance times in
@@ -2482,7 +2490,7 @@ SK.powerClock = (st, day, dt) => {
 };
 SK.powerGc = (gc, on) => on && SK.POWER.on ? Math.min(1, gc * SK.POWER.mult) : gc;
 SK.windowChance = (value, min, max) => value < min ? 0 : value >= max ? 1 : (value - min) / (max - min);
-SK.gainChance = (real10, chance, success) => Math.max(SK.GAIN.floor, ((SF.SKILL_MAX - real10) / SF.SKILL_MAX + (1 - chance) * (success ? .5 : .2)) / 2 * SK.GAIN.rate);
+SK.gainChance = (real10, chance, success, key) => Math.min(1, Math.max(SK.GAIN.floor, ((SF.SKILL_MAX - real10) / SF.SKILL_MAX + (1 - chance) * (success ? .5 : .2)) / 2 * SK.GAIN.rate * (key ? SK.gainEase(key, real10) : 1)));
 /* learn from one eligible use. Returns { gained, amount, lowered, stat, reason }. ctx = { rng, now, target } */
 SK.learn = (ch, key, chance, success, ctx) => {
   ctx = ctx || {}; const rng = ctx.rng || Math.random, s = ch.skills && ch.skills[key], out = { gained: false, chance, success };
@@ -2493,7 +2501,7 @@ SK.learn = (ch, key, chance, success, ctx) => {
     if (L.length >= SK.POLICY.max) { ch.gainLog[k] = L; out.reason = 'anti-automation limit'; return out; } L.push(ctx.now); ch.gainLog[k] = L;
   }
   const power = ctx.power !== undefined ? !!ctx.power : !!(SK.powerOf && SK.powerOf(ch));
-  const gc = SK.powerGc(SK.gainChance(s.v, chance, success), power); out.gc = gc; if (power) out.power = true;   // the keen hour
+  const gc = SK.powerGc(SK.gainChance(s.v, chance, success, key), power); out.gc = gc; if (power) out.power = true;   // the keen hour
   if (!(s.v < SK.GAIN.fastBelow || rng() < gc)) { out.reason = 'no gain this time'; return out; }
   { const lim = SK.macroLimited(ch, key, s, ctx); if (lim) { out.reason = SK.MACRO_REASON; out.square = lim; if (lim === 2 && SK.onSquare) SK.onSquare(ch, key, ctx); return out; } }   // 8x8 gain squares: move on
   // the gain event: the skill rises if it can, and the stats may rise with it (stats can still rise at 100.0 or at the 700 cap)
@@ -19472,6 +19480,7 @@ function* wildsGenerate() {   // in steps (genWorldSteps, src/game.js)
   yield;   wildsBand();
   wildsFirst();
   wildsOldWorkings();
+  wildsHerds();
 }
 
 /* ================= STARTER GROUNDS (owner, 2026-12-03): the fields outside the capital's gates are for new characters =================
@@ -19745,6 +19754,41 @@ function wildsOldWorkings() {
   spots.sort((a, b) => a[2] - b[2]);
   for (const [x, y] of spots) { if (O.placed.length >= O.posts) break; if (O.placed.some(s => Math.hypot(s.x - x, s.y - y) < O.apart)) continue; const reg = regionAt(x, y);
     const s = { type: 'ratman', x: x + .5, y: y + .5, r: 8, max: 2, pack: 1, n: 0, next: 0, region: reg.id, eco: 1, biome: reg.kind, wilds: 'near', workings: 1 }; SPAWNS.push(s); O.placed.push(s); WILDS.added++; }
+}
+
+/* ================= THE TAMERS' HERDS (2026-12-27, docs/design/TAMING_PACE.md): animals worth taming near every town =================
+   A tamer spent more time looking for the next animal than taming: by Abeerdoom's West Gate lived about four horses, most of the grey
+   wolves, great harts and bears were far off, and timber wolves and black bears were three to five in the whole world. So round every
+   town (round each of Abeerdoom's gates) stand herds of the quiet kinds that teach from about 23 to 84 Animal Taming, HERDS.min to
+   HERDS.max m out. Only kinds that never start a fight; the strong pets (dire wolves, grizzlies, snappers) stay where they were, out in
+   the wilds. Black bears keep outside the starter grounds. The Quay slice keeps its tutorial balance. Own seeded stream, last of all, so
+   nothing else moves. `?wilds=off` leaves it out. */
+const HERDS = { min: 60, max: 260, apart: 32, road: 6, placed: 0, short: 0,
+  gate: [['horse', 3, 3], ['horse', 3, 3], ['timber_wolf', 3, 3], ['black_bear', 2, 1], ['grey_wolf', 3, 3], ['great_hart', 3, 3]],
+  town: [['horse', 3, 3], ['horse', 3, 3], ['timber_wolf', 3, 3], ['black_bear', 2, 1], ['grey_wolf', 3, 3], ['grey_wolf', 3, 3], ['great_hart', 3, 3], ['great_hart', 3, 3]],
+  land: { horse: 'plains', timber_wolf: 'forest', black_bear: 'forest', great_hart: 'forest' } };   // the ground each kind likes, where there is some
+function wildsHerds() {
+  const t0 = performance.now(), S = HERDS, C = ECO_CELL, rng = SIM.stream(2099, 'herds'), gates = wildsStarterGates(), mine = []; WILDS.herds = S; S.placed = S.short = 0;
+  const gateD = (x, y) => gates.length ? Math.min(...gates.map(g => Math.hypot(x - g[0], y - g[1]))) : 1e9;
+  const regionAt = (x, y) => { const cx = Math.floor(x / C), cy = Math.floor(y / C); return ECOS.regions.get('wild:crown' + cx + ',' + cy) || ECOS.regions.get('wild:' + cx + ',' + cy); };
+  const roadBy = (x, y) => { for (let b = -S.road; b <= S.road; b += 2) for (let a = -S.road; a <= S.road; a += 2) if (tAt(x + a, y + b) === T.RD || tAt(x + a, y + b) === T.SBR) return true; return false; };
+  const ground = (x, y) => { if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || (x < SW && y < SW) || levelAt(x, y) || VOID[y * W + x] || protAt(x, y)) return false; const t = tAt(x, y); if (t !== T.G && t !== T.DI) return false;
+    const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'causeway' || z === 'abgrave')) return false; return canStand({ kind: 'mon' }, x + .5, y + .5) && ecoFarFromProt(x, y, ECO_EDGE_GAP) && !roadBy(x, y); };
+  const walk = g => {   // where the townsman's own feet take him from here, on a 4 m grid out to HERDS.max m (over bridges, never over water)
+    const Q = 4, R = Math.ceil(S.max / Q) + 2, N = 2 * R + 1, seen = new Uint8Array(N * N), q = [R * N + R]; seen[q[0]] = 1;
+    const free = (a, b) => { const x = g[0] + (a - R) * Q, y = g[1] + (b - R) * Q; for (const [u, v] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) if (x + u > 1 && y + v > 1 && x + u < W - 1 && y + v < H - 1 && canStand({ kind: 'npc' }, x + u, y + v)) return true; return false; };
+    for (let h = 0; h < q.length; h++) { const a = q[h] % N, b = (q[h] / N) | 0; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const A = a + u, B = b + v; if (A < 0 || B < 0 || A >= N || B >= N || seen[B * N + A]) continue; seen[B * N + A] = 1; if (free(A, B)) q.push(B * N + A); else seen[B * N + A] = 2; } }
+    return (x, y) => seen[(Math.round((y - g[1]) / Q) + R) * N + Math.round((x - g[0]) / Q) + R] === 1; };
+  const camps = [...ECOS.camps.values()].filter(c => Number.isFinite(c.x) && Number.isFinite(c.y)), dead = SPAWNS.filter(s => s.cem);
+  const homes = gates.map(g => ({ at: g, list: S.gate })).concat(wildsTowns().filter(s => s.id !== WILDS_STARTER.town && !(s.x < SW && s.y < SW)).map(s => ({ at: [s.x, s.y], list: S.town })));
+  for (const { at, list } of homes) { const near = walk(at); for (const [type, max, pack] of list) { if (!MON[type]) continue; let spare = null, spot = null;
+    for (let k = 0; k < 500 && !spot; k++) { const a = rng() * 6.283, r = S.min + rng() * (S.max - S.min), x = Math.floor(at[0] + Math.cos(a) * r), y = Math.floor(at[1] + Math.sin(a) * r);
+      if (!ground(x, y) || (gates.length && !WILDS_STARTER.fair.includes(type) && gateD(x, y) < WILDS_STARTER.safe) || !near(x, y)) continue; const reg = regionAt(x, y); if (!reg) continue;
+      if (mine.some(s => Math.hypot(s.x - x, s.y - y) < S.apart) || dead.some(s => Math.hypot(s.x - x, s.y - y) < 40) || camps.some(c => Math.hypot(c.x - x, c.y - y) < WILDS_SPREAD.campClear)) continue;
+      if (!S.land[type] || reg.kind === S.land[type] || k > 250) spot = [x, y, reg]; else if (!spare) spare = [x, y, reg]; }
+    spot = spot || spare; if (!spot) { S.short++; continue; }
+    const [x, y, reg] = spot, s = { type, x: x + .5, y: y + .5, r: 12, max, pack, n: 0, next: 0, region: reg.id, eco: 1, biome: reg.kind, wilds: 'near', herd: 1 }; SPAWNS.push(s); mine.push(s); WILDS.added++; S.placed++; } }
+  S.ms = Math.round(performance.now() - t0);
 }
 /* ================= TOWN LIFE (Living World phase 4, v0.27; master spec §7, §14) =================
    Named townsfolk with homes, workplaces and daily routines on the world clock, guards on patrol, a travelling merchant on
@@ -24793,7 +24837,7 @@ function aiMon(m, dt) {
     if (!away && m.state !== 'idle' && !(m._side && m._side.held)) { const [ux, uy] = crowdDir(m, dx / l, dy / l, dt, tx, ty, t, spd * MOVE_SCALE, m.state === 'chase'); if (ux !== dx / l || uy !== dy / l) { const x0 = m.x, y0 = m.y; mv = moveSplit(m, ux * s, uy * s); if (mv < s * SF_MOVEMENT.CROWD.free) { m.x = x0; m.y = y0; mv = -1; } } }   // 2026-12-14: round a packmate or a passer-by in the way, never round its quarry, and on the hunt round its packmates alone (src/living.js crowdDir); not while grazing or wandering about home (ecoSeparate)
     if (mv < 0) mv = sideStep(m, dx / l * s, dy / l * s, s, tx, ty); m.speed = mv / dt; updateFacing(m, dx, dy); };
   if (d.ward && d.wardEvery && !(m.ward > 0) && GT > (m.wardAt || 0) && m.state === 'chase') { m.wardAt = GT + d.wardEvery; m.ward = d.ward; say(m, '*the bell hums: ward*'); }
-  if (m.taming > GT && m.target !== P) { m.state = 'idle'; return; }   // a creature being tamed holds still for the attempt (Shardfall: timid wildlife would otherwise bolt)
+  if (m.taming > GT && !((m.lastHurt || 0) > m.taming - SF.TAME.time - .5) && (m.target !== P || (m.state !== 'tele' && m.state !== 'strike' && m.state !== 'rec'))) { if (m.target !== P) m.state = 'idle'; return; }   // a creature being tamed holds still for the attempt (Shardfall: timid wildlife would otherwise bolt), also one that was coming for you, once its blow is done; a blow at it ends that
   if (m.lured) { if (GT > m.lured.until || m.lastHurt > m.lured.t0) m.lured = null; else { m.target = null; m.state = 'idle'; const dl = Math.hypot(m.lured.x - m.x, m.lured.y - m.y); if (dl > 1.6) step(m.lured.x, m.lured.y, d.speed * .7); else if (!m.lured.arrived) m.lured.arrived = m.lured.until = Math.min(m.lured.until, GT + 5); return; } }   // Enticement: drawn to the bard, then lingers
   if (m.hidden && dist(m, P) < 2.4 && !P.ghost && !P.hidden && ecoEnemy(m, P) && !ghHeld(m, true)) { m.hidden = false; m.target = P; m.state = 'tele'; m.st = GT; if (m.sortie) ecoSortieEnd(m); say(m, 'Ambush!'); }
   if (d.flies && drgFly(m)) { m.speed = 0; return; }   // a dragon over its lair (src/dragons.js)
@@ -26120,12 +26164,14 @@ function stealthUse() {
   else reveal('You fail to move quietly and are revealed.');
 }
 /* ---- Animal Taming ---- */
+/* too angry to tame: it is after you because you struck it, or because an attempt failed badly (SF.TAME). One that goes for you only on sight is not */
+const tameAngry = m => m.target === P && m.state !== 'idle' && (GT - (m.lastHurt || -1e9) < SF.TAME.anger || (m.spurned || 0) > GT);
 function tameStart(m) {
   const d = MON[m.type], min = tameMin(m.type);
   if (min === null || d.boss || d.scout || m.quest) return log('That creature cannot be tamed.', '#ffb070');   // m.quest: a practice creature comes back for nothing, so it is never a pet either
   if (!inReach(m, SF.TAME.range)) return;
   if (sv('animaltaming') < min) return log(`You have no chance of taming this creature (${d.n}: ${min.toFixed(1)}).`, '#ffb070');
-  if (m.target === P && m.state !== 'idle') return log('The animal is too angry to continue taming.', '#ffb070');
+  if (tameAngry(m)) return log('The animal is too angry to continue taming.', '#ffb070');
   { const full = SKD.slotRefusal(petCount(), m.type); if (full) return log(full, '#ffb070'); }   // SBX-14: control slots
   if (!cdReady('tame', 10)) return;
   m.taming = GT + SF.TAME.time + .5; P.task = { kind: 'tame', m, label: 'Taming ' + d.n, t0: GT, t1: GT + SF.TAME.time, still: true, x0: P.x, y0: P.y }; say(P, pick(['I always wanted a ' + d.n + ' like you.', 'Good ' + d.n + '.', 'Here ' + d.n + '.', 'I won\'t hurt you.']));
@@ -26316,9 +26362,9 @@ const TASKS = {
     }
     log(found ? `You uncover ${found} hidden thing${found > 1 ? 's' : ''}.` : ok ? 'You can see nothing hidden there.' : 'You fail to see anything hidden.', found ? '#ffe08a' : undefined); FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8, r }); },
   tame: t => { const m = t.m, d = MON[m.type], min = tameMin(m.type); if (!alive(m) || dist(m, P) > SF.TAME.range + .5) return log('You are too far away to continue taming.');
-    if (m.target === P && m.state === 'chase') return log('The animal is too angry to continue taming.', '#ffb070');
+    if (tameAngry(m) || (m.lastHurt || 0) > t.t0) return log('The animal is too angry to continue taming.', '#ffb070');   // struck meanwhile, by anyone
     if (skillCheck('animaltaming', ...SKD.tameWindow(min))) { m.kind = 'pet'; if (m.sp) { m.sp.n--; if (m.sp.camp) m.sp.camp.removed(); m.sp = null; } if (m.sortie) ecoSortieEnd(m); m.leader = null; m.order = 'follow'; m.slots = 1; m.loyal = SKD.LOYALTY.max; m.fedAt = GT; m.bondAt = GT; m.bonded = false; m.name = petNameOf(m.type, m.hue); { const b = SKD.petMaxHp(MON[m.type], m.q, m.gr); m.hp = Math.min(b, Math.round(m.hp * b / Math.max(1, m.max || b))); m.max = b; } m.state = ''; m.target = null; m.hidden = false; m.lured = null; for (const e of ents) if (e.target === m) { e.target = null; e.state = 'return'; } P.sel = m; simAdopt(m); log(`It seems to accept you as master.`, '#7ee08a'); if (m.hue) log(`Its ${SF_RAREHUES.gradeName(m.hue)} ${SF_RAREHUES.HUES[m.hue].n} coat is yours now; it keeps it for life.`, '#ffe08a'); questEvent({ type: 'tame', mon: m.type }); }
-    else { log('You fail to tame the creature.'); if (R() < d.bite) { m.target = P; m.state = 'chase'; log('You seem to anger the beast!', '#ff8a6a'); } } },
+    else { log('You fail to tame the creature.'); if (R() < d.bite) { m.target = P; m.state = 'chase'; m.spurned = GT + SF.TAME.spurned; log('You seem to anger the beast!', '#ff8a6a'); } } },
   revive: t => { const g = t.g, i = (P.petGhosts || []).indexOf(g); if (i < 0) return;   // SBX-14: the spirit comes back beside you
     if (!SF.count(P.pack, 'bandage')) return log('You have no bandage left.', '#ffb070'); SF.removeQty(P.pack, 'bandage', 1);
     const a1 = skillCheck('veterinary', 0, 120), a2 = skillCheck('animallore', 0, 120);
@@ -30260,7 +30306,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { npcCallGuards, ablClearLine, swingDelayOf, abKingWords, abLetterWords, gqBlock, howFar, signText, BDS, gqLead, gqNextLead, placeWay, patch, errandNode, errandHere, doorYields, gqChoices, leadCard, giverWay, haunt, grounds, delve, workplace, crossing, gqTooHard, gqWarnText, gqAll, gqClaim, drillTalk, questHold, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, surfaceOf, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { tameStart, npcCallGuards, ablClearLine, swingDelayOf, abKingWords, abLetterWords, gqBlock, howFar, signText, BDS, gqLead, gqNextLead, placeWay, patch, errandNode, errandHere, doorYields, gqChoices, leadCard, giverWay, haunt, grounds, delve, workplace, crossing, gqTooHard, gqWarnText, gqAll, gqClaim, drillTalk, questHold, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, surfaceOf, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)
@@ -42126,7 +42172,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.357","protocol":8,"rules":"e19f805c1316625bced9ee411cd7e6ded166011f3927f83403762e64b3a84230"};
+const SF_RELEASE = {"build":"0.358","protocol":8,"rules":"6cbafcd1c89e3d41068f34e0f15d2cfb01ee085dfac567332f7b737b06262d0c"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -43386,7 +43432,7 @@ function onHousingSource() {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (node[i] !== 2) continue;
       const x0 = Math.max(0, x - 3), y0 = Math.max(0, y - 3), x1 = Math.min(W, x + 4), y1 = Math.min(H, y + 4);
       node[i] = S(x1, y1) - S(x0, y1) - S(x1, y0) + S(x0, y0) >= G ? 1 : 0; } }
-  const spawn = SPAWNS.map(s => [s.x, s.y]); for (const c of ECOS.camps.values()) spawn.push([c.x, c.y]);
+  const spawn = SPAWNS.filter(s => !s.herd).map(s => [s.x, s.y]);   /* the tamers' herds (src/wilds.js wildsHerds) take no ground from houses */ for (const c of ECOS.camps.values()) spawn.push([c.x, c.y]);
   const site = []; for (const s of SHRINES) site.push([s.x, s.y]); for (const o of STAIRS) site.push([o.x, o.y]); for (const s of STATIONS) site.push([s.x, s.y]);
   if (typeof FRONT !== 'undefined') for (const s of FRONT.sites) { if (s.k === 'camp') spawn.push([s.x, s.y]); else site.push([s.x, s.y]); }
   for (const p of onEconomySource().posts) site.push([p.x, p.y]);
@@ -43622,7 +43668,7 @@ function onPopulationSource() {
   for (const s of SPAWNS) {
     if (s.quest || !MON[s.type] || ((s.starterMoved || s.ringMoved || s.bandMoved) && !s.max && !s.nightMax)) continue;   // a post the starter grounds or the spread pass emptied (src/wilds.js) spawns nothing
     const o = { key: s.key, type: s.type, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: s.r, max: s.max };
-    if (s.nightMax) o.nightMax = s.nightMax; if (s.pack > 1) o.pack = s.pack; if (s.region) o.region = s.region; if (s.camp) o.camp = s.camp.id; if (s.boss) o.boss = true; if (s.delay) o.delay = s.delay;
+    if (s.nightMax) o.nightMax = s.nightMax; if (s.pack > 1) o.pack = s.pack; if (s.region) o.region = s.region; if (s.camp) o.camp = s.camp.id; if (s.boss) o.boss = true; if (s.delay) o.delay = s.delay; if (s.herd) o.herd = true;
     spawners.push(o); types.add(s.type);
   }
   /* MP-05-09b: each mimic chest wakes as one mimic (src/liarskeep.js lkSpring): a spawner that never fills by itself (max 0), so a
