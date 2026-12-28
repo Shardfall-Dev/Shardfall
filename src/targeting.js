@@ -113,7 +113,13 @@ function tgtCycle(kind, step) {
   const L = tgtList(kind);
   if (!L.length) { const k = kind === 'hostile' && typeof kbKeyOf === 'function' && kbKeyOf('tgt:nextperson', 'shift+e'), people = k && tgtCandidates('person').length;   // QA-16: say where the people are
     return log(TGT_NONE[kind] + (people ? ' ' + (typeof kbLabel === 'function' ? kbLabel(k) : k) + ' picks the people near you.' : ''), '#b6a68a'); }
-  const i = L.indexOf(P.sel); tgtSelect(step === 0 ? L[0] : i < 0 ? (step > 0 ? L[0] : L[L.length - 1]) : L[(i + step + L.length) % L.length]);
+  const i = L.indexOf(P.sel); tgtSelect(step === 0 ? L[0] : i < 0 ? (step > 0 ? tgtFirst(kind, L) : L[L.length - 1]) : L[(i + step + L.length) % L.length]);
+}
+/* Next hostile with nobody hostile chosen yet: the errand's own practice foe in the list before a hare that stands closer, as the first press of Attack
+   does it (game.js errandFoe; QA356-07). What means you harm and is nearer keeps its place, and every later press walks the list as always */
+function tgtFirst(kind, L) {
+  const d = kind === 'hostile' && typeof drillAbout === 'function' ? drillAbout() : null, f = d && (L.includes(d) ? d : L.find(e => e.kind === 'mon' && e.name === d.name));
+  return f && !['hostile', 'territorial'].includes(((typeof ecoP === 'function' && ecoP(L[0].type)) || {}).temper) ? f : L[0];
 }
 /* the history: written only by an accepted deliberate action on someone else (never yourself) or Set Last Target */
 function tgtCommit(e, hostile) {

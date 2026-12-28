@@ -152,9 +152,12 @@ export class Characters {
     });
   }
   private async quarantine(accountId: string, id: string) {
-    const rows = (await this.db.query(`select i.id, i.container, i.slot, i.item_def, i.qty from game.items i join game.characters c on c.id = i.character_id
+    const rows = (await this.db.query(`select i.id, i.container, i.slot, i.item_def, i.qty, c.quests from game.items i join game.characters c on c.id = i.character_id
       where i.character_id = $1 and c.account_id = $2 and c.deleted_at is null`, [id, accountId])).rows;
     const bad = rows.map((r: any) => ({ id: r.id as string, reason: this.rules.checkStoredItem(r) })).filter(b => b.reason) as { id: string; reason: string }[];
+    /* QA356-05: the royal letter could be banked in v0.356 and had again from its giver. Spares go the same way (kept for a GM to see, journaled) */
+    const Q = rows.length && rows[0].quests || {}, held = rows.filter((r: any) => !bad.some(b => b.id === r.id)).map((r: any) => ({ id: r.item_def, row: r.id as string, bank: r.container === 'bank' }));
+    for (const s of this.SF.questSpare(held, (q: string) => !!Q[q] && Q[q].s === 'active') as typeof held) bad.push({ id: s.row, reason: 'spare_quest_item' });
     if (!bad.length) return 0;
     const moved = await tx(this.db, async c => {
       /* one statement: what is deleted is exactly what is inserted (a row another load already moved is simply not there) */

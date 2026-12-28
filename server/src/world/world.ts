@@ -118,7 +118,7 @@ const BANNER_WHY = {
 } as const;
 import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, greenhandsToDrop, type Party, type Invite } from './party';   // MP-08b
 import { Deeds, DEEDS } from './deeds';
-import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, currentStep, questsAt, spokenTo, givesAt, endsAt, questHold, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, audience, COURT, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
+import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, currentStep, questsAt, spokenTo, givesAt, endsAt, questHold, questThingFor, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, audience, COURT, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { ContractBook, CONTRACTS, HOLDER as CHOLDER, unpackContracts, newContract, newParcel, rowOf as rowOfRec, type Contract, type Parcel, type Rec } from './contracts';   // SBX-4, contracts and bounties
 import { VendorBook, VENDORS, unpackVendors, freshVendor, goodsView, wageOf, notePeak, rowOf as rowOfVendor, holder as vholder, type Vendor } from './vendors';   // UOR-4a, player vendors
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
@@ -1183,7 +1183,7 @@ export class World {
         else if (kept < known.size) for (const o of known.bodies.values()) if (o.realmId !== realm || o.cell < 0 || ((o.kind === 'player' || o.kind === 'creature') && o.hidden) || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > (stillBody(o) ? LS2 : L2)) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
         // SF-QA-021: newcomers are announced nearest first, ENTER_PER_TICK at a time; the others wait for the next tick
         if (fresh.length > ENTER_PER_TICK) { fresh.sort((p, q) => p[0] - q[0]); fresh.length = ENTER_PER_TICK; this.stats.entersDeferred++; }
-        for (const [, o] of fresh) { known.add(o); this.sink(v, 'actor.enter', this.enterPayload(o)); }
+        for (const [, o] of fresh) { known.add(o); this.sink(v, 'actor.enter', o.kind === 'remains' && this.letterOn(v, o) ? Object.assign(this.enterPayload(o), { letter: true }) : this.enterPayload(o)); }
         const self = this.selfPayload(v);
         const changed = selfChanged(v, self);   // always: it records what is sent
         if (moves.length || changed || this.tick % SELF_KEEPALIVE_TICKS === 0 || (both && this.tick % SELF_KEEPALIVE_TICKS === 1)) { MOVES_TEXT.moves = moves; MOVES_TEXT.text = mt; try { this.sink(v, 'state', { tick: this.tick, you: self, moves }); } finally { MOVES_TEXT.moves = null; MOVES_TEXT.text = null; } }
@@ -4087,6 +4087,9 @@ export class World {
     (c.ghTold ||= new Set()).add(a.nid); a.ghNoted = this.now; this.sink(a, 'combat', { k: 'gh', ph: 'held', t: a.nid, msg: GH.LINES.held(c.d.n) });
   }
   /* may this character look into or take from remains? A Greenhand's kill is theirs; a Greenhand waits two minutes for another's */
+  /* QA356-08: the body of this character's own kill still holds what their errand asks for (the royal letter). Only they are told, never a bystander or
+     another hunter, and it stops being true when somebody else takes it; after a restart nobody's kill is known and the line leads to the giver */
+  private letterOn(a: Actor, r: Remains) { return !!r.mon && r.kc === a.characterId && !!a.ch && questThingFor(this.SF, a.ch, r.cont.items); }
   private lootRefusal(a: Actor, r: Remains): string | null {
     if (!r.mon || !r.kc) return null;
     const killer = this.actors.get(r.kc);
@@ -5933,7 +5936,7 @@ export class World {
     if (of) { r.coat = of.pet && of.pet.coat !== undefined ? of.pet.coat : coatOfNid(of.nid); if (of.hue) r.hue = of.hue; }   // it lies in the coat it lived in
     if (roll.find && by) this.rares.found(this.SF, realmId, roll.find, { by: { characterId: by.characterId, name: by.info.name }, source: 'kill', remains: r.id, x, y, mon: type, spawner: sp }, this.now, this.ledger);
     if (drill) r.carved = true;   // SBX-8: nor hides or meat from an event creature raised without its loot, nor (Codex QA 12-23) from a practice creature, whoever killed it: the drill comes back, so its body gives nothing. Saved with the ground row (sk)
-    if (by) { r.kc = by.characterId; r.kg = GH.active(by.gh); r.at = this.now; }   // the Greenhand loot rules (lootRefusal): whose kill, and when
+    if (by) { r.kc = by.characterId; r.kg = GH.active(by.gh); r.at = this.now; r.letterSent = this.letterOn(by, r); }   // the Greenhand loot rules (lootRefusal): whose kill, and when
     if (this.ledger && items.length) { const g = goldIn(items), ev = d.gmEv ? { event: d.gmEv, gm: d.gmBy } : {}; this.ledger.ground(realmId, { op: 'loot', category: d.gmEv ? 'gm_event' : 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: Object.assign({ remains: r.id, mon: type, killer }, ev) }); }   // SBX-8: an event creature's loot is the event's (gm_event)   // a source, written with the ground row that first holds it
     return r;
   }
@@ -6016,6 +6019,7 @@ export class World {
       if (!v || !v.viewing || v.ghost || v.realmId !== r.realmId || !v.known.has(r) || (r.ship ? this.holdRefusal(v, r, false) !== null : (v.s.x - r.s.x) ** 2 + (v.s.y - r.s.y) ** 2 > reach2)) { r.watch.delete(id); continue; }   // UOR-6: a hold's watchers stay aboard by the hatch
       this.sink(v, 'remains', { nid: r.nid, full, items });
     }
+    if (r.mon && r.kc) { const k = this.actors.get(r.kc), on = !!k && this.letterOn(k, r); if (on !== !!r.letterSent) { r.letterSent = on; if (k && k.viewing && k.realmId === r.realmId && k.known.has(r)) this.sink(k, 'remains', { nid: r.nid, full, letter: on }); } }
     const one = this.groundOne(r), oneKey = one ? one[0] + ':' + one[1] : '';   // ground items: what a lone thing is, and how many
     if (full === r.fullSent && oneKey === (r.oneSent || '')) return; r.fullSent = full; r.oneSent = oneKey;
     const r2 = this.viewRadius * this.viewRadius;
@@ -9216,7 +9220,7 @@ export class World {
     if (k) this.sink(a, 'counter', this.counterView(a, k));
     this.onTrade({ characterId: a.characterId, op: 'quest.' + cmd.act, keeper: k ? k.post.key : 'market', itemDef: d.id, gold: r.gold || undefined });
     if (cmd.act === 'accept') this.drills.delete(a.characterId);
-    if (cmd.act === 'claim' && GH.active(a.gh)) {
+    if ((cmd.act === 'claim' || end) && GH.active(a.gh)) {   // every way it can end is an errand done: the letter sold or kept counted as nothing (QA356-06)
       const q = questsOf(ch), later = !d.auto && Object.keys(q).filter(id => q[id].s === 'done' && id !== COURT.ID && !B.byId.get(id)?.auto).length === 1;
       if (d.id === 'RM1' || d.id === 'RM2' || later) this.onNewcomer?.(a.accountId, d.id === 'RM1' ? 'rats' : d.id === 'RM2' ? 'bigrat' : 'errand');
     }
@@ -9250,6 +9254,10 @@ export class World {
       const dr = c.practice!, a = this.actors.get(dr.owner), P0 = B.D.practice.find(x => x.key === dr.key);
       if (c.dead || !p.byNid.has(nid)) { this.practiceLive.delete(nid); continue; }
       const keep = !!a && !!a.ch && !!P0 && a.realmId === c.realmId && !a.ghost && drillOn(SF, B, a.ch, P0) && Math.hypot(a.s.x - P0.x, a.s.y - P0.y) <= P0.near * 2.5;
+      /* the one it was for is done with it, or gone, while someone else on the same errand is in the fight: it is theirs now, and does not vanish
+         under their blows (QA v0.356, four on the Stolen Letter at once) */
+      const b = keep || !P0 || !c.target ? undefined : this.byNid.get(c.target);
+      if (b && b !== a && b.kind === 'player' && b.ch && !b.ghost && b.realmId === c.realmId && drillOn(SF, B, b.ch, P0!) && Math.hypot(b.s.x - P0!.x, b.s.y - P0!.y) <= P0!.near * 2.5) { dr.owner = b.characterId; continue; }
       if (!keep && !(a && a.ch && c.target === a.nid && !a.ghost && a.realmId === c.realmId && !dr.bold && !!P0 && drillOn(SF, B, a.ch, P0))) { p.banish(c); this.practiceLive.delete(nid); this.stats.drillsGone++; continue; }
       if (dr.bold && a && !a.ghost && !c.target && (this.now >= dr.bold || Math.hypot(a.s.x - c.s.x, a.s.y - c.s.y) < BOLD.near)) p.provoked(c, a.nid, 'a market rat');   // game.js TUT_BOLD
     }

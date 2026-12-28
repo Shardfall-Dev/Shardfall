@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.358</title>
+<title>Anniabreen Online v0.359</title>
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAwFBMVEWecRz/wS29iyowLzb/qBrMjRo7NTJVT0+qhT3/wDD/0i///39uUhydgkXjsUMMCw8AAAD9uy5KSlL/wy7ZlRr//wA9QlT/tzEqKjClg0AZFhf+02v/qlXImDb+vC75zWXmnRoVExYuJBb/fwD/uy7/vS4mHRE7O0KYfEGuhzb/AAD/uSxWUlP/qgAdHCF0ZEmGXhb/uy7+x0pQOxb/vC7/4XL//1ViWU1oXUuCbUfbpzXorC//zDP/wC9rTRiPZhk4DH2lAAAAQHRSTlP/Yv//Bf+OjYS9/wL////+APv+/v8B/hL+/pD/A/91/////wJPzf////8BKf8D////kv//rf8Di/////8HxP//tDyjsgAAAuBJREFUeNrtllt3ojAUhdHa+8yQGC46CorgDVCng1Wrtf3//6q5cknUAr7Mw5zVxQOwv+xzdmLRwIUybXK1zUvvaOcfhX18CQJ86Yc1AERuB0eEjkHrEuIcgMjdMUIQIjR2W/RGBcDCFHJSGNGwgbkoDfDxakEqFwhswi8FCPNyRP8yRPg9AGcWrVO5s1o5KWId0ceXARuwcGEmb+PKENBd4BcuAXwTREfxdnPX5rVrCsQxAqZ/HtAHvsvcI8RWF7VyxH3XL5rIA2wQPfKV9lw+XS6nHLHnjx4jYJ8E4OkHfBk4E3Idl0DMIDcR5NNIAXifCPtObGXyDGHFjmiD7DQJgEfzUly+o+eqUzTxQsZdAJh9od/vLEWeIqzdXhD6ZgHQEnqHNe/pSnlsFI4gbPKAdP15++Ty+T7mqYcMQOZP73ap/aV+ppa0jS57NwALAXgOIzp/NKf6gv3JqNAGJVAPCEbhMwf0wRpl/Rfb1+a6QmBzQGvahEbOD2vgEKv6iTMYqYT4wJvYUIDvjynxzVL0+p9hb6YrBOuNCsbkXGl4FFEWoDT/iWH0JAssCxZmhMUaPhluamCqywaMwatkQZ+mFlws1oDPRgjJBG4UA8bgtAXIxugDzQTvZASsA9UABigWRA9o/A5MDLDpTyfZAycMYIBi4YbvBQTtHIBswo5qgABkCx2+Hb8DUAMEIFsoC6AGaAuShZIAZoA6kCyUBDADDFC0UA7ADTBA0UI5ADdgUH3v9WdVgHfLHfxl9cur6uCTO+D/3z8rtzAy8gBYfQa6NswAaF4jxiQPSOrsxGYKQE6trfwxTAE/6h2mWw5AB68WgCVJAFq948ySlDOsAqBJyhlWAiQMkNQGkCTlDKsBcJIQfVwBwEnCg3cFAP8qyBlWBIwMOcOKAPn7oDogSa4EnPnY+g/4FwEIPXXbcVwWEMft7hMWccC7i6vxcL/d3v0uVXfb7f1Dg6jINxK4sr4ATR8u5AgW1eoAAAAASUVORK5CYII=">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1685,6 +1685,16 @@ SF.transfer = (from, to, uid, qty, opt) => {
   if (moving === it) { from.items.splice(idx, 1); } else { it.qty -= qty; }
   from.ver++; return { ok: true, qty };
 };
+
+/* what never leaves its character (trade: false: the journal, a quest's own thing) goes into no bank or hold either: the bank took the sealed royal
+   letter, and its giver, who looked in the pack, handed out a second one (QA356-05). The page and the server ask the same; taking such a thing
+   out of a bank it is already in stays open. '' when it may go */
+SF.keepRefusal = it => it && SF.ITEMS[it.id] && SF.ITEMS[it.id].trade === false ? 'That stays with you: it cannot be put away.' : '';
+/* a quest's own thing this character has, in the pack or (from before that rule) in the bank */
+SF.questHas = (ch, id) => SF.count(ch.pack, id) + (ch.bank && ch.bank.items ? SF.count(ch.bank, id) : 0);
+/* which of these stored things are spare quest things (SF.ITEMS[id].quest): all of them once the errand is not in hand, else all but one, the pack's
+   first. rows: { id, bank }; active(quest). An opened letter is a keepsake, not one of these */
+SF.questSpare = (rows, active) => { const seen = new Set(), of = r => SF.ITEMS[r.id] && SF.ITEMS[r.id].quest; return rows.filter(of).sort((a, b) => !!a.bank - !!b.bank).filter(r => !active(of(r)) || seen.has(r.id) || !seen.add(r.id)); };
 
 /* QA v0.311 P1: how many units of stack `it` addItem would take into `to` under `cap` (no cap: the whole stack). The pack window,
    the ship's hold and the bank offer this as the default part to move, so a merged load too heavy to lift at once comes out in
@@ -23805,8 +23815,8 @@ const errandHere = n => !!n && SERVED === n && !!errandNode();
 /* badly hurt for the first time: which button helps. Once a session, only while a Greenhand */
 function leadHurt() {
   if (LEAD.hurt || P.ghost || !(P.hp > 0) || P.hp > SF.maxHp(P) * .45 || !ghActive() || !SF.count(P.pack, 'bandage')) return; LEAD.hurt = true;
-  const k = typeof kbKeyOf === 'function' ? kbKeyOf('act:firstaid', 'f') : 'f';
-  logKeep(phoneUI() || !k ? 'You are badly hurt. Tap Bandage on the bar, or run: most beasts give up.' : `You are badly hurt. Press ${typeof kbLabel === 'function' ? kbLabel(k) : k.toUpperCase()} to bandage yourself, or run: most beasts give up.`, '#ffb070', 12);
+  const k = tipBtn('act:firstaid', 'f');   // on a controller its button, not the F of a keyboard nobody has in hand
+  logKeep(tipTouch() ? 'You are badly hurt. Tap Bandage on the bar, or run: most beasts give up.' : `You are badly hurt. ${k ? `Press ${k} to bandage yourself` : tipNone('act:firstaid', 'Bandage').replace(/\.$/, '')}, or run: most beasts give up.`, '#ffb070', 12);
 }
 /* ================= The newcomer's one line of help (src/newtips.js, docs/design/NEWCOMER_TIPS.md) =================
    New-player QA, 2026-12-27 (NPE-07, NPE-13): how to fight, heal and put a thing on was said once in the message log and was gone under
@@ -23814,12 +23824,29 @@ function leadHurt() {
    helps now. It is worked out from what is going on and never waits to be pressed away: it goes when the thing is done, and "Stop
    tracking" in the journal switches it off with the other suggestions. Nothing here acts, changes a rule or is saved.
    - drillAbout(): an errand's own practice creature near you (the names stand back for it, game.js npOverlay)
-   - newFight(touch): how THIS character fights. A mage who was told "press Space" boxed three rats with bare hands and lost
+   - newFight(touch, foe): how THIS character fights. A mage who was told "press Space" boxed three rats with bare hands and lost
+   - tipBtn / tipNone: the button a thing has now, or the words for "none" (another controller set, or Options). Never "Press  and..."
    - newTip(): the line, or '' */
 const tipKey = (id, def) => { const v = typeof kbKeyOf === 'function' ? kbKeyOf(id, def) : def; return v ? (typeof kbLabel === 'function' ? kbLabel(v) : v.toUpperCase()) : ''; };
 const tipPad = () => typeof GP !== 'undefined' && GP.on && GP.mode === 'pad';
-/* the button of a thing: on a controller where the player has it now (padlayers.js), or where the Legacy layout has it; else its key */
-const tipBtn = (id, key, old) => !tipPad() ? tipKey(id, key) : plLayered() ? plGlyphOf(id) || (Object.values(plLoad().taps).includes(id) ? plLoad().taps.rb === id ? 'RB' : 'LB' : '') : old;
+/* where a thing is on the controller in the player's hands, or '' (QA356-02, -03). Layered: the global buttons, the set in play, the bumper taps,
+   then what a held bumper always does (padlayers.js). Legacy: its own table (gamepad.js GP_MAP); a bar slot only while the D-pad shows it */
+const TIP_LEGACY = { 0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'LB', 5: 'RB', 7: 'RT', 8: 'View', 9: 'Menu', 11: 'R3', 12: 'D-pad up', 13: 'D-pad down', 14: 'D-pad left', 15: 'D-pad right' };
+function tipPadBtn(id) {
+  const m = /^slot:(\d+)$/.exec(id), v = m ? +m[1] - (P.hbPage || 0) * 3 : 0, vis = v >= 1 && v <= 3 ? 'vis:' + v : '';   // the three slots the D-pad has now (keys.js inputVis)
+  if (!plLayered()) { const j = Object.keys(GP_MAP).find(k => GP_MAP[k].act && (GP_MAP[k].act === id || GP_MAP[k].act === vis)); return j ? TIP_LEGACY[j] || '' : ''; }
+  const at = plGlyphOf(id) || (vis && plGlyphOf(vis)); if (at) return at;
+  const taps = plLoad().taps, held = (o, l) => { const b = o && Object.keys(o).find(k => (Array.isArray(o[k]) ? o[k][0] : o[k]) === id); return b ? l + '+' + (PL_DIRS.includes(b) ? 'D-pad ' + b : b.toUpperCase()) : ''; };
+  return taps.rb === id ? 'RB' : taps.lb === id ? 'LB' : typeof PL_RB === 'undefined' ? '' : held(PL_RB, 'RB') || held(PL_LB, 'LB') || held(PL_CHORD, 'LB+RB');
+}
+/* the button of a thing: on a controller where the player has it now, else its key. '' when nothing does it: then say tipNone, never a blank */
+const tipBtn = (id, key) => !tipPad() ? tipKey(id, key) : tipPadBtn(id);
+/* nothing in reach does it. Another controller set may have it; else where to give it one. Nothing is ever bound for the player */
+function tipOther(ids, what) {
+  if (!tipPad() || !plLayered()) return ''; const c = plLoad(), a = c.active, i = c.sets ? [(a + 1) % 3, (a + 2) % 3].find(k => PL_LAYERS.some(L => Object.values(c.sets[k][L] || {}).some(x => ids.includes(x)))) : undefined;
+  return i === undefined ? '' : `${what} is in the ${c.sets[i].name} set: hold LB and RB and press D-pad ${i === (a + 1) % 3 ? 'right' : 'left'}.`;
+}
+const tipNone = (id, what) => tipOther([id], what) || `${what} has no ${tipPad() ? 'button' : 'key'} now: give it one in Options, Controls.`;
 let DRILL_NEAR = { t: -9, m: null };
 function drillAbout() {
   if (GT - DRILL_NEAR.t < .25 && GT >= DRILL_NEAR.t) return DRILL_NEAR.m; DRILL_NEAR = { t: GT, m: null };
@@ -23827,41 +23854,69 @@ function drillAbout() {
   for (const k in TUT_PRACTICE) { const c = TUT_PRACTICE[k]; if (!c.ease || gq(c.q).s !== 'active' || gqStep(c.q) !== c.step) continue; const m = marketRat(c.name); if (m && dist(m, P) < 14) return DRILL_NEAR.m = m; }
   return null;
 }
-/* the spell a character who is better at Magery than with what is in hand would throw: on the bar, within their skill, at one creature */
+/* the spell a character who is better at Magery than with what is in hand would throw: within their skill, at one creature, in their book.
+   One they can pay for now comes before one they cannot (QA356-01), one on the bar before one only in the book.
+   ready: it can be cast now; lack: what is missing, in words */
+const tipDirect = s => !!s && s.effect === 'direct' && !s.radius && sv('magery') >= s.min;
+const tipLack = sp => { const r = sp.regs.filter(x => !SF.count(P.pack, x)); return r.length ? 'no ' + r.map(x => SF.ITEMS[x].n.toLowerCase()).join(' and no ') : P.mana < sp.mp ? `not enough mana (${sp.mp})` : ''; };
+function tipSpellAt(id, i) {
+  const sp = SF.SPELL[id], lack = tipLack(sp), k = i < 0 ? tipBtn('spell:' + id, null) : tipPad() ? tipBtn('spell:' + id) || tipBtn('slot:' + (i + 1)) : tipKey('slot:' + (i + 1), String(i + 1)) || tipKey('spell:' + id, null);
+  return { i, id, sp, n: sp.n, key: k, ready: !lack, lack };
+}
 function tipSpell() {
   if (sv('magery') < 30 || sv('magery') <= sv(wDef().skill)) return null;
-  const i = (P.hotbar || []).slice(0, 12).findIndex(h => { const s = h && h.k === 'spell' && SF.SPELL[h.id]; return s && s.effect === 'direct' && !s.radius && sv('magery') >= s.min; }); if (i < 0) return null;
-  const sp = SF.SPELL[P.hotbar[i].id]; return { i, sp, n: sp.n, key: tipPad() ? tipBtn('spell:' + P.hotbar[i].id, '', '') || tipBtn('slot:' + (i + 1), '', '') : tipKey('slot:' + (i + 1), String(i + 1)), ready: P.mana >= sp.mp && sp.regs.every(r => SF.count(P.pack, r)) };
+  const book = SF.MAGERY.bookSpells(P.pack), can = id => tipDirect(SF.SPELL[id]) && (SF.SPELL[id].legacy || book.has(id)), L = [];
+  (P.hotbar || []).slice(0, 12).forEach((h, i) => { if (h && h.k === 'spell' && can(h.id)) L.push(tipSpellAt(h.id, i)); });
+  if (!L.length) for (const id of book) if (can(id)) L.push(tipSpellAt(id, -1));
+  const by = f => L.find(s => f(s) && s.key) || L.find(f); return by(s => s.ready) || by(() => true) || null;
 }
-function newFight(touch) {
-  const s = tipSpell(), w = wDef();
-  if (s && tipPad() && s.key) return `Press ${tipBtn('act:cycle', '', 'RT')} to pick one, then ${s.key} for ${s.n}, and ${tipBtn('tgt:current', '', '') || s.key} to throw it.`;
-  if (s && !tipPad()) return touch ? `Tap one, then tap ${s.n} on your bar, and once more to throw it.` : `Press ${tipKey('act:cycle', 'q')} to pick one, then ${s.key} for ${s.n}, and ${s.key} again to throw it.`;
-  const a = touch ? 'Attack' : tipBtn('act:arm', ' ', 'X');
-  return w.ranged || w.skill === 'archery' ? `Press ${a} and stand still: you shoot by yourself.` : `Press ${a} and walk up to one: you strike by yourself.`;
+/* how the weapon in hand fights */
+function tipArm(touch) {
+  const w = wDef(), a = touch ? 'Attack' : tipBtn('act:arm', ' ');
+  return !a ? tipNone('act:arm', 'Attack') : w.ranged || w.skill === 'archery' ? `Press ${a} and stand still: you shoot by yourself.` : `Press ${a} and walk up to one: you strike by yourself.`;
+}
+/* the press that throws a spell already in hand at the one picked */
+const tipThrow = s => tipBtn('tgt:current', 't') || s.key;
+function newFight(touch, foe) {
+  const s = tipSpell(); if (!s) return tipArm(touch);
+  if (!s.ready) { const t = `${s.n}: ${s.lack}. ${/^no /.test(s.lack) ? '' : 'It comes back with rest. '}`; return t + (/^Press /.test(tipArm(touch)) ? 'Or p' + tipArm(touch).slice(1) : tipArm(touch)); }
+  if (touch) return s.i < 0 ? `Tap one, then open Spells and tap ${s.n}.` : `Tap one, then tap ${s.n} on your bar, and once more to throw it.`;
+  if (!s.key) return tipOther(['spell:' + s.id].concat(s.i < 0 ? [] : 'slot:' + (s.i + 1)), s.n) || `${s.n} suits you best. ${tipPad() ? s.i < 0 ? 'Cast it from your spellbook, or give it a button' : `It is in bar slot ${s.i + 1}, out of the D-pad’s reach: move it to slots 1 to 3, or give it a button` : 'Cast it from your spellbook, or give it a key'} in Options, Controls.`;
+  const again = !tipPad() ? `${s.key} again` : tipThrow(s), cyc = tipBtn('act:cycle', 'q'), it = P.sel, up = !!foe && !!it && it.kind === 'mon' && !it.gone && !it.dead && it.hp > 0;
+  if (up && it.name === foe.name) return `The ${foe.name} is picked. Press ${s.key} for ${s.n}, then ${again} to throw it.`;
+  if (!cyc) return tipNone('act:cycle', 'Next hostile');
+  if (up) return `You have picked the ${tgtActName(it)}. ${cyc} moves on to the next, the ${foe.name} among them.`;
+  return `Press ${cyc} to pick one, then ${s.key} for ${s.n}, and ${again} to throw it.`;
 }
 const tipTouch = () => !tipPad() && !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches);
 /* what Interact would do here, when it is a person, a body with something in it or a door (interact and owInteractNear decide it the same way) */
 function tipInteract() {
-  const e = tipTouch() ? 'Interact' : tipBtn('act:interact', 'e', 'A'); if (!e || P.ghost || !canInteract()) return '';
+  const e = tipTouch() ? 'Interact' : tipBtn('act:interact', 'e'); if (P.ghost || !canInteract()) return '';
   const body = o => o.kind === 'corpse' && !o.gone && !drillBody(o) && (o.full || (o.cont && o.cont.items.length)) && dist(o, P) <= 2, sel = P.sel;
   const o = sel && !sel.gone && (sel.kind === 'npc' ? dist(sel, P) <= 2.5 : body(sel)) ? sel : errandPerson() || [...ents].filter(body).sort((a, b) => dist(a, P) - dist(b, P))[0];
-  if (o) { const nm = tgtActName(o); return o.kind === 'corpse' ? `${e}: loot the ${nm}` : los(P, o) ? `${e}: talk to ${nm}` : `${nm} is out of sight: walk round to them.`; }
-  const d = nearDoor(); return d && !nearerThanDoor(d, doorDist(d)) ? `${e}: ${d.open ? 'close' : 'open'} the door` : '';
+  const no = () => tipNone('act:interact', 'Interact');
+  if (o) { if (!e) return no(); const nm = tgtActName(o); return o.kind === 'corpse' ? `${e}: loot the ${nm}` : los(P, o) ? `${e}: talk to ${nm}` : `${nm} is out of sight: walk round to them.`; }
+  const d = nearDoor(); return d && !nearerThanDoor(d, doorDist(d)) ? e ? `${e}: ${d.open ? 'close' : 'open'} the door` : no() : '';
 }
 const TIP_WEAR = ['leather_cap', 'leather_gloves', 'leather_leggings'];
 const tipWear = i => !!i && TIP_WEAR.includes(i.id) && !P.equip[SF.ITEMS[i.id].slot];
 function newTip() {
   if (!P || LEAD.off || !ghActive()) return ''; const touch = tipTouch(), foe = drillAbout();
-  if (P.ghost) { const r = nearestRes(), e = touch ? 'Interact' : tipBtn('act:interact', 'e', 'A'); return !r || !e ? '' : Math.hypot(r.x - P.x, r.y - P.y) <= 2.5 ? `Press ${e} to live again.` : `Follow the golden arrow, then press ${e} there to live again.`; }
+  if (P.ghost) { const r = nearestRes(), e = touch ? 'Interact' : tipBtn('act:interact', 'e'); return !r ? '' : !e ? tipNone('act:interact', 'Interact') : Math.hypot(r.x - P.x, r.y - P.y) <= 2.5 ? `Press ${e} to live again.` : `Follow the golden arrow, then press ${e} there to live again.`; }
   if (foe) {
-    if (P.hp < SF.maxHp(P) * .5 && SF.count(P.pack, 'bandage')) return P.bandage ? 'The bandage is going on. It takes a few seconds.' : touch ? 'Hurt? Tap Bandage on your bar.' : `Hurt? Press ${tipBtn('act:firstaid', 'f', '▼')} to bandage yourself.`;
-    const s = tipSpell(); if (s && (s.ready || P.prep || P.held)) return P.prep ? `${s.n} is coming...` : P.held ? (touch ? `Now tap the ${foe.type === 'rat' ? 'rat' : 'thief'}.` : tipPad() ? `${tipBtn('tgt:current', '', '') || s.key} throws it at the one you picked.` : P.sel && P.sel.kind === 'mon' ? `${s.key} again throws it.` : `${tipKey('act:cycle', 'q')} picks a ${foe.type === 'rat' ? 'rat' : 'target'}.`) : newFight(touch);
-    if (P.armed) { const t = P.armT || P.sel, w = wDef(); return t && dist(t, P) > (w.reach || 1) + .3 ? 'Attack is on. Walk up to it.' : 'You strike by yourself. Stay beside it.'; }
-    return newFight(touch);
+    if (P.hp < SF.maxHp(P) * .5 && SF.count(P.pack, 'bandage')) { const b = touch ? '' : tipBtn('act:firstaid', 'f'); return P.bandage ? 'The bandage is going on. It takes a few seconds.' : touch ? 'Hurt? Tap Bandage on your bar.' : b ? `Hurt? Press ${b} to bandage yourself.` : 'Hurt? ' + tipNone('act:firstaid', 'Bandage'); }
+    if (P.prep) return `${P.prep.sp.n} is coming...`;
+    if (P.held && P.held.sp.hostile) { const h = P.held.sp, hs = tipSpellAt(h.id, (P.hotbar || []).slice(0, 12).findIndex(x => x && x.k === 'spell' && x.id === h.id)), sel = P.sel && P.sel.kind === 'mon', c = tipBtn('act:cycle', 'q'), t = tipPad() ? tipThrow(hs) : hs.key ? hs.key + ' again' : tipThrow(hs);
+      return touch ? `Now tap the ${foe.name}.` : !sel ? c ? `${c} picks a target for ${h.n}.` : tipNone('act:cycle', 'Next hostile') : t ? `${t} throws ${h.n} at the ${tgtActName(P.sel)}.` : tipNone('tgt:current', 'Target current'); }
+    { const s = tipSpell(); if (s && s.ready) return newFight(touch, foe); }   // also while the swings are on: a mage struck first is armed by the blow
+    if (P.armed) { const t = P.armT || P.sel, w = wDef(), far = !!t && dist(t, P) > (w.reach || 1) + .3;
+      if (w.ammo) return !SF.count(P.pack, w.ammo) ? `You have no ${w.ammo}s left. Take another weapon in hand.` : far ? 'Attack is on. Walk nearer.' : t && !los(P, t) ? 'Something is in the way. Step to one side.' : 'You shoot by yourself. Stand still.';   // an archer was told to stay beside it
+      return far ? 'Attack is on. Walk up to it.' : 'You strike by yourself. Stay beside it.'; }
+    return newFight(touch, foe);
   }
+  { const b = !errandPerson() && thiefBody(), t = b === false || b && dist(b, P) <= 2 ? tipInteract() : ''; if (t) return t; }   // beside the one, or the body, the errand line names: what to press comes before the cap
   const it = !inCombat() && P.pack.items.find(tipWear);
-  if (it) return `Put on the ${SF.ITEMS[it.id].n.toLowerCase()}: ${touch ? 'tap Bag, tap' : tipPad() ? `${plLayered() ? 'hold LB and RB and press B' : 'press LB'}, pick` : `press ${tipKey('ui:bag', 'b')}, click`} it, then Equip.`;
+  if (it) return `Put on the ${SF.ITEMS[it.id].n.toLowerCase()}: ${touch ? 'tap Bag, tap' : tipPad() ? `${plLayered() ? 'hold LB and RB and press B' : 'press LB'}, pick` : tipKey('ui:bag', 'b') ? `press ${tipKey('ui:bag', 'b')}, click` : 'open your Bag, click'} it, then Equip.`;
   return (P.cx.abAud || {}).n > 0 && Object.keys(gqAll()).length > 4 ? '' : tipInteract();   // by the fifth errand the door and the talk are known
 }
 function newTipHud(ob) {
@@ -28610,8 +28665,8 @@ const ACT = {
   takeall: () => { const c = P.lootOpen; if (!c) return; if (!lootGuard(c, 2)) { renderPanel(); return; } let n = 0, gold = 0, why = ''; const res = SF.EQ.takeAll(P, c.cont, it => !questHold(it), c.mine ? c.cont.worn : null); for (const t of res.took) { n++; if (t.id === 'gold') gold++; } why = res.why; if (why) log((n ? 'Some is left: ' : '') + cap1(why) + '.', '#ffb070'); if (n) { snd(gold ? 'loot.coin' : 'loot.rummage'); npcdLooted(c, P); rewearFrom(c, res.took.map(t => t.uid)); } /* one cue for the whole transfer; Take all is looting too (v0.39) */ renderPanel(); if (c.mine || c.pile || c.kind === 'chest') save(); },   // launch QA 12-17: past a refusal, whole things first, then the most of the rest
   skin: () => { const c = P.lootOpen || P.sel; if (c && c.mon && !P.ghost && dist(c, P) <= 2) skin(c); else if (P.ghost) lootGuard(c, 2); else log('Stand by the remains.'); },
   depgold: () => { let g = 0; for (const it of P.pack.items.filter(i => i.id === 'gold')) { const q = it.qty; if (SF.transfer(P.pack, P.bank, it.uid, q).ok) g += q; } if (g) { snd('loot.coin'); questEvent({ type: 'trade', op: 'deposit', gold: g }); } save(); renderPanel(); },
-  dep: d => { const it = findU(P.pack, d.u), q = it ? it.qty : 0; if (it && SF.transfer(P.pack, P.bank, it.uid, q).ok) questEvent({ type: 'trade', op: 'deposit', gold: it.id === 'gold' ? q : 0 }); save(); renderPanel(); },
-  depeq: d => { const r = SF.EQ.unequipItem(P, { slot: d.s }); if (!r.ok) return; if (SF.transfer(P.pack, P.bank, r.uid).ok) questEvent({ type: 'trade', op: 'deposit', gold: 0 }); if (d.s === 'weapon') weaponChanged(); save(); renderPanel(); },
+  dep: d => { const it = findU(P.pack, d.u), q = it ? it.qty : 0, no = SF.keepRefusal(it); if (no) return log(no, '#ffb070'); if (it && SF.transfer(P.pack, P.bank, it.uid, q).ok) questEvent({ type: 'trade', op: 'deposit', gold: it.id === 'gold' ? q : 0 }); save(); renderPanel(); },
+  depeq: d => { const no = SF.keepRefusal(P.equip[d.s]); if (no) return log(no, '#ffb070'); const r = SF.EQ.unequipItem(P, { slot: d.s }); if (!r.ok) return; if (SF.transfer(P.pack, P.bank, r.uid).ok) questEvent({ type: 'trade', op: 'deposit', gold: 0 }); if (d.s === 'weapon') weaponChanged(); save(); renderPanel(); },
   notewrite: () => { const el = document.getElementById('notegold'), n = el ? Math.floor(+el.value) : 0; const r = SF.writeNote(P.bank, P.pack, n, cap()); if (!r.ok) { log(r.reason, '#ffb070'); return; } NOTE_UI.v = n; questEvent({ type: 'trade', op: 'note' }); log(`The banker writes you a note for ${SF.goldText(n)} gold.`, '#ffe08a'); snd('ui.page'); save(); renderPanel(); },
   notecash: d => { const from = findU(P.pack, d.u) ? P.pack : P.bank, it = findU(from, d.u); const r = SF.cashNote(from, it, P.bank); if (!r.ok) { log(r.reason, '#ffb070'); return; } questEvent({ type: 'trade', op: 'cash' }); log(`The banker cashes your note: ${SF.goldText(r.gold)} gold into your bank.`, '#ffe08a'); snd('loot.coin'); save(); renderPanel(); },
   wd: d => { const it = findU(P.bank, d.u); if (!it) return; const n = bankTakeQty(it, d); if (n === null) return; const r = SF.transfer(P.bank, P.pack, it.uid, n, { cap: cap() }); if (!r.ok) log(r.reason, '#ffb070'); else questEvent({ type: 'trade', op: 'withdraw' }); save(); renderPanel(); },
@@ -28872,7 +28927,7 @@ const GQD = {
     grant: [],
     steps: [
       { t: 'Find the thief on the grass outside the North Gate and put him down', short: 'Put down the letter thief', need: 1, any: true, pet: true, ev: e => e.type === 'kill' && e.practice === 'letter' ? 1 : 0, at: () => marketRat('letter thief') || TUT_SPOT.letter() },
-      { t: () => 'Take the letter from his body, then choose: hand it to Sergeant Hale, sell it to Nell Cutter on the Silver Net quay, or press it in your bag and break the seal to keep it', short: () => lacking('royal_letter', 1) ? (thiefBody() ? 'Take the letter from the thief’s body' : 'Ask Sergeant Hale about the letter') : 'Return the letter to Hale, sell it, or keep it', deliver: { id: 'royal_letter', n: 1, all: true }, at: () => (lacking('royal_letter', 1) && thiefBody()) || gqNpc(GQD.LT1) }],
+      { t: () => 'Take the letter from his body, then choose: hand it to Sergeant Hale, sell it to Nell Cutter on the Silver Net quay, or press it in your bag and break the seal to keep it', short: () => lacking('royal_letter', 1) ? (letterBanked() ? 'Take the letter out of your bank' : thiefBody() ? 'Take the letter from the thief’s body' : 'Ask Sergeant Hale about the letter') : 'Return the letter to Hale, sell it, or keep it', deliver: { id: 'royal_letter', n: 1, all: true }, at: () => (lacking('royal_letter', 1) && (letterBanked() ? gqNpc(LETTER_BANK) : thiefBody())) || gqNpc(GQD.LT1) }],
     reward: { gold: 35, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Seal whole. Good. I will tell the king who brought it, and that you did not ask what was in it.”',
     ends: {
       sell: { npc: 'rogue', town: 'abeerdoom', giver: 'Nell Cutter', btn: 'Sell the letter for 50 gold', reward: { gold: 50, items: [] },
@@ -29453,7 +29508,10 @@ const TUT_BOLD = { near: 6.5, wait: 10, floor: 12 };   // a bold practice creatu
 const marketRat = (name = 'market rat') => { let b = null, bd = 25; for (const e of ents) if (e.kind === 'mon' && e.name === name && !e.gone && !e.dead && e.hp > 0) { const d = dist(e, P); if (d < bd) { bd = d; b = e; } } return b; };
 /* the first errand of a new character (offline; online src/online.js owOpening asks the server for the same) */
 function tutOpening() { if (!P.created || P.created.town !== 'abeerdoom' || !ghActive() || gq('RM1').s !== 'none') return; gqAll().RM1 = { s: 'active', p: [], at: GT }; P.cx.track = 'RM1'; }
-const thiefBody = () => { let b = null, bd = 40; for (const e of ents) if (e.kind === 'corpse' && !e.gone && /^letter thief/.test(e.name || '') && (e.full || (e.cont && e.cont.items.length)) && dist(e, P) < bd) { bd = dist(e, P); b = e; } return b; };
+/* the body that holds this character's letter, and no other (QA356-08): offline what lies in it is known; online the server marks it for the one whose
+   kill it was while the letter is on it (world.ts letterOn). Another hunter's thief, or one emptied but for his bandages, leads nobody anywhere */
+const thiefBody = () => { let b = null, bd = 40; for (const e of ents) if (e.kind === 'corpse' && !e.gone && /^letter thief/.test(e.name || '') && (e.online ? e.letter : e.cont && e.cont.items.some(i => i.id === 'royal_letter')) && dist(e, P) < bd) { bd = dist(e, P); b = e; } return b; };
+const LETTER_BANK = { npc: 'banker', town: 'abeerdoom', giver: 'Aldous Penwright' }, letterBanked = () => !!P.bank && SF.count(P.bank, 'royal_letter') > 0;
 /* what a practice foe says, once each (both games: tutTick, and online owAutoPay's second) */
 const DRILL_TALK = new WeakMap(), QUEST_HOLD = 'That is no use to you: leave it.';
 function drillTalk() {
@@ -29461,7 +29519,7 @@ function drillTalk() {
     const said = DRILL_TALK.get(m) || 0, now = m.hp < (m.max || m.hp) * .5 ? 2 : 1; if (now > said) { DRILL_TALK.set(m, now); say(m, c.talk[now - 1], 5); } }
 }
 /* a quest's own thing (SF.ITEMS[id].quest) is picked up only by someone on that errand who has none: it cannot be dropped or sold, so in any other pack it would stay for good */
-const questHold = it => { const k = SF.ITEMS[it.id] && SF.ITEMS[it.id].quest; return !!k && (gq(k).s !== 'active' || SF.count(P.pack, it.id) > 0); };
+const questHold = it => { const k = SF.ITEMS[it.id] && SF.ITEMS[it.id].quest; return !!k && (gq(k).s !== 'active' || SF.questHas(P, it.id) > 0); };
 const OPENING_LINES = { rats: touch => `Rats at the market stalls! ${newFight(touch)}`, cap: 'Open your Bag and put on the leather cap you were given.', big: 'One more, a big one, ran up the lane. Follow the golden arrow!' };
 function tutTick() {
   autoOwed(); drillTalk();
@@ -29481,6 +29539,11 @@ function tutSpawn(k, c, at, j) {
   for (let i = j || 0; i < 14; i++) { const a = (i * 2.4) % (Math.PI * 2), r = i ? 1 + (i % 3) : 0, x = at.x + Math.cos(a) * r, y = at.y + Math.sin(a) * r; if (!canStand({ kind: 'mon', quest: k }, x, y) || Math.hypot(P.x - x, P.y - y) < 1.2 || ents.some(e => (e.kind === 'mon' || e.kind === 'npc' || e.kind === 'pet') && !e.gone && !e.dead && Math.hypot(e.x - x, e.y - y) < .8)) continue;   // never on top of you or of another actor
     return addEnt({ kind: 'mon', type: c.type, quest: k, name: c.name, x, y, hp: drillHp(c), max: drillHp(c), soft: c.soft, rose: GT, state: 'idle', home: { x, y }, sect: 0, ward: 0, purse: 0 }); }
   return null;
+}
+/* a save from v0.356 may hold a second sealed letter, put in the bank and asked for again: the spare goes, the one in use and any opened one stay */
+function questTidy() {
+  const g = gqAll(), rows = [P.pack, P.bank].flatMap(c => ((c && c.items) || []).map(it => ({ id: it.id, it, c, bank: c === P.bank })));
+  for (const r of SF.questSpare(rows, q => (g[q] || {}).s === 'active')) { r.c.items.splice(r.c.items.indexOf(r.it), 1); r.c.ver++; }
 }
 function gqAll() { const q = Q(); return q.guild || (q.guild = {}); }
 function gq(id) { const g = gqAll(); return g[id] || { s: 'none' }; }
@@ -29565,10 +29628,15 @@ function payPending(id, quiet) { const q = gq(id); if (!gqOwed(id)) return; let 
 /* the opening errands have no giver to go back to (new-player QA 2026-12-27, NPE-06): what a full pack kept back is tried again whenever the pack
    changes, and the journal has a Claim button. Paid once either way: each part leaves the owed list only as it goes in */
 const AUTO_PAY = {};
+/* room can come without the number of things changing: a sword put away for a dagger, a strength potion, a belt pouch (QA356-04). So: what is carried,
+   piece by piece, and what may be carried. Online the page's stand-ins for a pack are new with every message, so its version says nothing */
+const owedSig = () => { const c = cap(); return c.kg + '/' + c.slots + ':' + P.pack.items.map(i => i.id + '*' + i.qty + '*' + (i.kgMul || 1)).join(); };
+/* does all of it go in together? tried on a copy */
+const owedFits = list => { const c = { items: P.pack.items.map(i => Object.assign({}, i)), ver: 0 }; return list.every(w => SF.addItem(c, SF.newItem(w.id, w.qty || 1), cap()).ok); };
 function autoOwed() {
   for (const id of autoQuests()) {
-    const sig = P.pack.ver + ':' + P.pack.items.length; if (gq(id).s !== 'done' || !gqOwed(id) || AUTO_PAY[id] === sig) continue; AUTO_PAY[id] = sig;
-    const w = (gq(id).pendingItems || [])[0]; if (w && !SF.fitQty(P.pack, SF.newItem(w.id, w.qty || 1), cap())) continue;
+    const sig = owedSig(); if (gq(id).s !== 'done' || !gqOwed(id) || AUTO_PAY[id] === sig) continue; AUTO_PAY[id] = sig;
+    const w = (gq(id).pendingItems || [])[0]; if (w && !owedFits([w])) continue;
     if (payPending(id, true)) { log(`${GQD[id].n}: the rest of your reward is in your pack.`, '#7ee08a'); snd('loot.coin'); save(); if (PANEL) renderPanel(true); }
   }
 }
@@ -29623,7 +29691,7 @@ function gqShutText(id) { const o = GQD[id].not.find(k => gq(k).s !== 'none'); r
 function gqOnlineOnly(id) { const d = GQD[id]; return !!(d && d.online && !(typeof ONW !== 'undefined' && ONW)); }
 function gqSeasonOff(id) { const d = GQD[id]; return !!(d && d.season && gq(id).s === 'none' && !(typeof hwOn === 'function' && hwOn())); }
 /* Tobias tops up the practice iron once, when every bar or strap he gave is spent and no dagger came of it */
-const gqMoreOk = id => id === 'LT1' ? gqStep(id) === 1 && lacking('royal_letter', 1) : id === 'ED1' && gq(id).s === 'active' && gqStep(id) === 0 && !gq(id).more && (SF.count(P.pack, 'ironbar') < 1 || SF.count(P.pack, 'strap') < 1);
+const gqMoreOk = id => id === 'LT1' ? gqStep(id) === 1 && !SF.questHas(P, 'royal_letter') : id === 'ED1' && gq(id).s === 'active' && gqStep(id) === 0 && !gq(id).more && (SF.count(P.pack, 'ironbar') < 1 || SF.count(P.pack, 'strap') < 1);
 const GQ_MORE = { ED1: [{ id: 'ironbar', qty: 2 }, { id: 'strap', qty: 2 }], LT1: [{ id: 'royal_letter', qty: 1 }] };   // the one top-up of practice iron (also the server's, MP-05-10: exported with the quests)
 function gqMore(id) { if (!gqMoreOk(id)) return; if (!gqGrant(GQ_MORE[id])) return log('Make room in your pack first.', '#ffb070'); if (id === 'LT1') say(P.talkTo, 'Lost? My man picked it up beside the body. Here. Now, what will you do with it?', 5); else { gq(id).more = 1; say(P.talkTo, 'Two more. Steady hands this time.'); } save(); renderPanel(true); }
 /* it cannot be undone, so it is asked once: the second press within six seconds does it (game and online) */
@@ -29633,7 +29701,7 @@ function npcTip(id) {
   const st = GQD[id].steps[gqStep(id)], dv = st && st.deliver;   // the piece asked for is in your hand, or gone: say which ("Let me see it" left a player with the dagger equipped, or sold, with no way on)
   if (dv && P.equip.weapon && dlvOk(dv, P.equip.weapon)) return '“You have it in your hand. Put it away in your pack, then give it here.”';
   if (id === 'ED1' && dv && !dlvCount(dv) && gq(id).p[0] >= 1) return '“Not in your pack? Then forge me another, in iron.”';
-  if (id === 'LT1') return gqStep(id) === 0 ? '“North Gate, then the grass west of the road. Go with bandages, and hit first.”' : '“He is down? Then where is the letter?”';
+  if (id === 'LT1') return gqStep(id) === 1 && letterBanked() ? '“In your bank, you say? Then fetch it here.”' : gqStep(id) === 0 ? '“North Gate, then the grass west of the road. Go with bandages, and hit first.”' : '“He is down? Then where is the letter?”';
   if (id === 'BW1') return gqStep(id) === 0 ? '“Take the sword in hand first. Open your pack and equip it.”' : '“The yard, south of the barracks. War mode, then strike.”';
   if (id === 'CG1') return tutDay() ? '“North of the castle, past the north road. The gate is in the east fence.”' : '“Night now. The dead are up in numbers; I would wait for daylight.”';
   if (id === 'ED1') { const i = gqStep(id); return i === 0 ? (findTool('tongs') ? '“My anvil, beside the forge. Weapons, then Dagger, in iron.”' : '“No tongs? Hal Brightwater sells them on the square.”') : '“Let me see it.”'; }
@@ -30228,7 +30296,7 @@ function boot(saved, fresh) {
     for (const k of Object.keys(SF.newSkills())) if (!P.skills[k]) P.skills[k] = { v: 0, lock: 'raise' };
     for (const co of saved.corpses || []) { if (!co || !Array.isArray(co.items)) continue; const cont = SF.newContainer('corpse', 'p1'); cont.items = co.items; cont.diedAt = GT - (co.diedAgo ?? 999); cont.expires = GT + co.left; if (co.worn && typeof co.worn === 'object') cont.worn = co.worn; addEnt({ kind: 'corpse', mine: true, name: 'your body', x: co.x, y: co.y, cont, expires: GT + co.left, gear: SF.GEAR.restore(co.gear), sect: co.sect || 0 }); }
     if (P.ghost && !Number.isFinite(c.ghostAt)) P.ghostAt = GT - 12;
-    treasureLoad(c.cx, saved.chests); worldItemsLoad(saved); sanitizeChar();   // dug treasure chests first, so an opened one takes its saved contents
+    treasureLoad(c.cx, saved.chests); worldItemsLoad(saved); sanitizeChar(); questTidy();   // dug treasure chests first, so an opened one takes its saved contents
     { const extra = ents.filter(e => e.kind === 'corpse' && e.cont && (e.mine || e.pile)).map(e => e.cont).concat([...CHESTS.values()].filter(ch => ch.cont).map(ch => ch.cont));
       const nr = SF.EQ.normalize(P, extra); if (nr.reassigned + nr.fixedQty + nr.removed) console.warn('inventory repaired on load', nr); } }
   else {
@@ -30309,6 +30377,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
 window.__SF = { tameStart, npcCallGuards, ablClearLine, swingDelayOf, abKingWords, abLetterWords, gqBlock, howFar, signText, BDS, gqLead, gqNextLead, placeWay, patch, errandNode, errandHere, doorYields, gqChoices, leadCard, giverWay, haunt, grounds, delve, workplace, crossing, gqTooHard, gqWarnText, gqAll, gqClaim, drillTalk, questHold, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, surfaceOf, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
+Object.assign(window.__SF, { newTip, newFight, tipSpell, drillAbout, autoOwed, owAutoPay, questTidy, thiefBody });   // tests: the newcomer's line and what belongs to an errand (tests/world-smoke/guidance.py)
 Object.assign(window.__SF, { drawBlood, drawHeroCorpse, corpseIsPerson, drawFigure3D });   // tests: corpses (src/corpses.js)
 window.__SF.petGrowDev = { petGrow, petGrowFight, loreUse };   // tests: pets that grow (SK.PET_GROW, tests/pet-smoke)
 Object.assign(window.__SF, { RL, RLG, rlDev, rlTick, rlGrid, rlPlan, rlNews, rlBardPos, rlEncStart, rlTownName, rlNearestTown });   // Living World part 2 (src/roadlife.js)
@@ -34116,6 +34185,7 @@ function shipTake(u, d) { const s = shipHoldOk(); if (!s) return renderPanel(); 
   if (ONW) { if (it.sid) owSend('item', Object.assign({ op: 'take', from: s.nid, item: it.sid }, q === undefined ? {} : { qty: q })); return; }
   const r = SF.EQ.pickupItem(P, s.hold, { uid: +u, qty: q }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); renderPanel(); save(); }
 function shipStow(u, d) { const s = shipHoldOk(); if (!s) return renderPanel(); const it = findU(P.pack, u); if (!it) return; if (Object.values(P.equip || {}).includes(it)) return;
+  { const no = SF.keepRefusal(it); if (no) return log(no, '#ffb070'); }
   const q = partQty('shipstow', it, d); if (q === null) return renderPanel();
   if (ONW) { if (it.sid) owSend('item', Object.assign({ op: 'stow', item: it.sid, from: s.nid }, q === undefined ? {} : { qty: q })); try { sndAt('loot.rummage', P); } catch (e) { } return; }
   const r = SF.transfer(P.pack, s.hold, +u, q, { cap: SHX.kind(s.kind).hold }); if (!r.ok) log(r.reason === 'too heavy to carry' ? 'The hold cannot take that much weight.' : cap1(r.reason) + '.', '#ffb070'); renderPanel(); save(); }
@@ -37007,7 +37077,13 @@ function tgtCycle(kind, step) {
   const L = tgtList(kind);
   if (!L.length) { const k = kind === 'hostile' && typeof kbKeyOf === 'function' && kbKeyOf('tgt:nextperson', 'shift+e'), people = k && tgtCandidates('person').length;   // QA-16: say where the people are
     return log(TGT_NONE[kind] + (people ? ' ' + (typeof kbLabel === 'function' ? kbLabel(k) : k) + ' picks the people near you.' : ''), '#b6a68a'); }
-  const i = L.indexOf(P.sel); tgtSelect(step === 0 ? L[0] : i < 0 ? (step > 0 ? L[0] : L[L.length - 1]) : L[(i + step + L.length) % L.length]);
+  const i = L.indexOf(P.sel); tgtSelect(step === 0 ? L[0] : i < 0 ? (step > 0 ? tgtFirst(kind, L) : L[L.length - 1]) : L[(i + step + L.length) % L.length]);
+}
+/* Next hostile with nobody hostile chosen yet: the errand's own practice foe in the list before a hare that stands closer, as the first press of Attack
+   does it (game.js errandFoe; QA356-07). What means you harm and is nearer keeps its place, and every later press walks the list as always */
+function tgtFirst(kind, L) {
+  const d = kind === 'hostile' && typeof drillAbout === 'function' ? drillAbout() : null, f = d && (L.includes(d) ? d : L.find(e => e.kind === 'mon' && e.name === d.name));
+  return f && !['hostile', 'territorial'].includes(((typeof ecoP === 'function' && ecoP(L[0].type)) || {}).temper) ? f : L[0];
 }
 /* the history: written only by an accepted deliberate action on someone else (never yourself) or Set Last Target */
 function tgtCommit(e, hostile) {
@@ -40652,7 +40728,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    doors that stand closed. Closed doors block walking on the server and in the client's prediction alike.
 
    Since build vNEXT (MP-03-03, private contents; no version change, the release rules hash keeps old pages out): remains are
-   announced without their items (actor.enter kind 'remains' carries full: true | false, whether anything lies in them), and
+   announced without their items (actor.enter kind 'remains' carries full: true | false, whether anything lies in them; letter: true, to the one whose kill it was and nobody else,
+   while their errand's own thing is on it, also in a later remains { nid, full, letter }), and
    remains { nid, full } tells everyone in view when that flips. A client looks inside with item { op: 'open', from } within
    3 tiles, with the same right as taking (its own body, loot, piles); the answer is remains { nid, full, items, open: true },
    and while it stays within reach (and after any take) it gets remains { nid, full, items } on every change. Opening changes
@@ -42172,7 +42249,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.358","protocol":8,"rules":"6cbafcd1c89e3d41068f34e0f15d2cfb01ee085dfac567332f7b737b06262d0c"};
+const SF_RELEASE = {"build":"0.359","protocol":8,"rules":"80b87416675062fc46f8598705a7920b0ddb6744255aa0e80a576e96140054cf"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -43845,8 +43922,9 @@ let OW_PAY = {};
 function owAutoPay() {
   if (!ONW || !ONW.economy || P.ghost) return;
   for (const id of autoQuests()) { if (!gqReady(id)) { delete OW_PAY[id]; continue; }
-    const sig = P.pack.items.length + ':' + P.pack.items.reduce((n, i) => n + i.qty, 0), o = OW_PAY[id] || (OW_PAY[id] = { sig, at: GT }); if (o.sig === sig || GT - o.at < 2) continue;   // the first ask is owOpeningPay's
-    o.sig = sig; o.at = GT; if ((GQD[id].reward.items || []).every(w => SF.fitQty(P.pack, SF.newItem(w.id, w.qty || 1), cap()))) owAutoQuest('claim', id); }
+    const sig = owedSig(), o = OW_PAY[id] || (OW_PAY[id] = { sig, at: GT, n: 0 }); if (GT - o.at < (o.sig === sig ? 30 * 2 ** o.n : 2)) continue;   // the first ask is owOpeningPay's; a refusal, or an answer lost with the line, is asked again after half a minute, a minute, two...
+    if (!owedFits(GQD[id].reward.items || [])) { if (o.sig !== sig) { o.sig = sig; o.n = 0; } continue; }
+    o.n = o.sig === sig ? Math.min(5, o.n + 1) : 0; o.sig = sig; o.at = GT; owAutoQuest('claim', id); }
 }
 function owOpeningPay() { at(1, () => { if (!ONW) return; const r = ['RM1', 'RM2'].find(gqReady); if (r) owAutoQuest('claim', r); else owBigOne(); }); }   // also at a login, when the line was cut between the last rat and the pay
 /* the second errand, on the way to the king: for a newcomer who has done the first and not been to court */
@@ -44774,7 +44852,7 @@ function owRemainsEnter(p, now) {
   let gear = null; if (!p.mon && !p.pile) { try {
     if (p.fig) gear = SF.GEAR.snapshot({ equip: Object.assign(emptyEquip(), p.fig.eq || {}), look: CR.normalizeLook(p.fig.ap || { body: p.fig.b === 'female' ? 'female' : 'male' }) });
     else if (p.owner && SF.GEAR.npcLook) gear = SF.GEAR.snapshot({ equip: emptyEquip(), look: SF.GEAR.npcLook(p.owner, null) }); } catch (x) { gear = null; } }
-  const e = { kind: 'corpse', online: true, full: !!p.full, gear, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, ...(p.mon && SF_RAREHUES.coatOk(p.coat) ? { coat: p.coat } : {}), ...(p.mon && SF_RAREHUES.ok(p.mon, p.hue) ? { hue: p.hue } : {}), pile: !!p.pile,
+  const e = { kind: 'corpse', online: true, full: !!p.full, letter: !!p.letter, gear, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, ...(p.mon && SF_RAREHUES.coatOk(p.coat) ? { coat: p.coat } : {}), ...(p.mon && SF_RAREHUES.ok(p.mon, p.hue) ? { hue: p.hue } : {}), pile: !!p.pile,
     mine: !!(p.owner && p.owner === W.charId), owner: p.owner || null, cont, one: Array.isArray(p.one) ? p.one : null, expires: GT + (p.left || 600), t0: GT - 1, skinned: !!p.carved || !p.mon, speed: 0, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
   if (e.mon && MON[e.mon] && MON[e.mon].scout) e.fell = owFell(e);
   W.remotes.set(p.nid, e); ents.unshift(e);
@@ -44785,7 +44863,7 @@ function owRemainsItems(p) {
   const W = ONW, e = W.remotes.get(p.nid); if (!e && p.open && p.chest) { W.chestOpen = p; return; }   // MP-05-09b: a lid just lifted; its remains are announced next
   if (e && e.kind === 'ship') return shipOnHold(e, p);   // UOR-6: a ship's hold
   if (!e || e.kind !== 'corpse') return;
-  if (p.full !== undefined) e.full = !!p.full;
+  if (p.full !== undefined) e.full = !!p.full; if (p.letter !== undefined) e.letter = !!p.letter;
   if (p.full !== undefined || p.one !== undefined) e.one = Array.isArray(p.one) ? p.one : null;   // ground items: the lone thing lying there (game.js groundOne)
   if (Array.isArray(p.items)) { e.cont.items = p.items.map(owItem); e.opened = true; } else if (!e.full) e.cont.items = [];
   e.cont.ver = (e.cont.ver || 0) + 1;

@@ -71,7 +71,8 @@
    doors that stand closed. Closed doors block walking on the server and in the client's prediction alike.
 
    Since build vNEXT (MP-03-03, private contents; no version change, the release rules hash keeps old pages out): remains are
-   announced without their items (actor.enter kind 'remains' carries full: true | false, whether anything lies in them), and
+   announced without their items (actor.enter kind 'remains' carries full: true | false, whether anything lies in them; letter: true, to the one whose kill it was and nobody else,
+   while their errand's own thing is on it, also in a later remains { nid, full, letter }), and
    remains { nid, full } tells everyone in view when that flips. A client looks inside with item { op: 'open', from } within
    3 tiles, with the same right as taking (its own body, loot, piles); the answer is remains { nid, full, items, open: true },
    and while it stays within reach (and after any take) it gets remains { nid, full, items } on every change. Opening changes

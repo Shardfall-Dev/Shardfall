@@ -35,7 +35,7 @@ Never print either into a GitHub Actions log: the repository is public.
 | `rats` | a new character was paid for the first errand, Rats at the Market (from 2026-12-27) | server |
 | `bigrat` | a new character was paid for the second errand, The Big One | server |
 | `court` | a new character met Lord Scottish for the first time (from 2026-12-27) | server |
-| `errand` | a new character was paid for the first errand somebody gave them | server |
+| `errand` | a new character finished the first errand somebody gave them, whichever way it ended (until v0.356 a letter sold or kept was not counted) | server |
 | `fell` | a Greenhand died; every death counts | server |
 | `min1` `min5` `min10` `min30` | a new account has played that long in all | server |
 | `again` | an account that played on an earlier day came into the world; once a day. New and old accounts | server |
