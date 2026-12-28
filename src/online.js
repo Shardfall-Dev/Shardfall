@@ -10,19 +10,32 @@ const onEsc = s => esc(s == null ? '' : s);
 
 /* ---- HTTP: same-origin cookie session; mutations carry the CSRF token and the client header ---- */
 const ON_ASK_AGAIN = [400, 1500];
-/* told to the server with the browser's other errors (tools/web/steps.js), which request it was and nothing else: a player who can sign
-   in but gets no further leaves no other trace there (2026-12-27) */
-function onUnreached(method, path) { if (window.SF_STEPS) window.SF_STEPS.error('request', 'No answer to ' + method + ' ' + path.split('?')[0].replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id')); }
+const onBrave = () => !!(navigator.brave && navigator.brave.isBrave);
+/* told to the server with the browser's other errors (tools/web/steps.js): which request it was, once each, and how it was lost, nothing
+   else. A player who can sign in but gets no further leaves no other trace there (2026-12-27). "At once" is something in the browser that
+   stops it, seconds are the line; Brave calls itself Chrome in every other way */
+const onLostTold = new Set();
+function onUnreached(method, path, ms, other) {
+  const what = method + ' ' + path.split('?')[0].replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id'), k = what + (other ? '+' : ''); if (!window.SF_STEPS || onLostTold.has(k)) return; onLostTold.add(k);
+  window.SF_STEPS.error('request', `${other ? 'Answered only the older way' : 'No answer to'}${other ? ':' : ''} ${what} (${ms < 100 ? 'at once' : 'after ' + Math.ceil(ms / 1000) + ' s'}${onBrave() ? ', Brave' : ''})`);
+}
+/* a question asked the older way: what puts itself in front of fetch, or cuts its answer short, may leave this alone */
+const onAskOld = (path, h) => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open('GET', path); for (const k in h) x.setRequestHeader(k, h[k]); x.timeout = 15000; x.onerror = x.ontimeout = x.onabort = () => no(new Error('lost')); x.onload = () => ok({ ok: x.status >= 200 && x.status < 300, status: x.status, text: async () => x.responseText }); x.send(); });
 async function onApi(method, path, body, extra) {
   const h = { 'x-shardfall': '1', accept: 'application/json' };
   if (body !== undefined) h['content-type'] = 'application/json';
   if (ON.session && ON.session.csrfToken && method !== 'GET') h['x-csrf-token'] = ON.session.csrfToken;
   Object.assign(h, extra || {});
-  /* a question that got no answer at all is asked twice more: nothing changes by asking again. What changes something is sent once */
-  let res; for (let i = 0; !res; i++) try { res = await fetch(path, { method, headers: h, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' }); }
-  catch (e) { if (method === 'GET' && i < ON_ASK_AGAIN.length) { await new Promise(r => setTimeout(r, ON_ASK_AGAIN[i])); continue; }
-    onUnreached(method, path); throw { status: 0, code: 'offline', message: 'Cannot reach the Anniabreen Online server. Check your connection.' }; }
-  let j = null; try { j = await res.json(); } catch (e) { j = null; }
+  /* a question that got no answer, or only a piece of one, is asked twice more, the last time the older way: nothing changes by asking
+     again. What changes something is sent once */
+  let res, j = null, took = 0; const ask = method === 'GET';
+  for (let i = 0; ; i++) { const t0 = performance.now(); try {
+    res = ask && i === ON_ASK_AGAIN.length ? await onAskOld(path, h) : await fetch(path, { method, headers: h, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
+    try { j = JSON.parse(await res.text()); } catch (e) { j = null; if (ask && res.ok) throw e; }
+    if (ask && i === ON_ASK_AGAIN.length) onUnreached(method, path, took, true); break; }
+  catch (e) {
+    if (!i) took = performance.now() - t0; if (ask && i < ON_ASK_AGAIN.length) { await new Promise(r => setTimeout(r, ON_ASK_AGAIN[i])); continue; }
+    onUnreached(method, path, took); throw { status: 0, code: 'offline', message: 'Cannot reach the Anniabreen Online server. Check your connection.' }; } }
   if (!res.ok) throw { status: res.status, code: j && j.error && j.error.code || 'http_' + res.status, message: j && j.error && j.error.message || 'The server answered ' + res.status + '.', details: j && j.error && j.error.details };
   if (j && j.csrfToken && ON.session) ON.session.csrfToken = j.csrfToken;
   return j;
@@ -62,12 +75,13 @@ async function onOpen(view, note) {
   if (ON.view === 'account') return onLoadAccount();
   ccRender(onFocusFor());
 }
-async function onRefreshSession() { try { const s = await onApi('GET', '/api/session'); ON.known = !!s.known; ON.session = s.authenticated ? s : null; ON.unsure = null; } catch (e) { if (e.status === 401) { ON.session = null; ON.unsure = null; } else ON.unsure = e; } }
+async function onRefreshSession() { try { const s = await onApi('GET', '/api/session'); ON.known = !!s.known; ON.session = s.authenticated ? s : null; ON.unsure = null; if (typeof GUEST === 'object') GUEST.lost = ''; } catch (e) { if (e.status === 401) { ON.session = null; ON.unsure = null; } else ON.unsure = e; } }
 /* unsure: the server did not say whether this browser is signed in (a 401 does say: it is not). That is not "signed out": the sign-in form shown in its place sent
    a player round in a circle, each sign-in accepted and the next question lost (2026-12-27) */
 function onStuck() { ON.view = 'unavailable'; ON.err = ''; ON.busy = false; ccRender(); }
+const onLostHint = () => 'something between you and the server may be stopping it: try without a VPN, a blocker or other browser extensions' + (onBrave() ? ', turn Shields off for this page (the lion beside the address)' : '') + ', or try another browser.';
 const onStuckHtml = () => `<p>${ON.unsure ? 'The Anniabreen Online server did not answer when the game asked who you are.' : 'The Anniabreen Online server cannot be reached right now.'} If you have just made an account or signed in, you do not need to do that again.</p>
-    <p>Try again in a moment. If it stays like this, something between you and the server may be stopping it: try without a VPN or a blocker, or in another browser.</p>
+    <p>Try again in a moment. If it stays like this, ${onLostHint()}</p>
     <div class="ccmenu">${ccBtn('on-again', 'Try again', {}, 'pri big')}${ccBtn('on-home', 'Back to the title', {})}</div>`;
 /* no field takes the focus on a touch screen: the keyboard would open over the form and hide its button (phone test 12-23) */
 const onFocusFor = () => window.matchMedia && matchMedia('(pointer: coarse)').matches ? null : ({ signin: '#on-email', register: '#on-email', forgot: '#on-email', reset: '#on-pw' })[ON.view] || null;

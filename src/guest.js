@@ -2,7 +2,7 @@
    On the realm's own title a stranger ticks one box and presses one button: a guest account, a ready-made swordsman and the world.
    The character is kept for 7 days; "Keep" asks for an e-mail and a password, on the characters screen or over the running game,
    and the same character stays. Said once on arrival, on the characters screen, and by a quiet button in the online bar. */
-const GUEST = { open: false, name: '', ok: false, err: '', busy: '', asked: false };
+const GUEST = { open: false, name: '', ok: false, err: '', busy: '', asked: false, lost: '' };
 const guestNow = () => ON.session && ON.session.account && ON.session.account.guest || null;
 /* what an e-mail does, said truly: in the beta every character goes before launch */
 const guestStays = () => onBetaOn() ? 'it stays like every other player\'s, with everything on it, until the wipe before launch' : 'it is yours for good, with everything on it';
@@ -15,12 +15,20 @@ const GUEST_NAMES = [['Al', 'Bran', 'Cor', 'Dar', 'El', 'Fen', 'Gar', 'Hal', 'Is
   ['', 'a', 'e', 'i', 'o', 'an', 'en', 'or', 'il'], ['ric', 'wyn', 'dor', 'mar', 'beth', 'lin', 'ven', 'thas', 'ner', 'ra', 'mund', 'len', 'ston', 'wick']];
 const guestName = () => GUEST_NAMES.map(l => l[Math.floor(Math.random() * l.length)]).join('');
 
-/* the title asks once whether guests may come in; until the answer is there (or when it is no) it looks as it always did */
-async function guestAsk() {
-  if (GUEST.asked || !onHosted()) return; GUEST.asked = true;
-  try { const [cfg, s] = await Promise.all([onApi('GET', '/api/config'), onApi('GET', '/api/session')]); ON.cfg = cfg; ON.known = !!s.known; ON.session = s.authenticated ? s : null; } catch (e) { return; }
-  GUEST.open = !!(ON.cfg.guest && ON.cfg.guest.open) && !ON.session;
-  if (GUEST.open && CCD.screen === 'home') { GUEST.name = GUEST.name || guestName(); ccRender(); }
+/* the title asks once whether guests may come in and who this browser is; until the answer is there (or when guests may not) it looks as
+   it always did. No answer is said, with a way to ask again: the title without its guest start looked like another game (2026-12-28) */
+async function guestAsk(again) {
+  if (GUEST.asked && !again || !onHosted()) return; GUEST.asked = true; GUEST.lost = ''; if (again) { GUEST.busy = 'Asking…'; ccRender(); }
+  try { [ON.cfg] = await Promise.all([onApi('GET', '/api/config'), onRefreshSession()]); if (ON.unsure) throw ON.unsure; }
+  catch (e) { GUEST.lost = e.status ? onEsc(e.message) : `The server's answer did not arrive, so not everything can be shown here. If it stays like this, ${onLostHint()}`; }
+  GUEST.busy = ''; GUEST.open = !GUEST.lost && !!(ON.cfg.guest && ON.cfg.guest.open) && !ON.session;
+  if (CCD.screen !== 'home') return; if (GUEST.open) GUEST.name = GUEST.name || guestName(); if (GUEST.open || GUEST.lost || again || ON.session) ccRender();
+}
+/* above the Play button when there is no guest start: why */
+function guestWhyHtml() {
+  if (GUEST.open) return ''; if (GUEST.busy) return `<p class="ccnote" role="status">${GUEST.busy}</p>`;
+  if (GUEST.lost) return `<p class="warn" role="alert">${GUEST.lost}</p><div class="ccmenu">${ccBtn('gu-again', 'Try again', {}, '')}</div>`;
+  return ON.session ? `<p class="ccnote">You are signed in${guestNow() ? ' as a guest' : ''}. Press Play to go to your characters.</p>` : '';
 }
 function guestHomeHtml() {
   if (!GUEST.open) return ''; const dis = GUEST.busy ? ' disabled' : '';
