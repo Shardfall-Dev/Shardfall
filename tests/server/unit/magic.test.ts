@@ -133,6 +133,29 @@ test('a blow interrupts a preparation (half the mana, rounded up, is lost); a st
   (w as any).damagePlayer(a, 2, 'a test'); assert.ok(a.mg.held, 'a blow never breaks a held spell (precasting, CLAUDE.md)');
 });
 
+/* owner, 2026-12-28 ("Shouldn't be possible when u move"): Lesser Mend and Arcane Arrow were let through at a walk, and online at a full
+   run. No spell from any source is prepared on the move; a finished one goes with you. */
+test('no spell can be prepared on the move, walking or running, from the book, a scroll, a wand or a charm; a held one goes with you', () => {
+  const { w, out } = world(); const o = openPatch(14), all = MG.SPELLS.map((s: any) => s.id), ch = mage(all, 1000, 20); ch.int = 100; const a = join(w, 'Ilse', o.x, o.y, ch); pop(w).clear();
+  const wand = SF.newItem('wand', 1, { material: 'yew', charm: { s: 'magery.05', c: 30, p: 100, l: 5 } }), ring = SF.newItem('ring', 1, { charm: { s: 'magery.16', c: 30, p: 100, l: 5 } }); wand.sid = 'w1'; ring.sid = 'r1';
+  ch.pack.items.push(wand); ch.equip.ring = ring; for (const s of MG.SPELLS) ch.pack.items.push(SF.newItem(s.scroll, 5));
+  let seq = 0; const tick = (run: boolean) => { w.input('Ilse', [{ s: seq++, x: 1, y: 0, w: 1, r: run }]); w.step(); };
+  const got: string[] = [], tryIt = (name: string, cmd: any, run: boolean) => {
+    a.mg.prep = null; a.mg.held = null; a.mg.readyAt = 0; a.mana = 100; a.hp = SF.maxHp(a.ch); a.s.stam = SF.maxStam(a.ch); a.s.x = o.x - 6; a.s.y = o.y; a.walked = undefined; out.length = 0;
+    tick(run); assert.equal(w.cast('Ilse', cmd), null, name); const x0 = a.s.x; for (let i = 0; i < 60 && a.mg.prep; i++) tick(run);
+    assert.ok(a.s.x > x0, name + ': it did move'); if (!phase(out, a, 'interrupted') || a.mg.held) got.push(name + (run ? ' (running)' : ' (walking)'));
+  };
+  for (const run of [false, true]) {
+    for (const s of MG.SPELLS) { tryIt(s.n, { op: 'prep', spell: s.id }, run); tryIt(s.n + ' scroll', { op: 'prep', spell: s.id, scroll: true }, run); }
+    tryIt('wand', { op: 'prep', spell: 'magery.05', wand: 'w1' }, run); tryIt('charm', { op: 'prep', spell: 'magery.16', wand: 'r1' }, run);
+  }
+  assert.deepEqual(got, []); assert.equal(MG.SPELLS.length, 64); assert.equal(wand.charm.c, 30, 'no charge is spent');
+  // the same Arcane Arrow stood still for is ready, and running does not lose it
+  a.mg.prep = null; a.mg.held = null; a.mg.readyAt = 0; a.mana = 100; a.s.x = o.x - 6; a.s.y = o.y; w.input('Ilse', [{ s: seq++, x: 0, y: 0, w: 0 }]); w.step();
+  assert.equal(w.cast('Ilse', { op: 'prep', spell: 'magery.05', wand: 'w1' }), null); steps(w, Math.ceil(MG.SPELL['magery.05'].prep / MV.STEP) + 2);
+  assert.ok(a.mg.held, 'ready'); const x1 = a.s.x; for (let i = 0; i < 40; i++) tick(true); assert.ok(a.s.x - x1 > 3 && a.mg.held, 'still ready after a run');
+});
+
 test('a held spell fades after MG.HOLD seconds; cancel lets it go; Greater Mend on yourself heals', () => {
   const { w, out } = world(); const o = openPatch(6); const a = join(w, 'Ilse', o.x, o.y); pop(w).clear();
   assert.equal(w.cast('Ilse', { op: 'prep', spell: 'magery.29' }), null); steps(w, Math.ceil(MG.SPELL['magery.29'].prep / MV.STEP) + 1);

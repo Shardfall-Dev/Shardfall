@@ -29,7 +29,7 @@ const TARGET = { 'Living target': 'living', 'Living target or self': 'friend', '
 MG.CIRCLE_MP = [0, 4, 6, 9, 11, 14, 20, 40, 50];
 MG.CIRCLE_MIN = [0, 1.1, 6.1, 16.1, 26.1, 36.1, 51.8, 66.1, 80.1];
 MG.CIRCLE_TOP = [0, 40.1, 50.1, 60.1, 70.1, 80.1, 90.1];          // book success reaches .99 here (circles I–VI)
-MG.WALK = { 'magery.04': .7, 'magery.05': .7 };
+MG.WALK = {};   // spells that may be prepared at a walk (id: share of the walking pace): none; every spell is prepared standing still, held on the move (docs/STANDING_DECISIONS.md, precasting)
 MG.scrollNum = id => id.slice(-2);
 MG.scrollItem = id => 'scroll.' + MG.scrollNum(id);
 MG.SPELLS = SPELL_DATA.spells.map(d => ({
