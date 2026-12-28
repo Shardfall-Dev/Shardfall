@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — The phone buttons as they were, and Dismount out of Sprint's way
+## v0.364 — The phone buttons as they were, and Dismount out of Sprint's way
 
 - On phones **Dismount** stands well above Sprint, so a thumb going for Sprint no longer lands on it.
 - The words stay inside the Dismount and Attack buttons, the ping no longer splits the online bar's buttons, and the empty strip under the mana bar is gone.
