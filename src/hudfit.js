@@ -39,14 +39,30 @@ function hfObj() {
   const me = hfRect('#me'), r = hfRect('#obj'); if (!me || !r || r.top >= me.bottom || r.left >= me.right || r.right <= me.left) return;
   o.style.top = Math.round((me.bottom + 4) / hfZoom(o) - (parseFloat(getComputedStyle(o).marginTop) || 0)) + 'px';
 }
+/* A phone held upright (2026-12-28, the owner's first look from inside an app): the log stood over the character, their name and the
+   person beside them. It now lives in the band under the player's feet: above Say, the target strip and the bar, and beside the
+   Attack buttons. Newest lines at the bottom; what does not fit fades out at the top. */
+function hfUpright(log) {
+  const z = hfZoom(log), mirror = document.body.classList.contains('mirror'), top = playerKeepOut().bottom + 6;
+  let left = 8, right = Math.min(innerWidth - 8, 368), bottom = innerHeight - 8;
+  for (const b of document.querySelectorAll('#act button')) { const s = getComputedStyle(b); if (b.id === 'b-cancel' || s.visibility === 'hidden') continue; const r = b.getBoundingClientRect(); if (!r.width || r.bottom <= top) continue; if (mirror) left = Math.max(left, r.right + 6); else right = Math.min(right, r.left - 6); }
+  if (mirror) right = innerWidth - 8;
+  for (const r of ['#b-say', '#abar', '#abar .abtg', '#owbar'].map(hfRect)) if (r && r.left < right && r.right > left) bottom = Math.min(bottom, r.top - 4);
+  const px = v => Math.round(v / z) + 'px', st = log.style, put = (k, v) => { if (st[k] !== v) st[k] = v; };
+  log.classList.remove('side'); log.classList.add('fit');
+  put('top', 'auto'); put('left', px(left)); put('right', 'auto'); put('width', px(right - left)); put('bottom', px(innerHeight - bottom)); put('maxHeight', px(Math.max(20, bottom - top)));
+  log.classList.toggle('over', log.scrollHeight > log.clientHeight + 1);
+}
 function hudFit() {
   hfObj();
   const log = document.getElementById('log'), gph = document.getElementById('gph');
   if (gph) { gph.classList.toggle('two', innerHeight < 900 && !document.body.classList.contains('padon')); hfLift(gph); }
   if (!log) return;
-  if (document.body.classList.contains('portrait') || getComputedStyle(log).display === 'none') { log.classList.remove('fit', 'side', 'over'); log.style.top = log.style.left = log.style.right = log.style.width = log.style.maxHeight = ''; return; }
+  const off = getComputedStyle(log).display === 'none';
+  if (!off && document.body.classList.contains('portrait') && !document.body.classList.contains('padon') && innerWidth <= 620) return hfUpright(log);
+  if (off || document.body.classList.contains('portrait')) { log.classList.remove('fit', 'side', 'over'); log.style.top = log.style.bottom = log.style.left = log.style.right = log.style.width = log.style.maxHeight = ''; return; }
   const z = hfZoom(log);
-  log.style.top = log.style.left = log.style.right = log.style.width = ''; log.classList.remove('side');
+  log.style.top = log.style.bottom = log.style.left = log.style.right = log.style.width = ''; log.classList.remove('side');
   const own = log.getBoundingClientRect(), css = getComputedStyle(log), home = own.top, x0 = own.left, x1 = own.left + own.width;
   const rects = [...HF_ABOVE, ...HF_BELOW].map(hfRect);
   let q = hfRoom(x0, x1, home, innerHeight - 8, rects), side = null;

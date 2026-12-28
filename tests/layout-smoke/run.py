@@ -70,6 +70,10 @@ with sync_playwright() as p:
     pg.wait_for_timeout(200); tag = 'upright phone' + (' online' if online else '')
     check(r['bar']['l'] >= 0 and r['bar']['r'] <= 390 and r['bar']['b'] <= 844, f'{tag}: the whole action bar is on the screen', r)
     check(r['atk']['b'] <= r['bar']['t'], f'{tag}: Attack stands above it', r)
+    u = pg.evaluate("""() => { const S = window.__SF; S.log('A long line a newcomer is given: put on the leather cap, one more rat ran up the lane, follow the golden arrow to it.', '#ffe08a'); S.hudFit();
+      const l = document.getElementById('log').getBoundingClientRect(), m = S.playerKeepOut(); return { log: { l: l.left, r: l.right, t: l.top, b: l.bottom }, me: m, tabs: [...document.querySelectorAll('#abar .qbtab, #abar .pftab')].some(e => e.getBoundingClientRect().height > 0), rows: document.getElementById('abar').getBoundingClientRect().height }; }""")
+    check(u['log']['t'] >= u['me']['bottom'] and u['log']['b'] <= r['bar']['t'], f'{tag}: the message log lies under the player, above the bar', u)
+    check(not u['tabs'] and u['rows'] <= 70, f'{tag}: the bar is one row without the keyboard tabs', u)
     if online: check(r['ow']['l'] >= 0 and r['ow']['r'] <= 390 and r['ow']['t'] >= r['bar']['b'], f'{tag}: the online bar lies below it', r)
   b.close()
 # QA 2026-12-23: touch targets round the player and the left HUD column, at every listed size

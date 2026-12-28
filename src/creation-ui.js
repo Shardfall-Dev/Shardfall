@@ -241,6 +241,10 @@ function ccRecoverHtml() {
     <p class="ccnote">Creating a new character keeps a copy of the damaged save.</p></div>`;
 }
 const ccBrandHtml = () => '<div class="ccbrand"><h1>Anniabreen <small>Online</small></h1><div class="ccrule" aria-hidden="true"><i></i></div><div class="ccsub">A classic sandbox MMORPG in your browser</div></div>';
+/* An app that opens a link in its own window (Reddit, 2026-12-28) may hold it upright, and the page cannot undo that. Its window looks to
+   the page exactly like Safari, so the line speaks to whom it concerns; it shows only on a phone held upright (src/head.html), under the
+   buttons, and blocks nothing. A guest made in an app's window is not in Safari's storage: hence "before you start". */
+const ccTurnHtml = () => { const b = /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'Safari' : 'your browser'; return `<p class="ccnote ccturn"><b>To play sideways:</b> if you came from an app and the screen will not turn, open this page in ${b} before you start (the compass or menu button).</p>`; };
 /* the invite the website uses (site/, marketing/). Always a new tab: the game stays where it is */
 const SF_DISCORD = 'https://discord.gg/g5gNRxPzNM', sfDiscordHtml = (label, cls) => `<a class="ccb ondiscord${cls ? ' ' + cls : ''}" href="${SF_DISCORD}" target="_blank" rel="noopener noreferrer">${label || 'Join us on Discord'}</a>`;
 const sfStep = s => { if (window.SF_STEPS) window.SF_STEPS.step(s); };   // where newcomers stop (tools/web/steps.js): only the realm's own page has it, the offline build tells nobody anything
@@ -253,7 +257,7 @@ function ccHomeHtml() {
      Game Master sign-in wait behind a line at the foot, which stands open for somebody who has an offline character here */
   if (only || ONLINE.hosted()) return `<div class="cchome">${ccBrandHtml()}${only ? '' : ccRecoverHtml()}
     <div class="ccmodes one"><section class="ccmode" aria-label="Play">${GUEST.open && onKnown() ? `<div class="ccmenu">${ccBtn('online', 'Sign in', {}, 'pri big')}</div><p class="ccnote">You have used an account here. Sign in to find your characters, or start a new one as a guest:</p>${guestHomeHtml()}` : `${guestHomeHtml()}${guestWhyHtml()}<div class="ccmenu">${GUEST.open ? ccBtn('online', 'Sign in or create an account', {}, '') : ccBtn('online', 'Play', {}, 'pri big')}</div>`}
-    <p class="ccnote">One shared world, free to play in your browser.</p></section></div>
+    <p class="ccnote">One shared world, free to play in your browser.</p>${ccTurnHtml()}</section></div>
     <div class="ccmenu cclinks">${sfDiscordHtml()}</div>
     ${only ? '' : `<details class="ccmore"${sv0 || typeof GM !== 'undefined' && GM.on ? ' open' : ''}><summary>Other ways to play</summary><section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play offline</h3>
     ${offline('')}<p class="ccnote">Alone, saved in this browser. Offline characters cannot go online.</p></section>${gm}</details>`}</div>`;
