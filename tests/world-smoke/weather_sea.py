@@ -61,6 +61,21 @@ with sync_playwright() as p:
   check(not errs, 'no page errors while drawing weather', errs[:5])
   pg.close()
 
+  # 3b. 2026-12-28: snow does not settle on water. Each water tile lost only a box in its middle, and the sea was a chessboard while it snowed
+  pg, errs = page('?weather=snow'); J = pg.evaluate; 
+  J("""() => { const S = __SF, sea = (x, y) => S.tAt(x, y) === S.T.WA; for (let y = 600; y < 1100; y += 3) for (let x = 300; x < 2500; x += 3) { if (S.tAt(x, y) !== S.T.G || S.levelAt(x, y)) continue;   // grass by open sea
+      let n = 0; for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) if (sea(x + i, y + j)) n++; if (n > 70 && n < 110) { S.P.x = x + .5; S.P.y = y + .5; return; } } }"""); pg.wait_for_timeout(2500)
+  r = J("""() => { const S = __SF, L = __WXFX.cover, wet = (x, y) => { const t = S.tAt(x, y); return t === S.T.WA || t === S.T.SH; }; let water = 0, left = 0, land = 0; if (!L) return null;
+    const mod = (v, n) => ((v % n) + n) % n;   // the layer wraps round (src/game.js layPaint)
+    const px = (x, y) => { const q = S.screenOf({ x, y }); if (q.x < 4 || q.y < 4 || q.x > 840 || q.y > 386) return null; return L.g.getImageData(mod(Math.round(q.x * S.CAM.f + S.CAM.x), L.c.width), mod(Math.round(q.y * S.CAM.f + S.CAM.y), L.c.height), 1, 1).data[3]; };
+    const cx = Math.floor(S.P.x), cy = Math.floor(S.P.y);
+    for (let y = cy - 9; y <= cy + 9; y++) for (let x = cx - 9; x <= cx + 9; x++) { let sea = true; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (!wet(x + i, y + j)) sea = false;
+      for (const [u, v] of [[.5, .5], [.1, .1], [.9, .9], [.1, .9], [.9, .1]]) { const a = px(x + u, y + v); if (a === null) continue; if (sea) { water++; if (a > 3) left++; } else if (S.tAt(x, y) === S.T.G && a > 3) land++; } }
+    return { water, left, land }; }""")
+  check(r and r['water'] > 50 and r['left'] == 0 and r['land'] > 20, 'snow settles on the ground and none of it on open water', r)
+  check(not errs, 'no page errors while it snows', errs[:5])
+  pg.close()
+
   # 4. deep-sea fishing: a wreck's spot is deep water within reach of standable ground; a cast there is Deep-sea fishing
   pg, errs = page(); J = pg.evaluate
   r = J("""() => { const S = __SF, D = __DS, P = S.P; let spot = null;

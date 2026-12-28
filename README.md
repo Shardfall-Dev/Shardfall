@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.365 — Snow no longer lies on open water
+
+- **Sea and rivers in the snow.** When snow lay on the ground, open water looked like a chessboard: the snow cover was cleared off only a small box in the middle of each water tile, so white corners stayed. The whole tile is cleared now (`wxTileOut`, `src/weather-fx.js`).
+- Tests: `tests/world-smoke/weather_sea.py` (snow on the grass by the sea, none on open water, checked at the tiles' corners).
+
 ## v0.364 — The phone buttons as they were, and Dismount out of Sprint's way
 
 - On phones **Dismount** stands well above Sprint, so a thumb going for Sprint no longer lands on it.
