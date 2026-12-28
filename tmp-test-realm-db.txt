@@ -1,2 +1,3 @@
-private
-Mon Dec 28 06:30:06 UTC 2026
+selftest
+Mon Dec 28 06:31:50 UTC 2026
+confirm anniabreen+beta-selftest-1228b@gmail.com
