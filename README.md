@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — A clearer view on a phone held upright
+
+- The message log now sits under your character's feet, so it no longer covers you, your name or the person beside you.
+- The action bar is one row of six upright (the 7–12 button shows the rest), and Interact and the other buttons stand lower.
+- The start page says how to play sideways when an app holds the screen upright: open the page in Safari before you start.
+- Phones held sideways, tablets and computers are unchanged.
+
 ## v0.362 — You are seen on the king's drawbridge, and no spell is cast on the run
 
 Two reports from a player (28 December).

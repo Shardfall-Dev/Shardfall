@@ -251,6 +251,7 @@ a.ccb{display:flex;align-items:center;justify-content:center;text-decoration:non
 .ccmode{padding:14px 16px 16px;border:2px solid var(--brass);border-radius:10px;background:linear-gradient(rgba(46,30,17,.93),rgba(20,11,5,.95))}
 .ccmode h3{margin:0 0 10px;font:700 19px var(--gothic);color:var(--brass2);letter-spacing:.05em;display:flex;align-items:center;gap:8px}
 #cc .ccmode .ccnote{color:#cdb98f;margin-top:10px}
+#cc .ccmode .ccturn{display:none}@media (pointer:coarse) and (orientation:portrait){#cc .ccmode .ccturn{display:block;font-size:13px}}
 #cc .cchome>.ccrow{justify-content:center;margin-top:10px}
 .ccb{transition:filter .12s,transform .06s}
 .ccb:hover:not(:disabled){filter:brightness(1.18)}.ccb:active:not(:disabled){transform:translateY(1px)}
@@ -334,12 +335,14 @@ body:has(#mapScr:not([hidden])) #owbar{display:none}   /* the online bar lay ove
 #owbar{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);gap:4px;padding:2px 6px;justify-content:space-between;overflow-x:auto}#owbar>b,#owbar>span:not(.ondot){display:none}#owbar .ondot{flex:none}#owbar .ccb.sm{flex:none;padding:3px 6px;font-size:11px}#owbar .owlw{display:none}@media (max-width:380px){#owbar{gap:2px;padding:2px 4px}#owbar .ccb.sm{padding:3px 4px}}
 #owbar .ccb[data-ow=report]{display:none}   /* the ghost panel has the same button; here it pushed Help, Options and Leave off the screen */
 body:not(.padon) #abar.tch{bottom:calc(env(safe-area-inset-bottom) + 8px + var(--pb))}
-body.portrait:not(.padon) #act{bottom:calc(env(safe-area-inset-bottom) + 82px + var(--pb) + var(--abh,99px))}
+body.portrait:not(.padon) #act{bottom:calc(env(safe-area-inset-bottom) + 64px + var(--pb) + var(--abh,99px))}
 #b-war{--x:88px!important;--y:2px!important}#b-run{--x:88px!important;--y:50px!important}#b-ride{--x:88px!important;--y:98px!important}   /* beside Attack: at their desktop place they stood in the middle of a phone, over the character */
-body.portrait:not(.padon) #b-say{bottom:calc(env(safe-area-inset-bottom) + 40px + var(--pb) + var(--abh,99px))}
-body.portrait.mirror:not(.padon) #b-say{bottom:calc(env(safe-area-inset-bottom) + 96px + var(--pb) + var(--abh,99px))}   /* left-handed: it moves to the right, above the target strip (Last, Target, Self), which it lay under */
-body.portrait:not(.padon):has(#abar.two) #qb{bottom:calc(env(safe-area-inset-bottom) + 34px + var(--pb) + var(--abh,99px))}
-body.portrait:not(.padon):has(#abar.two) #log{bottom:calc(env(safe-area-inset-bottom) + 100px + var(--pb) + var(--abh,99px));width:calc(100vw - 220px);max-height:190px}}
+body.portrait:not(.padon) #b-int{--x:0px!important;--y:100px!important}   /* just above Attack: higher, it lay on the golden arrow and on names (2026-12-28) */
+body.portrait:not(.padon) #abar .qbtab,body.portrait:not(.padon) #abar .pftab{display:none}   /* keyboard keys and their profiles; the row they took is the game's */
+body.portrait:not(.padon):not(.mirror) #abar.tch .abtg{bottom:calc(100% + 6px)}body.portrait.mirror:not(.padon) #abar.tch .abtg{bottom:calc(100% + 6px)}
+body.portrait:not(.padon) #b-say{bottom:calc(env(safe-area-inset-bottom) + 14px + var(--pb) + var(--abh,99px))}
+body.portrait.mirror:not(.padon) #b-say{bottom:calc(env(safe-area-inset-bottom) + 64px + var(--pb) + var(--abh,99px))}   /* left-handed: it moves to the right, above the target strip (Last, Target, Self), which it lay under */
+body.portrait:not(.padon) #qb{bottom:calc(env(safe-area-inset-bottom) + 66px + var(--pb) + var(--abh,99px))}}   /* the message log's place upright is fitted by src/hudfit.js, under the player's feet */
 @media (pointer:coarse){#owbar .ccb.sm{min-height:40px;min-width:40px}}   /* QA-434 W3: the online bar's buttons were 19 px tall on a landscape phone */
 /* a phone held sideways (2026-12-23 phone test): the bar is narrower than its words on a small phone, and with the ghost's buttons on any phone.
    The buttons keep their size, the words give way (never "Reconnecting"), and what still does not fit scrolls. */
@@ -36369,14 +36372,30 @@ function hfObj() {
   const me = hfRect('#me'), r = hfRect('#obj'); if (!me || !r || r.top >= me.bottom || r.left >= me.right || r.right <= me.left) return;
   o.style.top = Math.round((me.bottom + 4) / hfZoom(o) - (parseFloat(getComputedStyle(o).marginTop) || 0)) + 'px';
 }
+/* A phone held upright (2026-12-28, the owner's first look from inside an app): the log stood over the character, their name and the
+   person beside them. It now lives in the band under the player's feet: above Say, the target strip and the bar, and beside the
+   Attack buttons. Newest lines at the bottom; what does not fit fades out at the top. */
+function hfUpright(log) {
+  const z = hfZoom(log), mirror = document.body.classList.contains('mirror'), top = playerKeepOut().bottom + 6;
+  let left = 8, right = Math.min(innerWidth - 8, 368), bottom = innerHeight - 8;
+  for (const b of document.querySelectorAll('#act button')) { const s = getComputedStyle(b); if (b.id === 'b-cancel' || s.visibility === 'hidden') continue; const r = b.getBoundingClientRect(); if (!r.width || r.bottom <= top) continue; if (mirror) left = Math.max(left, r.right + 6); else right = Math.min(right, r.left - 6); }
+  if (mirror) right = innerWidth - 8;
+  for (const r of ['#b-say', '#abar', '#abar .abtg', '#owbar'].map(hfRect)) if (r && r.left < right && r.right > left) bottom = Math.min(bottom, r.top - 4);
+  const px = v => Math.round(v / z) + 'px', st = log.style, put = (k, v) => { if (st[k] !== v) st[k] = v; };
+  log.classList.remove('side'); log.classList.add('fit');
+  put('top', 'auto'); put('left', px(left)); put('right', 'auto'); put('width', px(right - left)); put('bottom', px(innerHeight - bottom)); put('maxHeight', px(Math.max(20, bottom - top)));
+  log.classList.toggle('over', log.scrollHeight > log.clientHeight + 1);
+}
 function hudFit() {
   hfObj();
   const log = document.getElementById('log'), gph = document.getElementById('gph');
   if (gph) { gph.classList.toggle('two', innerHeight < 900 && !document.body.classList.contains('padon')); hfLift(gph); }
   if (!log) return;
-  if (document.body.classList.contains('portrait') || getComputedStyle(log).display === 'none') { log.classList.remove('fit', 'side', 'over'); log.style.top = log.style.left = log.style.right = log.style.width = log.style.maxHeight = ''; return; }
+  const off = getComputedStyle(log).display === 'none';
+  if (!off && document.body.classList.contains('portrait') && !document.body.classList.contains('padon') && innerWidth <= 620) return hfUpright(log);
+  if (off || document.body.classList.contains('portrait')) { log.classList.remove('fit', 'side', 'over'); log.style.top = log.style.bottom = log.style.left = log.style.right = log.style.width = log.style.maxHeight = ''; return; }
   const z = hfZoom(log);
-  log.style.top = log.style.left = log.style.right = log.style.width = ''; log.classList.remove('side');
+  log.style.top = log.style.bottom = log.style.left = log.style.right = log.style.width = ''; log.classList.remove('side');
   const own = log.getBoundingClientRect(), css = getComputedStyle(log), home = own.top, x0 = own.left, x1 = own.left + own.width;
   const rects = [...HF_ABOVE, ...HF_BELOW].map(hfRect);
   let q = hfRoom(x0, x1, home, innerHeight - 8, rects), side = null;
@@ -37466,8 +37485,8 @@ function abApplyLayout() {
     el.classList.remove('two', 'fold', 'tight', 'up'); el.style.setProperty('--abs', '1'); const w1 = el.offsetWidth || 1;
     /* a phone held sideways: one row of six (the target strip beside it, a button for the other six) when that fits at full size, so the
        bar keeps clear of the ground just below the player (QA 2026-12-18 gap 1); two rows of six where it does not */
-    let fold = false; if (abPhone() || vh < 520) { el.classList.add('fold'); abPageShow(); fold = el.offsetWidth <= R - L;
-      if (!fold && !padon && !upright) { el.classList.add('tight'); if (el.offsetWidth > R - L) el.classList.add('up'); fold = true; }
+    let fold = false; if (abPhone() || vh < 520 || upright) { el.classList.add('fold'); if (upright) el.classList.add('tight', 'up'); abPageShow(); fold = upright || el.offsetWidth <= R - L;   // upright, two rows and their tabs took the third of the screen a newcomer needed (2026-12-28)
+      if (!fold && !padon) { el.classList.add('tight'); if (el.offsetWidth > R - L) el.classList.add('up'); fold = true; }
       if (!fold) el.classList.remove('fold'); }
     const two = !fold && (abPhone() || w1 > R - L); el.classList.toggle('two', two);
     const w = el.offsetWidth || w1, h = el.offsetHeight || 60, sw = (ABX.slots[0] && ABX.slots[0].offsetWidth) || 44;
@@ -48855,6 +48874,10 @@ function ccRecoverHtml() {
     <p class="ccnote">Creating a new character keeps a copy of the damaged save.</p></div>`;
 }
 const ccBrandHtml = () => '<div class="ccbrand"><h1>Anniabreen <small>Online</small></h1><div class="ccrule" aria-hidden="true"><i></i></div><div class="ccsub">A classic sandbox MMORPG in your browser</div></div>';
+/* An app that opens a link in its own window (Reddit, 2026-12-28) may hold it upright, and the page cannot undo that. Its window looks to
+   the page exactly like Safari, so the line speaks to whom it concerns; it shows only on a phone held upright (src/head.html), under the
+   buttons, and blocks nothing. A guest made in an app's window is not in Safari's storage: hence "before you start". */
+const ccTurnHtml = () => { const b = /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'Safari' : 'your browser'; return `<p class="ccnote ccturn"><b>To play sideways:</b> if you came from an app and the screen will not turn, open this page in ${b} before you start (the compass or menu button).</p>`; };
 /* the invite the website uses (site/, marketing/). Always a new tab: the game stays where it is */
 const SF_DISCORD = 'https://discord.gg/g5gNRxPzNM', sfDiscordHtml = (label, cls) => `<a class="ccb ondiscord${cls ? ' ' + cls : ''}" href="${SF_DISCORD}" target="_blank" rel="noopener noreferrer">${label || 'Join us on Discord'}</a>`;
 const sfStep = s => { if (window.SF_STEPS) window.SF_STEPS.step(s); };   // where newcomers stop (tools/web/steps.js): only the realm's own page has it, the offline build tells nobody anything
@@ -48867,7 +48890,7 @@ function ccHomeHtml() {
      Game Master sign-in wait behind a line at the foot, which stands open for somebody who has an offline character here */
   if (only || ONLINE.hosted()) return `<div class="cchome">${ccBrandHtml()}${only ? '' : ccRecoverHtml()}
     <div class="ccmodes one"><section class="ccmode" aria-label="Play">${GUEST.open && onKnown() ? `<div class="ccmenu">${ccBtn('online', 'Sign in', {}, 'pri big')}</div><p class="ccnote">You have used an account here. Sign in to find your characters, or start a new one as a guest:</p>${guestHomeHtml()}` : `${guestHomeHtml()}${guestWhyHtml()}<div class="ccmenu">${GUEST.open ? ccBtn('online', 'Sign in or create an account', {}, '') : ccBtn('online', 'Play', {}, 'pri big')}</div>`}
-    <p class="ccnote">One shared world, free to play in your browser.</p></section></div>
+    <p class="ccnote">One shared world, free to play in your browser.</p>${ccTurnHtml()}</section></div>
     <div class="ccmenu cclinks">${sfDiscordHtml()}</div>
     ${only ? '' : `<details class="ccmore"${sv0 || typeof GM !== 'undefined' && GM.on ? ' open' : ''}><summary>Other ways to play</summary><section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play offline</h3>
     ${offline('')}<p class="ccnote">Alone, saved in this browser. Offline characters cannot go online.</p></section>${gm}</details>`}</div>`;
