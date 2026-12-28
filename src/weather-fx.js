@@ -97,11 +97,16 @@ function wxCoverPaint(L, [bx, by, w, h]) {
   const A = wxArt(), c = L.g; c.save(); c.setTransform(1, 0, 0, 1, -L.x, -L.y); c.beginPath(); c.rect(bx, by, w, h); c.clip(); c.clearRect(bx, by, w, h);
   c.fillStyle = 'rgba(226,233,244,.2)'; c.fillRect(bx, by, w, h);
   wxEach(bx, by, w, h, 76, (x, y, X, Y) => {   // 76: a drift reaches 60 px from its middle, which lies up to 12 px off the tile's
-    const v = wxTile(x, y), t = tAt(x, y); if (t === T.WA || t === T.SH) { c.clearRect(Math.round(X) - 16, Math.round(Y) - 8, 32, 16); return; }
+    const v = wxTile(x, y), t = tAt(x, y); if (t === T.WA || t === T.SH) { wxTileOut(c, X, Y); return; }
     if (!(v & 2)) return; const n = wxHash(x, y, 77), trod = t === T.RD || t === T.DI || t === T.FL;
     c.globalAlpha = (.3 + .3 * wxHash(x, y, 78)) * (trod ? .45 : 1); c.drawImage(A.drift[n * 997 % 5 | 0], Math.round(X - 60 + (wxHash(x, y, 79) - .5) * 24), Math.round(Y - 30)); c.globalAlpha = 1;
   });
   c.restore();
+}
+/* no snow settles on water: the whole diamond of the tile is taken out (a 32 x 16 box at its middle left a chessboard over the sea, 2026-12-28) */
+function wxTileOut(c, X, Y) {
+  c.save(); c.globalCompositeOperation = 'destination-out'; c.globalAlpha = 1; c.fillStyle = '#000'; c.beginPath();
+  c.moveTo(X, Y - HH - .5); c.lineTo(X + HW + 1, Y); c.lineTo(X, Y + HH + .5); c.lineTo(X - HW - 1, Y); c.closePath(); c.fill(); c.restore();
 }
 /* every tile whose middle lies in a box of world pixels (pad px beyond it) */
 function wxEach(bx, by, bw, bh, pad, fn) {
