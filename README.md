@@ -4,6 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.362 — You are seen on the king's drawbridge, and no spell is cast on the run
+
+Two reports from a player (28 December).
+
+- **The drawbridge to Lord Scottish's castle** no longer hides you. Its planks were drawn over anyone on the half by the gate. The near chain still hangs in front of you, the far one behind.
+- **No spell can be prepared while you move.** Lesser Mend and Arcane Arrow (book, scroll or wand) were allowed at a slow walk, and online nothing slowed you, so they could be cast at a full run. Now you stand still for every spell, and then walk or run with it ready for about 30 seconds, as before.
+- **The magic teacher** in Abeerdoom says it as it is.
+- Tests: `tests/world-smoke/drawbridge.py`, `tests/server/unit/magic.test.ts` (all 64 spells, scrolls, a wand and a charm, walking and running).
 ## v0.361 — A title that says what is wrong
 
 A player could not get past signing in with the Brave browser, on 27 and 28 December, and Chrome worked at once. Real Brave 1.101 plays the game with Shields at their defaults, and neither strict Shields nor all of Brave's own block lists stop anything of ours, so what stopped it in that player's browser is **not known**. What we could mend:

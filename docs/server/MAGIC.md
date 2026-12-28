@@ -27,8 +27,8 @@ The self state carries `mana` and `manaMax`; the welcome says `authoritative.mag
   from the character) in the same write as the items. Offline they sit in escrow during the preparation: the same outcome
   with one write fewer. If they are gone by then (dropped mid-cast), the preparation is interrupted.
 - The success roll is `MG.chance` and teaches Magery inside `SK.magCircleWindow` (a scroll two circles lower).
-- A blow interrupts a preparation; a step beyond `SF.PREP_DRIFT` (0.3) too, except for the spells that allow walking
-  (`MG.WALK`). A held spell is never broken by blows or by weapon swings (CLAUDE.md, precasting).
+- A blow interrupts a preparation; a step beyond `SF.PREP_DRIFT` (0.3) too, for every spell, scroll, wand and charm
+  (owner, 2026-12-28; `MG.WALK`, the list of exceptions, is empty). A held spell is never broken by blows or by weapon swings (CLAUDE.md, precasting).
 - Damage: `MG.rollBase`, then `MG.resolveHit` with the recipient's resist (a creature's `resist`, else `diff − 15`; a
   character's Resisting Spells) and the caster's Evaluating Intelligence. A creature's ward soaks a spell too (a boss ward
   at most half). A struck creature turns on the caster.
