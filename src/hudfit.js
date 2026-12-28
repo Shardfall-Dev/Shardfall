@@ -39,18 +39,14 @@ function hfObj() {
   const me = hfRect('#me'), r = hfRect('#obj'); if (!me || !r || r.top >= me.bottom || r.left >= me.right || r.right <= me.left) return;
   o.style.top = Math.round((me.bottom + 4) / hfZoom(o) - (parseFloat(getComputedStyle(o).marginTop) || 0)) + 'px';
 }
-/* A phone held upright (2026-12-28, the owner's first look from inside an app): the log stood over the character, their name and the
-   person beside them. It now lives in the band under the player's feet: above Say, the target strip and the bar, and beside the
-   Attack buttons. Newest lines at the bottom; what does not fit fades out at the top. */
+/* A phone held upright (2026-12-28): the log stood over the character, their name and the person beside them. It now lives in the
+   free ground between the errand line and the character's name; the buttons and the bar are where they always were. */
 function hfUpright(log) {
-  const z = hfZoom(log), mirror = document.body.classList.contains('mirror'), top = playerKeepOut().bottom + 6;
-  let left = 8, right = Math.min(innerWidth - 8, 368), bottom = innerHeight - 8;
-  for (const b of document.querySelectorAll('#act button')) { const s = getComputedStyle(b); if (b.id === 'b-cancel' || s.visibility === 'hidden') continue; const r = b.getBoundingClientRect(); if (!r.width || r.bottom <= top) continue; if (mirror) left = Math.max(left, r.right + 6); else right = Math.min(right, r.left - 6); }
-  if (mirror) right = innerWidth - 8;
-  for (const r of ['#b-say', '#abar', '#abar .abtg', '#owbar'].map(hfRect)) if (r && r.left < right && r.right > left) bottom = Math.min(bottom, r.top - 4);
+  const z = hfZoom(log), me = playerKeepOut();
+  let top = 8; for (const r of ['#me', '#obj', '#tgt', '#ghost'].map(hfRect)) if (r && r.top < me.top) top = Math.max(top, r.bottom + 6);
   const px = v => Math.round(v / z) + 'px', st = log.style, put = (k, v) => { if (st[k] !== v) st[k] = v; };
   log.classList.remove('side'); log.classList.add('fit');
-  put('top', 'auto'); put('left', px(left)); put('right', 'auto'); put('width', px(right - left)); put('bottom', px(innerHeight - bottom)); put('maxHeight', px(Math.max(20, bottom - top)));
+  put('top', px(top - (parseFloat(getComputedStyle(log).marginTop) || 0) * z)); put('bottom', 'auto'); put('left', px(8)); put('right', 'auto'); put('width', px(Math.min(innerWidth - 16, 360))); put('maxHeight', px(Math.max(20, me.top - 20 - top)));
   log.classList.toggle('over', log.scrollHeight > log.clientHeight + 1);
 }
 function hudFit() {

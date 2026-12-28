@@ -4420,7 +4420,9 @@ const cap1 = s => s[0].toUpperCase() + s.slice(1);
 /* QAF-070: the same line said again right after itself is shown once with a count; LOG itself keeps every line */
 function logFold(ls) { const out = []; for (const l of ls) { const p = out[out.length - 1]; if (p && p.l.t === l.t && p.l.c === l.c) p.n++; else out.push({ l, n: 1 }); } return out; }
 const logTxt = f => esc(f.l.t) + (f.n > 1 ? ` <span class="note">×${f.n}</span>` : '');
-function renderLog() { const el = $('#log'); if (!el) return; const html = logFold(LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12)))).slice(-6).map(f => `<div style="color:${f.l.c}">${logTxt(f)}</div>`).join(''); if (el._h !== html || (html && !el.firstChild)) { el.innerHTML = html; el._h = html; } }
+/* a phone shows the newest three lines and each sentence once (owner, 2026-12-28: "You dismount / You mount your horse" three times over, and a log as tall as the screen) */
+function logShown(f) { return phoneUI() ? f.filter((a, i) => !f.some((b, j) => j > i && b.l.t === a.l.t)).slice(-3) : f.slice(-6); }
+function renderLog() { const el = $('#log'); if (!el) return; const html = logShown(logFold(LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12))))).map(f => `<div style="color:${f.l.c}">${logTxt(f)}</div>`).join(''); if (el._h !== html || (html && !el.firstChild)) { el.innerHTML = html; el._h = html; } }
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown

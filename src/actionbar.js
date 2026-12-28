@@ -193,8 +193,8 @@ function abApplyLayout() {
     el.classList.remove('two', 'fold', 'tight', 'up'); el.style.setProperty('--abs', '1'); const w1 = el.offsetWidth || 1;
     /* a phone held sideways: one row of six (the target strip beside it, a button for the other six) when that fits at full size, so the
        bar keeps clear of the ground just below the player (QA 2026-12-18 gap 1); two rows of six where it does not */
-    let fold = false; if (abPhone() || vh < 520 || upright) { el.classList.add('fold'); if (upright) el.classList.add('tight', 'up'); abPageShow(); fold = upright || el.offsetWidth <= R - L;   // upright, two rows and their tabs took the third of the screen a newcomer needed (2026-12-28)
-      if (!fold && !padon) { el.classList.add('tight'); if (el.offsetWidth > R - L) el.classList.add('up'); fold = true; }
+    let fold = false; if (abPhone() || vh < 520) { el.classList.add('fold'); abPageShow(); fold = el.offsetWidth <= R - L;
+      if (!fold && !padon && !upright) { el.classList.add('tight'); if (el.offsetWidth > R - L) el.classList.add('up'); fold = true; }
       if (!fold) el.classList.remove('fold'); }
     const two = !fold && (abPhone() || w1 > R - L); el.classList.toggle('two', two);
     const w = el.offsetWidth || w1, h = el.offsetHeight || 60, sw = (ABX.slots[0] && ABX.slots[0].offsetWidth) || 44;
