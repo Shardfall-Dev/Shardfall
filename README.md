@@ -4,6 +4,16 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — When the line drops just after you sign in
+
+A player's sign-ins were all accepted, but they never got to make a character (27 December). The page lost its next questions to the server, took that for "signed out" and showed the sign-in form again.
+
+- **No more going round in circles.** If the server cannot say who you are, the page says so, tells you that you need not sign up or sign in again, and offers Try again. The sign-in form comes only when you really are signed out.
+- **A lost question is asked again**, twice, before you are told anything. What changes something is still sent once.
+- **Characters that did not load** have a Try again button.
+- **For the realm's owner:** a request that never got an answer is listed with the browser errors (`request`, "No answer to GET /api/session"), so the next one leaves a trace (`docs/server/NEWCOMER_STEPS.md`).
+- Tests: `tests/world-smoke/sign_in_lost.py`.
+
 ## v0.359 — The first hour, checked again
 
 Fixes from the independent audit of v0.356 (`docs/audits/2026-12-27-v0356-gameplay-edge-cases.md`, with what became of each finding).
