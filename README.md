@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — A title that says what is wrong
+## v0.361 — A title that says what is wrong
 
 A player could not get past signing in with the Brave browser, on 27 and 28 December, and Chrome worked at once. Real Brave 1.101 plays the game with Shields at their defaults, and neither strict Shields nor all of Brave's own block lists stop anything of ours, so what stopped it in that player's browser is **not known**. What we could mend:
 
