@@ -589,6 +589,16 @@ SF.transfer = (from, to, uid, qty, opt) => {
   from.ver++; return { ok: true, qty };
 };
 
+/* what never leaves its character (trade: false: the journal, a quest's own thing) goes into no bank or hold either: the bank took the sealed royal
+   letter, and its giver, who looked in the pack, handed out a second one (QA356-05). The page and the server ask the same; taking such a thing
+   out of a bank it is already in stays open. '' when it may go */
+SF.keepRefusal = it => it && SF.ITEMS[it.id] && SF.ITEMS[it.id].trade === false ? 'That stays with you: it cannot be put away.' : '';
+/* a quest's own thing this character has, in the pack or (from before that rule) in the bank */
+SF.questHas = (ch, id) => SF.count(ch.pack, id) + (ch.bank && ch.bank.items ? SF.count(ch.bank, id) : 0);
+/* which of these stored things are spare quest things (SF.ITEMS[id].quest): all of them once the errand is not in hand, else all but one, the pack's
+   first. rows: { id, bank }; active(quest). An opened letter is a keepsake, not one of these */
+SF.questSpare = (rows, active) => { const seen = new Set(), of = r => SF.ITEMS[r.id] && SF.ITEMS[r.id].quest; return rows.filter(of).sort((a, b) => !!a.bank - !!b.bank).filter(r => !active(of(r)) || seen.has(r.id) || !seen.add(r.id)); };
+
 /* QA v0.311 P1: how many units of stack `it` addItem would take into `to` under `cap` (no cap: the whole stack). The pack window,
    the ship's hold and the bank offer this as the default part to move, so a merged load too heavy to lift at once comes out in
    legal trips. 0 when nothing fits: no free slot for a new stack, or not even one unit's weight. */

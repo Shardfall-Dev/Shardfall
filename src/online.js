@@ -1670,8 +1670,9 @@ let OW_PAY = {};
 function owAutoPay() {
   if (!ONW || !ONW.economy || P.ghost) return;
   for (const id of autoQuests()) { if (!gqReady(id)) { delete OW_PAY[id]; continue; }
-    const sig = P.pack.items.length + ':' + P.pack.items.reduce((n, i) => n + i.qty, 0), o = OW_PAY[id] || (OW_PAY[id] = { sig, at: GT }); if (o.sig === sig || GT - o.at < 2) continue;   // the first ask is owOpeningPay's
-    o.sig = sig; o.at = GT; if ((GQD[id].reward.items || []).every(w => SF.fitQty(P.pack, SF.newItem(w.id, w.qty || 1), cap()))) owAutoQuest('claim', id); }
+    const sig = owedSig(), o = OW_PAY[id] || (OW_PAY[id] = { sig, at: GT, n: 0 }); if (GT - o.at < (o.sig === sig ? 30 * 2 ** o.n : 2)) continue;   // the first ask is owOpeningPay's; a refusal, or an answer lost with the line, is asked again after half a minute, a minute, two...
+    if (!owedFits(GQD[id].reward.items || [])) { if (o.sig !== sig) { o.sig = sig; o.n = 0; } continue; }
+    o.n = o.sig === sig ? Math.min(5, o.n + 1) : 0; o.sig = sig; o.at = GT; owAutoQuest('claim', id); }
 }
 function owOpeningPay() { at(1, () => { if (!ONW) return; const r = ['RM1', 'RM2'].find(gqReady); if (r) owAutoQuest('claim', r); else owBigOne(); }); }   // also at a login, when the line was cut between the last rat and the pay
 /* the second errand, on the way to the king: for a newcomer who has done the first and not been to court */
@@ -2599,7 +2600,7 @@ function owRemainsEnter(p, now) {
   let gear = null; if (!p.mon && !p.pile) { try {
     if (p.fig) gear = SF.GEAR.snapshot({ equip: Object.assign(emptyEquip(), p.fig.eq || {}), look: CR.normalizeLook(p.fig.ap || { body: p.fig.b === 'female' ? 'female' : 'male' }) });
     else if (p.owner && SF.GEAR.npcLook) gear = SF.GEAR.snapshot({ equip: emptyEquip(), look: SF.GEAR.npcLook(p.owner, null) }); } catch (x) { gear = null; } }
-  const e = { kind: 'corpse', online: true, full: !!p.full, gear, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, ...(p.mon && SF_RAREHUES.coatOk(p.coat) ? { coat: p.coat } : {}), ...(p.mon && SF_RAREHUES.ok(p.mon, p.hue) ? { hue: p.hue } : {}), pile: !!p.pile,
+  const e = { kind: 'corpse', online: true, full: !!p.full, letter: !!p.letter, gear, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, ...(p.mon && SF_RAREHUES.coatOk(p.coat) ? { coat: p.coat } : {}), ...(p.mon && SF_RAREHUES.ok(p.mon, p.hue) ? { hue: p.hue } : {}), pile: !!p.pile,
     mine: !!(p.owner && p.owner === W.charId), owner: p.owner || null, cont, one: Array.isArray(p.one) ? p.one : null, expires: GT + (p.left || 600), t0: GT - 1, skinned: !!p.carved || !p.mon, speed: 0, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
   if (e.mon && MON[e.mon] && MON[e.mon].scout) e.fell = owFell(e);
   W.remotes.set(p.nid, e); ents.unshift(e);
@@ -2610,7 +2611,7 @@ function owRemainsItems(p) {
   const W = ONW, e = W.remotes.get(p.nid); if (!e && p.open && p.chest) { W.chestOpen = p; return; }   // MP-05-09b: a lid just lifted; its remains are announced next
   if (e && e.kind === 'ship') return shipOnHold(e, p);   // UOR-6: a ship's hold
   if (!e || e.kind !== 'corpse') return;
-  if (p.full !== undefined) e.full = !!p.full;
+  if (p.full !== undefined) e.full = !!p.full; if (p.letter !== undefined) e.letter = !!p.letter;
   if (p.full !== undefined || p.one !== undefined) e.one = Array.isArray(p.one) ? p.one : null;   // ground items: the lone thing lying there (game.js groundOne)
   if (Array.isArray(p.items)) { e.cont.items = p.items.map(owItem); e.opened = true; } else if (!e.full) e.cont.items = [];
   e.cont.ver = (e.cont.ver || 0) + 1;

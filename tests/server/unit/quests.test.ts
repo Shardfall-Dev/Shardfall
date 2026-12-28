@@ -15,7 +15,7 @@ import { loadEconomy } from '../../../server/src/world/economy';
 import { loadResources } from '../../../server/src/world/gather';
 import { packGround } from '../../../server/src/world/ground';
 import { Ledger } from '../../../server/src/world/ledger';
-import { questBook, unknownSteps, cleanQuests, inMine, isAnvil, isQuayFace, pickLoan, tongsLoan, questEvent, currentStep, questsAt, accept, claim } from '../../../server/src/world/quests';
+import { questBook, unknownSteps, cleanQuests, inMine, isAnvil, isQuayFace, pickLoan, tongsLoan, questEvent, currentStep, questsAt, accept, claim, questHold } from '../../../server/src/world/quests';
 import { World, type Actor } from '../../../server/src/world/world';
 import HW = require('../../../shared/hearthwake');
 import GH = require('../../../shared/greenhand');
@@ -795,4 +795,61 @@ test('The Stolen Letter: a letter lost with the body comes back from Hale, never
   toHale(); assert.equal(ask(w, a, k, 'LT1', 'more'), null); assert.equal(n('royal_letter'), 1); assert.match(ask(w, a, k, 'LT1', 'more')!, /nothing more/);
   loot(r); assert.equal(n('royal_letter'), 1, 'the one on the body stays there'); toHale(); assert.equal(ask(w, a, k, 'LT1', 'claim'), null); assert.equal(n('royal_letter'), 0);
   loot(r); assert.equal(n('royal_letter'), 0, 'and is no use to anyone after');
+});
+/* QA v0.356 (docs/audits/2026-12-27-v0356-gameplay-edge-cases.md, QA356-05, -06, -08) */
+const letterOf = (a: Actor) => a.ch.pack.items.find((i: any) => i.id === 'royal_letter');
+const atBank = (R: ReturnType<typeof letterRun>) => { const k = keeper(R.w, 'Aldous Penwright'); R.goto(k.s.x, k.s.y + 1.2); return k; };
+test('QA356-05: the royal letter goes into no bank, so there is never a second one; one banked in v0.356 is found, not replaced', () => {
+  const R = letterRun('Banker'), { w, a, k, n, fell, loot, toHale } = R; assert.equal(loot(fell()), null); const bank = atBank(R), L = letterOf(a);
+  assert.match(w.counter('Banker', { op: 'deposit', at: bank.nid, item: L.sid })!, /stays with you/); assert.equal(n('royal_letter'), 1); assert.equal(SF.count(a.ch.bank, 'royal_letter'), 0);
+  const cap0 = a.ch.pack.items.find((i: any) => i.id === 'bandage'); assert.equal(w.counter('Banker', { op: 'deposit', at: bank.nid, item: cap0.sid }), null, 'ordinary goods still go in');
+  for (const id of ['journal']) { const j = a.ch.pack.items.find((i: any) => i.id === id); if (j) assert.match(w.counter('Banker', { op: 'deposit', at: bank.nid, item: j.sid })!, /stays with you/); }
+  /* a character who banked it before the rule: Hale has nothing more to give, another letter is no use to them, and the bank gives theirs back */
+  assert.ok(SF.transfer(a.ch.pack, a.ch.bank, L.uid).ok); toHale(); assert.match(ask(w, a, k, 'LT1', 'more')!, /nothing more/); assert.match(ask(w, a, k, 'LT1', 'claim')!, /not finished/);
+  assert.equal(questHold(SF, a.ch, { id: 'royal_letter' }), true); atBank(R); assert.equal(w.counter('Banker', { op: 'withdraw', at: bank.nid, item: L.sid }), null);
+  toHale(); assert.equal(ask(w, a, k, 'LT1', 'claim'), null); assert.equal(n('royal_letter') + SF.count(a.ch.bank, 'royal_letter'), 0); assert.match(ask(w, a, k, 'LT1', 'more')!, /nothing more/);
+});
+test('QA356-05: which stored letters are spare: all but one while the errand is in hand (the pack’s stays), all of them after; an opened one never', () => {
+  const rows = [{ id: 'royal_letter', bank: true, k: 1 }, { id: 'royal_letter', bank: false, k: 2 }, { id: 'royal_letter', bank: false, k: 3 }, { id: 'royal_letter_open', bank: true, k: 4 }, { id: 'gold', bank: false, k: 5 }], spare = (on: boolean, r = rows) => SF.questSpare(r, (q: string) => q === 'LT1' && on).map((x: any) => x.k).sort();
+  assert.deepEqual(spare(true), [1, 3]); assert.deepEqual(spare(false), [1, 2, 3]); assert.deepEqual(spare(true, [rows[0]]), [], 'the only one, in the bank, stays');
+});
+test('QA356-06: each of the three endings is a newcomer’s first errand, once; a refused or repeated command and the next errand count nothing more', () => {
+  for (const act of ['claim', 'sell', 'keep']) {
+    const R = letterRun('Count' + act), { w, a, k, fell, loot, toHale, goto, nell } = R, marks: string[] = []; a.gh = { s: 0, end: null } as any; w.onNewcomer = (_id, s) => marks.push(s); assert.ok(GH.active(a.gh), 'a Greenhand');
+    const end = () => act === 'claim' ? (toHale(), ask(w, a, k, 'LT1', act)) : act === 'sell' ? (goto(nell.s.x, nell.s.y + 1.2), ask(w, a, nell, 'LT1', act)) : w.counter(a.characterId, { op: 'quest', at: a.nid, quest: 'LT1', act });
+    assert.ok(end(), 'nothing to hand over yet'); assert.deepEqual(marks, []); a.hp = 60; assert.equal(loot(fell()), null); assert.equal(end(), null, act); assert.deepEqual(marks, ['errand'], act); assert.ok(end()); assert.deepEqual(marks, ['errand'], act + ' again');
+    a.ch.quests.BW1 = { s: 'done', p: [1, 2] }; toHale(); assert.equal(ask(w, a, k, 'WM1', 'accept'), null); a.ch.quests.WM1.p = [1, 1]; assert.equal(ask(w, a, k, 'WM1', 'claim'), null); assert.deepEqual(marks, ['errand'], 'a later errand is not the first');
+    a.gh = null as any;
+  }
+  const V = letterRun('Veteran'), marks: string[] = []; V.w.onNewcomer = (_id, s) => marks.push(s); V.a.gh = null as any; assert.equal(V.loot(V.fell()), null); assert.equal(V.w.counter('Veteran', { op: 'quest', at: V.a.nid, quest: 'LT1', act: 'keep' }), null); assert.deepEqual(marks, [], 'not a newcomer');
+});
+test('QA356-08: only the one whose thief it was hears that the letter is on that body, only while it is; nobody learns it of another’s', () => {
+  const R = letterRun('Ann'), { w, out, a, at, thief, strike, body } = R, b = join(w, 'Bea', at.x + 5, at.y + 3), c = join(w, 'Cid', at.x + 5, at.y + 4);
+  for (const m of [b, c]) { m.war = true; m.ch.quests = {}; } b.ch.quests = { LT1: { s: 'active', p: [0] } };
+  const told = (who: Actor, r: any) => out.filter(m => m[0] === who && m[2].nid === r.nid && (m[1] === 'actor.enter' || m[1] === 'remains')).map(m => m[2]), last = (who: Actor, r: any) => told(who, r).filter(p => p.letter !== undefined).pop()?.letter;
+  R.goto(at.x + 3, at.y + 3); ticks(w, 1.2); strike(a, thief()!); const ra = body(); ticks(w, .5);
+  ticks(w, at.every + 1.5); b.s.x = at.x + 3; b.s.y = at.y + 3; ticks(w, 1.2); strike(b, thief()!); const rb = body(); ticks(w, .5); assert.notEqual(ra, rb);
+  assert.equal(last(a, ra), true); assert.equal(last(b, rb), true); assert.equal(last(a, rb), undefined, 'not of Bea’s'); assert.equal(last(b, ra), undefined, 'nor of Ann’s');
+  for (const r of [ra, rb]) assert.ok(told(c, r).length > 0 && told(c, r).every(p => p.letter === undefined && !p.items), 'a bystander sees a body and no more');
+  /* Bea takes the letter off Ann's body (as a thief may once the rules let her): the coins stay, and Ann hears that the letter is gone */
+  a.gh = b.gh = null as any; ra.kg = false; rb.kg = false; const L = ra.cont.items.find((i: any) => i.id === 'royal_letter'); b.s.x = ra.s.x; b.s.y = ra.s.y; ticks(w, .3);
+  assert.equal(w.item('Bea', { op: 'take', from: ra.nid, item: L.sid }), null); assert.ok(ra.cont.items.length > 0); assert.equal(last(a, ra), false); assert.equal(last(b, ra), undefined);
+  assert.equal(R.loot(rb), null); assert.equal(R.n('royal_letter'), 1, 'Ann is on the errand without one, so Bea’s body serves her: both can finish'); assert.equal(R.n('royal_letter', b), 1);
+});
+test('The Stolen Letter with a full pack, through death: Hale waits for room, the letter stays with the dead, and the errand ends once', () => {
+  const R = letterRun('Dora'), { w, a, k, n, fell, loot, toHale } = R; const r = fell(); toHale();
+  for (let i = 0; i < 2000; i++) if (!SF.addItem(a.ch.pack, SF.newItem(i < 1000 ? 'plate_chest' : 'royal_letter_open', 1), SF.EQ.capFor(a.ch)).ok && i >= 1000) break; w.inventoryChanged(a, true);
+  assert.match(ask(w, a, k, 'LT1', 'more')!, /Make room/); assert.equal(n('royal_letter'), 0); assert.match(loot(r)!, /slot|heavy|room/i); assert.equal(n('royal_letter'), 0); assert.ok(r.cont.items.some((i: any) => i.id === 'royal_letter'), 'it stays on the body');
+  a.ch.pack.items = a.ch.pack.items.filter((i: any) => i.id !== 'plate_chest' && i.id !== 'royal_letter_open'); assert.match(loot(r) || '', /^$|left/); assert.equal(n('royal_letter'), 1);
+  a.gh = null as any; (w as any).die(a, 'a wolf'); assert.ok(a.ghost); assert.equal(n('royal_letter'), 1, 'the dead keep it'); assert.ok(w.counter('Dora', { op: 'quest', at: a.nid, quest: 'LT1', act: 'keep' }), 'a ghost breaks no seal'); assert.equal(q(a, 'LT1').s, 'active');
+  const bodies = [...w.remains.values()].filter(x => x.owner === 'Dora'); assert.ok(bodies.length && bodies.every(x => !x.cont.items.some((i: any) => i.id === 'royal_letter')), 'nobody loots it from them');
+  a.ghost = false; a.hp = 40; toHale(); assert.equal(ask(w, a, k, 'LT1', 'claim'), null); assert.equal(n('royal_letter'), 0); assert.ok(ask(w, a, k, 'LT1', 'claim'));
+});
+test('QA v0.356, several on the errand at once: a thief does not vanish under the blows of one still on it because another has finished', () => {
+  const R = letterRun('Ora'), { w, a, at, thief } = R, b = join(w, 'Pip', at.x + 9, at.y); b.war = true; b.ch.quests = {};
+  R.goto(at.x + 3, at.y + 3); ticks(w, 1.2); const c = thief()!; assert.equal(c.practice!.owner, 'Ora'); b.ch.quests = { LT1: { s: 'active', p: [0] } };
+  R.p.provoked(c, b.nid, 'a blow'); q(a, 'LT1').p = [1]; b.s.x = c.s.x + .8; b.s.y = c.s.y; ticks(w, 1.2); assert.ok(R.p.byNid.has(c.nid), 'he stays for Pip'); assert.equal(c.practice!.owner, 'Pip');
+  R.strike(b, c); assert.equal(q(b, 'LT1').p[0], 1); assert.equal(R.body().kc, 'Pip');
+  /* nobody on the errand in the fight: he goes, as before */
+  q(a, 'LT1').p = [0]; b.ch.quests = {}; ticks(w, at.every + 1.5); const d = thief()!; assert.ok(d); R.p.provoked(d, b.nid, 'a blow'); q(a, 'LT1').p = [1]; ticks(w, 1.2); assert.ok(!R.p.byNid.has(d.nid));
 });

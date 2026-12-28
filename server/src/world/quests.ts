@@ -260,7 +260,9 @@ export const givesAt = (d: QuestDef, post: { role: string; town: string | null; 
 /* the one who takes the quest's thing instead of its giver (game.js gqEndHere) */
 export const endsAt = (d: QuestDef, end: string, post: { role: string; town: string | null; name: string }) => { const E = d.ends && Object.hasOwn(d.ends, end) ? d.ends[end] : null; return !!E && !!E.npc && post.role === E.npc && post.town === E.town && (!E.giver || post.name.startsWith(E.giver)); };
 /* a quest's own thing (SF.ITEMS[id].quest) is picked up only by someone on that errand who has none (game.js questHold): it can be neither dropped nor sold */
-export const questHold = (SF: any, ch: any, it: any) => { const k = SF.ITEMS[it.id] && SF.ITEMS[it.id].quest; return !!k && (stateOf(ch, k).s !== 'active' || SF.count(ch.pack, it.id) > 0); };
+export const questHold = (SF: any, ch: any, it: any) => { const k = SF.ITEMS[it.id] && SF.ITEMS[it.id].quest; return !!k && (stateOf(ch, k).s !== 'active' || SF.questHas(ch, it.id) > 0); };
+/* does this body hold a quest's thing its killer may still take? Told to them alone (world.ts letterOn): the errand line leads to it (QA356-08) */
+export const questThingFor = (SF: any, ch: any, items: any[]) => items.some(it => SF.ITEMS[it.id] && SF.ITEMS[it.id].quest && !questHold(SF, ch, it));
 export const questsAt = (B: QuestBook, post: { role: string; town: string | null; name: string }) => B.D.quests.filter(d => givesAt(d, post)).map(d => d.id);
 
 /* game.js dlvOk / dlvCount: the pieces that count for a delivery */
@@ -351,8 +353,8 @@ export function claim(SF: any, B: QuestBook, ch: any, id: string, end?: string):
    MP-05-10c: Brann's spare wick (game.js qwick), as often as one is lost, while the beacon is still to be lit */
 export function moreOk(SF: any, B: QuestBook, ch: any, id: string) {
   const q = questsOf(ch)[id]; if (!B.D.more[id] || !q || q.s !== 'active') return false;
-  if (id === 'LT1') return currentStep(SF, B, ch, id) === 1 && SF.count(ch.pack, 'royal_letter') < 1;   // the letter lost with the thief's body
-  if (id === 'LQ1') return currentStep(SF, B, ch, id) <= 1 && SF.count(ch.pack, 'wick') < 1;
+  if (id === 'LT1') return currentStep(SF, B, ch, id) === 1 && SF.questHas(ch, 'royal_letter') < 1;   // the letter lost with the thief's body, not one still in the bank (QA356-05)
+  if (id === 'LQ1') return currentStep(SF, B, ch, id) <= 1 && SF.questHas(ch, 'wick') < 1;
   return currentStep(SF, B, ch, id) === 0 && !q.more && (SF.count(ch.pack, 'ironbar') < 1 || SF.count(ch.pack, 'strap') < 1);
 }
 export function more(SF: any, B: QuestBook, ch: any, id: string): QResult {

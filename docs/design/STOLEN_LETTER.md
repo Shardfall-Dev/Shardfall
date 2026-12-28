@@ -30,9 +30,13 @@ first rats). A blade, an arrow, a spell and a pet all count.
 ## Rules that keep it honest
 - **Paid out once a character.** The thief's things are made only for the character whose step his fall moves (`drillHaul`, server
   `creatureRemains`), and that step is then done, so he never rises for them again. Someone who is not on the errand finds an empty body.
-- **The letter is nobody's goods.** `SF.ITEMS.royal_letter`: no price, no trade, no drop, stays at death. Only someone on the errand without one may
+- **The letter is nobody's goods.** `SF.ITEMS.royal_letter`: no price, no trade, no drop, no bank, no hold (`SF.keepRefusal`), stays at death. Only someone on the errand without one may
   pick it up (`quest`, `questHold`), or it would sit in a stranger's pack for good.
-- **Never stuck.** If the body is gone, Hale's man has found the letter ("Say the letter is lost"), one at a time.
+- **Never stuck.** If the body is gone, Hale's man has found the letter ("Say the letter is lost"), one at a time, and not while the letter is in
+  the bank (v0.356 let it in): then the line and the arrow lead there. A second sealed letter from that time is set aside at load (`SF.questSpare`,
+  server `item_quarantine` reason `spare_quest_item`); an opened one is never touched.
+- **Several at once.** Each has a thief of their own. One whose owner has finished or left stays for whoever on the errand is fighting him. Only the one
+  whose kill it was is told that the letter lies on a body (`letter` on `actor.enter` and `remains`); a bystander learns nothing.
 - **One ending.** Online the server decides all three (`counter { op: 'quest', act: 'claim' | 'sell' | 'keep' }`), in one write with the items. `sell` only
   beside Nell, `keep` needs nobody. `quests.LT1.end` remembers which.
 - **Money.** All in, 53 gold returned, 68 sold, 18 kept, once for each character. An ordinary early errand pays 15 to 45.
@@ -42,5 +46,6 @@ first rats). A blade, an arrow, a spell and a pet all count.
 carry and to say. Both are exported to the server with the quests.
 
 ## Checks
-`tests/world-smoke/stolen_letter.py` (offline, with a mage's and a smith's fight by keys only), `tests/server/unit/quests.test.ts` ("The Stolen Letter").
+`tests/world-smoke/stolen_letter.py` (offline, with a mage's and a smith's fight by keys only), `tests/server/unit/quests.test.ts` ("The Stolen Letter"),
+`tests/server/stolen-letter.test.ts` (four players at once over real sockets: three endings, full pack, bank, death, a dropped line, a restart).
 Whether real newcomers like it is not known until it is live: see the day counts in `docs/server/NEWCOMER_STEPS.md`.

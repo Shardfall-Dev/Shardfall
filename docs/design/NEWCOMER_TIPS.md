@@ -11,6 +11,13 @@ Built 2026-12-27 after the owner's brief on keeping new players and the report `
 - **Order:** a ghost's way back; near a practice creature: hurt (under half) > spell > attack; otherwise: a cap or gloves to put on >
   the person, body or door Interact would use. From the fifth errand on, the last one is quiet.
 
+- **What it names is there** (QA v0.356). A spell that cannot be cast now is never called ready: the line says what is missing, then the weapon. A
+  button is the one the player has at this moment: Legacy's own table (a bar slot only in slots 1 to 3), Layered's global buttons, the set in
+  play, the held bumpers. In another set: the line names the set and how to reach it. Nothing at all: "has no button now: give it one in Options,
+  Controls". Nothing is ever bound for the player.
+- **Beside the one, or the body, the errand names,** what to press comes before the cap to wear.
+- **Next hostile** first picks the errand's practice foe over a nearer harmless animal (`tgtFirst`); what means you harm and is nearer keeps its place.
+
 ## The first fight
 - `ease: true` on the market, lane and yard drills: hit points = `SF.practiceHp(hp, skill)` = hp x (0.45 + 0.55 x skill / 30), never more
   than hp, where skill is the one the weapon in hand uses. Same function offline and on the server.
@@ -20,12 +27,17 @@ Built 2026-12-27 after the owner's brief on keeping new players and the report `
 
 ## Paying the opening errands (RM1, RM2)
 They pay by themselves. With a full pack the reward stays owed, the journal shows it with **Claim**, and it is paid once when it fits.
-The server decides; the page only asks again when the pack has changed.
+The server decides; the page asks again when what is carried, or what may be carried, has changed (`owedSig`),
+and, if an answer was lost, after half a minute, a minute, two, up to a quarter of an hour.
 
 ## Acceptance (`tests/world-smoke/newcomer_play.py`, keys only, no state set)
 Swordsman, mage and blacksmith each finish the first errand within 60 s with more than 24 hit points left.
 Measured offline before and after: mage 0 of 3 rats in 45 s, down to 12 hit points > done in 12 s with 50 to 52 left; blacksmith 2 of 3
 in 45 s, down to 27 > done in 15 to 22 s with 57 to 60 left. These are scripted runs, not real players.
 
+`tests/world-smoke/guidance.py` presses what the line says on a keyboard (also rebound), both controller layouts and every Layered set, and checks the
+phone's words. `tools/qa/first_adventure.py` (by hand, 4 to 6 minutes a character) plays from the creator to the end of The Stolen Letter by input only.
+
 ## Not claimed
+A real phone, a real controller and a browser other than Chromium were not tried.
 Whether real newcomers stay longer. That is read from the day counts in `docs/server/NEWCOMER_STEPS.md` after a deploy.

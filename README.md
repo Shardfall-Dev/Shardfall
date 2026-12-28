@@ -4,6 +4,18 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.359 — The first hour, checked again
+
+Fixes from the independent audit of v0.356 (`docs/audits/2026-12-27-v0356-gameplay-edge-cases.md`, with what became of each finding).
+
+- **The line of help tells the truth.** With no mana or no reagents it says so, names another spell that is ready, or your weapon. It names the button or key a thing really has on your keyboard, the Legacy controller and each set of the Layered one, and says when it has none. An archer is told to stand still, not to stay beside the foe.
+- **Next hostile (Q, RT)** goes to your errand's foe first when only a harmless animal stands closer. A wolf at your side still comes first, and pressing again walks the list as before.
+- **The king's letter stays with you.** It goes into no bank and no hold, so nobody ends with two. If you had already banked it, the errand line sends you to the bank.
+- **The arrow leads to the body with your letter**, not to another hunter's or an empty one.
+- **Several players after the letter at once:** a thief no longer vanishes under your blows because somebody else has finished.
+- **The opening rewards** come as soon as there is room, also when you only swapped something heavy for something light.
+- **For the realm's owner:** a first errand sold or kept now counts as a first errand done, like one returned.
+- Tests: `tests/world-smoke/guidance.py`, `tests/server/stolen-letter.test.ts`, `tests/server/unit/quests.test.ts`; `tools/qa/first_adventure.py` plays from the character creator to the end of the letter with inputs only.
 ## v0.358 — Taming that is not a grind
 
 - **Animal Taming rises faster:** three times as readily up to 60, easing to half again as readily at 100. From 50.3 to 53 takes about 35 tries, not 100.

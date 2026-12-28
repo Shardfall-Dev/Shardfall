@@ -65,6 +65,7 @@ with sync_playwright() as p:
     ev("() => { __SF.MAC.t[0] = __SF.GT - 31; }"); clear(); press('Control+Alt+m'); check(ran() == ['tgt:self'], 'after half a minute it starts over', ran())
     ev("() => { __SF.P.hotbar[9] = { k: 'act', id: 'macro_1' }; __SF.refreshHud(); }"); pg.wait_for_timeout(300); lab = lambda: ev("() => document.querySelector('.abs[data-i=\"9\"]').getAttribute('aria-label')"); check('Vanish, step 2 of 3' in lab(), 'the bar slot shows the next step', lab()); clear(); click('.abs[data-i="9"]'); pg.wait_for_timeout(300); check(ran() == ['tgt:clear'] and 'step 3 of 3' in lab(), 'a click on it is one press', [ran(), lab()])
     # ---------- a spell and its target ----------
+    ev("() => { __SF.SF.MAGERY.chance = () => 1; }")   # a real cast may fizzle by the dice, even for a master: this is about the steps
     heal = 'spell:magery.04' if 'spell:magery.04' in sp else None; check(bool(heal), 'a healing spell is known', sp)
     setm(1, {'n': 'Heal', 's': [heal, 'tgt:self']}); ev("() => { const P = __SF.P; P.hp = 20; P.mana = 100; for (const i of ['garlic','ginseng','spidersilk','mandrake']) if (__SF.SF.ITEMS[i]) __SF.SF.addItem(P.pack, __SF.SF.newItem(i, 20)); __SF.macRun(1); }"); clear()
     check(ev("() => !!__SF.P.prep"), 'the spell is being prepared', logs()); ev("() => __SF.macRun(1)"); check(ev("() => __SF.macAt(1)") == 1, 'pressed too early: it stays on the target step', logs())
