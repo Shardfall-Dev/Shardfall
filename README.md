@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — When the line drops just after you sign in
+## v0.360 — When the line drops just after you sign in
 
 A player's sign-ins were all accepted, but they never got to make a character (27 December). The page lost its next questions to the server, took that for "signed out" and showed the sign-in form again.
 
