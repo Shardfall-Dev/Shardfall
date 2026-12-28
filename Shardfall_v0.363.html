@@ -335,14 +335,12 @@ body:has(#mapScr:not([hidden])) #owbar{display:none}   /* the online bar lay ove
 #owbar{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 4px);gap:4px;padding:2px 6px;justify-content:space-between;overflow-x:auto}#owbar>b,#owbar>span:not(.ondot){display:none}#owbar .ondot{flex:none}#owbar .ccb.sm{flex:none;padding:3px 6px;font-size:11px}#owbar .owlw{display:none}@media (max-width:380px){#owbar{gap:2px;padding:2px 4px}#owbar .ccb.sm{padding:3px 4px}}
 #owbar .ccb[data-ow=report]{display:none}   /* the ghost panel has the same button; here it pushed Help, Options and Leave off the screen */
 body:not(.padon) #abar.tch{bottom:calc(env(safe-area-inset-bottom) + 8px + var(--pb))}
-body.portrait:not(.padon) #act{bottom:calc(env(safe-area-inset-bottom) + 64px + var(--pb) + var(--abh,99px))}
-#b-war{--x:88px!important;--y:2px!important}#b-run{--x:88px!important;--y:50px!important}#b-ride{--x:88px!important;--y:98px!important}   /* beside Attack: at their desktop place they stood in the middle of a phone, over the character */
-body.portrait:not(.padon) #b-int{--x:0px!important;--y:100px!important}   /* just above Attack: higher, it lay on the golden arrow and on names (2026-12-28) */
-body.portrait:not(.padon) #abar .qbtab,body.portrait:not(.padon) #abar .pftab{display:none}   /* keyboard keys and their profiles; the row they took is the game's */
-body.portrait:not(.padon):not(.mirror) #abar.tch .abtg{bottom:calc(100% + 6px)}body.portrait.mirror:not(.padon) #abar.tch .abtg{bottom:calc(100% + 6px)}
-body.portrait:not(.padon) #b-say{bottom:calc(env(safe-area-inset-bottom) + 14px + var(--pb) + var(--abh,99px))}
-body.portrait.mirror:not(.padon) #b-say{bottom:calc(env(safe-area-inset-bottom) + 64px + var(--pb) + var(--abh,99px))}   /* left-handed: it moves to the right, above the target strip (Last, Target, Self), which it lay under */
-body.portrait:not(.padon) #qb{bottom:calc(env(safe-area-inset-bottom) + 66px + var(--pb) + var(--abh,99px))}}   /* the message log's place upright is fitted by src/hudfit.js, under the player's feet */
+body.portrait:not(.padon) #act{bottom:calc(env(safe-area-inset-bottom) + 82px + var(--pb) + var(--abh,99px))}
+#b-war{--x:88px!important;--y:2px!important}#b-run{--x:88px!important;--y:50px!important}#b-ride{--x:88px!important;--y:150px!important}   /* beside Attack: at their desktop place they stood in the middle of a phone, over the character */
+body.portrait:not(.padon) #b-say{bottom:calc(env(safe-area-inset-bottom) + 40px + var(--pb) + var(--abh,99px))}
+body.portrait.mirror:not(.padon) #b-say{bottom:calc(env(safe-area-inset-bottom) + 96px + var(--pb) + var(--abh,99px))}   /* left-handed: it moves to the right, above the target strip (Last, Target, Self), which it lay under */
+body.portrait:not(.padon):has(#abar.two) #qb{bottom:calc(env(safe-area-inset-bottom) + 34px + var(--pb) + var(--abh,99px))}
+body.portrait:not(.padon):has(#abar.two) #log{bottom:calc(env(safe-area-inset-bottom) + 100px + var(--pb) + var(--abh,99px));width:calc(100vw - 220px);max-height:190px}}
 @media (pointer:coarse){#owbar .ccb.sm{min-height:40px;min-width:40px}}   /* QA-434 W3: the online bar's buttons were 19 px tall on a landscape phone */
 /* a phone held sideways (2026-12-23 phone test): the bar is narrower than its words on a small phone, and with the ghost's buttons on any phone.
    The buttons keep their size, the words give way (never "Reconnecting"), and what still does not fit scrolls. */
@@ -493,6 +491,9 @@ body.pan-open #b-say,body.scr-open #b-say{display:none}
 body.scr-open #act,body.scr-open #topr,body.scr-open #obj,body.scr-open #tgt,body.scr-open #me,body.scr-open #log{display:none}
 body.pan-open #obj{display:none}   /* v0.90: windows no longer hide the action buttons (hotbar, Sprint, Peace...) */
 #b-int[hidden],#b-cancel[hidden],#b-ride[hidden]{display:none}
+/* phones (owner, 2026-12-28): Dismount stands well clear of Sprint (6 px apart, a thumb going for Sprint got the horse's button), the words stay inside their buttons, the player frame has no empty line, and the ping does not split the online bar's buttons */
+@media (pointer:coarse){#b-ride{--y:206px!important;font-size:9px;padding:0}#b-atk small{font-size:9.5px;line-height:1.15;max-width:100%;padding:0 5px;box-sizing:border-box;text-align:center;overflow-wrap:anywhere}#chips:empty{min-height:0;margin:0}#owbar>.ondot{order:-3}#owbar>b{order:-2}#owbar>.owms{order:-1}}
+@media (pointer:coarse) and (max-width:620px) and (orientation:portrait){#b-ride{--y:150px!important}}
 
 /* v0.14 crafting and guild panels */
 .crow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;min-height:48px;padding:6px 4px;background:none;border:0;border-bottom:1px solid rgba(184,154,90,.2)}
@@ -28351,7 +28352,9 @@ const cap1 = s => s[0].toUpperCase() + s.slice(1);
 /* QAF-070: the same line said again right after itself is shown once with a count; LOG itself keeps every line */
 function logFold(ls) { const out = []; for (const l of ls) { const p = out[out.length - 1]; if (p && p.l.t === l.t && p.l.c === l.c) p.n++; else out.push({ l, n: 1 }); } return out; }
 const logTxt = f => esc(f.l.t) + (f.n > 1 ? ` <span class="note">×${f.n}</span>` : '');
-function renderLog() { const el = $('#log'); if (!el) return; const html = logFold(LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12)))).slice(-6).map(f => `<div style="color:${f.l.c}">${logTxt(f)}</div>`).join(''); if (el._h !== html || (html && !el.firstChild)) { el.innerHTML = html; el._h = html; } }
+/* a phone shows the newest three lines and each sentence once (owner, 2026-12-28: "You dismount / You mount your horse" three times over, and a log as tall as the screen) */
+function logShown(f) { return phoneUI() ? f.filter((a, i) => !f.some((b, j) => j > i && b.l.t === a.l.t)).slice(-3) : f.slice(-6); }
+function renderLog() { const el = $('#log'); if (!el) return; const html = logShown(logFold(LOG.filter(l => GT - l.at < (l.keep || (l.kind === 'gm' ? 60 : 12))))).map(f => `<div style="color:${f.l.c}">${logTxt(f)}</div>`).join(''); if (el._h !== html || (html && !el.firstChild)) { el.innerHTML = html; el._h = html; } }
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
@@ -36372,18 +36375,14 @@ function hfObj() {
   const me = hfRect('#me'), r = hfRect('#obj'); if (!me || !r || r.top >= me.bottom || r.left >= me.right || r.right <= me.left) return;
   o.style.top = Math.round((me.bottom + 4) / hfZoom(o) - (parseFloat(getComputedStyle(o).marginTop) || 0)) + 'px';
 }
-/* A phone held upright (2026-12-28, the owner's first look from inside an app): the log stood over the character, their name and the
-   person beside them. It now lives in the band under the player's feet: above Say, the target strip and the bar, and beside the
-   Attack buttons. Newest lines at the bottom; what does not fit fades out at the top. */
+/* A phone held upright (2026-12-28): the log stood over the character, their name and the person beside them. It now lives in the
+   free ground between the errand line and the character's name; the buttons and the bar are where they always were. */
 function hfUpright(log) {
-  const z = hfZoom(log), mirror = document.body.classList.contains('mirror'), top = playerKeepOut().bottom + 6;
-  let left = 8, right = Math.min(innerWidth - 8, 368), bottom = innerHeight - 8;
-  for (const b of document.querySelectorAll('#act button')) { const s = getComputedStyle(b); if (b.id === 'b-cancel' || s.visibility === 'hidden') continue; const r = b.getBoundingClientRect(); if (!r.width || r.bottom <= top) continue; if (mirror) left = Math.max(left, r.right + 6); else right = Math.min(right, r.left - 6); }
-  if (mirror) right = innerWidth - 8;
-  for (const r of ['#b-say', '#abar', '#abar .abtg', '#owbar'].map(hfRect)) if (r && r.left < right && r.right > left) bottom = Math.min(bottom, r.top - 4);
+  const z = hfZoom(log), me = playerKeepOut();
+  let top = 8; for (const r of ['#me', '#obj', '#tgt', '#ghost'].map(hfRect)) if (r && r.top < me.top) top = Math.max(top, r.bottom + 6);
   const px = v => Math.round(v / z) + 'px', st = log.style, put = (k, v) => { if (st[k] !== v) st[k] = v; };
   log.classList.remove('side'); log.classList.add('fit');
-  put('top', 'auto'); put('left', px(left)); put('right', 'auto'); put('width', px(right - left)); put('bottom', px(innerHeight - bottom)); put('maxHeight', px(Math.max(20, bottom - top)));
+  put('top', px(top - (parseFloat(getComputedStyle(log).marginTop) || 0) * z)); put('bottom', 'auto'); put('left', px(8)); put('right', 'auto'); put('width', px(Math.min(innerWidth - 16, 360))); put('maxHeight', px(Math.max(20, me.top - 20 - top)));
   log.classList.toggle('over', log.scrollHeight > log.clientHeight + 1);
 }
 function hudFit() {
@@ -37485,8 +37484,8 @@ function abApplyLayout() {
     el.classList.remove('two', 'fold', 'tight', 'up'); el.style.setProperty('--abs', '1'); const w1 = el.offsetWidth || 1;
     /* a phone held sideways: one row of six (the target strip beside it, a button for the other six) when that fits at full size, so the
        bar keeps clear of the ground just below the player (QA 2026-12-18 gap 1); two rows of six where it does not */
-    let fold = false; if (abPhone() || vh < 520 || upright) { el.classList.add('fold'); if (upright) el.classList.add('tight', 'up'); abPageShow(); fold = upright || el.offsetWidth <= R - L;   // upright, two rows and their tabs took the third of the screen a newcomer needed (2026-12-28)
-      if (!fold && !padon) { el.classList.add('tight'); if (el.offsetWidth > R - L) el.classList.add('up'); fold = true; }
+    let fold = false; if (abPhone() || vh < 520) { el.classList.add('fold'); abPageShow(); fold = el.offsetWidth <= R - L;
+      if (!fold && !padon && !upright) { el.classList.add('tight'); if (el.offsetWidth > R - L) el.classList.add('up'); fold = true; }
       if (!fold) el.classList.remove('fold'); }
     const two = !fold && (abPhone() || w1 > R - L); el.classList.toggle('two', two);
     const w = el.offsetWidth || w1, h = el.offsetHeight || 60, sw = (ABX.slots[0] && ABX.slots[0].offsetWidth) || 44;
@@ -46471,7 +46470,7 @@ function owBar() {
   if (!el) { el = document.createElement('div'); el.id = 'owbar'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   const L = ONW.L, st = L.status === 'connected' ? 'Online' : L.status === 'ended' ? 'Disconnected' : L.status === 'waiting' ? 'Waiting in line' : 'Reconnecting…';
   owLine(L); owNet(L);
-  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${ONW.items && !(P && P.ghost) ? '<button type="button" class="ccb sm" data-a="skills">Skills</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Be restored</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}${guestNow() ? '<button type="button" class="ccb sm pri" data-ow="keep" title="You are a guest: add your email to keep this character">Keep</button>' : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave<span class="owlw"> world</span></button>`;
+  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${ONW.items && !(P && P.ghost) ? '<button type="button" class="ccb sm" data-a="skills">Skills</button>' : ''}${L.rtt != null ? `<span class="owms">${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Be restored</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}${guestNow() ? '<button type="button" class="ccb sm pri" data-ow="keep" title="You are a guest: add your email to keep this character">Keep</button>' : ''}<button type="button" class="ccb sm" data-a="hpopen">Help</button><button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave<span class="owlw"> world</span></button>`;
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }   // rebuild only on change: a rebuild under a finger (many messages a second) swallowed the tap on Leave
 }
 /* away so long that the character left the world, and the realm is full now: the waiting line over the game */
