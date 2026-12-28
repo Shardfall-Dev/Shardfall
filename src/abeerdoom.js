@@ -319,7 +319,8 @@ function* genAbeerdoom(carve, disc) {   // in steps (genWorldSteps, src/game.js)
   for (const [x, y] of C.towers) lm('ab_tower', x, y, { col: 1.15, d: x + y + 1 });
   for (const [x, y] of Hd.towers) lm('ab_tower', x, y, { col: .9, d: x + y + 1, extra: { small: 1 } });
   for (const [x, y] of C.gateTowers) lm('ab_gatetower', x, y, { col: .95, d: x + y + 1 });
-  lm('ab_portcullis', 377.05, 990.5, { d: 377 + 990.5 + .9 }); lm('ab_drawbridge', 381, 990.5, { d: 381 + 990.5 - .6 });
+  lm('ab_portcullis', 377.05, 990.5, { d: 377 + 990.5 + .9 }); lm('ab_drawbridge', 381, 990.5, { d: 1365 });   // the deck is ground: under everyone who can stand on it (its nearest corner is 377.6 + 988.1); at the middle of the bridge it covered whoever walked the gate half (Discord, 2026-12-28)
+  for (const [dy, d] of [[-2.3, 1368.5], [2.5, 1377.6]]) lm('ab_drawchain', 381, 990.5, { d, extra: { dy } });   // the far chain just over the arch, behind people; the near one in front of them
   lm('ab_portcullis', 463.6, 858.1, { d: 463.6 + 858 + .9, extra: { small: 1 } });
   { const [tx, ty] = C.throne; lm('ab_canopy', tx, ty - .45, { d: tx + ty - 1 }); lm('ab_throne', tx, ty, { col: .45 }); for (const dx of [-5, 5]) lm('ab_banner', tx + dx, ty - .5, { d: tx + dx + ty - 1 });
     for (const dx of [-9, -3, 3, 9]) for (const dy of [5.5, 10.5]) lm('ab_pillar', tx + dx, ty + dy, { col: .3 }); lm('rug', tx + .5, ty + 6, { extra: { len: 8 } }); }
@@ -732,10 +733,10 @@ const AB_LMD = {
     g.lineWidth = 2; for (const k of [0, 1]) { g.beginPath(); g.moveTo(X - w * .8, Y - h + 4 * sc - k * 14 * sc + 10 * sc); g.lineTo(X + w * .8, Y - h - 6 * sc - k * 14 * sc - 4 * sc); g.stroke(); }
     g.fillStyle = ABC.burg; poly(g, [[X - 12 * sc, Y - h - 30 * sc], [X + 12 * sc, Y - h - 36 * sc], [X + 12 * sc, Y - h - 6 * sc], [X, Y - h + 2 * sc], [X - 12 * sc, Y - h]]); g.fillStyle = ABC.gold; g.beginPath(); g.arc(X, Y - h - 18 * sc, 4 * sc, 0, 7); g.fill(); },
   ab_drawbridge(g, p) { const pt = (x, y) => [SX(x, y), SY(x, y)]; g.fillStyle = ABC.woodL; poly(g, [pt(p.x - 3.4, p.y - 2.4), pt(p.x + 3.6, p.y - 2.4), pt(p.x + 3.6, p.y + 2.6), pt(p.x - 3.4, p.y + 2.6)]);
-    g.strokeStyle = 'rgba(30,20,12,.5)'; g.lineWidth = 1; for (let k = -3; k <= 3; k += .7) { const a = pt(p.x + k, p.y - 2.4), b = pt(p.x + k, p.y + 2.6); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
-    // the lifting chains (owner 12-18: two thin lines "like a placeholder"): forged links from an iron eye on the deck's outer edge up to a
-    // chain hole in the gatehouse wall, each link alternately face-on (an open oval) and edge-on (a short bar), dark outline under a lit top
-    for (const dy of [-2.3, 2.5]) { const a = pt(p.x + 3.5, p.y + dy), b = pt(p.x - 3.4, p.y + dy); abChain(g, a[0], a[1], b[0], b[1] - 70); } },
+    g.strokeStyle = 'rgba(30,20,12,.5)'; g.lineWidth = 1; for (let k = -3; k <= 3; k += .7) { const a = pt(p.x + k, p.y - 2.4), b = pt(p.x + k, p.y + 2.6); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } },
+  // the lifting chains (owner 12-18: two thin lines "like a placeholder"): forged links from an iron eye on the deck's outer edge up to a
+  // chain hole in the gatehouse wall, each link alternately face-on (an open oval) and edge-on (a short bar), dark outline under a lit top
+  ab_drawchain(g, p) { const pt = (x, y) => [SX(x, y), SY(x, y)], a = pt(p.x + 3.5, p.y + p.dy), b = pt(p.x - 3.4, p.y + p.dy); abChain(g, a[0], a[1], b[0], b[1] - 70); },
   ab_throne(g, p) { const [X, Y] = mynXY(p); annShadow(g, X, Y + 2, 16, 6); mynBox(g, p.x - .4, p.y - .3, .8, .6, 18, ABC.gold, '#9a7c2a', '#7a6020');
     mynBox(g, p.x - .4, p.y - .35, .8, .12, 62, ABC.burgL, ABC.burg, '#4a1520'); g.fillStyle = ABC.gold; g.beginPath(); g.arc(X - 4, Y - 66, 4, 0, 7); g.fill(); g.fillStyle = ABC.burgL; g.fillRect(X - 10, Y - 26, 18, 6); },
   ab_canopy(g, p) { const [X, Y] = mynXY(p); g.fillStyle = ABC.burg; poly(g, [[X - 42, Y - 120], [X + 42, Y - 140], [X + 42, Y - 60], [X - 42, Y - 40]]); g.fillStyle = ABC.burgL; poly(g, [[X - 46, Y - 124], [X + 46, Y - 146], [X + 46, Y - 136], [X - 46, Y - 114]]);
