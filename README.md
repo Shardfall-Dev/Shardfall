@@ -9,6 +9,13 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **Sea and rivers in the snow.** When snow lay on the ground, open water looked like a chessboard: the snow cover was cleared off only a small box in the middle of each water tile, so white corners stayed. The whole tile is cleared now (`wxTileOut`, `src/weather-fx.js`).
 - Tests: `tests/world-smoke/weather_sea.py` (snow on the grass by the sea, none on open water, checked at the tiles' corners).
 
+## v0.363 — A clearer view on a phone held upright
+
+- The message log now sits under your character's feet, so it no longer covers you, your name or the person beside you.
+- The action bar is one row of six upright (the 7–12 button shows the rest), and Interact and the other buttons stand lower.
+- The start page says how to play sideways when an app holds the screen upright: open the page in Safari before you start.
+- Phones held sideways, tablets and computers are unchanged.
+
 ## v0.362 — You are seen on the king's drawbridge, and no spell is cast on the run
 
 Two reports from a player (28 December).
