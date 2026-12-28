@@ -1,0 +1,10 @@
+{
+ "channel": "announcements",
+ "embeds": [
+  {
+   "title": "🐎  Taming without the grind",
+   "url": "{site}news/2026-12-28-taming-without-the-grind.html",
+   "description": "A new update is in the open beta.\n\n📈  **Animal Taming rises faster**: three times as readily up to 60, half again as readily at 100\n🌿  **Herds near the towns**: horses, timber wolves, black bears, grey wolves and great harts\n🐻  **A beast that comes at you can be tamed**, as long as you have not just struck it\n🐴  **Horses say whose they are**, and the Pets window counts your control slots\n📜  **A smoother first hour**: truer help, smarter targeting and fixes around the king's letter\n\n▶  **[Play now](https://test.anniabreen.com/)**  ·  **[Read the news]({site}news/2026-12-28-taming-without-the-grind.html)**"
+  }
+ ]
+}
