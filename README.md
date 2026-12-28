@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — A clearer view on a phone held upright
+## v0.363 — A clearer view on a phone held upright
 
 - The message log now sits under your character's feet, so it no longer covers you, your name or the person beside you.
 - The action bar is one row of six upright (the 7–12 button shows the rest), and Interact and the other buttons stand lower.
