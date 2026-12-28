@@ -194,6 +194,7 @@ ${table(['Input', 'Action'], [
   ['Double-click food, a potion or a bandage in the backpack', 'Use it (eat, drink, bandage yourself); double-click gear to wear or take it off'],
   ['<kbd>L</kbd> <kbd>P</kbd> <kbd>K</kbd> <kbd>M</kbd> <kbd>O</kbd>', 'Journal, spellbook, skills, world map, options'],
   ['<kbd>Enter</kbd>', 'Say something (the words appear over your head)'],
+  ['<b>Chat log</b> button by the minimap', 'Read back what was said near you since you opened the game'],
   ['<kbd>Esc</kbd>', 'Cancel, clear target, close a window. A held spell or a waiting target goes first, even with windows open; the next press closes the window'],
 ])}
 <h2>Phone and tablet</h2>
@@ -205,6 +206,7 @@ ${table(['Input', 'Action'], [
   ['<b>Attack</b> button', 'Attack your target (takes war mode first)'],
   ['Tap the bones of a fallen creature', 'Loot it'],
   ['Menu button', 'Skills, spellbook, backpack, options'],
+  ['<b>Chat log</b> button by the minimap', 'Read back what was said near you; the number on it counts lines you have not read'],
   ['Action bar (one row of six on a phone held sideways, with a 7–12 button for the other six; two rows of six where one row does not fit)', 'Tap a slot to use it; long press for the list of actions; drag a slot with your finger to swap or clear it'],
   ['Long press a spell, skill, item or pet order', '<b>Add to bar</b>: choose one of the twelve slots for it'],
   ['Drag a skill square (or hold anything else, then move)', 'Drop it on any slot of any bar; the open window turns see-through while you carry it'],
