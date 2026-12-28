@@ -5,6 +5,7 @@
 //   launch/<page>.html          one redirect per website page, from where the site lived until 2026-12-17 (old links keep working)
 //   Shardfall_v<current>.html   a redirect to play/ (the old root game link)
 //   google<id>.html             Search Console file verification, named in site.json verification.googleFile (keep it: removing it drops ownership)
+//   compose/index.html          opens a mail app already filled in from the address's #part (to, s, b); holds no addresses or texts
 //   404.html                    the site's own 404 page, which also sends any other old /launch/… or /Shardfall_v….html address on
 //   node tools/site/root_files.js <siteRoot> [--origin=https://preview.test/]
 'use strict';
@@ -31,6 +32,23 @@ for (const rel of sitePages) {
 }
 const games = fs.readdirSync(ROOT).filter(f => /^Shardfall_v[\d.]+\.html$/.test(f));
 for (const g of games) fs.writeFileSync(path.join(OUT, g), redirect(origin + PLAY, 'Anniabreen Online, single-player test build'));
+
+// /compose/#to=…&s=…&b=…: a phone page that hands a prepared mail to the Gmail or Mail app. The mail travels after the #, which is never
+// sent to the server, and nothing is opened or sent until the person presses a button and then the app's own Send.
+fs.mkdirSync(path.join(OUT, 'compose'), { recursive: true });
+fs.writeFileSync(path.join(OUT, 'compose', 'index.html'), `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><title>Open a mail · Anniabreen Online</title>
+<style>:root{color-scheme:light dark}body{font:17px/1.45 system-ui,sans-serif;max-width:32em;margin:0 auto;padding:20px;overflow-wrap:anywhere}
+a{display:block;text-align:center;padding:16px;margin:12px 0;border-radius:12px;background:#1d5fd1;color:#fff;text-decoration:none;font-weight:600}[hidden]{display:none}</style></head>
+<body><h1>Open this mail</h1><p id="none">There is no mail in this link.</p>
+<div id="mail" hidden><p>To: <span id="to"></span><br>Subject: <span id="subject"></span></p><a id="gmail">Open in Gmail</a><a id="mailto">Open in Mail</a></div>
+<script>(function(){function show(){var p=new URLSearchParams(location.hash.slice(1)),to=p.get('to')||'',s=p.get('s')||'',b=p.get('b')||'';
+var ok=/^[^\\s@,;?&#]+@[^\\s@,;?&#]+$/.test(to),$=function(i){return document.getElementById(i)};$('mail').hidden=!ok;$('none').hidden=ok;if(!ok)return;
+$('to').textContent=to;$('subject').textContent=s;var q='subject='+encodeURIComponent(s)+'&body='+encodeURIComponent(b.replace(/\\r?\\n/g,'\\r\\n'));
+$('gmail').href='googlegmail:///co?to='+encodeURIComponent(to)+'&'+q;$('mailto').href='mailto:'+to+'?'+q;}
+addEventListener('hashchange',show);show();})()</script></body></html>
+`);
 
 // 404: the site's page (built at the root), plus a small script for old addresses no stub covers.
 const nf = path.join(OUT, '404.html');
