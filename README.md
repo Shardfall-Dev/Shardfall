@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.366 — A chat log you can open
+
+- Missed what someone said? Press **Chat log** by the minimap: every line said near you since you opened the game, with its time and who said it.
+- A gold number on the button counts the lines you have not read. The log stays shut until you press it.
+- It holds only what you could hear. Players you ignore are left out.
+
 ## v0.365 — Snow no longer lies on open water
 
 - **Sea and rivers in the snow.** When snow lay on the ground, open water looked like a chessboard: the snow cover was cleared off only a small box in the middle of each water tile, so white corners stayed. The whole tile is cleared now (`wxTileOut`, `src/weather-fx.js`).

@@ -61,7 +61,7 @@ function gpRefind(scope) {
   return best;
 }
 /* windows that take the pad on their own when they open (a pad cannot point): everything with buttons to press, except the pure readers */
-const GP_NOAUTO = new Set(['bag', 'skills', 'log', 'help', 'helppage', 'spells', 'keys', 'journal', 'abilities', 'names', 'skview']);
+const GP_NOAUTO = new Set(['bag', 'skills', 'log', 'chat', 'help', 'helppage', 'spells', 'keys', 'journal', 'abilities', 'names', 'skview']);
 function gpAuto(scope) {
   if (scope.id === 'owend' || scope.id === 'owline') return scope.querySelector('button');   // Disconnected: one button, and A presses it
   if (scope.id !== 'panel' || GP_NOAUTO.has(scope.dataset.kind) || performance.now() - GP.lastIn > 10000) return null;
