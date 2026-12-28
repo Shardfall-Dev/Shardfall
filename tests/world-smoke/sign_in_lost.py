@@ -12,7 +12,7 @@ REALM = {'id': 'anniabreen', 'name': 'Anniabreen', 'status': 'open'}
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
   def visit(lost):   # lost: the paths that get no answer once signed in
-    s = {'in': False, 'lost': set(lost), 'logins': 0, 'asked': {}, 'drop': 0, 'told': []}; pg = b.new_page(viewport={'width': 1280, 'height': 800})
+    s = {'in': False, 'lost': set(lost), 'logins': 0, 'asked': {}, 'drop': 0, 'refuse': False, 'told': []}; pg = b.new_page(viewport={'width': 1280, 'height': 800})
     def api(route):
       path = '/api' + route.request.url.split('/api', 1)[1].split('?')[0]; s['asked'][path] = s['asked'].get(path, 0) + 1
       if s['in'] and path in s['lost']: return route.abort('failed')
@@ -20,6 +20,7 @@ with sync_playwright() as p:
       say = lambda o: route.fulfill(status=200, content_type='application/json', body=json.dumps(o))
       if path == '/api/config': return say({'online': True, 'protocol': 8, 'providers': {'emailPassword': True}, 'beta': {'open': True, 'code': False}, 'guest': {'open': False}, 'captcha': None})
       if path == '/api/auth/login': s['in'] = True; s['logins'] += 1; return say({'ok': True, 'csrfToken': 'c' * 32, 'kept': False})
+      if path == '/api/session' and s['refuse']: return route.fulfill(status=401, content_type='application/json', body='{"error": "signed_out"}')
       if path == '/api/session': return say({'authenticated': True, 'kind': 'full', 'csrfToken': 'c' * 32, 'account': {'displayName': None, 'characterSlots': 1}, 'gm': False} if s['in'] else {'authenticated': False})
       if path == '/api/realms': return say({'realms': [{**REALM, 'slots': {'used': 0, 'max': 1}}]})
       return say({'realm': REALM, 'slots': {'used': 0, 'max': 1}, 'characters': [], 'deleted': [], 'beta': {'names': []}})
@@ -40,5 +41,6 @@ with sync_playwright() as p:
   s['lost'] = set(); pg.click('.ccmenu [data-c=on-roster]'); pg.wait_for_selector('[data-c=on-new]'); check(True, 'and Try again loads them'); pg.close()
 
   pg, s = visit([]); s['drop'] = 0; pg.wait_for_selector('[data-c=on-new]'); s['drop'] = 1; pg.click('[data-c=on-home]'); pg.click('[data-c=online]'); pg.wait_for_selector('[data-c=on-new]')
-  check(s['drop'] == 0 and 'Cannot reach' not in text(pg) and not pg.evaluate('told'), 'one lost question is asked again and nobody notices', text(pg)); pg.close(); b.close()
+  check(s['drop'] == 0 and 'Cannot reach' not in text(pg) and not pg.evaluate('told'), 'one lost question is asked again and nobody notices', text(pg))
+  s['refuse'] = True; pg.click('[data-c=on-home]'); pg.click('[data-c=online]'); pg.wait_for_selector('form[data-f=signin]'); check(True, 'a server that answers "not signed in" (401) has answered: the sign-in form'); pg.close(); b.close()
 print('ALL PASS' if not fails else 'FAILED: %d' % fails); sys.exit(1 if fails else 0)

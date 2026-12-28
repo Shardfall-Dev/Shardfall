@@ -42314,8 +42314,8 @@ async function onOpen(view, note) {
   if (ON.view === 'account') return onLoadAccount();
   ccRender(onFocusFor());
 }
-async function onRefreshSession() { try { const s = await onApi('GET', '/api/session'); ON.known = !!s.known; ON.session = s.authenticated ? s : null; ON.unsure = null; } catch (e) { ON.unsure = e; } }
-/* unsure: the server did not say whether this browser is signed in. That is not "signed out": the sign-in form shown in its place sent
+async function onRefreshSession() { try { const s = await onApi('GET', '/api/session'); ON.known = !!s.known; ON.session = s.authenticated ? s : null; ON.unsure = null; } catch (e) { if (e.status === 401) { ON.session = null; ON.unsure = null; } else ON.unsure = e; } }
+/* unsure: the server did not say whether this browser is signed in (a 401 does say: it is not). That is not "signed out": the sign-in form shown in its place sent
    a player round in a circle, each sign-in accepted and the next question lost (2026-12-27) */
 function onStuck() { ON.view = 'unavailable'; ON.err = ''; ON.busy = false; ccRender(); }
 const onStuckHtml = () => `<p>${ON.unsure ? 'The Anniabreen Online server did not answer when the game asked who you are.' : 'The Anniabreen Online server cannot be reached right now.'} If you have just made an account or signed in, you do not need to do that again.</p>
