@@ -1,0 +1,11 @@
+{
+ "channel": "announcements",
+ "content": "Thank you {@DamJ.NeT} for both reports!",
+ "embeds": [
+  {
+   "title": "🏰  The drawbridge and the running mage",
+   "url": "{site}news/2026-12-28-the-drawbridge-and-the-running-mage.html",
+   "description": "Two fixes are in the open beta.\n\n🌉  **You are seen on the king's drawbridge** now, on both halves\n🪄  **No spell can be prepared while you move**, Arcane Arrow and Lesser Mend included. A finished spell still goes with you for about 30 seconds\n\n▶  **[Play now](https://test.anniabreen.com/)**  ·  **[Read the news]({site}news/2026-12-28-the-drawbridge-and-the-running-mage.html)**"
+  }
+ ]
+}
