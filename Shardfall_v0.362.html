@@ -46979,10 +46979,14 @@ function wxCoverPaint(L, [bx, by, w, h]) {
   });
   c.restore();
 }
-/* no snow settles on water: the whole diamond of the tile is taken out (a 32 x 16 box at its middle left a chessboard over the sea, 2026-12-28) */
+/* no snow settles on water: the whole diamond of the tile is taken out (a 32 x 16 box at its middle left a chessboard over the sea, 2026-12-28).
+   It is a stamp of whole pixels, never a drawn path: a path's soft edge comes out differently when the cover is painted a piece at a time. */
+let wxHole = null;
 function wxTileOut(c, X, Y) {
-  c.save(); c.globalCompositeOperation = 'destination-out'; c.globalAlpha = 1; c.fillStyle = '#000'; c.beginPath();
-  c.moveTo(X, Y - HH - .5); c.lineTo(X + HW + 1, Y); c.lineTo(X, Y + HH + .5); c.lineTo(X - HW - 1, Y); c.closePath(); c.fill(); c.restore();
+  wxHole = wxHole || wxCanvas(2 * HW + 2, 2 * HH, g => {
+    for (let y = 0; y < 2 * HH; y++) { const w = Math.ceil(HW * (1 - Math.abs(y + .5 - HH) / HH)) + 1; g.fillRect(HW + 1 - w, y, 2 * w, 1); }
+  });
+  c.globalCompositeOperation = 'destination-out'; c.drawImage(wxHole, Math.round(X) - HW - 1, Math.round(Y) - HH); c.globalCompositeOperation = 'source-over';
 }
 /* every tile whose middle lies in a box of world pixels (pad px beyond it) */
 function wxEach(bx, by, bw, bh, pad, fn) {
