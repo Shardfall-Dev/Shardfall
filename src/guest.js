@@ -45,7 +45,7 @@ async function guestStart(own) {
   let body; try { body = ON.session ? null : onCaptchaBody(Object.assign({ accept: true }, sfFrom(), window.SF_STEPS && window.SF_STEPS.ad ? { ad: window.SF_STEPS.ad } : {})); } catch (e) { return guestFail(e.message); }
   GUEST.busy = 'Opening the gates…'; ccRender(); sfStep('play');
   try {
-    if (body) { await onApi('POST', '/api/auth/guest', body); await onRefreshSession(); if (!ON.session) throw { message: 'Your browser did not keep the sign-in. Allow cookies for this page and try again.' }; }
+    if (body) { await onApi('POST', '/api/auth/guest', body); await onRefreshSession(); if (ON.unsure) throw ON.unsure; if (!ON.session) throw { message: 'Your browser did not keep the sign-in. Allow cookies for this page and try again.' }; }
     ON.realms = (await onApi('GET', '/api/realms')).realms; if (!ON.realms.some(x => x.id === ON.realm) && ON.realms[0]) ON.realm = ON.realms[0].id;
     ON.roster = await onApi('GET', `/api/realms/${encodeURIComponent(ON.realm)}/characters`);
     if (own) { const n = GUEST.name; guestGone(); onNewCharacter(); CCD.name = CR.checkName(n) ? '' : n; ccRender('#ccn'); return; }

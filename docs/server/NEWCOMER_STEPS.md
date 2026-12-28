@@ -18,6 +18,10 @@ select day, n, build, browser, place, message from game.browser_errors order by 
 
 Never print either into a GitHub Actions log: the repository is public.
 
+A row with `place` = `request` and a message such as "No answer to GET /api/session" is not an error in the game: the browser sent
+that request (three times, when it only asks) and got no answer. Many such rows from many browsers mean the realm was away; a few from
+one kind of browser point to something on the player's side, such as a blocker, a VPN or a network filter.
+
 ## The steps
 
 | Step | Counted when | By |

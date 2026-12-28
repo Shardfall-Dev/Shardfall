@@ -9,13 +9,19 @@ const ON = { view: 'loading', cfg: null, session: null, realm: 'anniabreen', rea
 const onEsc = s => esc(s == null ? '' : s);
 
 /* ---- HTTP: same-origin cookie session; mutations carry the CSRF token and the client header ---- */
+const ON_ASK_AGAIN = [400, 1500];
+/* told to the server with the browser's other errors (tools/web/steps.js), which request it was and nothing else: a player who can sign
+   in but gets no further leaves no other trace there (2026-12-27) */
+function onUnreached(method, path) { if (window.SF_STEPS) window.SF_STEPS.error('request', 'No answer to ' + method + ' ' + path.split('?')[0].replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id')); }
 async function onApi(method, path, body, extra) {
   const h = { 'x-shardfall': '1', accept: 'application/json' };
   if (body !== undefined) h['content-type'] = 'application/json';
   if (ON.session && ON.session.csrfToken && method !== 'GET') h['x-csrf-token'] = ON.session.csrfToken;
   Object.assign(h, extra || {});
-  let res; try { res = await fetch(path, { method, headers: h, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' }); }
-  catch (e) { throw { status: 0, code: 'offline', message: 'Cannot reach the Anniabreen Online server. Check your connection.' }; }
+  /* a question that got no answer at all is asked twice more: nothing changes by asking again. What changes something is sent once */
+  let res; for (let i = 0; !res; i++) try { res = await fetch(path, { method, headers: h, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' }); }
+  catch (e) { if (method === 'GET' && i < ON_ASK_AGAIN.length) { await new Promise(r => setTimeout(r, ON_ASK_AGAIN[i])); continue; }
+    onUnreached(method, path); throw { status: 0, code: 'offline', message: 'Cannot reach the Anniabreen Online server. Check your connection.' }; }
   let j = null; try { j = await res.json(); } catch (e) { j = null; }
   if (!res.ok) throw { status: res.status, code: j && j.error && j.error.code || 'http_' + res.status, message: j && j.error && j.error.message || 'The server answered ' + res.status + '.', details: j && j.error && j.error.details };
   if (j && j.csrfToken && ON.session) ON.session.csrfToken = j.csrfToken;
@@ -44,10 +50,10 @@ const onHosted = () => SF_ART.remote;
 
 /* ---- entering online play ---- */
 async function onOpen(view, note) {
-  CCD.screen = 'online'; ON.view = 'loading'; ON.err = ''; ON.msg = note || ''; ccRender();
+  CCD.screen = 'online'; ON.view = 'loading'; ON.unsure = null; ON.err = ''; ON.msg = note || ''; ccRender();
   try { ON.cfg = await onApi('GET', '/api/config'); }
   catch (e) { ON.view = 'unavailable'; ON.err = e.status === 404 || e.status === 0 || e.status === 405 ? '' : e.message; return ccRender(); }
-  await onRefreshSession();
+  await onRefreshSession(); if (ON.unsure) return onStuck();
   if (typeof GUEST === 'object') GUEST.open = false;
   if (view && (view !== 'roster' && view !== 'account' || ON.session)) ON.view = view;
   else ON.view = ON.session ? (ON.session.kind === 'recovery' ? 'reset' : 'roster') : onHosted() && !onKnown() ? 'register' : 'signin';
@@ -56,7 +62,13 @@ async function onOpen(view, note) {
   if (ON.view === 'account') return onLoadAccount();
   ccRender(onFocusFor());
 }
-async function onRefreshSession() { try { const s = await onApi('GET', '/api/session'); ON.known = !!s.known; ON.session = s.authenticated ? s : null; } catch (e) { ON.session = null; } }
+async function onRefreshSession() { try { const s = await onApi('GET', '/api/session'); ON.known = !!s.known; ON.session = s.authenticated ? s : null; ON.unsure = null; } catch (e) { if (e.status === 401) { ON.session = null; ON.unsure = null; } else ON.unsure = e; } }
+/* unsure: the server did not say whether this browser is signed in (a 401 does say: it is not). That is not "signed out": the sign-in form shown in its place sent
+   a player round in a circle, each sign-in accepted and the next question lost (2026-12-27) */
+function onStuck() { ON.view = 'unavailable'; ON.err = ''; ON.busy = false; ccRender(); }
+const onStuckHtml = () => `<p>${ON.unsure ? 'The Anniabreen Online server did not answer when the game asked who you are.' : 'The Anniabreen Online server cannot be reached right now.'} If you have just made an account or signed in, you do not need to do that again.</p>
+    <p>Try again in a moment. If it stays like this, something between you and the server may be stopping it: try without a VPN or a blocker, or in another browser.</p>
+    <div class="ccmenu">${ccBtn('on-again', 'Try again', {}, 'pri big')}${ccBtn('on-home', 'Back to the title', {})}</div>`;
 /* no field takes the focus on a touch screen: the keyboard would open over the form and hide its button (phone test 12-23) */
 const onFocusFor = () => window.matchMedia && matchMedia('(pointer: coarse)').matches ? null : ({ signin: '#on-email', register: '#on-email', forgot: '#on-email', reset: '#on-pw' })[ON.view] || null;
 /* links back from email and provider sign-in land on /?online=… — open the matching screen, then clean the address bar */
@@ -373,6 +385,7 @@ function onFrame(title, body, wide) {
 function onHtml() {
   const v = ON.view, busy = ON.busy ? ' disabled' : '';
   if (v === 'loading') return onFrame('Connecting…', '<p class="ccnote">Reaching the Anniabreen Online server.</p>');
+  if (v === 'unavailable' && (ON.unsure || onHosted() && !ON.err)) return onFrame('No answer from the server', onStuckHtml());
   if (v === 'unavailable') return onFrame('Online play is not available here', `<p>${ON.err ? onEsc(ON.err) : 'This copy of the game is not connected to an Anniabreen Online server (for example the GitHub Pages build). Online play needs the server.'}</p>
     <p class="ccnote">Offline play works exactly as before and your saved character is untouched.</p><div class="ccmenu">${ccBtn('on-home', 'Back to the title', {}, 'pri big')}</div>`);
   if (v === 'signin') return onFrame('Sign in', `${guestSigninNote()}<form class="onform" data-f="signin" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="username" inputmode="email" required maxlength="254"')}
@@ -439,7 +452,7 @@ function onMailFix(email) {
   return /\.(con|cmo|ocm|comm)$/.test(dom) ? name + dom.replace(/\.\w+$/, '.com') : null;
 }
 function onRosterHtml() {
-  const R = ON.roster; if (!R) return ON.busy ? '<p class="ccnote">Loading your characters…</p>' : '';
+  const R = ON.roster; if (!R) return ON.busy ? '<p class="ccnote">Loading your characters…</p>' : `<p>You are signed in, but your characters did not load.</p><div class="ccmenu">${ccBtn('on-roster', 'Try again', {}, 'pri big')}</div>`;
   const realmSel = `<div class="onrealm"><label class="cclab" for="on-realm">Realm</label><select id="on-realm" data-c="on-realm">${ON.realms.map(r => `<option value="${onEsc(r.id)}"${r.id === ON.realm ? ' selected' : ''}>${onEsc(r.name)}${r.status !== 'open' ? ' (' + onEsc(r.status) + ')' : ''} — ${r.slots.used}/${r.slots.max}</option>`).join('')}</select></div>`;
   const cards = R.characters.map(c => {
     const del = ON.confirmDel === c.id;
@@ -682,6 +695,7 @@ async function onClick(c, d) {
   if (c === 'on-fixmail') return onFixMail();
   if (c === 'on-showpw') { onShowPw(d); return; }
   if (c === 'on-view') { ON.view = d.v; if (d.v === 'register') sfStep('form'); ON.betaAsk = false; ON.err = ''; ON.msg = ''; ccRender(onFocusFor()); return; }
+  if (c === 'on-again') return onOpen();
   if (c === 'on-roster') { ON.err = ''; ON.msg = ''; return onLoadRoster(); }
   if (c === 'on-account') { ON.err = ''; ON.msg = ''; return onLoadAccount(); }
   if (c === 'on-keep') { ON.view = 'register'; ON.err = ''; ON.msg = ''; sfStep('form'); ccRender(onFocusFor()); onCaptchaMount(); return; }
@@ -729,7 +743,7 @@ async function onSubmit(form) {
   let at = null;
   await onAct(async () => { try {
     ON.msg = '';
-    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; await onBetaSend(true); let r; try { r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); } catch (e) { if (e.code === 'beta_code_required') { ON.betaAsk = true; e.at = onBetaCode() ? 'on-beta' : 'on-betaok'; e.message = onAuthMsg(e.code); } throw e; } ON.betaAsk = false; ON.betaVal = null; ON.reg = null; if (r.kept) ON.msg = ON_KEPT; await onRefreshSession(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
+    if (f === 'signin') { if (!v('on-email') || !v('on-pw')) throw { message: 'Enter your email and password.' }; await onBetaSend(true); let r; try { r = await onApi('POST', '/api/auth/login', onCaptchaBody({ email: v('on-email'), password: v('on-pw') })); } catch (e) { if (e.code === 'beta_code_required') { ON.betaAsk = true; e.at = onBetaCode() ? 'on-beta' : 'on-betaok'; e.message = onAuthMsg(e.code); } throw e; } ON.betaAsk = false; ON.betaVal = null; ON.reg = null; ON.session = null; if (r.kept) ON.msg = ON_KEPT; await onRefreshSession(); if (ON.unsure) return onStuck(); if (r.csrfToken && ON.session) ON.session.csrfToken = r.csrfToken; return onLoadRoster(); }
     if (f === 'register') {
       if (!onMailOk(v('on-email'))) throw ON_MAIL_ERR; if (v('on-pw').length < 10) throw { message: 'The password needs at least 10 characters.', at: 'on-pw' };
       const body = { email: v('on-email').trim(), password: v('on-pw') };
