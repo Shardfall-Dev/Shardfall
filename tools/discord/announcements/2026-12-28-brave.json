@@ -1,0 +1,10 @@
+{
+ "channel": "announcements",
+ "content": "Thank you {@DamJ.NeT} for the report!",
+ "embeds": [
+  {
+   "title": "🦁  Draft: not to be posted",
+   "description": "Waiting for the Brave fix to go live."
+  }
+ ]
+}

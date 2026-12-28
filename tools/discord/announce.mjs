@@ -5,6 +5,9 @@
 // Token: DISCORD_SETUP_TOKEN (GitHub secret, run by the "Discord server setup" workflow's "announce" input). Never print it.
 // File: { "channel": "announcements", "image": "marketing/discord/header-….jpg", "embeds": [ … ] }; text may use {#channel},
 // {site}, {invite} and {date}. The owner approves each announcement before it is run with --apply.
+// "content" is the line above the embed, and the only place a mention pings: {@Name} there is looked up among the server's members
+// (display name, nickname or username, exactly one match) and only that member may be pinged. With a token the lookup also runs in a
+// dry run, so it can be checked before anything is posted.
 // Dates (owner, 2026-12-23): an announcement says the day it goes live. Write {date} in the text (filled with the day it is posted,
 // Warsaw time; with --edit, the day the post first went out); a written-out date in the text or a date in the header's file name is
 // refused, and header art carries no date (tools/discord/header.py refuses one).
@@ -58,6 +61,17 @@ async function api(method, p, body, files) {
   const fill = s => String(s).replace(/\{date\}/g, () => longDate(liveDay)).replace(/\{#([\w-]+)\}/g, (_, n) => APPLY && idOf(n) ? `<#${idOf(n)}>` : '#' + n)
     .replace(/\{invite\}/g, perm ? `https://discord.gg/${perm.code}` : SITE).replace(/\{site\}/g, SITE);
   const deep = v => typeof v === 'string' ? fill(v) : Array.isArray(v) ? v.map(deep) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x)])) : v;
+  const users = [], names = [...new Set([...String(POST.content || '').matchAll(/\{@([^}]+)\}/g)].map(m => m[1]))], ids = {};
+  for (const name of names) {
+    if (!TOKEN || !GUILD) { if (APPLY) throw new Error('a mention needs the token and the server id'); continue; }
+    const want = name.toLowerCase();
+    const found = await api('GET', `/guilds/${GUILD}/members/search?limit=100&query=${encodeURIComponent(name.split(/[\s.]/)[0])}`);
+    const hit = found.filter(m => [m.nick, m.user.global_name, m.user.username].some(x => String(x || '').toLowerCase() === want));
+    if (hit.length !== 1) throw new Error(`mention "${name}": ${hit.length} members match (${found.length} found by the search)`);
+    ids[name] = hit[0].user.id; users.push(hit[0].user.id);
+    console.log(`mention "${name}": one member found`);
+  }
+  const content = POST.content ? fill(String(POST.content).replace(/\{@([^}]+)\}/g, (_, n) => ids[n] ? `<@${ids[n]}>` : '@' + n)) : undefined;
   const embeds = deep(POST.embeds).map(e => Object.assign({ color }, e));
   const size = JSON.stringify(embeds).length;
   for (const e of embeds) {
@@ -76,11 +90,11 @@ async function api(method, p, body, files) {
   if (files.length > 10) throw new Error('Discord takes at most 10 pictures on one post');
   if (EDIT) {
     if (!old) throw new Error('--edit: no post titled "' + title + '" in #' + POST.channel);
-    await api('PATCH', `/channels/${ch.id}/messages/${old.id}`, { embeds, attachments: files.map((f, i) => ({ id: i, filename: f.name })), allowed_mentions: { parse: [] } }, files);
+    await api('PATCH', `/channels/${ch.id}/messages/${old.id}`, { content, embeds, attachments: files.map((f, i) => ({ id: i, filename: f.name })), allowed_mentions: { parse: [] } }, files);
     return console.log(`edited the post of ${longDate(liveDay)} in place (followers' copies follow; nobody is pinged).`);
   }
   if (old) return console.log('already posted, nothing to do.');
-  const made = await api('POST', `/channels/${ch.id}/messages`, { embeds, allowed_mentions: { parse: [] } }, files);
+  const made = await api('POST', `/channels/${ch.id}/messages`, { content, embeds, allowed_mentions: { parse: [], users } }, files);
   console.log('posted.');
   if (ch.type === 5) await api('POST', `/channels/${ch.id}/messages/${made.id}/crosspost`).then(() => console.log('published to following servers.'), e => console.warn('WARN publish:', e.message));
 })().catch(e => { console.error(e.message); process.exit(1); });
