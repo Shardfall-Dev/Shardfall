@@ -147,3 +147,15 @@ test('Attack never stands down a blow the game armed for you, and goes to anothe
     assert.deepStrictEqual(press({ armed: false, sel: rat }), [false, null]);
   }
 });
+
+/* seven journeys, 2026-12-29: online nothing showed the bandage going on, and the help line went on asking for it */
+test('a bandage under way is shown online: begun, slipped, done, and never by someone else’s hands', () => {
+  const at = online.indexOf('function owUseNews('), src = online.slice(at, online.indexOf('\n}', at) + 2), P = {}, rat = { name: 'Ann' };
+  const news = new Function('P', 'GT', 'snd', 'floater', 'log', 'refreshHud', 'SF', src + '; return owUseNews;')(P, 100, () => { }, () => { }, () => { }, () => { }, { CONSUMABLES: {}, ITEMS: {} });
+  news({ id: 'bandage', ph: 'begin', kind: 'heal', dur: 15, t: 4 }, P, P); assert.deepEqual([P.bandage.self, P.bandage.e, P.bandage.t0, P.bandage.t1, P.bandage.kind], [true, P, 100, 115, 'heal']);
+  news({ id: 'bandage', ph: 'slip', slips: 2 }, P); assert.equal(P.bandage.slips, 2);
+  news({ id: 'bandage', ph: 'done', a: 9, msg: 'Bo heals you for 9 HP.' }, rat, P); assert.ok(P.bandage, 'another healer’s word does not end your own');
+  news({ id: 'bandage', ph: 'done', msg: 'You heal yourself for 12 HP.' }, P, P); assert.equal(P.bandage, null);
+  news({ id: 'bandage', ph: 'begin', kind: 'cure', dur: 5, t: 9 }, P, rat); assert.deepEqual([P.bandage.self, P.bandage.e.name], [false, 'Ann']);
+  news({ id: 'bandage', ph: 'tended', a: 9 }, rat, P); assert.equal(P.bandage.e.name, 'Ann');
+});

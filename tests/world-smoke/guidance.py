@@ -73,6 +73,9 @@ with sync_playwright() as p:
   # an archer shoots: never told to stay beside the foe
   r = R("const e0 = P.equip.weapon, a = SF.newItem('arrow', 9), out = []; P.equip.weapon = SF.newItem('shortbow', 1); P.pack.items.push(a); P.skills.magery.v = 0; P.sel = __m; P.armed = false; out.push(S.newTip()); P.armed = true; P.armT = __m; out.push(S.newTip()); __m.x = P.x - 11; out.push(S.newTip()); P.pack.items = P.pack.items.filter(i => i !== a); __m.x = P.x - 4; out.push(S.newTip()); P.equip.weapon = e0; P.armed = false; P.armT = null; P.sel = null; P.skills.magery.v = 500; return out;")
   check('stand still' in r[0] and r[1] == 'You shoot by yourself. Stand still.' and r[2] == 'Attack is on. Walk nearer.' and 'no arrows left' in r[3], 'an archer’s line: shoot and stand still, walk nearer, or no arrows', r)
+  # ... and a sword reaches 1.5 m: at 1.6 the line said "Stay beside it", and neither struck the other for a minute and a half
+  r = R("const e0 = P.equip.weapon, x0 = __m.x, y0 = __m.y, out = []; P.equip.weapon = SF.newItem('sword', 1); P.sel = P.armT = __m; P.armed = true; const reach = S.W.reach; for (const d of [reach + .1, reach - .1]) { __m.x = P.x - d; __m.y = P.y; out.push(S.newTip()); } P.equip.weapon = e0; P.armed = false; P.armT = null; __m.x = x0; __m.y = y0; return out;")
+  check(r == ['Attack is on. Walk up to it.', 'You strike by yourself. Stay beside it.'], 'a step out of the sword’s reach the line says walk up; inside it, stay', r)
   # QA356-01: what cannot be cast is never called ready
   pg.evaluate(CALM); r = R("""const out = {}, s0 = S.tipSpell(); out.full = [s0.ready, s0.n]; P.mana = 0; out.dry = S.newTip(); out.dryReady = S.tipSpell().ready; P.mana = 60; const regs = [...new Set(P.hotbar.filter(h => h && h.k === 'spell').flatMap(h => SF.SPELL[h.id].regs || []))], kept = P.pack.items; P.pack.items = kept.filter(i => !regs.includes(i.id)); out.bare = S.newTip(); P.pack.items = kept; const need = SF.SPELL[s0.id].regs[0]; P.pack.items = kept.filter(i => i.id !== need); const s1 = S.tipSpell(); out.one = [s1.n, s1.ready, S.newTip()]; P.pack.items = kept;
     /* a second spell of another reagent in the book and on the bar: with the first one's reagent gone, the second is the one to throw */
@@ -106,6 +109,14 @@ with sync_playwright() as p:
   R("const k = S.ents.find(e => e.kind === 'npc' && /^Sergeant-at-arms Roderic Hale/.test(e.name)); window.__cap = SF.newItem('leather_cap', 1); P.pack.items.push(__cap); delete S.gqAll().LT1; P.sel = null; P.war = false; P.x = k.x + 5; P.y = k.y + 1.2;"); settle(pg, 'Put on')
   r = [pg.evaluate(tip)]; R("const k = S.ents.find(e => e.kind === 'npc' && /^Sergeant-at-arms Roderic Hale/.test(e.name)); P.x = k.x; P.y = k.y + 1.2;"); settle(pg, 'E: talk'); r.append(pg.evaluate(tip));
   check(r[0].startswith('Put on the leather cap') and r[1].startswith('E: talk to Sergeant'), 'the cap in the pack does not hide how to talk to the one you came for', r)
+  # seven journeys, 2026-12-29: between Tobias and his anvil, Interact does what the errand line asks, whichever of the two is nearer
+  r = R("""const k = S.ents.find(e => e.kind === 'npc' && /^Tobias Ironhand/.test(e.name)), a = S.STATIONS.find(s => s.k === 'anvil' && Math.hypot(s.x - k.x, s.y - k.y) < 6), G = S.gqAll(), out = {}, step = 'act:interact';
+    const at = (f, g) => { const ax = a.x + .5, ay = a.y + .5; P.x = ax + (k.x - ax) * f; P.y = ay + (k.y - ay) * f; g(); S.closePanel(); S.inputRun(step); const w = [S.PANEL, P.talkTo && P.talkTo.name]; S.closePanel(); return w; };
+    for (const q in G) if (G[q].s === 'active') delete G[q]; P.sel = null; P.war = false; P.pack.items = P.pack.items.filter(i => i !== window.__cap); at(.6, () => { P.sel = k; });
+    G.ED1 = { s: 'active', p: [0], at: 1 }; P.cx.track = 'ED1'; out.work = [S.questObjective().t, at(.55, () => { P.sel = k; }), at(.55, () => { P.sel = null; })];
+    const d = Object.assign(SF.newItem('dagger', 1), { mat: 'iron' }); P.pack.items.push(d); G.ED1 = { s: 'active', p: [1], at: 1, mk: [d.uid] }; out.give = [S.questObjective().t, at(.42, () => { P.sel = null; }), at(.42, () => { P.sel = k; })]; delete G.ED1; P.pack.items = P.pack.items.filter(i => i !== d); return out;""")
+  check(r['work'][0].startswith('Forge') and [w[0] for w in r['work'][1:]] == ['craft', 'craft'], 'the dagger is still to be forged: E at the anvil opens the forge, though Tobias stands nearer', r['work'])
+  check(r['give'][0].startswith(('Give', 'Return')) and all(w[0] and w[0] != 'craft' and (w[1] or '').startswith('Tobias') for w in r['give'][1:]), 'the dagger is made: E beside Tobias opens his window, though the anvil is nearer', r['give'])
   check(not pg.errs, 'no page errors (keyboard)', pg.errs); pg.context.close()
   # the controllers
   pg = start(b, 'mage', pad=True); pg.keyboard.press('Shift'); padpress(pg, 'D-pad up'); pg.wait_for_timeout(200)

@@ -1715,6 +1715,7 @@ function owResume(w) {   // a reconnect: the server's position replaces the pred
   W.invBack = true;   // the inventory that follows is the first after the line came back (hsDeedTrack)
   W.hbSent = null; W.lkSent = null; W.skSent = {}; W.kitSent = null;   // MP-05-03b: tell the server the hotbar again (the change may not have reached it)
   W.seq = 0;   // a new connection numbers its intents from 0 again, as the server expects (SF-QA-016)
+  if (W.nid !== y.nid) P.bandage = null;   // a character made anew: its bandage ended with the old one
   W.nid = y.nid;   // after the grace ran out the server made the character anew, with a new id (SF-QA-017)
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;   // the old ids mean nothing now; the server re-announces everyone in view
   if (P.task && P.task.online && OW_TASK_STOP[P.task.kind]) { log(`${P.task.label} stopped when the connection dropped.`, '#ffb070'); P.task = null; }   // work the server let go of with the line; its bar would hang here for good
@@ -1814,6 +1815,7 @@ function onlineStep(dt) {
   for (let i = TIMERS.length - 1; i >= 0; i--) if (GT >= TIMERS[i].t) { const t = TIMERS.splice(i, 1)[0]; try { t.fn(); } catch (e) { console.error(e); } }
   for (let i = FX.length - 1; i >= 0; i--) if (GT - FX[i].t0 > FX[i].dur) FX.splice(i, 1);
   if (!P || !ONW) return; const W = ONW;
+  if (P.bandage && (P.ghost || GT > P.bandage.t1 + 3)) P.bandage = null;   // death ends it, and so does word that never came
   const live = W.L && W.L.ws && W.L.ws.readyState === 1 && W.L.status === 'connected';
   for (let i = EFX.length - 1; i >= 0; i--) { const f = EFX[i]; if ((f.until && GT > f.until) || (f.k === 'proj' && GT > f.t1 + .05)) EFX.splice(i, 1); }   // what flew and landed (game.js update does this offline)
   if (live && ++W.hbTick >= 20) { W.hbTick = 0; owHotbarSync(); roadNotice(); wpNotice(); owAutoPay(); drillTalk(); }
@@ -3259,6 +3261,11 @@ function owRunEntry(s) {
 }
 /* what the server says about a use: the line to show, numbers over heads, a potion's cooldown, being fed or poisoned */
 function owUseNews(p, a, t) {
+  /* the bandage under way, for the eyes only (the server keeps the real one): the bar over the action bar, the slot's glow and the help line all read
+     P.bandage, which stayed empty online, so the line said "Press F to bandage yourself" for the fifteen seconds it was going on */
+  if (p.id === 'bandage' && p.ph === 'begin') { const self = !p.t || t === P; P.bandage = { online: true, e: self ? P : t || { name: 'them' }, kind: p.kind || 'heal', self, t0: GT, t1: GT + (p.dur || 10), slips: 0 }; }
+  if (p.id === 'bandage' && p.ph === 'slip' && P.bandage) P.bandage.slips = p.slips || P.bandage.slips + 1;
+  if (p.id === 'bandage' && p.ph === 'done' && !p.a) P.bandage = null;   // a: someone else's bandage on you
   if (p.ph === 'begin') { try { snd(p.id === 'bandage' ? 'item.bandage' : 'item.drink', { key: 'P' }); } catch (e) { } }
   if (p.ph === 'done' && p.id !== 'bandage' && p.id !== 'poison') { const c = SF.CONSUMABLES[p.id]; if (c) { try { VFX.drink(P, SF_DRINK(c)); } catch (e) { } P.cd = P.cd || {}; P.cd[c.fam] = GT + (p.cd || c.cd); P.consumeGap = GT + SF.CONSUME_GAP; } try { snd(SF.ITEMS[p.id] && SF.ITEMS[p.id].use === 'eat' ? 'item.eat' : 'item.drink', { key: 'P' }); } catch (e) { } }
   if (p.fed) P.fed = GT + p.fed;

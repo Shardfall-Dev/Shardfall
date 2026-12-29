@@ -89,7 +89,7 @@ function newTip() {
     if (P.held && P.held.sp.hostile) { const h = P.held.sp, hs = tipSpellAt(h.id, (P.hotbar || []).slice(0, 12).findIndex(x => x && x.k === 'spell' && x.id === h.id)), sel = P.sel && P.sel.kind === 'mon', c = tipBtn('act:cycle', 'q'), t = tipPad() ? tipThrow(hs) : hs.key ? hs.key + ' again' : tipThrow(hs);
       return touch ? `Now tap the ${foe.name}.` : !sel ? c ? `${c} picks a target for ${h.n}.` : tipNone('act:cycle', 'Next hostile') : t ? `${t} throws ${h.n} at the ${tgtActName(P.sel)}.` : tipNone('tgt:current', 'Target current'); }
     { const s = tipSpell(); if (s && s.ready) return newFight(touch, foe); }   // also while the swings are on: a mage struck first is armed by the blow
-    if (P.armed) { const t = P.armT || P.sel, w = wDef(), far = !!t && dist(t, P) > (w.reach || 1) + .3;
+    if (P.armed) { const t = P.armT || P.sel, w = wDef(), far = !!t && dist(t, P) > (w.reach || 1) + (w.ammo ? .3 : .05);   // the swing's own reach (shared with the server's): at 1.6 m from a rat with a sword the line said "Stay beside it" and nothing struck
       if (w.ammo) return !SF.count(P.pack, w.ammo) ? `You have no ${w.ammo}s left. Take another weapon in hand.` : far ? 'Attack is on. Walk nearer.' : t && !los(P, t) ? 'Something is in the way. Step to one side.' : 'You shoot by yourself. Stand still.';   // an archer was told to stay beside it
       return far ? 'Attack is on. Walk up to it.' : 'You strike by yourself. Stay beside it.'; }
     return newFight(touch, foe);
