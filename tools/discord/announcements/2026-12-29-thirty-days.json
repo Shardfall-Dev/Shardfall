@@ -1,0 +1,11 @@
+{
+ "channel": "announcements",
+ "image": "marketing/discord/thirty-days-alone.jpg",
+ "embeds": [
+  {
+   "title": "We left an MMO world alone for 30 days",
+   "url": "https://www.youtube.com/watch?v=cSwCyjQuNe8",
+   "description": "We started a private copy of our online world, let nobody in, and left it running for thirty days. A merchant with bad luck, two outlaws who are supposed to be friends, and a mage who goes hunting every single morning.\n\nOn day thirty-one, we let one player in.\n\n▶  **[Watch it on YouTube](https://www.youtube.com/watch?v=cSwCyjQuNe8)**  ·  **[Read about it]({site}news/2026-12-29-thirty-days-alone.html)**\n\n*Test copy. Day 31 is staged with our own character; the narration is a synthetic voice.*"
+  }
+ ]
+}
