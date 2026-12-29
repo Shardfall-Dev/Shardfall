@@ -5,7 +5,7 @@ generated: `node tools/wiki/build_wiki.js _site/wiki && node tools/wiki/coverage
 `tools/wiki/coverage.json` (row, wiki page, a phrase that must appear on it). `tests/check-site.py` fails when a row has no
 entry, when a named phrase is missing from its page, or when an internal wiki link or anchor is broken.
 
-**70 rows, 67 covered by a wiki page, 3 deliberately not public.** 21 wiki pages, 737 internal links checked.
+**72 rows, 69 covered by a wiki page, 3 deliberately not public.** 24 wiki pages, 935 internal links checked.
 
 | Row | Feature | Wiki page | Phrase found |
 | --- | --- | --- | --- |
@@ -15,7 +15,8 @@ entry, when a named phrase is missing from its page, or when an internal wiki li
 | A4 | Greenhand protection: first 5 hours of play (green name, creatures hold back, no PvP, belongings kept) | `combat.html` | yes |
 | A5 | Greenhand guides, help menu and player reports | `combat.html` | yes |
 | A6 | Starter grounds: only starter-fair creatures within 230 m of Abeerdoom's gates | `getting-started.html` | yes |
-| A7 | Accounts: email sign-up, confirmation, sign-in, reset; Google and Apple sign-in | `faq.html` | yes |
+| A7 | Accounts: email sign-up, confirmation, sign-in, reset | `faq.html` | yes |
+| A8 | Quests beyond the lessons: first errands and the stolen letter, "Where next?", town work, a story for each dungeon, the Winter Ledger | `quests.html` | yes |
 | B1 | Classless skill system: 49 skills, 700-point cap, gain by use, stats rise by use | `skills.html` | yes |
 | B2 | NPC trainers: the player chooses the lesson, price shown first, cap 33.0 | `getting-started.html` | yes |
 | B3 | Mining, lumberjacking, fishing: nodes, tool wear, ore gated by skill, deeper veins better | `gathering.html` | yes |
@@ -59,6 +60,7 @@ entry, when a named phrase is missing from its page, or when an internal wiki li
 | E12 | Notice boards and escort jobs | `getting-started.html` | yes |
 | E14 | Bestiary 2.0: the larger creature set and its catalogue | `bestiary.html` | yes |
 | E13 | Two-storey buildings in towns | `world.html` | yes |
+| E15 | Warbands: a raider band musters, marches on a town and shares its hoard | `world.html` | yes |
 | F1 | Shops with a living market: stock, prices that move, shop purses, restock | `economy.html` | yes |
 | F2 | Bank: deposit, withdraw part of a stack, bank notes, rune tomes | `economy.html` | yes |
 | F3 | Secure player-to-player trade, including pets and house deeds | `economy.html` | yes |

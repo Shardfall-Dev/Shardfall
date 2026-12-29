@@ -44,7 +44,8 @@ that the full launch is still to come. Copy must not show player counts, server 
 | A4 | Greenhand protection: first 5 hours of play (green name, creatures hold back, no PvP, belongings kept) | Playable | Online · verified | Code: `src/greenhand.js`, `shared/greenhand.js`<br>Tests: `tests/greenhand.test.js`, `tests/greenhand-smoke/`, `unit/greenhand.test.ts` | Offline it belongs to the character; online to the account. The rule is the only exception to full loot. |
 | A5 | Greenhand guides, help menu and player reports | — | Online · verified | Code: `server/src/world/guides.ts`, `server/src/world/help.ts`<br>Tests: `unit/guides.test.ts`, `unit/help.test.ts`, `server/guides.test.ts`, `server/help.test.ts` | Needs other players, so online only. |
 | A6 | Starter grounds: only starter-fair creatures within 230 m of Abeerdoom's gates | Playable | Online · verified | Code: `src/wilds.js`, `server/src/world/creatures.ts`<br>Tests: `tests/world-smoke/wilds.py`, `unit/creatures.test.ts` | Danger grows with distance from the nearest town shrine. |
-| A7 | Accounts: email sign-up, confirmation, sign-in, reset; Google and Apple sign-in | — | Online · verified | Code: `server/src/auth/`, `server/src/accounts/`<br>Tests: `server/auth.test.ts`, `tests/e2e/online_flow.py` | Google and Apple are exercised in CI only; they could not be run from the sandbox this register was written in. |
+| A7 | Accounts: email sign-up, confirmation, sign-in, reset | — | Online · verified | Code: `server/src/auth/`, `server/src/accounts/`<br>Tests: `server/auth.test.ts`, `tests/e2e/online_flow.py` | Google, Apple and Discord sign-in are built but switched off on the live realm (checked at v0.362), so copy does not offer them. |
+| A8 | Quests beyond the lessons: first errands and the stolen letter, "Where next?", town work, a story for each dungeon, the Winter Ledger | Playable | Online · verified | Code: `src/game.js`, `src/leads.js`, `server/src/world/quests.ts`<br>Tests: `unit/quests.test.ts`, `server/winter-ledger.test.ts`, `tests/world-smoke/first_hour.py` | Never publish the letter's endings or rewards. |
 
 ### Skills and character growth
 
@@ -108,6 +109,7 @@ that the full launch is still to come. Copy must not show player counts, server 
 | E12 | Notice boards and escort jobs | Playable | Online · verified | Code: `src/boards.js`, `server/src/world/boards.ts`, `server/src/world/escort.ts`<br>Tests: `tests/magery-smoke/contracts.js`, `unit/boards-escort.test.ts`, `unit/boards-qa434.test.ts` |  |
 | E14 | Bestiary 2.0: the larger creature set and its catalogue | Playable | Online · verified | Code: `src/bestiary2.js`, `docs/bestiary/catalogue.json`, `server/src/world/creatures.ts`<br>Tests: `tests/bestiary2.test.js`, `tests/bestiary2-smoke/`, `tests/bestiary-smoke/`, `unit/creatures.test.ts` | The catalogue is generated and never edited by hand; community values are labelled as community. |
 | E13 | Two-storey buildings in towns | Playable | Online · verified | Code: `src/storeys.js`<br>Tests: `tests/storeys-smoke/` | Player houses have one storey; keeps, towers and castles are in the plans but not placeable (see G7). |
+| E15 | Warbands: a raider band musters, marches on a town and shares its hoard | — | In testing | Code: `shared/warband.js`, `server/src/world/warband.ts`<br>Tests: `unit/warband.test.ts`, `server/warband.test.ts` | Switched on for the open beta's server only (`WARBAND=on` in `fly.staging.toml`); not on the launch realm until the owner says. Not yet fought by real players. |
 
 ### Economy, housing and trade
 
