@@ -175,6 +175,8 @@ function chapterFig(rel, pre) { const c = chapterFor(rel); return c ? `<figure c
 function checkedLine(fm) { return fm.checked ? `<p class="checked">Last checked against build ${esc(fm.checked)}. Current build: ${esc(VERSION)}.</p>` : ''; }
 
 // ---- page bodies --------------------------------------------------------------------------------------------------------
+// a dispatch with a film (front matter `thumb`) shows its picture under its title: small, and low on the home page
+const filmThumb = (n, pre) => n.fm.thumb ? `<a class="dispatch-thumb" href="${pre}${n.rel}"><img src="${pre}assets/${esc(n.fm.thumb)}" alt="Video: ${esc(n.fm.title)}" width="1280" height="720" loading="lazy" decoding="async"></a>` : '';
 function homeSections(body) {
   const secs = {}; let cur = null;
   for (const line of body.replace(/<!--[\s\S]*?-->/g, '').split('\n')) {
@@ -196,7 +198,7 @@ function homeBody(page, pre) {
   h += `<hr class="orn">`;
   if (secs['In Anniabreen']) h += `<section class="block"><h2>In Anniabreen</h2>${md.render(secs['In Anniabreen'], opts).html}</section><hr class="orn">`;
   h += `<section class="block" aria-labelledby="d-h"><h2 id="d-h">Royal Dispatches</h2>`;
-  h += newsList.length ? newsList.slice(0, 3).map(n => `<article class="dispatch"><p class="date">${esc(n.date)}</p><h3><a href="${pre}${n.rel}">${esc(n.fm.title)}</a></h3><p>${esc(n.fm.standfirst || '')}</p></article>`).join('') + `<p><a href="${pre}news/index.html">All ${newsList.length} dispatches »</a></p>`
+  h += newsList.length ? newsList.slice(0, 3).map(n => `<article class="dispatch"><p class="date">${esc(n.date)}</p><h3><a href="${pre}${n.rel}">${esc(n.fm.title)}</a></h3>${filmThumb(n, pre)}<p>${esc(n.fm.standfirst || '')}</p></article>`).join('') + `<p><a href="${pre}news/index.html">All ${newsList.length} dispatches »</a></p>`
     : `<p class="quiet">The clerks have not yet sealed the first dispatch. Each will carry the date its change reached the game.</p>`;
   h += `</section><hr class="orn">`;
   if (secs['Four ways to live']) h += fourWays(secs['Four ways to live'], opts, pre) + `<hr class="orn">`;
