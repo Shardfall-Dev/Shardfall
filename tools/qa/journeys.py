@@ -145,19 +145,19 @@ class J(FA.Bot):
       if await s.heal(v): continue
       if v['panel']: await s.shut()
       if not (v['sel'] and v['sel']['nid'] == m['nid']):
-        if f['d'] > 11 or not f['los']: await s.near(f, 8, 6); continue
+        if f['d'] > 11 or not f['los']: await s.near(f, 8 if f['los'] else 1.5, 6); continue
         await s.walk(0, 0)
         if not await s.pick(f) and time.time() - t > 15: return 'cannot pick'
         continue
       if spell and v['mana'] > 5 and not v['bandaging']:
-        if f['d'] > 9 or not f['los']: await s.near(f, 7, 5); continue
+        if f['d'] > 9 or not f['los']: await s.near(f, 7 if f['los'] else 1.5, 5); continue
         await s.walk(0, 0)
         if not v['prep']: await s.p.keyboard.press(spell)
         await asyncio.sleep(.35); continue
       if not v['armed']: await s.key(' ', .3); continue
       if v['ranged']:
         if not v['arrows']: s.say('out of arrows'); return 'no arrows'
-        if f['d'] > 8 or not f['los']: await s.near(f, 6, 4)
+        if f['d'] > 8 or not f['los']: await s.near(f, 6 if f['los'] else 1.5, 4)
         else: await s.walk(0, 0); await asyncio.sleep(.25)
         continue
       if f['d'] > v['reach'] - .1:
@@ -300,7 +300,13 @@ class J(FA.Bot):
     diff = {k: [a[k], b[k]] for k in ('gold', 'hp', 'armed', 'track', 'line') if a[k] != b[k]}; pa, pb = [sorted(i[:2] for i in x['pack']) for x in (a, b)]
     s.say(f'back in after {time.time() - t:.0f}s, moved {math.hypot(a["x"] - b["x"], a["y"] - b["y"]):.1f} m, pack same {pa == pb}, worn same {[e[0] for e in a["eq"].values()] == [e[0] for e in b["eq"].values()]}, skills same {a["skills"] == b["skills"]}, differs: {diff}'); await s.pic('reconnected')
   async def enter(s):
-    try: await s.p.locator('[data-c=on-play]').first.click(timeout=60000)
+    try:   # after a reload the title page comes first, as for a player
+      t = time.time()
+      while not await s.p.locator('[data-c=on-play]').count() and time.time() - t < 50:
+        b = s.p.get_by_role('button', name='Play Online')
+        if await b.count(): await b.last.click(timeout=5000)
+        await asyncio.sleep(1)
+      await s.p.locator('[data-c=on-play]').first.click(timeout=60000)
     except Exception as e:
       s.say('no play button after reload', str(e)[:80], (await s.p.evaluate('document.body.innerText'))[:300])
     await s.p.wait_for_function("window.__ONLINE && __ONLINE.world && __ONLINE.state.lobby.status === 'connected' && __ONLINE.world.ps && window.__SF && __SF.P", timeout=90000)
