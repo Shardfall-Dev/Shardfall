@@ -753,6 +753,22 @@ test('The last blow by a spell counts for the Winter Ledger and not where a ques
   for (const [n, why] of [[1, 'bleed'], [2, 'proc']] as const) { falls(c => (w as any).woundCreature(a, p, c, 5, why)); assert.deepEqual([q(a, 'WL1').p[1], q(a, 'DB1').p[0]], [1 + n, n], why); }
 });
 
+/* The Cemetery Gate pays where the work is (2026-12-30). Only the blow that teaches the step finds the purse: a spell, an arrow or a pet
+   leaves an empty body, and the skeleton rises again, so a purse there could be had every twenty seconds */
+test('The Cemetery Gate: the purse is on the body for your own blade, once; a spell, a bleed or a bow finds none', () => {
+  const { w, p } = world(), at = B.D.practice.find(x => x.key === 'grave')!; assert.deepEqual(at.loot, [{ id: 'gold', qty: 15 }]);
+  const s = COL.nearestStand(T.world, at.x + 3, at.y, 5)!, a = join(w, 'Wren', s.x, s.y); a.war = true; (w as any).crng = () => .01; a.gh = GH.fresh();
+  a.ch.quests = { BW1: { s: 'done', p: [0, 2] }, CG1: { s: 'active', p: [0] } }; const told: string[] = []; w.onErrand = (_i, id, what) => told.push(id + ':' + what);
+  const sk = () => [...p.creatures].find(c => c.practice?.key === 'grave' && !c.dead), body = () => [...w.remains.values()].filter(r => r.name === 'restless skeleton remains').pop()!, wait = () => { a.hp = 60; ticks(w, at.every + 1.5); a.hp = 60; };
+  ticks(w, 1.2); for (const why of ['spell', 'bleed']) { const c = sk()!; assert.ok(c, why); (w as any).woundCreature(a, p, c, 999, why); assert.ok(c.dead); assert.equal(body().cont.items.length, 0, why); assert.equal(q(a, 'CG1').p[0], 0); wait(); }
+  const shot = sk()!; (w as any).resolveSwing(a, p, shot, { hit: true, dmg: 999, w: { skill: 'archery', ammo: 'arrow' }, learned: [], worn: [], broke: [] }, 'Bow'); assert.ok(shot.dead); assert.equal(body().cont.items.length, 0, 'bow'); wait();
+  const c = sk()!; for (let i = 0; i < 600 && !c.dead; i++) { a.armed = c.nid; a.sw.ready = true; a.sw.t = -1e9; a.hp = 60; c.s.x = a.s.x + .6; c.s.y = a.s.y; w.step(); } assert.ok(c.dead);
+  assert.equal(q(a, 'CG1').p[0], 1); const g0 = SF.count(a.ch.pack, 'gold'), r = body(); a.s.x = r.s.x; a.s.y = r.s.y + .5; ticks(w, .5); assert.equal(w.item('Wren', { op: 'takeall', from: r.nid }), null); assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 15);
+  wait(); assert.equal(sk(), undefined, 'it does not rise again');
+  const k = keeper(w, 'Sergeant-at-arms Roderic Hale'); a.s.x = k.s.x; a.s.y = k.s.y + 1.2; assert.equal(ask(w, a, k, 'CG1', 'claim'), null); assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 30); assert.ok(ask(w, a, k, 'CG1', 'claim'));
+  assert.equal(ask(w, a, k, 'LW1', 'accept'), null); assert.deepEqual(told, ['CG1:done', 'LW1:take'], 'counted for the newcomer steps, once each');
+});
+
 /* The Stolen Letter (LT1, docs/design/STOLEN_LETTER.md): one thief with something on him, three endings, each paid once */
 const letterRun = (name: string, ch = recruit()) => {
   const { w, out, p } = world(); const { a, k } = beside(w, name, 'Sergeant-at-arms Roderic Hale', ch); (w as any).crng = () => .01; a.war = true;

@@ -4,6 +4,14 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The Cemetery Gate pays at the gate
+
+- **The Cemetery Gate.** The longest walk of Sergeant Hale's first errands (443 m there and back) paid 10 gold, and only once you were back. The restless skeleton now carries a purse of 15 gold, for whoever puts it down with their own blade, once. Hale adds 15.
+- **On the way.** When one errand is ready to hand in and another you hold is close by, the arrow goes there first and says so. The skeleton and the letter thief are 73 m apart: both errands together were 795 m of walking, now 461 m.
+- **The line of help** now speaks up in the skeleton fight too: how to strike, and when to bandage. By Hale's rats it no longer tells a mage to throw a spell, which never counted there.
+- **Newcomer counts:** the server counts, as day totals only, which errands new players take, finish and leave open (`docs/server/NEWCOMER_STEPS.md`).
+- Evidence: `docs/audits/2026-12-30-first-hour-time-to-reward.md`. Tools: `tools/qa/quest_pace.py`, `tools/qa/hale_round.py`.
+
 ## v0.366 — A chat log you can open
 
 - Missed what someone said? Press **Chat log** by the minimap: every line said near you since you opened the game, with its time and who said it.

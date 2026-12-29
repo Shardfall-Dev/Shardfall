@@ -23,7 +23,7 @@ The Anniabreen team, [support@anniabreen.com](mailto:support@anniabreen.com).
   Speech is not otherwise saved as a chat log.
 - Your IP address, which we and our providers receive, used to limit abuse. The game keeps a scrambled mark of the addresses an account
   played from for 30 days, so that a banned player cannot simply come back as a guest.
-- How many people a day take each step from opening the game to half an hour of play. Also how and where new players' visits end (left, page closed, connection lost, after an error), and how many come back on a later day. Only the day's totals are saved, not who
+- How many people a day take each step from opening the game to half an hour of play. Also how and where new players' visits end (left, page closed, connection lost, after an error), which errands new players take, finish or leave open, and how many come back on a later day. Only the day's totals are saved, not who
   took them. To count a visitor once, the server keeps a scrambled mark made from the address and browser in its memory until
   the day ends; it is never saved.
 - If you opened the game from one of our own ads, its link says which ad it was ("a" or "b", nothing about you), and we keep the

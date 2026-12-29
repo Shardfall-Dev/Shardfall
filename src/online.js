@@ -1816,7 +1816,7 @@ function onlineStep(dt) {
   if (!P || !ONW) return; const W = ONW;
   const live = W.L && W.L.ws && W.L.ws.readyState === 1 && W.L.status === 'connected';
   for (let i = EFX.length - 1; i >= 0; i--) { const f = EFX[i]; if ((f.until && GT > f.until) || (f.k === 'proj' && GT > f.t1 + .05)) EFX.splice(i, 1); }   // what flew and landed (game.js update does this offline)
-  if (live && ++W.hbTick >= 20) { W.hbTick = 0; owHotbarSync(); roadNotice(); wpNotice(); owAutoPay(); drillTalk(); }
+  if (live && ++W.hbTick >= 20) { W.hbTick = 0; owHotbarSync(); roadNotice(); wpNotice(); owAutoPay(); drillTalk(); leadOnWay(); }
   if (live && W.voyages) annTick();   // walking into a public moongate opens its picker, as offline (nothing opened it online before)
   const mi = moveIntent(); let moving = live && mi.want > 0 && (mi.vx || mi.vy) && W.pending.length < OW_MAX_PENDING && !(P.rooted > GT);   // MP-05-02: a Paralyzing Blow holds you (the server stands you still too)
   if (P.stam <= 0 && P.sprintOn) { P.sprintOn = false; log('Out of stamina. Sprint off.', '#ffb070'); }

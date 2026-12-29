@@ -83,6 +83,18 @@ browser can be mixed up. Below some tens of newcomers a day no percentage here m
 select step, sum(n) from game.step_counts where (step like 'end:%' or step like 'stop:%' or step like 'resume:%') and day > current_date - 7 group by 1 order by 2 desc;
 ```
 
+## Which errands they give up
+
+From 2026-12-30 on. For Greenhands, somebody's errand (not the opening rats) counts as `quest:<id>:take` when it is taken, `quest:<id>:done` when it
+is finished, whichever way, and `quest:<id>:held` for each errand still in hand when a stay ends. The morning post sums them up and names the five
+most often left in hand. An errand taken often and seldom done is worth a look; it does not say why, and most who hold an errand when they
+leave would have left anyway. Compare it with errands of the same giver, not with nothing.
+
+```sql
+select split_part(step, ':', 2) as quest, sum(n) filter (where step like '%:take') as taken, sum(n) filter (where step like '%:done') as done, sum(n) filter (where step like '%:held') as held
+  from game.step_counts where step like 'quest:%' and day > current_date - 14 group by 1 order by 2 desc nulls last;
+```
+
 ## Which ad brought them
 
 The link of an ad ends in `utm_content=a` or `utm_content=b`:

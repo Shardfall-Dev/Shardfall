@@ -27,11 +27,11 @@ function tipOther(ids, what) {
   return i === undefined ? '' : `${what} is in the ${c.sets[i].name} set: hold LB and RB and press D-pad ${i === (a + 1) % 3 ? 'right' : 'left'}.`;
 }
 const tipNone = (id, what) => tipOther([id], what) || `${what} has no ${tipPad() ? 'button' : 'key'} now: give it one in Options, Controls.`;
-let DRILL_NEAR = { t: -9, m: null };
+let DRILL_NEAR = { t: -9, m: null };   // own: the step counts only your own blade, mace or spear (Hale's rats, the skeleton), no spell and no bow
 function drillAbout() {
   if (GT - DRILL_NEAR.t < .25 && GT >= DRILL_NEAR.t) return DRILL_NEAR.m; DRILL_NEAR = { t: GT, m: null };
   if (!P || P.ghost) return null;
-  for (const k in TUT_PRACTICE) { const c = TUT_PRACTICE[k]; if (!c.ease || gq(c.q).s !== 'active' || gqStep(c.q) !== c.step) continue; const m = marketRat(c.name); if (m && dist(m, P) < 14) return DRILL_NEAR.m = m; }
+  for (const k in TUT_PRACTICE) { const c = TUT_PRACTICE[k]; if (gq(c.q).s !== 'active' || gqStep(c.q) !== c.step) continue; const m = marketRat(c.name); if (m && dist(m, P) < 14) { DRILL_NEAR.own = !GQD[c.q].steps[c.step].any; return DRILL_NEAR.m = m; } }
   return null;
 }
 /* the spell a character who is better at Magery than with what is in hand would throw: within their skill, at one creature, in their book.
@@ -85,14 +85,15 @@ function newTip() {
   if (P.ghost) { const r = nearestRes(), e = touch ? 'Interact' : tipBtn('act:interact', 'e'); return !r ? '' : !e ? tipNone('act:interact', 'Interact') : Math.hypot(r.x - P.x, r.y - P.y) <= 2.5 ? `Press ${e} to live again.` : `Follow the golden arrow, then press ${e} there to live again.`; }
   if (foe) {
     if (P.hp < SF.maxHp(P) * .5 && SF.count(P.pack, 'bandage')) { const b = touch ? '' : tipBtn('act:firstaid', 'f'); return P.bandage ? 'The bandage is going on. It takes a few seconds.' : touch ? 'Hurt? Tap Bandage on your bar.' : b ? `Hurt? Press ${b} to bandage yourself.` : 'Hurt? ' + tipNone('act:firstaid', 'Bandage'); }
+    const own = DRILL_NEAR.own; if (own && !tutMelee(wDef())) return 'Only your own blade, mace or spear counts here: take one in hand.';   // a mage was told to throw a spell at Hale's rats, and nothing counted (2026-12-30)
     if (P.prep) return `${P.prep.sp.n} is coming...`;
-    if (P.held && P.held.sp.hostile) { const h = P.held.sp, hs = tipSpellAt(h.id, (P.hotbar || []).slice(0, 12).findIndex(x => x && x.k === 'spell' && x.id === h.id)), sel = P.sel && P.sel.kind === 'mon', c = tipBtn('act:cycle', 'q'), t = tipPad() ? tipThrow(hs) : hs.key ? hs.key + ' again' : tipThrow(hs);
+    if (!own && P.held && P.held.sp.hostile) { const h = P.held.sp, hs = tipSpellAt(h.id, (P.hotbar || []).slice(0, 12).findIndex(x => x && x.k === 'spell' && x.id === h.id)), sel = P.sel && P.sel.kind === 'mon', c = tipBtn('act:cycle', 'q'), t = tipPad() ? tipThrow(hs) : hs.key ? hs.key + ' again' : tipThrow(hs);
       return touch ? `Now tap the ${foe.name}.` : !sel ? c ? `${c} picks a target for ${h.n}.` : tipNone('act:cycle', 'Next hostile') : t ? `${t} throws ${h.n} at the ${tgtActName(P.sel)}.` : tipNone('tgt:current', 'Target current'); }
-    { const s = tipSpell(); if (s && s.ready) return newFight(touch, foe); }   // also while the swings are on: a mage struck first is armed by the blow
+    if (!own) { const s = tipSpell(); if (s && s.ready) return newFight(touch, foe); }   // also while the swings are on: a mage struck first is armed by the blow
     if (P.armed) { const t = P.armT || P.sel, w = wDef(), far = !!t && dist(t, P) > (w.reach || 1) + .3;
       if (w.ammo) return !SF.count(P.pack, w.ammo) ? `You have no ${w.ammo}s left. Take another weapon in hand.` : far ? 'Attack is on. Walk nearer.' : t && !los(P, t) ? 'Something is in the way. Step to one side.' : 'You shoot by yourself. Stand still.';   // an archer was told to stay beside it
       return far ? 'Attack is on. Walk up to it.' : 'You strike by yourself. Stay beside it.'; }
-    return newFight(touch, foe);
+    return own ? tipArm(touch) : newFight(touch, foe);
   }
   { const b = !errandPerson() && thiefBody(), t = b === false || b && dist(b, P) <= 2 ? tipInteract() : ''; if (t) return t; }   // beside the one, or the body, the errand line names: what to press comes before the cap
   const it = !inCombat() && P.pack.items.find(tipWear);

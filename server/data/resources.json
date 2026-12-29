@@ -2025,7 +2025,7 @@
     "not": [],
     "grant": [],
     "reward": {
-     "gold": 10,
+     "gold": 15,
      "items": []
     },
     "steps": [
@@ -3903,7 +3903,13 @@
     "near": 26,
     "every": 20,
     "x": 347.5,
-    "y": 840
+    "y": 840,
+    "loot": [
+     {
+      "id": "gold",
+      "qty": 15
+     }
+    ]
    },
    {
     "key": "lane",

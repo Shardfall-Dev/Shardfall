@@ -32,6 +32,15 @@ with sync_playwright() as p:
   r = J("() => { const g = __SF.workplace(['forge'], { id: 'MY1', npc: 'smith', town: 'mynoc', giver: 'Brega' }, 'Forge'); return g && [g.name, g.x, g.y]; }")
   check(r and r[0] == 'Forge', 'a forge is found for the smelting', r)
 
+  # with the thief's letter in the pack and the skeleton's gate 60 m on, the arrow goes there before it goes home; not without other work in hand, after Stop tracking, or beside the giver
+  WAY = """([other, off, home]) => { const S = __SF, P = S.P, q = S.gqAll(); for (const k in q) delete q[k]; P.greenhand = { s: 0, end: null }; P.cx.recHide = false; P.cx.abAud = { n: 1 }; S.LEAD.off = off; S.LEAD.way = {};
+    const h = S.ents.find(e => e.kind === 'npc' && e.name.startsWith('Sergeant-at-arms Roderic Hale')), t = S.TUT_SPOT.letter(); P.x = home ? h.x : t.x; P.y = home ? h.y + 1.2 : t.y; P.pack.items = P.pack.items.filter(i => i.id !== 'royal_letter'); S.SF.addItem(P.pack, S.SF.newItem('royal_letter', 1), 9999);
+    q.BW1 = { s: 'done', p: [1, 2] }; q.LT1 = { s: 'active', p: [1], at: 1 }; if (other) q.CG1 = { s: 'active', p: [], at: 2 }; P.cx.track = 'LT1'; const ready = S.gqReady('LT1'); S.leadOnWay(); const first = P.cx.track; P.cx.track = 'LT1'; S.leadOnWay(); const out = { ready, first, again: P.cx.track };
+    P.pack.items = P.pack.items.filter(i => i.id !== 'royal_letter'); for (const k in q) delete q[k]; P.cx.track = null; S.LEAD.off = false; return out; }"""
+  r = J(WAY, [True, False, False]); check(r == {'ready': True, 'first': 'CG1', 'again': 'LT1'}, 'work done and more in hand close by: the arrow goes there first, and says so once', r)
+  for a, m in (([False, False, False], 'nothing else in hand'), ([True, True, False], 'after Stop tracking'), ([True, False, True], 'beside the giver')):
+    r = J(WAY, a); check(r['ready'] and r['first'] == 'LT1', m + ': the arrow leads to the giver', r)
+
   d = J("""() => { const S = __SF, lv = (x, y) => S.levelAt(Math.floor(x), Math.floor(y)), site = S.STAIRS.find(s => !s.dg && !lv(s.x, s.y) && s.y > 600), out = __at('WL1', [1, 0], site.x + 8.5, site.y + .5);
     const one = __at('WL1', [1, 0], site.to.x, site.to.y), s1 = S.STAIRS.find(s => lv(s.x, s.y) === 1 && lv(s.to.x, s.to.y) === 2), two = __at('WL1', [1, 0], s1.to.x, s1.to.y);
     return { site: [site.x, site.y], out, one, s1: [s1.x, s1.y], two, lvl: lv(two.x + .5, two.y + .5) }; }""")

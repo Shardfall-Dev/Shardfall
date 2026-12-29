@@ -17,7 +17,7 @@ gateway and PostgreSQL).
 | LT1 The Stolen Letter | Sergeant-at-arms Roderic Hale | nothing | the letter thief outside the North Gate, by any blow, spell or pet of yours; the letter from his body | returned to Hale 35 gold and 5 bandages, or sold to Nell Cutter 50 gold (act `sell`), or kept (act `keep`): one of the three, `docs/design/STOLEN_LETTER.md` |
 | FI1 First Iron | Greta Delve, mine foreman | Mining 0 | (a pickaxe if none) 3 iron ore from the King's Mine face; smelt 1 iron bar; show a bar (you keep it) | 20 gold and a pickaxe |
 | BW1 A Blade for the Watch | Sergeant-at-arms Roderic Hale | Swordsmanship 0 | a melee weapon in hand (Hale lends a practice sword to a recruit with none); 2 barracks rats in the yard by your own blade | 15 gold and 5 bandages |
-| CG1 The Cemetery Gate | Hale, after BW1 | Swordsmanship 0 | the restless skeleton at the cemetery gate, by your own blade | 10 gold |
+| CG1 The Cemetery Gate | Hale, after BW1 | Swordsmanship 0 | the restless skeleton at the cemetery gate, by your own blade | a purse of 15 gold on its body, and 15 gold from Hale |
 | ED1 An Edge for Hammer & Mail | Tobias Ironhand | Blacksmithy 10 | forge an iron dagger at an Abeerdoom anvil (3 bars, 3 straps and tongs if you have none are handed over); give Tobias that dagger | 20 gold and tongs |
 | M1 A Vein by the Water | Dena, assaymaster (Saltmarsh Quay) | Mining 0 | 3 iron ore from a marked Quay face; smelt 1 iron bar; show a bar (you keep it) | 12 gold |
 | S1 Holdfast | Mara, quay smith (Saltmarsh Quay) | Blacksmithy 0 | an iron bar in the pack; forge 8 iron rivets; give Mara 4 iron rivets | 15 gold and the supply ledger |
@@ -88,6 +88,8 @@ and the moongate. A returning Greenhand with nothing in hand is given the next l
 **After the third piece of work** (2026-12-26): `leadCard()`, "Where next?", offers up to three ways to go on (`gqChoices`) under the work just
 handed in, which then stands first in its giver's window (`leadFirst`), and in the journal while nothing is tracked. Its button `gqgo` is on the
 online allow-list `OW_UI`. `giverWay(at)`: for a giver over the water or a long walk off, the arrow goes to the nearest moongate, ferry or boat.
+**On the way** (`leadOnWay`, 2026-12-30): when tracked work becomes ready to hand in and other work in hand is within 110 m, the giver is over
+30 m off and not much nearer, the arrow goes there first and a line says so. Once for each piece of work; not after Stop tracking or Hide suggestions.
 **In hand** (`leadHeld`, 2026-12-26): work ready to hand in comes first, then the newest. `LEAD_COMPANY` (`PT1`, `VD1`) needs another player: it is
 on offer and in the journal, but no lead points at it and it does not hold up the next one. `World.givers()` also names the people a step sends you
 to who give no work themselves (`spokenTo`: Sela, Old Cray, the Chamberlain), or such a step has no arrow online. `grounds` looks 240 tiles far.

@@ -4,6 +4,7 @@
    for you, nothing is saved, and "Stop tracking" ends the suggestions until you track something yourself.
    - gqLead(done): a Greenhand who hands work in is pointed at one more giver
    - gqChoices(), leadCard(): from the third piece of work on, up to three ways to go on, in the giver's window and the journal (2026-12-26)
+   - leadOnWay(): work done out there and more in hand close by: that first, then back to pay for both (2026-12-30)
    - giverWay(at), placeWay(at): the moongate, boat or ferry, for a person or a place over the water or far off
    - patch(item, n): the nearest ground a reagent grows on
    - haunt(types, n): where such creatures live, for a hunt's arrow
@@ -11,7 +12,7 @@
    - workplace(kinds, giver, n), crossing(giver, only), delve(types, x, y), lacking(id, n): a forge or fire, a moongate or ferry, the way
      down a dungeon, and whether a thing asked for is still to be found (played for a full hour, 2026-12-25)
    - teachMap() / teachObjective(): who teaches a skill, and the way there from the Skills window */
-const LEAD = { off: false, hurt: false, last: null };
+const LEAD = { off: false, hurt: false, last: null, way: {} };
 /* the work that follows a skill, in order; then what is good for anybody, the nearest first. Tactics points at nothing here that kills a beginner */
 const LEAD_FIGHT = ['BW1', 'CG1', 'FT1'], LEAD_MINE = ['FI1', 'ED1', 'RP1'], LEAD_WOOD = ['TJ1', 'CR1'], LEAD_FISH = ['FS1', 'CK1'], LEAD_BEAST = ['TM1', 'ST1'], LEAD_MAGIC = ['MG1', 'VY1'], LEAD_HEAL = ['BD1', 'LS1'];
 const LEAD_BY = { swordsmanship: LEAD_FIGHT, macefighting: LEAD_FIGHT, fencing: LEAD_FIGHT, archery: ['WM1', 'FT1'], tactics: ['FT1'], wrestling: ['FT1'], mining: LEAD_MINE, blacksmithy: ['ED1', 'RP1', 'FI1'], tinkering: ['FI1', 'RP1'],
@@ -61,6 +62,15 @@ function gqLead(done) {
   const n = jrGiver(GQD[id]), who = n.name.split(',')[0], near = dist(n, P) < 5, why = LEAD_WHY[id];
   if (GQD[id].town !== 'abeerdoom' && GQD[id].town !== GQD[done].town) return logKeep(`Further off now: ${why ? why + '. ' : ''}${who}${leadTown(id) ? (GQD[id].town === 'skaraland' ? ' at ' : ' in ') + leadTown(id) : ''} pays ${GQD[id].reward.gold} gold. ${giverWay(n) ? (giverWay(n).n.startsWith('Moongate') ? 'The arrow leads to the moongate' : 'The arrow leads to the boat') : 'Follow the arrow'}, or go your own way.`, '#ffe08a', 25);
   logKeep(`${who} has ${near ? 'more work' : 'work too'}: ${GQD[id].n}. ${near ? 'Ask, ' : 'Follow the arrow, '}or go your own way.`, '#ffe08a', 20);
+}
+/* The arrow of finished work points home. With other work in hand a short way off it goes there first: a recruit with the thief behind them walked
+   181 m back to Hale and the same road out again for the skeleton, 73 m from where the thief fell: 804 m for both, now 477. Asked once, as a piece of work becomes ready */
+const WAY_NEAR = 110;
+function leadOnWay() {
+  const id = P.cx.track; if (!id || !GQD[id] || !gqReady(id)) { if (id) delete LEAD.way[id]; return; } if (LEAD.way[id]) return; LEAD.way[id] = 1;
+  if (LEAD.off || P.cx.recHide || P.ghost || !ghActive() || TEACH) return; const g = jrGiver(GQD[id]), home = g ? dist(g, P) : 0; if (home < 30) return; let best = null, bd = Math.min(WAY_NEAR, home * 1.3);   // straight lines: Hale is 56 m from the thief over the castle wall and 181 m by the gate
+  for (const k of leadHeld()) { if (k === id || gqReady(k)) continue; const s = GQD[k].steps[gqStep(k)], a = s && s.at(); if (!a || !Number.isFinite(a.x) || levelAt(Math.floor(a.x), Math.floor(a.y)) !== levelAt(Math.floor(P.x), Math.floor(P.y))) continue; const d = dist(a, P); if (d < bd) { bd = d; best = k; } }
+  if (!best) return; P.cx.track = best; logKeep(`${GQD[id].n} is ready to hand in, and ${GQD[best].n} is only ${Math.round(bd)} m from here. The arrow goes there first; the pay will wait.`, '#ffe08a', 20); refreshHud();
 }
 /* ---------- where next ----------
    The arrow shows one way on. From the third piece of work the giver's window, and the journal while nothing is tracked, name up to three:
