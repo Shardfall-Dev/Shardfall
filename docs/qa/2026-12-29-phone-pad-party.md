@@ -99,6 +99,7 @@ This has not been tried on a real iPhone.
 - An archer who runs out of arrows in the wild is told "You have no arrows" at each attack; the help line does not say where to get more.
 - An item in the bag is 8 to 13 D-pad presses away.
 - The arrow to somebody indoors far away is labelled "The door · 937 m" and does not name the person or town.
+  (Handed over: PR #1007 changes it.)
 - Lesser Mend on a friend writes no line for either player; only the health bar moves.
 - After "Offer 1" in a trade the rest of that stack cannot be offered until the first is taken back.
 - On a sideways phone a quest message covers the action bar for a few seconds, and the same line is in the log.

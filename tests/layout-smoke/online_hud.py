@@ -28,7 +28,7 @@ with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
   for touch in (False, True):
     ctx = b.new_context(viewport={'width': 1280, 'height': 800}, has_touch=touch, is_mobile=touch); pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto('file://' + f); pg.wait_for_timeout(500); pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'swordsman', 'town': 'abeerdoom'}); pg.wait_for_timeout(1000)
+    pg.goto('file://' + f); pg.wait_for_function('window.__CC && window.__SF'); pg.wait_for_timeout(300); pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'swordsman', 'town': 'abeerdoom'}); pg.wait_for_timeout(1000)
     if touch and pg.locator('#rot [data-a=rotok]').count() and pg.locator('#rot [data-a=rotok]').is_visible(): pg.click('#rot [data-a=rotok]')
     for guest in (False, True):
       pg.evaluate(ONLINE, guest)
