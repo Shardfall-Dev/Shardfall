@@ -54,8 +54,18 @@ It sets the quest state to read the arrows, so it is a measurement and not a pla
 - Every stay that ended after the first errand counted as `stop:errands`, whatever was in hand. Now day totals `quest:<id>:take`, `:done`, `:held`
   (`server/src/ops/steps.ts`, `docs/server/NEWCOMER_STEPS.md`). The privacy page says so. Test: `tests/server/unit/steps.test.ts`.
 
+### R-05 Hale offered up to six errands on one page, one of them for two players (UX, low)
+- Repeat: new swordsman online, alone, Hale, Work. Actual: The Stolen Letter, A Blade for the Watch, Stand and Stand Down, The King's Peace, Shoulder to
+  Shoulder and Footpads, all with an Accept button; the seventh, The Cemetery Gate, follows A Blade for the Watch.
+- Now `workHtml` (`src/leads.js`): what is in hand, then as many offers as make three together (always one), those that suit you first, and one press for all the
+  rest. The page only: no errand is locked, and the server's rules are as before. Shoulder to Shoulder waits for a player within 40 m or a party.
+- That fewer offers keep more players is a guess, not a finding. Compare `quest:<id>:held` before and after.
+- Tests: `tests/world-smoke/first_hour.py`; played online by two characters on a local realm (alone, then with company, both errands accepted by the server).
+
+### R-06 After a long jump the arrow to trees, water or ore showed the old place for up to 15 s (bug, low)
+- Found by the test above. Source: `grounds` (`src/leads.js`), which kept its answer wherever you were. Test: `tests/world-smoke/first_hour.py`.
+
 ## Seen, not changed
-- **Hale offers seven errands at once.** Shoulder to Shoulder needs a second player and stands among them like the rest.
 - **Hale's window opens on Lessons** when you come back with work in hand that is not finished, so his other work is behind the Work tab.
 - **A Fire in the Wild** is about 790 m of walking for 15 gold and a bedroll; the way measured there stops 38 m short of one spot.
 - **The King's Peace, Binding Wounds, Timber for the Hearth** pay 10 to 12 gold a minute of running. They teach; nobody is sent to them by the arrow alone.

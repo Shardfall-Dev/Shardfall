@@ -43,7 +43,7 @@ gateway and PostgreSQL).
 | VY1 Roads of Light and Water | Magister Vell Arrant, mage | none | travel by moongate, boat or ferry twice (there and back) | 15 gold |
 | NB1 Word on the Board | Aldous Penwright, banker | after BK1 | pin a notice on a bank's board | 10 gold |
 | ES1 Safe Passage | Aldous Penwright, banker | after NB1 | take on a traveller; bring one safely and claim the fee | 20 gold |
-| PT1 Shoulder to Shoulder (online only) | Roderic Hale, sergeant-at-arms | none | join a party, or have someone join yours | 15 gold |
+| PT1 Shoulder to Shoulder (online only, offered while another player is within 40 m or you are in a party) | Roderic Hale, sergeant-at-arms | none | join a party, or have someone join yours | 15 gold |
 | GD1 The Roll of Guilds (online only) | Aldous Penwright, banker | after BK1 | read the guild roll at a bank, or join (or found) a guild | 10 gold |
 | HS1 A Plot of One's Own (online only) | Edwin Hartwood, joiner | none | survey land with a surveyor's rod (a rod if none); find land good for a house | 15 gold |
 | VD1 Another's Stall (online only) | Hal Brightwater, provisioner | after FP1 | buy from a player's hired vendor | 10 gold |
@@ -90,6 +90,9 @@ handed in, which then stands first in its giver's window (`leadFirst`), and in t
 online allow-list `OW_UI`. `giverWay(at)`: for a giver over the water or a long walk off, the arrow goes to the nearest moongate, ferry or boat.
 **On the way** (`leadOnWay`, 2026-12-30): when tracked work becomes ready to hand in and other work in hand is within 110 m, the giver is over
 30 m off and not much nearer, the arrow goes there first and a line says so. Once for each piece of work; not after Stop tracking or Hide suggestions.
+**A few at a time** (`workHtml`, 2026-12-30): a giver's Work page shows what is in hand and enough offers to make three together, always one
+(`workRank` puts what suits you first); `gqmoreall` shows the rest. The page only: Accept and the server's rules do not know of it. `WORK_COMPANY` (`PT1`)
+is offered while `companyNear()`. A new button of that page goes on `OW_UI` or `OW_COUNTER_ACTS`, or it does nothing online.
 **In hand** (`leadHeld`, 2026-12-26): work ready to hand in comes first, then the newest. `LEAD_COMPANY` (`PT1`, `VD1`) needs another player: it is
 on offer and in the journal, but no lead points at it and it does not hold up the next one. `World.givers()` also names the people a step sends you
 to who give no work themselves (`spokenTo`: Sela, Old Cray, the Chamberlain), or such a step has no arrow online. `grounds` looks 240 tiles far.

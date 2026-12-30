@@ -5,6 +5,7 @@
    - gqLead(done): a Greenhand who hands work in is pointed at one more giver
    - gqChoices(), leadCard(): from the third piece of work on, up to three ways to go on, in the giver's window and the journal (2026-12-26)
    - leadOnWay(): work done out there and more in hand close by: that first, then back to pay for both (2026-12-30)
+   - workHtml(n, ids): a giver with much to offer names a few things first, the rest on asking (2026-12-30)
    - giverWay(at), placeWay(at): the moongate, boat or ferry, for a person or a place over the water or far off
    - patch(item, n): the nearest ground a reagent grows on
    - haunt(types, n): where such creatures live, for a hunt's arrow
@@ -12,7 +13,7 @@
    - workplace(kinds, giver, n), crossing(giver, only), delve(types, x, y), lacking(id, n): a forge or fire, a moongate or ferry, the way
      down a dungeon, and whether a thing asked for is still to be found (played for a full hour, 2026-12-25)
    - teachMap() / teachObjective(): who teaches a skill, and the way there from the Skills window */
-const LEAD = { off: false, hurt: false, last: null, way: {} };
+const LEAD = { off: false, hurt: false, last: null, way: {}, all: null };
 /* the work that follows a skill, in order; then what is good for anybody, the nearest first. Tactics points at nothing here that kills a beginner */
 const LEAD_FIGHT = ['BW1', 'CG1', 'FT1'], LEAD_MINE = ['FI1', 'ED1', 'RP1'], LEAD_WOOD = ['TJ1', 'CR1'], LEAD_FISH = ['FS1', 'CK1'], LEAD_BEAST = ['TM1', 'ST1'], LEAD_MAGIC = ['MG1', 'VY1'], LEAD_HEAL = ['BD1', 'LS1'];
 const LEAD_BY = { swordsmanship: LEAD_FIGHT, macefighting: LEAD_FIGHT, fencing: LEAD_FIGHT, archery: ['WM1', 'FT1'], tactics: ['FT1'], wrestling: ['FT1'], mining: LEAD_MINE, blacksmithy: ['ED1', 'RP1', 'FI1'], tinkering: ['FI1', 'RP1'],
@@ -84,6 +85,28 @@ function gqChoices() {
 const leadOpen = () => !P.cx.recHide && ghActive() && !abObjective() && Object.keys(gqAll()).filter(id => GQD[id] && id !== 'RM2' && gq(id).s === 'done').length >= 3;
 /* the work just handed in stands first in its giver's window, with the card under it: at the foot of a long list nobody saw it */
 const leadTop = id => LEAD.last === id && leadOpen(), leadFirst = ids => ids.some(leadTop) ? [...ids.filter(leadTop), ...ids.filter(id => !leadTop(id))] : ids;
+/* ---------- a few things at a time ----------
+   Sergeant Hale had up to six pieces of work on one page, one of them for two people, and newcomers left with several open. A giver's Work page shows
+   what is in hand, then at most three things in hand and on offer together (always one offer); one press shows all the rest. It is only the page: nothing
+   is locked, no order is asked for, and Accept works as before. Work that needs company waits until somebody is about */
+const WORK_FEW = 3, WORK_COMPANY = ['PT1'], COMPANY_NEAR = 40;
+const companyNear = (W = ONW) => !!W && (!!(W.party && W.party.members && W.party.members.length) || [...W.remotes.values()].some(e => e.kind === 'remote' && !e.gone && !e.ghost && dist(e, P) <= COMPANY_NEAR));
+const workWaits = id => WORK_COMPANY.includes(id) && gq(id).s === 'none' && !companyNear();
+const workOffer = id => gq(id).s === 'none' && !(GQD[id].after && gq(GQD[id].after).s !== 'done') && !gqShut(id);
+/* what suits you first: what the arrow leads to, what you were sent for, the letter, your trade's work; what you cannot take yet comes last */
+function workRank(id) {
+  if (!gqOpen(id)) return 9; if (P.cx.track === id) return 0; if ((P.cx.recs || []).some(r => r.q === id)) return 1; if (id === 'LT1') return 2; if (WORK_COMPANY.includes(id)) return 3;
+  return leadSkills().some(k => (LEAD_BY[k] || []).includes(id) || (LEAD_BIG[k] || []).includes(id)) ? 4 : LEAD_LATE.includes(id) ? 6 : 5;
+}
+function workHtml(n, ids) {
+  const L = leadFirst(ids), offers = L.filter(id => workOffer(id) && !leadTop(id)), waits = offers.filter(workWaits), open = offers.filter(id => !waits.includes(id));
+  const held = L.filter(id => gq(id).s === 'active' || leadTop(id) || (gq(id).s === 'done' && gqOwed(id))), rest = L.filter(id => !offers.includes(id) && !held.includes(id));
+  if (offers.length <= WORK_FEW && !waits.length) return L.map(gqBlock).join('');
+  const all = LEAD.all === n.name, room = Math.max(1, WORK_FEW - held.filter(id => gq(id).s === 'active').length), pick = open.map((id, i) => [workRank(id), i, id]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(r => r[2]);
+  const shown = all ? pick : pick.slice(0, room), more = pick.length - shown.length + (all ? 0 : waits.length);
+  const wait = id => gqOnlineOnly(id) ? gqBlock(id) : `<div class="sec">${esc(GQD[id].n)}</div><p class="note">This takes two. Ask again when another adventurer is near, or when you are in a party.</p>`;
+  return held.concat(shown).map(gqBlock).join('') + (more ? `<div class="row">${btn('gqmoreall', `Ask what else there is (${more} more)`, {})}</div>` : '') + (all ? waits.map(wait).join('') : '') + rest.map(gqBlock).join('');
+}
 function leadCard(other) {   // other: under the card of what is tracked, the ways that are not it (they showed only with nothing tracked, NPE-09)
   const L = leadOpen() ? gqChoices().filter(id => !other || id !== P.cx.track) : []; if (!L.length) return '';
   return `<div class="sec">${other ? 'Or go another way' : 'Where next?'}</div>` + L.map(id => { const d = GQD[id], held = gq(id).s === 'active', n = jrGiver(d), f = n && jrFar(n.x, n.y), near = f && f.m <= 2;
@@ -194,7 +217,7 @@ const lacking = (id, n) => SF.count(P.pack, id) < n;
 /* ---------- where gathering goes ---------- the nearest tree or vein you may work, or water with a bank to stand on */
 const GROUNDS = {};
 function grounds(skill, n, far = 240) {   // 240: from the middle of Abeerdoom the nearest trees are 175 tiles off, and at 170 the arrow turned back to the giver
-  const h = GROUNDS[skill] || (GROUNDS[skill] = { t: -99, at: undefined }); const hd = h.at ? Math.hypot(h.at.x - P.x, h.at.y - P.y) : 0; if (GT >= h.t && GT - h.t < (hd < 60 ? 4 : 15) && hd < far * 1.5) return h.at; h.t = GT; h.at = undefined;
+  const h = GROUNDS[skill] || (GROUNDS[skill] = { t: -99, at: undefined }); const hd = h.at ? Math.hypot(h.at.x - P.x, h.at.y - P.y) : 0; if (GT >= h.t && GT - h.t < (hd < 60 ? 4 : 15) && hd < far * 1.5 && Math.hypot(h.px - P.x, h.py - P.y) < 60) return h.at; h.t = GT; h.px = P.x; h.py = P.y; h.at = undefined;   // px, py: where you stood; through a moongate the old answer is worth nothing
   const o = surfaceOf(P.x, P.y), cx = Math.floor(o.x), cy = Math.floor(o.y), stand = { kind: 'npc' };
   const fits = (x, y) => { const q = nodeAt(x, y); if (skill === 'fishing' ? tAt(x, y) !== T.WA : !q || q.skill !== skill || (sv(skill) < SF.NODE_TIER_MIN[nodeTier(x, y)] || (RES.get(y * W + x) || { n: 1 }).n <= 0)) return false; return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => canStand(stand, x + a + .5, y + b + .5)); };
   for (let r = 1; r <= far; r++) { let best = null, bd = Infinity; const see = (x, y) => { const d = Math.hypot(x - cx, y - cy); if (d < bd && fits(x, y)) { bd = d; best = { x, y, name: n }; } };
