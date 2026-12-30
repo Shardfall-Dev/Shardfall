@@ -5,7 +5,7 @@
      selected inventory item   bagUid (game.js)       the highlighted backpack tile
      inspected inventory item  IPOP.key               the item whose information popup is open
      selected world entity     P.sel                  what the target frame shows
-     active combat target      combatTarget()         P.sel while the attack is armed (the armed swing never acquires)
+     active combat target      combatTarget()         P.armT, else P.sel, while the attack is armed (the armed swing never acquires)
      active interaction target interactTarget()       what Interact (E) would act on: the selection when it is in reach */
 
 /* ---------- popup manager: one stack, Escape closes the top entry, outside taps close without reaching the world ---------- */
@@ -203,7 +203,7 @@ const TARGET_RETAIN = { creature: 12, object: 5, slack: 1, grace: .75, jump: 6 }
 const TGT = { ref: null, lim: 0, far: 0, lv: 0, px: 0, py: 0, more: false, h: '', reason: '' };
 const isCreature = t => t && (t.kind === 'mon' || t.kind === 'npc' || t.kind === 'ally' || t.kind === 'pet' || t.kind === 'player');
 const tgtDist = t => t.kind === 'node' ? Math.hypot(t.x + .5 - P.x, t.y + .5 - P.y) : dist(t, P);
-const combatTarget = () => P && P.armed && P.sel && (P.sel.kind === 'mon' || P.sel.kind === 'npc') ? P.sel : null;
+const combatTarget = () => { const t = P && P.armed ? P.armT || P.sel : null; return t && (t.kind === 'mon' || t.kind === 'npc') ? t : null; };   // the one the swing is armed on (P.armT), not whoever is merely chosen
 function interactTarget() { const s = P && P.sel; if (!s || s === P) return null; const d = tgtDist(s); return (s.kind === 'npc' && d <= 2.5 && los(P, s)) || (s.kind === 'corpse' && d <= 2) || (s.kind === 'node' && d <= 2.2) ? s : null; }
 /* why a target stops being valid: gone from the world, dead without a corpse hand-over, hidden, a node whose ground changed */
 function tgtInvalid(t) {

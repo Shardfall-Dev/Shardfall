@@ -115,6 +115,7 @@ class J(FA.Bot):
     if getattr(s, 'mend', None) and calm and v['mana'] > 12:   # a mage mends with the spell it has: once to prepare, once more to lay it on
       await s.walk(0, 0); await s.p.keyboard.press(s.mend); await asyncio.sleep(2.6)
       if (await s.eye())['held']: await s.p.keyboard.press(s.mend); await asyncio.sleep(1); s.mark('mended by a spell'); return True
+      v = await s.eye()
     if not v['band']: return False
     await s.key('f', .3); s.mark('bandage'); return True
   async def rest(s, to=.9, secs=60):
@@ -286,7 +287,7 @@ class J(FA.Bot):
   async def buy(s, who, item, n=1):
     if not await s.at(who): return False
     await s.ck('#panel [data-a=tab][data-t=buy]'); g = (await s.eye())['gold']
-    for _ in range(n): await s.ck(f'#panel [data-a=buy][data-id="{item}"]', .6)
+    for i in range(n // 10 + n % 10): await s.ck(f'#panel [data-a=buy][data-id="{item}"][data-n="{10 if i < n // 10 else 1}"]', .6)
     v = await s.eye(); s.say('bought' if v['gold'] < g else 'COULD NOT BUY', item, 'x', n, 'for', g - v['gold'], s.lines[-1:]); v['gold'] < g and s.mark('purchase', item=item); await s.shut(); return v['gold'] < g
   async def sellall(s, who, keep=()):
     if not await s.at(who): return
@@ -297,6 +298,11 @@ class J(FA.Bot):
   async def learn(s, who, k):
     if not await s.at(who): return
     await s.ck('#panel [data-a=tab][data-t=learn]'); v = await s.eye(); r = await s.ck(f'#panel [data-a=train][data-k={k}]', 1); w = await s.eye(); s.say('lesson', k, v['skills'].get(k), 'to', w['skills'].get(k), 'for', v['gold'] - w['gold'], '' if r else 'NO LESSON BUTTON', s.lines[-1:]); await s.shut()
+  async def learnspell(s, who, item, onbar=True):   # a scroll bought and learnt when the purse allows it; the new spell's key, if the bar has a free slot for it
+    if not await s.at(who): return None
+    p = await s.p.evaluate("i => { const b = document.querySelector(`#panel [data-a=buy][data-id=\"${i}\"]`); return b ? b.closest('.row').innerText : null; }", item); s.say('scroll on offer', item, p, 'gold', (await s.eye())['gold'])
+    if not await s.buy(who, item): return None
+    r = await s.useid(item); r2 = await s.ck('[data-a=mlearn], button:has-text("Learn")'); s.say('scroll learnt', item, r, r2, s.lines[-2:]); await s.shut()
   async def useid(s, id):   # open the bag, click the thing, press its first button
     await s.shut(); await s.key('b', .5); u = await s.p.evaluate("id => (__SF.P.pack.items.find(i => i.id === id) || {}).uid", id)
     if u is None: await s.shut(); return False
@@ -336,8 +342,10 @@ async def far_hunts(s, spell=None):   # what a fighter hunts once the lessons ar
     if n % 4 == 3 or v['band'] < 3 and v['gold'] > 25 or s.kind == 'archer' and v['arrows'] < 15:
       if s.kind != 'explorer':
         await sell_round(s); v['band'] < 10 and v['gold'] > 25 and await s.buy('Wendel Crane', 'bandage', 8)
-        if s.kind == 'archer' and v['arrows'] < 40: await s.buy('Ewart Yarrow', 'arrow', 4)
-        if s.kind == 'mage' and next((i[1] for i in v['pack'] if i[0] == 'black_pearl'), 0) < 8: await s.buy('Nim Halloway', 'black_pearl', 8)
+        if s.kind == 'archer' and v['arrows'] < 40: await s.buy('Ewart Yarrow', 'arrow', 40)
+        if s.kind == 'mage':
+          for g in ('nightshade', 'black_pearl'):
+            if next((i[1] for i in v['pack'] if i[0] == g), 0) < 10: await s.buy('Nim Halloway', g, 10)
     L = await lairs(s); L = L or [(330, 860)]; h = L[n % len(L)]; s.ev('roam', line=v['line'], to=h)
     ok = await s.hunt(lambda m: not m['calm'] and m['type'] != 'horse' and (m['diff'] or 0) < 45 and m['d'] < 18, lambda v: bool(spell) and v['mana'] < 8, 100, spell, lambda v: (h[0], h[1], 'a haunt'))
     if spell and (await s.eye())['mana'] < 15:   # meditate from the bar
@@ -371,7 +379,7 @@ async def mage(s):
       if await s.ready('MG1'): return
       await s.p.keyboard.press(mend or k); await asyncio.sleep(2.5); v = await s.eye(); await s.p.keyboard.press(mend or k); await asyncio.sleep(1.2); s.ev('cast', line=s.lines[-2:], held=v['held'])
   await s.quest('MG1', 'Magister Vell Arrant', cast); await s.learn('Magister Vell Arrant', 'resistingspells'); await s.buy('Magister Vell Arrant', 'scroll.12'); r = await s.useid('scroll.12'); r2 = await s.ck('[data-a=mlearn], button:has-text("Learn")'); s.say('scroll learnt', r, r2, s.lines[-2:]); await s.pic('scroll'); await s.shut()
-  await s.quest('VY1', 'Magister Vell Arrant', lambda: gates(s)); await s.buy('Nim Halloway', 'black_pearl', 5); await s.quest('FT1', HALE, lambda: s.kills('FT1', ['bandit'], 700, k)); await s.reconnect()
+  await s.quest('VY1', 'Magister Vell Arrant', lambda: gates(s)); await s.buy('Nim Halloway', 'nightshade', 10); await s.learnspell('Magister Vell Arrant', 'scroll.18'); await s.quest('FT1', HALE, lambda: s.kills('FT1', ['bandit'], 700, k)); await s.reconnect()
   await far_hunts(s, k)
 async def gates(s):   # the public moongate: walk into the shimmer, choose a town, come back
   for n in range(2):
@@ -381,7 +389,7 @@ async def gates(s):   # the public moongate: walk into the shimmer, choose a tow
     await s.key('e', 1); await s.pic(f'gate{n}'); sel = '#panel [data-a=mgto]'; r2 = await s.ck(sel, 3); u = await s.eye(); s.say('gate', r, r2, 'now at', round(u['x']), round(u['y']), s.lines[-2:]); await s.shut()
 async def archer(s):
   await opening(s); await s.quest('FT1', HALE, lambda: s.kills('FT1', ['bandit'], 900)); await s.wearall(); await s.quest('TJ1', 'Edwin Hartwood', lambda: gather(s, 'TJ1', 300)); await s.quest('CR1', 'Edwin Hartwood', lambda: craft(s, 'CR1', 'crook'))
-  await s.learn('Ewart Yarrow', 'bowcraft'); await s.buy('Ewart Yarrow', 'arrow', 5); await s.reconnect(); await s.quest('WM1', HALE, lambda: war(s)); await s.quest('BD1', 'Brother Cael', lambda: binds(s)); await far_hunts(s)
+  await s.learn('Ewart Yarrow', 'bowcraft'); await s.buy('Ewart Yarrow', 'arrow', 30); await s.reconnect(); await s.quest('WM1', HALE, lambda: war(s)); await s.quest('BD1', 'Brother Cael', lambda: binds(s)); await far_hunts(s)
 async def war(s): await s.key('Tab', 1); await s.key('Tab', 1)
 async def gather(s, q, secs):   # walk to where the arrow points, press E there and again until the work is counted
   t, spots = time.time(), 0; g0 = (await s.eye())['q'].get(q)

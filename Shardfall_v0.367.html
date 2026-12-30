@@ -13100,7 +13100,7 @@ function prepTick() {
     const ch = sp.legacy ? SF.spellSuccess(M, sp.min) : MG.chance(sp, M, pr.scroll);
     const ok = R() < ch; skillUse('magery', ch, ok, null, sp.legacy ? [sp.min - 20, sp.min + 30] : SF.SK.magCircleWindow(pr.scroll ? Math.max(1, sp.circle - 2) : sp.circle));   // circle window: a circle stops teaching 20 points above its centre
     if (!ok) { log((pr.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.'), '#a8a8a8'); P.spellReadyAt = GT + MG.RECOVERY; snd('magic.fizzle', { key: 'P' }); FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); return; }
-    P.held = { sp, t0: GT, until: GT + MG.HOLD, scroll: pr.scroll, rid: pr.rid }; snd('magic.prepare', { key: 'P' });
+    P.held = { sp, t0: GT, until: GT + MG.HOLD, scroll: pr.scroll, rid: pr.rid }; snd('magic.prepare', { key: 'P' }); if (!pr.scroll) magOutgrown(sp);
     if (sp.tgt === 'self' && (sp.legacy || !['magery.56'].includes(sp.id))) { if (releaseHeld(P)) return; }
     armHeld();
   }
@@ -13597,9 +13597,18 @@ function bindMagicInput() {
 /* ---------- panels: spellbook, runes, forms, gates ---------- */
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 let MDET = null;
+/* the circles that still teach Magery at this skill and can be cast from the book: a circle stops teaching 20 points above its centre (SK.magCircleWindow) */
+const magTeaches = v => [1, 2, 3, 4, 5, 6, 7, 8].filter(c => { const [a, b] = SF.SK.magCircleWindow(c), sp = MG.SPELLS.find(s => s.circle === c); return v >= a && v < b && MG.bookChance(sp, v) > .1; });
+/* said once a visit: the spell you cast is too easy to teach you, and so is all else in your book. A new mage starts at 50.0 with circle I alone, which teaches to 20.0. */
+let MAGTOLD = 0;
+function magOutgrown(sp) {
+  const v = svReal('magery'), t = magTeaches(v); if (sp.legacy || !sp.circle || MAGTOLD || !t.length || v >= SF.SK.magCircleWindow(8)[1]) return;
+  if (MG.SPELLS.some(s => t.includes(s.circle) && knownSpells().has(s.id))) return;
+  MAGTOLD = 1; log(`Your spells are too easy to teach you more Magery. Spells of circle ${ROMAN[t[0]]} would teach you: ${t[0] <= 4 ? 'a Magister sells the scrolls' : 'their scrolls are carried by dangerous creatures'}.`, '#d8c890');
+}
 function spellbookPanel() {
   const M = mval(), known = knownSpells(), hasBook = SF.count(P.pack, 'spellbook') > 0; const c = +(PTAB || 1) || 1;
-  let h = `<div class="note">Magery ${f1(P.skills.magery.v)} · Evaluating Intelligence ${f1(P.skills.evaluatingintelligence.v)} · ${hasBook ? known.size + ' / 64 spells in your book' : '<b class="warn">no spellbook in your pack</b>'}. Tap a slot to prepare, then tap a target to release (held ${MG.HOLD} s; you can keep fighting while it is held, ${matchMedia('(pointer:coarse)').matches ? 'the Cancel button lets it go' : 'Esc or the held button lets it go'}). Drag a sign to the bar, or long-press it.</div>`;
+  let h = `<div class="note">Magery ${f1(P.skills.magery.v)} · Evaluating Intelligence ${f1(P.skills.evaluatingintelligence.v)} · ${hasBook ? known.size + ' / 64 spells in your book' : '<b class="warn">no spellbook in your pack</b>'}. ${(t => t.length ? `Circle ${t.map(c => ROMAN[c]).join(', ')} still teaches you Magery. ` : '')(magTeaches(M))}Tap a slot to prepare, then tap a target to release (held ${MG.HOLD} s; you can keep fighting while it is held, ${matchMedia('(pointer:coarse)').matches ? 'the Cancel button lets it go' : 'Esc or the held button lets it go'}). Drag a sign to the bar, or long-press it.</div>`;
   h += `<div class="chips">${[1, 2, 3, 4, 5, 6, 7, 8].map(i => btn('mtab', ROMAN[i], { c: i }, i === c ? 'ac' : '')).join('')}</div>`;
   for (const sp of MG.SPELLS.filter(s => s.circle === c)) {
     const k = known.has(sp.id), sc = SF.count(P.pack, sp.scroll), ch = MG.bookChance(sp, M), rg = sp.regs.map(r => `${SF.ITEMS[r].n}${SF.count(P.pack, r) ? '' : ' ✗'}`).join(', ');
@@ -24821,6 +24830,7 @@ function attackTick() {
   if (!P.armed || P.ghost) return; const t = P.armT || P.sel;   // controls C8: the swing keeps the target you armed it on while the selection moves (src/targeting.js)
   if (!P.war) setWar(true, 'quiet');                                                     // armed implies the combat stance: nobody swings from peace
   if (!fighterAlive(t) || (t.kind !== 'mon' && !npcUp(t)) || t.hidden) { P.armed = false; P.armT = null; return; }   // never moves on to someone else
+  if (dist(t, P) > 44) { P.armed = false; P.armT = null; log('Your target got away.', '#ffb070'); return; }   // out of sight, as the server lets go of it (world.ts fightStep)
   if (P.prep || P.opening) return;
   swingAt(P, t);
 }
@@ -35087,7 +35097,7 @@ if (window.__SF) Object.assign(window.__SF, { BAGL, bagLayoutSync, bagLayoutWrit
      selected inventory item   bagUid (game.js)       the highlighted backpack tile
      inspected inventory item  IPOP.key               the item whose information popup is open
      selected world entity     P.sel                  what the target frame shows
-     active combat target      combatTarget()         P.sel while the attack is armed (the armed swing never acquires)
+     active combat target      combatTarget()         P.armT, else P.sel, while the attack is armed (the armed swing never acquires)
      active interaction target interactTarget()       what Interact (E) would act on: the selection when it is in reach */
 
 /* ---------- popup manager: one stack, Escape closes the top entry, outside taps close without reaching the world ---------- */
@@ -35285,7 +35295,7 @@ const TARGET_RETAIN = { creature: 12, object: 5, slack: 1, grace: .75, jump: 6 }
 const TGT = { ref: null, lim: 0, far: 0, lv: 0, px: 0, py: 0, more: false, h: '', reason: '' };
 const isCreature = t => t && (t.kind === 'mon' || t.kind === 'npc' || t.kind === 'ally' || t.kind === 'pet' || t.kind === 'player');
 const tgtDist = t => t.kind === 'node' ? Math.hypot(t.x + .5 - P.x, t.y + .5 - P.y) : dist(t, P);
-const combatTarget = () => P && P.armed && P.sel && (P.sel.kind === 'mon' || P.sel.kind === 'npc') ? P.sel : null;
+const combatTarget = () => { const t = P && P.armed ? P.armT || P.sel : null; return t && (t.kind === 'mon' || t.kind === 'npc') ? t : null; };   // the one the swing is armed on (P.armT), not whoever is merely chosen
 function interactTarget() { const s = P && P.sel; if (!s || s === P) return null; const d = tgtDist(s); return (s.kind === 'npc' && d <= 2.5 && los(P, s)) || (s.kind === 'corpse' && d <= 2) || (s.kind === 'node' && d <= 2.2) ? s : null; }
 /* why a target stops being valid: gone from the world, dead without a corpse hand-over, hidden, a node whose ground changed */
 function tgtInvalid(t) {
@@ -44749,7 +44759,7 @@ function owSpell(p) {   // what the caster hears about its own spell
   if (owChestPhase(p, sp)) return;   // MP-05-06b: a held chest spell aims at a chest
   if (owUnveilPhase(p, sp)) return;   // MP-05-06b: a held Unveil aims at the ground
   if (p.ph === 'prep') { P.prep = { sp, t0: GT, t1: GT + (p.dur || sp.prep), x0: P.x, y0: P.y, scroll: !!p.scroll, online: true }; P.held = null; return; }
-  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (p.spent) log('Its last charge is spent.', '#b6a68a'); if (p.self || sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ if (sp.id === 'magery.56') openPanel('mform');   /* MP-05-06b: Borrowed Form asks for a shape (or tap yourself: the last one) */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap ${sp.tgt === 'friend' ? 'a person (or yourself)' : sp.tgt === 'anchor' ? 'a person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'a ghost within 2 m' : 'a creature'} to release; ${mgLetGo()}.`, '#ffe08a'); return; }
+  if (p.ph === 'held') { if (sp && P.prep && !P.prep.scroll && !p.spent) magOutgrown(sp); P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (p.spent) log('Its last charge is spent.', '#b6a68a'); if (p.self || sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ if (sp.id === 'magery.56') openPanel('mform');   /* MP-05-06b: Borrowed Form asks for a shape (or tap yourself: the last one) */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap ${sp.tgt === 'friend' ? 'a person (or yourself)' : sp.tgt === 'anchor' ? 'a person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'a ghost within 2 m' : 'a creature'} to release; ${mgLetGo()}.`, '#ffe08a'); return; }
   if (PANEL === 'mform') closePanel();   // Borrowed Form: the shape is taken, or the spell is gone
   P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd(launchSnd(sp), { key: 'P' }); } catch (e) { } }
   P.spellReadyAt = GT + SF.MAGERY.RECOVERY;

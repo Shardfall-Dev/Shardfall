@@ -4,6 +4,15 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Seven journeys, one hour each
+
+- **Hale's barracks rats fight back online.** Online they stood still beside a recruit; now they come at you first, as Hale says.
+- **"You strike by yourself. Stay beside it."** shows only when your blade can reach. A step too far away, the line tells you to move closer.
+- **Interact beside Tobias** does what your errand asks: it opens the forge while the dagger is still to be made, and hands the dagger to Tobias once it is.
+- **Tame** stands on an animal's target card for everyone who has begun Animal Taming, no longer behind the ⋯ button.
+- **Saddle Up** counts the horse you came on.
+- Tests: `tests/server/barracks-rats.test.ts`, `tests/world-smoke/guidance.py`, `tests/abeerdoom-smoke/run.py`. Playtest notes: `docs/qa/2026-12-29-seven-journeys.md`; the player script is `tools/qa/journeys.py`.
+
 ## v0.367 — Bandage bar online, and buttons out of each other's way
 
 - **Your own bandage shows online.** The bar under your feet runs for as long as the server works on the bandage, its slot is lit, and the help line stops asking you to press what you have already pressed.

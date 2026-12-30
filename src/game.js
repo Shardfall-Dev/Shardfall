@@ -873,6 +873,7 @@ function attackTick() {
   if (!P.armed || P.ghost) return; const t = P.armT || P.sel;   // controls C8: the swing keeps the target you armed it on while the selection moves (src/targeting.js)
   if (!P.war) setWar(true, 'quiet');                                                     // armed implies the combat stance: nobody swings from peace
   if (!fighterAlive(t) || (t.kind !== 'mon' && !npcUp(t)) || t.hidden) { P.armed = false; P.armT = null; return; }   // never moves on to someone else
+  if (dist(t, P) > 44) { P.armed = false; P.armT = null; log('Your target got away.', '#ffb070'); return; }   // out of sight, as the server lets go of it (world.ts fightStep)
   if (P.prep || P.opening) return;
   swingAt(P, t);
 }
