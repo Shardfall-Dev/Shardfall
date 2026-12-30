@@ -606,6 +606,7 @@ export class World {
   private invites = new Map<string, Invite>();
   private partySeq = 0;
   private partyCds = new Map<string, number>();
+  private partyLost = new Map<string, number>();   // a member whose line is down: since when (PARTY.keepFor)
   /* called when remains decay with items in them: the items leave the world (a recorded sink, MP-02-02) */
   onGroundSink: (s: GroundSink) => void = () => {};
   /* MP-02-04: the economy journal (server/src/world/ledger.ts). Set by the app when a living world runs; null: nothing is recorded */
@@ -907,7 +908,7 @@ export class World {
     if (had) {
       // a reconnect or a takeover is a new connection, and every connection numbers its movement intents from 0 (SF-QA-016):
       // the old numbering is forgotten, or a reloaded page (which starts again at 0) would have every step dropped as late
-      had.guest = !!o.guest; had.viewing = true; had.doorsLate = undefined; had.known = new Known(); had.inputs = []; had.lastSeq = -1; had.acked = -1; had.credit = 0;
+      this.partyLost.delete(o.characterId); had.guest = !!o.guest; had.viewing = true; had.doorsLate = undefined; had.known = new Known(); had.inputs = []; had.lastSeq = -1; had.acked = -1; had.credit = 0;
       // the look others see is the live one: the saved rows the hello read can be older than what the character wears (SF-QA-019)
       had.info = had.ch ? Object.assign({}, o.info, { equip: wornOf(had.ch) }) : Object.assign({}, o.info, { equip: had.info.equip });
       return { actor: had, resumed: true };
@@ -931,6 +932,7 @@ export class World {
     this.actors.set(o.characterId, a); this.byNid.set(a.nid, a); this.place(a); this.stats.actors = this.actors.size;
     { const l = a.info.name.toLowerCase(); for (const o2 of this.actors.values()) if (o2 !== a && o2.realmId === a.realmId && this.SF && this.SF.DISGUISE && this.SF.DISGUISE.worn(o2.mg) && (o2.mg as Guise).disguise!.name.toLowerCase() === l) this.kitSlip(o2, 'off'); }   // SBX-6: a real character's name is never worn by another (review M1)
     if (this.terrain) { this.houseArrive(a); this.houseSeeThings(a); }   // MP-08h-03 (review H1): nobody enters the world inside a house that is not theirs; MP-08h-04: what it holds, if inside
+    this.partyBack(a);   // its place in the party, kept while its line was down
     this.population(o.realmId);   // the realm's creatures, filled out of this first character's sight
     this.placeKeepers(o.realmId);   // the realm's bankers and shopkeepers at their posts
     this.placeFolk(o.realmId);   // MP-04-02: and its townsfolk, where the clock says
@@ -951,12 +953,12 @@ export class World {
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
   reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = null; a.doorsLate = undefined; } }   // the resync carries every door
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
-  detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; a.stealing = null; this.tames.delete(characterId); this.vets.delete(characterId); this.revives.delete(characterId); } }   // QA-019: and calling a spirit back
+  detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) { if (this.partyBy.has(characterId)) this.partyLost.set(characterId, this.now); a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; a.stealing = null; this.tames.delete(characterId); this.vets.delete(characterId); this.revives.delete(characterId); } }   // QA-019: and calling a spirit back
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */
   remove(characterId: string): Actor | null {
     const a = this.actors.get(characterId); if (!a) return null;
     this.tradeLeft(characterId, 'left');   // MP-06-02: an open trade ends, nothing moves
-    this.partyGone(characterId);   // MP-08b: a party is not saved: leaving the world leaves it
+    this.partyGone(a);   // MP-08b: a party is not saved: leaving the world leaves it (a lost line keeps the place a while)
     this.contractTaken.delete(characterId);   // SBX-4: taken hunts are not saved: leaving the world drops them
     this.guildGone(a);   // MP-08c: its standing invitations lapse (membership is saved with the realm)
     this.guard('banner', () => this.stdLeft(a));   // BW-06: leaving the world gives a carried standard back
@@ -9377,7 +9379,7 @@ export class World {
     /* GP-03: fail closed between the moment a member turns grey or red and partyStep taking the Greenhand out: no party loot between a
        Greenhand and a grey or red, either way */
     const o = this.actors.get(owner), l = this.actors.get(looter);
-    return !(o && l && this.ghDeal(o, l));
+    return !!(o && l) && !this.ghDeal(o, l);   // a member whose place is kept while it is out of the world: nobody can say what it is now, so no
   }
   partyOf(characterId: string): Party | undefined { return this.partyBy.get(characterId); }
   party(characterId: string, p: { op: string; nid?: number; id?: string; on?: boolean }): string | null {
@@ -9440,7 +9442,7 @@ export class World {
   /* what a member's page is told: the party, or no party (members: []) */
   private partyView(pt: Party | undefined) {
     if (!pt) return { id: 0, leader: null, members: [] as unknown[] };
-    return { id: pt.id, leader: pt.leader, members: pt.members.map(m => { const o = this.actors.get(m.id); return { id: m.id, nid: o ? o.nid : 0, name: o ? o.info.name : '', loot: m.loot }; }) };
+    return { id: pt.id, leader: pt.leader, members: pt.members.map(m => { const o = m.away ? undefined : this.actors.get(m.id); return { id: m.id, nid: o ? o.nid : 0, name: o ? o.info.name : m.away ? m.away.name : '', loot: m.loot, ...(m.away ? { away: true } : {}) }; }) };
   }
   /* a page that has just (re)connected is told its party as it is now: it may have changed while the line was down */
   sendParty(characterId: string) { const o = this.actors.get(characterId); if (o) this.sink(o, 'combat', { k: 'party', ...this.partyView(this.partyOf(characterId)) }); }
@@ -9453,12 +9455,12 @@ export class World {
   }
   /* a member leaves (left, removed, or gone from the world); a party of one ends */
   private partyDrop(pt: Party, id: string, how: 'left' | 'removed' | 'gone' | 'law') {
-    const o = this.actors.get(id), name = o ? o.info.name : 'Someone';
-    const r = dropMember(pt, id); this.partyBy.delete(id);
+    const o = this.actors.get(id), name = o ? o.info.name : pt.members.find(m => m.id === id)?.away?.name || 'Someone';
+    const r = dropMember(pt, id); this.partyBy.delete(id); this.partyLost.delete(id);
     if (o && how !== 'gone') this.sink(o, 'combat', { k: 'party', ...this.partyView(undefined), msg: how === 'removed' ? PARTY_LINES.youRemoved : how === 'law' ? PARTY_LINES.greenhandLeft : PARTY_LINES.youLeft });
     if (r.ended) {
       this.parties.delete(pt.id);
-      for (const m of pt.members) { this.partyBy.delete(m.id); const x = this.actors.get(m.id); if (x) this.sink(x, 'combat', { k: 'party', ...this.partyView(undefined), msg: (how === 'removed' ? PARTY_LINES.removed(name) : PARTY_LINES.left(name)) + ' ' + PARTY_LINES.disbanded }); }
+      for (const m of pt.members) { this.partyBy.delete(m.id); this.partyLost.delete(m.id); const x = this.actors.get(m.id); if (x) this.sink(x, 'combat', { k: 'party', ...this.partyView(undefined), msg: (how === 'removed' ? PARTY_LINES.removed(name) : PARTY_LINES.left(name)) + ' ' + PARTY_LINES.disbanded }); }
       pt.members = [];
       for (const [to, inv] of this.invites) if (inv.party === pt.id) this.invites.delete(to);
       return;
@@ -9474,11 +9476,21 @@ export class World {
     const bad = (id: string) => { const o = this.actors.get(id); return !!o && GH.AID_NOTO.includes(this.notoOf(o)); };
     for (const id of greenhandsToDrop(pt, gh, bad)) { if (!pt.members.some(m => m.id === id)) continue; this.partyDrop(pt, id, 'law'); this.stats.partyLawDrops++; }
   }
-  /* the character left the world: out of its party, its invitations gone */
-  private partyGone(characterId: string) {
+  /* the character left the world: its invitations gone, and out of its party, unless its line dropped less than PARTY.keepFor ago: then
+     its place is kept for the rest of that time (a leader still leads; the others may leave, a leader may remove it) */
+  private partyGone(a: Actor) {
+    const characterId = a.characterId, lost = this.partyLost.get(characterId); this.partyLost.delete(characterId);
     this.invites.delete(characterId); this.partyCds.delete(characterId);
     for (const [to, inv] of this.invites) if (inv.from === characterId) this.invites.delete(to);
-    const pt = this.partyBy.get(characterId); if (pt) this.partyDrop(pt, characterId, 'gone');
+    const pt = this.partyBy.get(characterId); if (!pt) return;
+    const until = lost === undefined ? 0 : lost + PARTY.keepFor, m = pt.members.find(x => x.id === characterId);
+    if (!m || until - this.now < PARTY.keepMin) return this.partyDrop(pt, characterId, 'gone');
+    m.away = { until, name: a.info.name }; this.partyTell(pt, PARTY_LINES.lost(a.info.name), characterId);
+  }
+  /* back in the world within that time: the others hear it, with its new number; its own page is told by sendParty after the welcome */
+  private partyBack(a: Actor) {
+    const pt = this.partyBy.get(a.characterId), m = pt?.members.find(x => x.id === a.characterId); if (!pt || !m?.away) return;
+    m.away = undefined; this.partyTell(pt, PARTY_LINES.back(a.info.name), a.characterId);
   }
   /* each member hears the others' health and place (those in its realm): [nid, hp %, x, y, ghost] */
   private partyStatus(pt: Party) {
@@ -9488,6 +9500,7 @@ export class World {
   }
   private partyStep() {
     for (const [to, inv] of this.invites) if (inv.until < this.now) this.invites.delete(to);
+    for (const pt of [...this.parties.values()]) for (const m of [...pt.members]) if (m.away && m.away.until <= this.now && pt.members.includes(m)) this.partyDrop(pt, m.id, 'gone');   // its kept place ran out
     for (const pt of [...this.parties.values()]) this.partyLaw(pt);
     for (const pt of this.parties.values()) this.partyStatus(pt);
   }
