@@ -17,6 +17,9 @@
    "end:lost:min1" (how it ended : the last minute mark they had reached) and "stop:king" (the errand they stood before). A line that
    came back in time is no ending and counts as "resume:lost". "again" and "day1" count new and old accounts that came back.
 
+   Which errands they give up (2026-12-30): somebody's errand a Greenhand takes or finishes counts as "quest:CG1:take" and "quest:CG1:done",
+   and each one still in hand when a stay ends as "quest:CG1:held".
+
    Nothing in the game waits for any of this and every failure is swallowed here. */
 import crypto = require('node:crypto');
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -49,6 +52,10 @@ export function stageOf(quests: Record<string, { s: string; p?: number[] }> | nu
   if (ghost) return 'ghost'; if (Object.keys(q).some(id => id !== 'COURT' && !auto.has(id) && q[id].s === 'done')) return 'errands'; if (met) return 'court';
   return first?.s === 'done' ? 'king' : first?.p?.[0] ? 'rats' : 'start';
 }
+/* somebody's errands taken and not finished, for a stay that ends */
+export const heldOf = (quests: Record<string, { s: string }> | null | undefined, auto: ReadonlySet<string>) => Object.keys(quests || {}).filter(id => id !== 'COURT' && !auto.has(id) && quests![id].s === 'active');
+export const ERRAND = ['take', 'done', 'held'] as const;
+export type Errand = (typeof ERRAND)[number];
 const ERROR_NEAR = 60_000, BROKE_MAX = 2000;
 export const ADS = ['a', 'b'] as const;   // the same list as in tools/web/steps.js and the check on accounts.came_by
 export type Ad = (typeof ADS)[number];
@@ -96,7 +103,7 @@ export const ourAddress = (email: string) => /^anniabreen\+/i.test(email.trim())
 export interface BrowserError { place: string; message: string; stack?: string; build?: string }
 interface ErrRow { day: string; kind: string; build: string; browser: string; place: string; message: string; stack: string; n: number }
 export type FromCounts = Record<FromKind, Record<string, Partial<Record<Step, number>>>>;
-export interface DayReport { day: string; ends: Partial<Record<End, Record<string, number>>>; stops: Partial<Record<Stage, number>>; resumed: Partial<Record<End, number>>; from: FromCounts; steps: Partial<Record<Step, number>>; ads: Partial<Record<Ad, Partial<Record<Step, number>>>>; errors: { kinds: number; n: number; top: string | null } }
+export interface DayReport { day: string; ends: Partial<Record<End, Record<string, number>>>; stops: Partial<Record<Stage, number>>; resumed: Partial<Record<End, number>>; errands: Record<string, Partial<Record<Errand, number>>>; from: FromCounts; steps: Partial<Record<Step, number>>; ads: Partial<Record<Ad, Partial<Record<Step, number>>>>; errors: { kinds: number; n: number; top: string | null } }
 
 export class Steps {
   private counts = new Map<string, number>();   // "day step" → not yet written
@@ -106,6 +113,7 @@ export class Steps {
   private timer: NodeJS.Timeout | null = null; private busy: Promise<void> | null = null;
   private broke = new Map<string, number>(); private pending = new Set<Promise<void>>();
   private told = ''; private tellAfter = 0;
+  errandName = (id: string) => id;   // the quest's name, for the morning post
   footer = '';   // the last line of the morning post: where the live page is (ops/live-page.ts)
   constructor(private cfg: Pick<Config, 'gm' | 'playerAlerts' | 'originSecret'>, private db: Db, private alerts: PlayerAlerts | null,
     private log: { warn(o: object, m: string): void }, private now: () => number = Date.now) {}
@@ -181,10 +189,12 @@ export class Steps {
     });
   }
   /* a newcomer's stay in the world is over; the caller asks once, when the character leaves it */
-  ended(accountId: string, how: End, seconds: number, stage: Stage) {
-    const p: Promise<void> = this.quietly(async () => { if (await this.ours(accountId)) return; this.bump(`end:${how}:${markOf(seconds)}`); this.bump('stop:' + stage); }).finally(() => { this.pending.delete(p); });
+  ended(accountId: string, how: End, seconds: number, stage: Stage, held: string[] = []) {
+    const p: Promise<void> = this.quietly(async () => { if (await this.ours(accountId)) return; this.bump(`end:${how}:${markOf(seconds)}`); this.bump('stop:' + stage); for (const id of held) this.bump(`quest:${id}:held`); }).finally(() => { this.pending.delete(p); });
     this.pending.add(p); return p;
   }
+  /* a newcomer took or finished somebody's errand */
+  errand(accountId: string, quest: string, what: 'take' | 'done') { return this.quietly(async () => { if (!await this.ours(accountId)) this.bump(`quest:${quest}:${what}`); }); }
   /* a newcomer came back before the character left the world: a reload, or a line that was lost and found */
   resumed(accountId: string, how: End) { return this.quietly(async () => { if (!await this.ours(accountId)) this.bump('resume:' + how); }); }
   /* did this address and browser report an error just now? Kept in memory as the same keyed mark as a visit, never written */
@@ -230,10 +240,10 @@ export class Steps {
     const e = (await this.db.query(`select day::text as day, build, browser, place, message, stack, n, last_at from game.browser_errors where day > $1::date - $2::int order by day desc, n desc`, [today, days])).rows;
     const out: DayReport[] = [];
     for (let d = today, i = 0; i < days; i++, d = dayBefore(d)) {
-      const es = e.filter((x: any) => x.day === d), steps: DayReport['steps'] = {}, ads: DayReport['ads'] = {}, from: FromCounts = { from: {}, land: {}, on: {} }, ends: DayReport['ends'] = {}, stops: DayReport['stops'] = {}, resumed: DayReport['resumed'] = {};
-      for (const x of s) { if (x.day !== d) continue; const [kind, of, mark] = x.step.split(':'); if (kind === 'end') { (ends[of as End] ||= {})[mark] = x.n; continue; } if (kind === 'stop') { stops[of as Stage] = x.n; continue; } if (kind === 'resume') { resumed[of as End] = x.n; continue; }
+      const es = e.filter((x: any) => x.day === d), steps: DayReport['steps'] = {}, ads: DayReport['ads'] = {}, from: FromCounts = { from: {}, land: {}, on: {} }, ends: DayReport['ends'] = {}, stops: DayReport['stops'] = {}, resumed: DayReport['resumed'] = {}, errands: DayReport['errands'] = {};
+      for (const x of s) { if (x.day !== d) continue; const [kind, of, mark] = x.step.split(':'); if (kind === 'end') { (ends[of as End] ||= {})[mark] = x.n; continue; } if (kind === 'stop') { stops[of as Stage] = x.n; continue; } if (kind === 'quest') { (errands[of] ||= {})[mark as Errand] = x.n; continue; } if (kind === 'resume') { resumed[of as End] = x.n; continue; }
         const [step, by, name] = x.step.split(':') as [Step, string?, string?], ad = adOf(by); if (name && by! in from) { (from[by as FromKind][name] ||= {})[step] = x.n; continue; } if (!by) steps[step] = x.n; else if (ad) (ads[ad] ||= {})[step] = x.n; }
-      out.push({ day: d, steps, ads, from, ends, stops, resumed, errors: { kinds: es.length, n: es.reduce((a: number, x: any) => a + x.n, 0), top: es.length ? es[0].message : null } });
+      out.push({ day: d, steps, ads, from, ends, stops, resumed, errands, errors: { kinds: es.length, n: es.reduce((a: number, x: any) => a + x.n, 0), top: es.length ? es[0].message : null } });
     }
     return { days: out, errors: e.slice(0, 50), people: await this.people(),
       names: Object.fromEntries(out.flatMap(d => [...Object.keys(d.from.from).map(x => [x, sourceName(x)]), ...Object.keys(d.from.land).map(x => [x, countryName(x)])])) };
@@ -261,19 +271,19 @@ export class Steps {
       if (!this.alerts || hour < TELL_HOUR || this.told === y || now < this.tellAfter) return;
       const r = (await this.report(2)).days[1]; if (!Object.keys(r.steps).length && !r.errors.n) { this.told = y; return; }
       const mine = await this.db.query(`insert into game.step_counts (day, step, n) values ($1, 'told', 1) on conflict do nothing`, [y]);   // said once, also across restarts
-      if (mine.rowCount && !await this.alerts.say(summary(r) + (this.footer && '\n' + this.footer))) { await this.db.query(`delete from game.step_counts where day = $1 and step = 'told'`, [y]); this.tellAfter = now + 3600_000; return; }
+      if (mine.rowCount && !await this.alerts.say(summary(r, this.errandName) + (this.footer && '\n' + this.footer))) { await this.db.query(`delete from game.step_counts where day = $1 and step = 'told'`, [y]); this.tellAfter = now + 3600_000; return; }
       this.told = y;
     } catch (e) { this.tellAfter = this.now() + 3600_000; this.log.warn({ err: (e as Error).message }, 'newcomer steps: the daily summary was not sent'); }
   }
 }
 
-export function summary(r: DayReport): string {
+export function summary(r: DayReport, name: (id: string) => string = id => id): string {
   const n = (s: Step) => r.steps[s] || 0, date = new Date(r.day + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   return [`**Newcomers on ${date}**`,
     `Opened the page: **${n('open')}**`, `Game loaded: **${n('loaded')}**`, `Pressed Play: **${n('play')}**${n('back') ? ` (${n('back')} already signed in)` : ''}`, `Saw the sign-up form: **${n('form')}**`,
     ...(n('guest') ? [`Started as a guest: **${n('guest')}**`] : []), `Sent it: **${n('signup')}**`, `Confirmed the email: **${n('account')}**`, `Made a character: **${n('character')}**`, `Entered the world: **${n('world')}**`, `Finished the rats: **${n('rats')}**, the big rat: **${n('bigrat')}**, met the king: **${n('court')}**, a first errand after him: **${n('errand')}**; deaths: **${n('fell')}**`,
     `New players who reached 1 / 5 / 10 / 30 minutes: **${n('min1')} / ${n('min5')} / ${n('min10')} / ${n('min30')}**`,
-    ...endLines(r), ...(n('again') ? [`Came back on a later day: **${n('again')}**${n('day1') ? ` (${n('day1')} new the day before)` : ''}`] : []),
+    ...endLines(r), ...errandLines(r, name), ...(n('again') ? [`Came back on a later day: **${n('again')}**${n('day1') ? ` (${n('day1')} new the day before)` : ''}`] : []),
     ...ADS.flatMap(ad => { const x = r.ads[ad]; if (!x) return []; const m = (s: Step) => x[s] || 0; return [`From ad ${ad}: opened **${m('open')}**, pressed Play **${m('play')}**, guest **${m('guest')}**, in the world **${m('world')}**, 1 / 5 minutes **${m('min1')} / ${m('min5')}**`]; }),
     ...fromLines(r.from),
     r.errors.n ? `Errors in browsers: **${r.errors.n}** of ${r.errors.kinds} kind${r.errors.kinds === 1 ? '' : 's'}, most often \`${(r.errors.top || '').replace(/[`\n]/g, ' ').slice(0, 150)}\`` : 'Errors in browsers: none'].join('\n');
@@ -287,6 +297,12 @@ function endLines(r: DayReport): string[] {
   const ends = ENDS.map(e => [e, total(r.ends[e]), r.ends[e]?.min0 || 0] as const).filter(x => x[1]), back = total(r.resumed as Record<string, number>); if (!ends.length && !back) return [];
   return [`Stays of new players that ended: **${ends.reduce((a, x) => a + x[1], 0)}**${ends.length ? ` (${ends.map(([e, n, early]) => `${END_SAID[e]} **${n}**${early ? `, ${early} in the first minute` : ''}`).join('; ')})` : ''}${back ? `; back in time after a break: **${back}**` : ''}`,
     ...(total(r.stops as Record<string, number>) ? [`They stopped: ${STAGES.filter(s => r.stops[s]).map(s => `${STAGE_SAID[s]} **${r.stops[s]}**`).join(', ')}`] : [])];
+}
+
+/* "Errands taken 9, finished 4. In hand when a stay ended: The Cemetery Gate 3" */
+function errandLines(r: DayReport, name: (id: string) => string): string[] {
+  const all = Object.entries(r.errands), sum = (k: Errand) => all.reduce((a, [, x]) => a + (x[k] || 0), 0), held = all.filter(([, x]) => x.held).sort((a, b) => b[1].held! - a[1].held! || (a[0] < b[0] ? -1 : 1));
+  return all.length ? [`Errands of new players: taken **${sum('take')}**, finished **${sum('done')}**${held.length ? `. In hand when a stay ended: ${held.slice(0, 5).map(([id, x]) => `${name(id)} **${x.held}**`).join(', ')}${held.length > 5 ? `, and ${held.length - 5} more` : ''}` : ''}`] : [];
 }
 
 /* "YouTube 12 (2 played)": how many opened the page, and how many of the new players came into the world */
