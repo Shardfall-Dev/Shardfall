@@ -1819,6 +1819,7 @@ function onlineStep(dt) {
   if (live && ++W.hbTick >= 20) { W.hbTick = 0; owHotbarSync(); roadNotice(); wpNotice(); owAutoPay(); drillTalk(); }
   if (live && W.voyages) annTick();   // walking into a public moongate opens its picker, as offline (nothing opened it online before)
   const mi = moveIntent(); let moving = live && mi.want > 0 && (mi.vx || mi.vy) && W.pending.length < OW_MAX_PENDING && !(P.rooted > GT);   // MP-05-02: a Paralyzing Blow holds you (the server stands you still too)
+  if (P.bandage && (P.ghost || ONW.L.status !== 'connected' || GT > P.bandage.t1 + 3)) P.bandage = null;
   if (P.stam <= 0 && P.sprintOn) { P.sprintOn = false; log('Out of stamina. Sprint off.', '#ffb070'); }
   let r; owAskTick(W);
   if (moving && owBehind(W) > 5 && (W.skip = (W.skip || 0) + 1) % 5 === 0) { r = { moved: 0, speed: P.speed }; W.skips = (W.skips || 0) + 1; }   // nothing sent, nothing walked: the character is a step behind on both sides alike
@@ -2700,7 +2701,7 @@ function owBodyLine(lead) { const b = owBodies()[0]; return b ? `${lead}Your bod
 function owPartyNews(p) {
   const W = ONW; if (!W) return;
   if (p.k === 'pstat') { W.pstat = new Map((p.m || []).filter(r => Array.isArray(r) && r.length >= 5).map(r => [r[0], { hp: r[1], x: r[2], y: r[3], ghost: !!r[4] }])); if (PANEL === 'party') renderPanel(); return; }
-  if (p.k === 'pinvite') { W.pinv = { from: p.from, name: String(p.name || 'Someone'), until: GT + (p.until || 30) }; log(p.msg || `${W.pinv.name} invites you to join their party.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (PANEL !== 'party') openPanel('party'); else renderPanel(true); return; }
+  if (p.k === 'pinvite') { W.pinv = { from: p.from, name: String(p.name || 'Someone'), until: GT + (p.until || 30) }; log(p.msg || `${W.pinv.name} invites you to join their party.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (PANEL === 'party') renderPanel(true); else if (!PANEL) openPanel('party'); else log('Press Party on your own target frame to answer.', '#a0e0a0'); return; }   // never pulled out of another window (playtest 2026-12-29: an invitation shut your bank, shop or trade)
   const had = owInParty(); W.party = Array.isArray(p.members) && p.members.length ? { id: p.id, leader: p.leader, members: p.members.map(m => ({ id: String(m.id), nid: m.nid | 0, name: String(m.name || ''), loot: !!m.loot })) } : null;
   if (W.party) W.pinv = null; else W.pstat = new Map();
   if (p.msg) log(p.msg, '#a0e0a0');
@@ -2850,7 +2851,7 @@ function owTrapPanel() {
 }
 PANELS.bwtraps = owTrapPanel;
 Object.assign(window.__SF, { owGuildStanding, owTrapPanel, owTrapNews, owTrapNear });
-Object.assign(window.__SF, { owRecAgain, owInventory, owCounterAct, owBar, owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; }, owHotbarSync, ONP });   // for the browser suites (a page only fools itself: the server decides)
+Object.assign(window.__SF, { owRecAgain, owInventory, owCounterAct, owBar, owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; }, owHotbarSync, owUseNews, owPartyNews, armedLine, ONP });   // for the browser suites (a page only fools itself: the server decides)
 function owStdOpen(at) { const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070'); W.stdAt = at; openPanel('bwstd'); }
 function owBannerOpen(stone) {
   const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070');
@@ -3258,7 +3259,17 @@ function owRunEntry(s) {
   log('Not available online yet: ' + (s.k === 'act' && typeof ABIL !== 'undefined' && ABIL[s.id] ? ABIL[s.id].n : 'that action') + '.', '#ffb070');
 }
 /* what the server says about a use: the line to show, numbers over heads, a potion's cooldown, being fed or poisoned */
+/* your own bandage while the server works it (P.bandage, as offline): the bar under your feet, the lit slot, the hands at work and the
+   Greenhand's help line all read it. Without it nothing showed for the 15 seconds, and the help line went on asking for the bandage that was
+   already going on. a: somebody else's hands. A bandage that is never answered (a lost line, a reconnect) ends by itself (onlineStep) */
+function owBandNews(p, t) {
+  if (p.id !== 'bandage' || p.a) return;
+  if (p.ph === 'begin') { const e = t || { name: 'your patient' }, dur = Number.isFinite(p.dur) && p.dur > 0 ? p.dur : SF.firstAidTime(p.kind === 'cure' || p.kind === 'res' ? p.kind : 'heal', e === P); P.bandage = { e, self: e === P, kind: p.kind === 'cure' || p.kind === 'res' ? p.kind : 'heal', t0: GT, t1: GT + dur, slips: 0 }; }
+  else if (p.ph === 'slip') { if (P.bandage) P.bandage.slips = p.slips || P.bandage.slips + 1; }
+  else if (p.ph === 'done') P.bandage = null;
+}
 function owUseNews(p, a, t) {
+  owBandNews(p, t);
   if (p.ph === 'begin') { try { snd(p.id === 'bandage' ? 'item.bandage' : 'item.drink', { key: 'P' }); } catch (e) { } }
   if (p.ph === 'done' && p.id !== 'bandage' && p.id !== 'poison') { const c = SF.CONSUMABLES[p.id]; if (c) { try { VFX.drink(P, SF_DRINK(c)); } catch (e) { } P.cd = P.cd || {}; P.cd[c.fam] = GT + (p.cd || c.cd); P.consumeGap = GT + SF.CONSUME_GAP; } try { snd(SF.ITEMS[p.id] && SF.ITEMS[p.id].use === 'eat' ? 'item.eat' : 'item.drink', { key: 'P' }); } catch (e) { } }
   if (p.fed) P.fed = GT + p.fed;
