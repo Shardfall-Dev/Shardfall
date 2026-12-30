@@ -46,7 +46,7 @@ EXPECT = {
                  'blinkRooted': {'rooted': True, 'released': True, 'moved': 3}, 'heldBlinkRooted': {'held': True, 'rooted': True, 'moved': 3},
                  'blinkOverweight': {'released': True, 'moved': -3}},
   # a new mage at Magery 50.0 knows circle I alone, which teaches to 20.0: said once, with a circle that would teach; the spellbook lists them
-  'outgrown.js': {'first': True, 'quietWhileItTeaches': True, 'said': 1, 'names': True, 'once': True, 'book': True},
+  'outgrown.js': {'first': True, 'quietWhileItTeaches': True, 'notAtOnce': True, 'said': 1, 'names': True, 'once': True, 'book': True},
   'targeting.js': {'keptAfterMiss': True, 'harmKeptAtFeet': True, 'releasedOnTap': True, 'friendAtFeet': True, 'scrollInterrupt': {'after': {'scroll': 1, 'manaLost': 3}}, 'scrollHeld': 'magery.12', 'scrollLeft': 0},
 }
 def sub(exp, got, path=''):

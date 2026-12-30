@@ -11,7 +11,7 @@ import first_adventure as FA
 from playwright.async_api import async_playwright
 EYE = """() => { const S = __SF, P = S.P, SF = S.SF, scr = e => { const q = S.pxOf(e.x, e.y); return [(q[0] - S.CAM.x) / S.CAM.f, (q[1] - S.CAM.y) / S.CAM.f]; }, d = e => Math.hypot(e.x - P.x, e.y - P.y), c = id => SF.count(P.pack, id), W = S.W;
   const o = S.questObjective(), w = o && (o.way || o.at), G = S.gqAll();
-  return { x: P.x, y: P.y, hp: P.hp, max: SF.maxHp(P), mana: P.mana, ghost: !!P.ghost, armed: !!P.armed, task: P.task && P.task.label, bandaging: !!P.bandage, poison: !!P.poison, held: P.held && (P.held.id || 1), prep: !!P.prep, ranged: !!W.ranged || W.skill === 'archery', reach: W.reach || 1, wskill: W.skill,
+  return { x: P.x, y: P.y, hp: P.hp, max: SF.maxHp(P), mana: P.mana, ghost: !!P.ghost, armed: !!P.armed, armedOn: P.armed && (P.armT || P.sel || {}).nid || 0, task: P.task && P.task.label, bandaging: !!P.bandage, poison: !!P.poison, held: P.held && (P.held.id || 1), prep: !!P.prep, ranged: !!W.ranged || W.skill === 'archery', reach: W.reach || 1, wskill: W.skill,
     gold: c('gold'), band: c('bandage'), arrows: c('arrow'), pack: P.pack.items.map(i => [i.id, i.qty, i.uid, i.mat || null, i.starter ? 1 : 0]), eq: Object.fromEntries(Object.entries(P.equip).filter(e => e[1]).map(([k, v]) => [k, [v.id, v.dur === undefined ? null : v.dur, v.uid]])),
     skills: Object.fromEntries(Object.entries(P.skills).filter(e => e[1].v > 0).map(([k, v]) => [k, v.v])), stats: [P.str, P.dex, P.int],
     q: Object.fromEntries(Object.entries(G).map(([k, v]) => [k, [v.s, (v.p || []).join()]])), track: P.cx.track, line: o ? o.t : '', way: !!(o && o.way), to: w && w.x !== undefined ? { x: w.x, y: w.y, name: w.name || w.n || '' } : null, tip: ((document.querySelector('#obj small:not([hidden])') || {}).textContent) || '',
@@ -75,7 +75,7 @@ class J(FA.Bot):
   async def pic(s, n): await s.p.screenshot(path=f'{OUT}/{s.kind}-{n}.png', timeout=20000)
   # ---- hands ----
   async def go(s, x, y, stop, secs=240, until=None):   # walk there round the walls; a shut door is opened with E, or by clicking the door itself when E does something else
-    t, path, at, stuck, lastp, last, tries = time.time(), [], 0, 0, None, 1e9, 0
+    t, path, at, stuck, lastp, last, tries = time.time(), [], 0, 0, None, 1e9, 0; ends = 0
     while time.time() - t < secs:
       v = await s.eye()
       if v['ghost']: await s.walk(0, 0); return 'ghost'
@@ -90,7 +90,10 @@ class J(FA.Bot):
         if tries > 6: s.say('STUCK on the way to', round(x), round(y), 'at', round(v['x'], 1), round(v['y'], 1)); await s.pic('stuck%d' % s.shotn); s.shotn += 1; return 'late'
         if not path: s.say('no way on to', round(x), round(y), 'left', round(r['left'], 1), 'from', round(v['x'], 1), round(v['y'], 1)); return 'blocked'
       while path and math.hypot(path[0][0] - v['x'], path[0][1] - v['y']) < .45: path.pop(0)
-      if not path: continue
+      if not path:   # the way ends short of the place: the shore, a wall
+        ends += 1
+        if ends > 4: await s.walk(0, 0); s.say('the way ends', round(math.hypot(v['x'] - x, v['y'] - y)), 'm short of', round(x), round(y)); return 'blocked'
+        continue
       stuck = stuck + 1 if lastp and math.hypot(lastp[0] - v['x'], lastp[1] - v['y']) < .02 else 0; lastp = (v['x'], v['y'])
       n = path[min(len(path) - 1, 1)]; await s.walk(n[0] - v['x'], n[1] - v['y']); await asyncio.sleep(.06)
       if stuck in (3, 7) and await s.p.evaluate(FA.SHUT):
@@ -160,7 +163,7 @@ class J(FA.Bot):
         await s.walk(0, 0)
         if not v['prep']: await s.p.keyboard.press(spell)
         await asyncio.sleep(.35); continue
-      if not v['armed']: await s.key(' ', .3); continue
+      if not v['armed'] or v['armedOn'] and v['armedOn'] != m['nid']: await s.key(' ', .45); continue   # Attack; pressed with another chosen, it goes over to that one
       if v['ranged']:
         if not v['arrows']: s.say('out of arrows'); return 'no arrows'
         if f['d'] > 8 or not f['los']: await s.near(f, 6 if f['los'] else 1.5, 4)
@@ -339,15 +342,16 @@ async def far_hunts(s, spell=None):   # what a fighter hunts once the lessons ar
   n, home = -1, None
   while True:
     v = await s.eye(); n += 1
-    if n % 4 == 3 or v['band'] < 3 and v['gold'] > 25 or s.kind == 'archer' and v['arrows'] < 15:
+    regs = min(next((i[1] for i in v['pack'] if i[0] == g), 0) for g in ('nightshade', 'black_pearl'))
+    if n % 4 == 3 or spell and regs < 3 or v['band'] < 3 and v['gold'] > 25 or s.kind == 'archer' and v['arrows'] < 15:
       if s.kind != 'explorer':
         await sell_round(s); v['band'] < 10 and v['gold'] > 25 and await s.buy('Wendel Crane', 'bandage', 8)
         if s.kind == 'archer' and v['arrows'] < 40: await s.buy('Ewart Yarrow', 'arrow', 40)
         if s.kind == 'mage':
           for g in ('nightshade', 'black_pearl'):
-            if next((i[1] for i in v['pack'] if i[0] == g), 0) < 10: await s.buy('Nim Halloway', g, 10)
+            if next((i[1] for i in v['pack'] if i[0] == g), 0) < 10: await s.buy('Nim Halloway', g, 20 if v['gold'] > 220 else 10)
     L = await lairs(s); L = L or [(330, 860)]; h = L[n % len(L)]; s.ev('roam', line=v['line'], to=h)
-    ok = await s.hunt(lambda m: not m['calm'] and m['type'] != 'horse' and (m['diff'] or 0) < 45 and m['d'] < 18, lambda v: bool(spell) and v['mana'] < 8, 100, spell, lambda v: (h[0], h[1], 'a haunt'))
+    ok = await s.hunt(lambda m: not m['calm'] and m['type'] != 'horse' and (m['diff'] or 0) < 45 and m['d'] < 18, lambda v: bool(spell) and (v['mana'] < 8 or not all(any(i[0] == g for i in v['pack']) for g in ('nightshade', 'black_pearl'))), 100, spell, lambda v: (h[0], h[1], 'a haunt'))
     if spell and (await s.eye())['mana'] < 15:   # meditate from the bar
       i = await s.p.evaluate("() => __SF.P.hotbar.findIndex(h => h && h.k === 'act' && h.id === 'meditate')"); m0 = (await s.eye())['mana']; await s.key('1234567890-='[i], .5); await asyncio.sleep(14); s.ev('meditate', frm=m0, to=(await s.eye())['mana'], last=s.lines[-1:])
 async def sell_round(s):
@@ -582,7 +586,7 @@ async def returning(s):   # skills, gear and bank from months of play; what work
   await s.shut(); await s.key('c', .8); await s.pic('doll'); await s.key('c', .3); await s.key('Escape'); s.say('wears', (await s.eye())['eq'])
   if await s.at('Aldous Penwright'): await s.pic('bank'); g = (await s.eye())['gold']; a = await s.ck('#panel [data-a=depgold]', 1.2); g2 = (await s.eye())['gold']; b = await s.ck('#panel [data-a=wd]', 1.2); s.say('bank: deposit', a, g, 'to', g2, 'withdraw', b, (await s.eye())['gold'], s.lines[-2:]); await s.shut()
   await s.buy('Wendel Crane', 'bandage', 10); await s.learn(HALE, 'parrying'); await repair_all(s); await s.quest('FT1', HALE, lambda: s.kills('FT1', ['bandit'], 500)); await s.reconnect()
-  st = await s.p.evaluate("() => { const S = __SF, P = S.P; return S.STAIRS.filter(q => !S.LEVELS.some(l => q.x >= l.x && q.x < l.x + l.w && q.y >= l.y && q.y < l.y + l.h)).map(q => [q.x + .5, q.y + .5, q.to.x, q.to.y]).filter(q => S.LEVELS.some(l => q[2] >= l.x && q[2] < l.x + l.w && q[3] >= l.y && q[3] < l.y + l.h)).sort((a, b) => Math.hypot(a[0] - P.x, a[1] - P.y) - Math.hypot(b[0] - P.x, b[1] - P.y)); }"); s.say('dungeon stairs', st[:6])
+  st = await s.p.evaluate("() => { const S = __SF, P = S.P; return S.STAIRS.filter(q => !S.LEVELS.some(l => q.x >= l.x0 && q.x < l.x0 + 90 && q.y >= l.y0 && q.y < l.y0 + 90)).map(q => [q.x + .5, q.y + .5, q.to.x, q.to.y]).filter(q => S.LEVELS.some(l => q[2] >= l.x0 && q[2] < l.x0 + 90 && q[3] >= l.y0 && q[3] < l.y0 + 90)).sort((a, b) => Math.hypot(a[0] - P.x, a[1] - P.y) - Math.hypot(b[0] - P.x, b[1] - P.y)); }"); s.say('dungeon stairs', st[:6])
   if st:
     r = await s.go(st[0][0], st[0][1], .8, 400, lambda q: q['y'] > 1e5); await asyncio.sleep(2); await s.key('e', 2); v = await s.eye(); s.say('stair', r, 'at', round(v['x']), round(v['y']), s.lines[-2:]); await s.pic('dungeon'); s.mark('dungeon')
     H = await s.p.evaluate("() => { const S = __SF, P = S.P; return S.SPAWNS.filter(q => q.max > 0 && Math.hypot(q.x - P.x, q.y - P.y) < 90).map(q => [q.x, q.y, q.type]); }"); i = 0; s.say('lairs here', H[:12]); t = time.time()

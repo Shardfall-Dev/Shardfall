@@ -609,11 +609,11 @@ let MDET = null;
 /* the circles that still teach Magery at this skill and can be cast from the book: a circle stops teaching 20 points above its centre (SK.magCircleWindow) */
 const magTeaches = v => [1, 2, 3, 4, 5, 6, 7, 8].filter(c => { const [a, b] = SF.SK.magCircleWindow(c), sp = MG.SPELLS.find(s => s.circle === c); return v >= a && v < b && MG.bookChance(sp, v) > .1; });
 /* said once a visit: the spell you cast is too easy to teach you, and so is all else in your book. A new mage starts at 50.0 with circle I alone, which teaches to 20.0. */
-let MAGTOLD = 0;
+let MAGTOLD = 0, MAGCAST = 0;   // not in the first fights, when the errand's own lines matter: at the fifteenth such spell
 function magOutgrown(sp) {
   const v = svReal('magery'), t = magTeaches(v); if (sp.legacy || !sp.circle || MAGTOLD || !t.length || v >= SF.SK.magCircleWindow(8)[1]) return;
   if (MG.SPELLS.some(s => t.includes(s.circle) && knownSpells().has(s.id))) return;
-  MAGTOLD = 1; log(`Your spells are too easy to teach you more Magery. Spells of circle ${ROMAN[t[0]]} would teach you: ${t[0] <= 4 ? 'a Magister sells the scrolls' : 'their scrolls are carried by dangerous creatures'}.`, '#d8c890');
+  if (++MAGCAST < 15) return; MAGTOLD = 1; log(`Your spells are too easy to teach you more Magery. Spells of circle ${ROMAN[t[0]]} would teach you: ${t[0] <= 4 ? 'a Magister sells the scrolls' : 'their scrolls are carried by dangerous creatures'}.`, '#d8c890');
 }
 function spellbookPanel() {
   const M = mval(), known = knownSpells(), hasBook = SF.count(P.pack, 'spellbook') > 0; const c = +(PTAB || 1) || 1;
