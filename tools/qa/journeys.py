@@ -111,7 +111,11 @@ class J(FA.Bot):
     r = await s.click(sel); await asyncio.sleep(w); return r
   async def shift(s, k): await s.walk(0, 0); await s.p.keyboard.press(k); await asyncio.sleep(.3)
   async def heal(s, v, calm=False):   # as a player does: a bandage when hurt, standing still when no foe is near
-    if v['bandaging'] or v['ghost'] or not v['band'] or v['hp'] > v['max'] * (.85 if calm else .6): return False
+    if v['bandaging'] or v['ghost'] or v['hp'] > v['max'] * (.85 if calm else .6): return False
+    if getattr(s, 'mend', None) and calm and v['mana'] > 12:   # a mage mends with the spell it has: once to prepare, once more to lay it on
+      await s.walk(0, 0); await s.p.keyboard.press(s.mend); await asyncio.sleep(2.6)
+      if (await s.eye())['held']: await s.p.keyboard.press(s.mend); await asyncio.sleep(1); s.mark('mended by a spell'); return True
+    if not v['band']: return False
     await s.key('f', .3); s.mark('bandage'); return True
   async def rest(s, to=.9, secs=60):
     t = time.time()
@@ -325,15 +329,19 @@ async def opening(s, letter='return'):   # what every newcomer is led through: r
   except Exception as e: s.say('opening stopped', repr(e)[:300]); ok = False
   await s.walk(0, 0); s.say('opening', 'complete' if ok else 'INCOMPLETE', getattr(s, 'ok', None)); await s.wearall()
 async def yard(s, spell=None): await s.kills('BW1', ['rat'], 200, spell)
-async def far_hunts(s, spell=None, hours=99):   # what the arrow offers a fighter once the lessons are done, until the hour is over
-  wild = {}
+async def far_hunts(s, spell=None):   # what a fighter hunts once the lessons are done: the haunts around, the nearest first, in turn, home with the loot now and then
+  n, home = -1, None
   while True:
-    v = await s.eye()
-    if v['band'] < 3 and v['gold'] > 25: await s.buy('Wendel Crane', 'bandage', 5) if s.kind != 'explorer' else None
-    if s.kind == 'archer' and v['arrows'] < 15: await s.buy('Ewart Yarrow', 'arrow', 3)
-    t = v['to']; s.ev('roam', line=v['line'], to=t)
-    P = [(330, 860), (260, 860), (300, 800), (400, 800), (480, 820)]; i = wild['i'] = (wild.get('i', -1) + 1) % len(P)
-    await s.hunt(lambda m: not m['calm'] and (m['diff'] or 0) < 45, lambda v: False, 150, spell, lambda v: (P[i][0], P[i][1], 'open country')); await s.sell_round()
+    v = await s.eye(); n += 1
+    if n % 4 == 3 or v['band'] < 3 and v['gold'] > 25 or s.kind == 'archer' and v['arrows'] < 15:
+      if s.kind != 'explorer':
+        await sell_round(s); v['band'] < 10 and v['gold'] > 25 and await s.buy('Wendel Crane', 'bandage', 8)
+        if s.kind == 'archer' and v['arrows'] < 40: await s.buy('Ewart Yarrow', 'arrow', 4)
+        if s.kind == 'mage' and next((i[1] for i in v['pack'] if i[0] == 'black_pearl'), 0) < 8: await s.buy('Nim Halloway', 'black_pearl', 8)
+    L = await lairs(s); L = L or [(330, 860)]; h = L[n % len(L)]; s.ev('roam', line=v['line'], to=h)
+    ok = await s.hunt(lambda m: not m['calm'] and m['type'] != 'horse' and (m['diff'] or 0) < 45 and m['d'] < 18, lambda v: bool(spell) and v['mana'] < 8, 100, spell, lambda v: (h[0], h[1], 'a haunt'))
+    if spell and (await s.eye())['mana'] < 15:   # meditate from the bar
+      i = await s.p.evaluate("() => __SF.P.hotbar.findIndex(h => h && h.k === 'act' && h.id === 'meditate')"); m0 = (await s.eye())['mana']; await s.key('1234567890-='[i], .5); await asyncio.sleep(14); s.ev('meditate', frm=m0, to=(await s.eye())['mana'], last=s.lines[-1:])
 async def sell_round(s):
   v = await s.eye(); junk = [i for i in v['pack'] if i[0] not in ('gold', 'bandage', 'journal', 'cookedmeat', 'arrow', 'spellbook') and not i[4]]
   if len(junk) >= 5: await s.sellall('Hal Brightwater', keep=('bandage', 'arrow', 'cookedmeat', 'garlic', 'ginseng', 'black_pearl', 'spider_silk', 'nightshade', 'mandrake_root', 'sulfurous_ash', 'blood_moss', 'pickaxe', 'tongs', 'spellbook', 'journal'))
@@ -356,7 +364,7 @@ J.repair_all = repair_all
 async def spellkey(s, sid):   # the key of a spell on the bar
   i = await s.p.evaluate("n => __SF.P.hotbar.findIndex(h => h && h.k === 'spell' && __SF.SF.SPELL[h.id].n === n)", sid); return '1234567890-='[i] if 0 <= i < 12 else None
 async def mage(s):
-  await opening(s, 'sell'); k = await spellkey(s, 'Arcane Arrow'); mend = await spellkey(s, 'Lesser Mend'); s.say('keys', k, mend)
+  await opening(s, 'sell'); k = await spellkey(s, 'Arcane Arrow'); mend = await spellkey(s, 'Lesser Mend'); s.mend = mend; s.say('keys', k, mend)
   async def cast():
     await s.walk(0, 0); v = await s.eye()
     for _ in range(6):
@@ -364,14 +372,7 @@ async def mage(s):
       await s.p.keyboard.press(mend or k); await asyncio.sleep(2.5); v = await s.eye(); await s.p.keyboard.press(mend or k); await asyncio.sleep(1.2); s.ev('cast', line=s.lines[-2:], held=v['held'])
   await s.quest('MG1', 'Magister Vell Arrant', cast); await s.learn('Magister Vell Arrant', 'resistingspells'); await s.buy('Magister Vell Arrant', 'scroll.12'); r = await s.useid('scroll.12'); r2 = await s.ck('[data-a=mlearn], button:has-text("Learn")'); s.say('scroll learnt', r, r2, s.lines[-2:]); await s.pic('scroll'); await s.shut()
   await s.quest('VY1', 'Magister Vell Arrant', lambda: gates(s)); await s.buy('Nim Halloway', 'black_pearl', 5); await s.quest('FT1', HALE, lambda: s.kills('FT1', ['bandit'], 700, k)); await s.reconnect()
-  while True:
-    v = await s.eye()
-    if v['mana'] < 15:   # meditate from the bar
-      i = await s.p.evaluate("() => __SF.P.hotbar.findIndex(h => h && h.k === 'act' && h.id === 'meditate')"); m0 = v['mana']; await s.key('1234567890-='[i], .5); await asyncio.sleep(12); s.ev('meditate', frm=m0, to=(await s.eye())['mana'], last=s.lines[-1:])
-    P = [(330, 860), (260, 860), (300, 800), (400, 800), (480, 820)]; s.wi = (getattr(s, 'wi', -1) + 1) % 5; i = s.wi
-    await s.hunt(lambda m: not m['calm'] and (m['diff'] or 0) < 45, lambda v: v['mana'] < 6, 120, k, lambda v: (P[i][0], P[i][1], 'open country')); await sell_round(s)
-    r = [i for i in (await s.eye())['pack'] if i[0] == 'black_pearl']
-    if not r or r[0][1] < 5: await s.buy('Nim Halloway', 'black_pearl', 8)
+  await far_hunts(s, k)
 async def gates(s):   # the public moongate: walk into the shimmer, choose a town, come back
   for n in range(2):
     v = await s.eye(); t = v['to']
