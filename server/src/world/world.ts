@@ -5163,7 +5163,7 @@ export class World {
     if (res.kind === 'unskilled') return done('Curing a pet needs 60 Veterinary and 60 Animal Lore.');
     if (res.kind === 'curefail') return done('You fail to cure the poison.');
     if (res.kind === 'cure') { c.poison = undefined; this.event(c.realmId, c.s.x, c.s.y, { k: 'cured', a: a.nid, t: c.nid }); return done(`You cure ${name}.`, { cured: true }); }
-    if (res.kind === 'fail') return done('You fail to stop the bleeding.');
+    if (res.kind === 'fail') return done(`You fail to heal ${name}.`);
     const b = c.hp; c.hp = Math.min(c.max, c.hp + (res.amt || 0)); const amt = Math.round(c.hp - b);
     this.event(c.realmId, c.s.x, c.s.y, { k: 'heal', a: a.nid, t: c.nid, amt, hp: Math.ceil(c.hp) });
     return done(`You treat ${name} for ${amt}.`, { amt });
@@ -6382,7 +6382,7 @@ export class World {
     const r = SF.firstAidResolve({ kind: 'heal', heal: K.value(ch, 'healing'), ana: K.value(ch, 'anatomy'), slips: b.slips, missing: h.fr.max - h.fr.hp }, this.crng);
     const learned: Learned[] = [], ctx = { rng: this.crng, now: this.now, target: 'f' + t, locks: ch.statLocks };
     if (r.chance > 0) { for (const k of ['healing', 'anatomy']) { const bf = { str: ch.str, dex: ch.dex, int: ch.int }; note(SF, ch, bf, k, K.check(ch, k, USE.learnWindow[0], USE.learnWindow[1], ctx).learn, learned); } this.learned(a, learned); }
-    const sl = slipNote(b.slips); if (!r.success) return tell(`You fail to stop the bleeding${sl}.`, { t });
+    const sl = slipNote(b.slips); if (!r.success) return tell(`You fail to heal ${who}${sl}.`, { t });
     const amt = this.rescueOf(a.realmId)!.heal(h, r.amount, shownName(a.mg as Guise, a.info.name));
     this.event(h.f.realmId, h.f.s.x, h.f.s.y, { k: 'heal', a: a.nid, t, amt, hp: Math.ceil(h.fr.hp) });
     return tell(`You heal ${who} for ${amt} HP${sl}.`, { t, amt });
@@ -6409,7 +6409,7 @@ export class World {
     }
     const sl = slipNote(b.slips), told = (m: string) => { if (!b.self) this.sink(t, 'combat', { k: 'use', id: 'bandage', ph: 'done', kind: b.kind, a: a.nid, msg: m }); };
     if (b.kind === 'heal') {
-      if (!r.success) return tell(`You fail to stop the bleeding${sl}.`, { t: t.nid });
+      if (!r.success) return tell(`You fail to heal ${who}${sl}.`, { t: t.nid });
       const before = t.hp; t.hp = Math.min(st.max, t.hp + Math.max(1, Math.round(r.amount * SF.PROC.healMul(t, this.now)))); t.dirty = true; const amt = Math.round(t.hp - before); this.warbandHelped(a, t, amt);
       this.event(t.realmId, t.s.x, t.s.y, { k: 'heal', a: a.nid, t: t.nid, amt, hp: Math.ceil(t.hp) });
       told(`${shownName(a.mg as Guise, a.info.name)} heals you for ${amt} HP.`);

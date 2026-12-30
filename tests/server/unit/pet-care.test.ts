@@ -138,11 +138,11 @@ test('Veterinary: a bandage on a hurt pet, 3 s, Veterinary and Animal Lore check
   const [lo, hi] = SF.SK.vetRange(SF.SK.value(a.ch, 'veterinary'), SF.SK.value(a.ch, 'animallore'));
   assert.ok(d.amt >= Math.min(lo, c.max - 10) && d.amt <= hi, 'healed ' + d.amt); assert.equal(count(a, 'bandage'), 1);
   assert.ok(out.some(m => m[1] === 'combat' && m[2].k === 'heal' && m[2].t === c.nid), 'everyone in view sees it');
-  // walking away spoils it; a failed roll stops no bleeding
+  // walking away spoils it; a failed roll says the healing failed, not that anything bleeds (QA-07)
   c.hp = 10; assert.equal(w.pet(a.characterId, { op: 'vet', nid: c.nid }), null); a.s.x += 6; w.pet(a.characterId, { op: 'stay', nid: c.nid }); c.pet!.order = 'stay'; ticks(w, SF.VET.time + .1);
   assert.match(news(out, a).at(-1).msg, /did not stay close enough/); assert.equal(count(a, 'bandage'), 1);
   a.s.x -= 6; c.s.x = a.s.x - .8; c.s.y = a.s.y; fixRng(w, .99); w.pet(a.characterId, { op: 'vet', nid: c.nid }); ticks(w, SF.VET.time + .1);
-  assert.match(news(out, a).at(-1).msg, /fail to stop the bleeding/); assert.equal(count(a, 'bandage'), 0);
+  assert.match(news(out, a).at(-1).msg, /^You fail to heal your /); assert.equal(count(a, 'bandage'), 0);
   // a poisoned pet is cured only from 60 / 60
   give(a, 'bandage', 2); c.poison = { tier: 1, ticks: 5, next: 99, src: 0 } as any;
   setSkill(a, 'veterinary', 40); w.pet(a.characterId, { op: 'vet', nid: c.nid }); assert.equal(news(out, a).at(-1).cure, true); ticks(w, SF.VET.time + .1);

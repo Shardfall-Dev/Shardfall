@@ -360,10 +360,11 @@ function moveBy(e, dx, dy) { let moved = 0; if (canStand(e, e.x + dx, e.y)) { e.
 function moveSplit(e, dx, dy, by = moveBy) { const l = Math.hypot(dx, dy); if (l <= .3) return by(e, dx, dy); const n = Math.ceil(l / .3); let mv = 0; for (let k = 0; k < n; k++) mv += by(e, dx / n, dy / n); return mv; }
 /* whoever walks after you (a pet, an escorted traveller) takes a doorway the way you do (shared/movement.js walk; issue #732) */
 function walkBy(e, dx, dy) { return SF_MOVEMENT.walk((x, y) => canStand(e, x, y), e, dx, dy); }
-/* Interact found nothing: say who is only a step or two out of reach, so a newcomer knows to walk up to them */
+/* Interact found nothing: say who, or which door, is only a step or two out of reach, so a newcomer knows to walk up to them. Never somebody
+   behind a wall, and the door when it is the nearer of the two: at the barracks' marked exit it named a watchwoman (QA-04, 2026-12-29) */
 function nothingHere() {
-  const n = ents.filter(e => !e.gone && !e.far && e.kind === 'npc' && e.name && dist(e, P) <= 6).sort((a, b) => (b === P.sel) - (a === P.sel) || dist(a, P) - dist(b, P))[0];
-  return n ? 'Step closer to ' + n.name.split(',')[0] + ' to talk.' : STAIRS.some(o => Math.hypot(o.x + .5 - P.x, o.y + .5 - P.y) < 4) ? 'Walk onto the stairs to take them.' : 'Nothing to interact with here.';
+  const d = nearDoor(3.6), n = ents.filter(e => !e.gone && !e.far && e.kind === 'npc' && e.name && dist(e, P) <= 6 && los(P, e) && !(d && doorDist(d) <= dist(e, P))).sort((a, b) => (b === P.sel) - (a === P.sel) || dist(a, P) - dist(b, P))[0];
+  return n ? 'Step closer to ' + n.name.split(',')[0] + ' to talk.' : d ? (d.open ? 'The door stands open: walk through.' : 'Step closer to the door to open it.') : STAIRS.some(o => Math.hypot(o.x + .5 - P.x, o.y + .5 - P.y) < 4) ? 'Walk onto the stairs to take them.' : 'Nothing to interact with here.';
 }
 /* one step straight on, or to the side when blocked; never to and fro on the spot (SF_MOVEMENT.SIDE). Returns the ground covered, the
    sidestep's too, so a body sliding along a wall is drawn walking */
@@ -1186,7 +1187,7 @@ function finishFirstAid() {
   if (r.chance > 0) { skillCheck('healing', 0, 120); skillCheck('anatomy', 0, 120); }    // each real treatment teaches (a sure heal still teaches up to 100.0); one the healer cannot attempt does not
   const sl = b.slips ? ` (${b.slips} slip${b.slips > 1 ? 's' : ''})` : '';
   if (b.kind === 'heal') {
-    if (!r.success) { floater(e.x, e.y, 'no effect', '#c8c8c8'); return out(`You fail to stop the bleeding${sl}.`); }
+    if (!r.success) { floater(e.x, e.y, 'no effect', '#c8c8c8'); return out(`You fail to heal ${who}${sl}.`); }
     r.amount = Math.max(1, Math.round(r.amount * SF.PROC.healMul(e, GT))); e.hp = Math.min(st.max, e.hp + r.amount); floater(e.x, e.y, '+' + r.amount, '#7ee08a'); FX.push({ k: 'heal', x: e.x, y: e.y, t0: GT, dur: .8 });
     return out(r.note === 'barely' ? `You apply the bandage, but it barely helps${sl}.` : `You heal ${who === 'yourself' ? 'yourself' : who} for ${r.amount} HP${sl}.`, '#7ee08a');
   }
@@ -1392,8 +1393,14 @@ function targetAction(t) {
    doorway itself you cannot shut it (Interact beside a keeper by their door only said that something stood in the doorway), so it waits */
 const inDoorway = d => !!d.col && P.x + .3 > d.col[0] && P.x - .3 < d.col[2] && P.y + .3 > d.col[1] && P.y - .3 < d.col[3];
 function doorYields(d, dd, x, y) { return d.open && (inDoorway(d) || (dd > 1 && (d.axis === 'z' ? (x - d.x) * (P.x - d.x) > 0 : (y - d.y) * (P.y - d.y) > 0))) ? 9 : dd; }
+/* the shut door the golden arrow leads through: Interact beside it opens it, whoever stands by it (the barracks' watch stands a step from theirs) */
+function wayDoorShut(d) { if (!d || d.open || P.ghost) return false; const o = questObjective(), v = o && !o.way && o.at && Number.isFinite(o.at.x) && arrowVia(o.at.kind ? o.at.x : o.at.x + .5, o.at.kind ? o.at.y : o.at.y + .5); return !!v && v.door === d; }
+/* somebody you have dealt with already stays selected when their window closes: from then on they come before a door only when they are nearer than
+   it. A buyer at a shut shop door got the shop again at every press, for as long as they pressed (2026-12-29). Picking them anew clears it (SERVED) */
+const doorAfter = (n, d, dd) => !!d && SERVED === n && dist(n, P) > doorYields(d, dd, n.x, n.y);
 function nearerThanDoor(dr, dd) {
-  const sel = P.sel; if (sel && ((sel.kind === 'corpse' && dist(sel, P) <= 2) || (sel.kind === 'npc' && dist(sel, P) <= 2.5) || (sel.kind === 'node' && Math.hypot(sel.x + .5 - P.x, sel.y + .5 - P.y) <= 2))) return true;
+  const sel = P.sel; if (sel && ((sel.kind === 'corpse' && dist(sel, P) <= 2) || (sel.kind === 'npc' && dist(sel, P) <= 2.5 && !doorAfter(sel, dr, dd)) || (sel.kind === 'node' && Math.hypot(sel.x + .5 - P.x, sel.y + .5 - P.y) <= 2))) return true;
+  if (wayDoorShut(dr)) return false;
   for (const e of ents) if (!e.gone && !drillBody(e) && ((e.kind === 'corpse' && dist(e, P) <= 2) || (e.kind === 'npc' && dist(e, P) <= 2.5)) && dist(e, P) <= doorYields(dr, dd, e.x, e.y)) return true;   // ties go to the person or object
   for (const c of CHESTS.values()) { const d = Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y); if (d <= 2 && d <= doorYields(dr, dd, c.x + .5, c.y + .5)) return true; }
   for (const st of STATIONS) { const d = Math.hypot(st.x + .5 - P.x, st.y + .5 - P.y); if (d <= 2.2 && d <= doorYields(dr, dd, st.x + .5, st.y + .5)) return true; }
@@ -1991,6 +1998,8 @@ function useDoor(d) {
   setDoor(d, !d.open); sndAt(d.open ? 'door.' + d.mat + '.open' : 'door.' + d.mat + '.close', { x: d.x + .1, y: d.y }, { key: 'door' + d.key });
 }
 /* which door, if any, a screen tap lands on: the leaf stands about one storey above its edge */
+/* a tap on a door in reach is for the door, though the shop's sign hangs across it on screen: a buyer shut in with a keeper read the sign at every click (2026-12-30) */
+const doorTapNear = w => { const d = doorAtScreen(w.wx, w.wy); return !!d && doorDist(d) <= 2.2; };
 function doorAtScreen(wx, wy) { for (const d of DOORS) { const [mx, my] = doorMid(d), X = SX(mx, my), Y = SY(mx, my); if (Math.abs(wx - X) < 22 && wy < Y + 8 && wy > Y - 76) return d; } return null; }
 /* A modular building: floor cells [x, x+w) × [y, y+d) with d even; walls on grid edges; gabled roof pairs along X; door on the south or north edge */
 /* o (optional): open = 'S' or 'N' (true = the door side): that wall is left open (forge, stalls, sheds) with timber posts
@@ -2508,7 +2517,7 @@ const TASKS = {
     const vet = sv('veterinary'), lore = sv('animallore');
     if (t.cure) { const ch = SKD.vetCureChance(svReal('veterinary'), svReal('animallore')); skillCheck('veterinary', 0, 120); skillCheck('animallore', 0, 120); if (!ch) return log('Curing a pet needs 60 Veterinary and 60 Animal Lore.', '#ffb070'); if (R() < ch) { p.poison = null; floater(p.x, p.y, 'cured', '#7ee08a'); log(`You cure ${p.name}.`, '#7ee08a'); } else log('You fail to cure the poison.'); return; }
     skillCheck('veterinary', 0, 120); skillCheck('animallore', 0, 120);
-    if (R() >= SKD.vetChance(vet)) return log('You fail to stop the bleeding.');
+    if (R() >= SKD.vetChance(vet)) return log(`You fail to heal ${p.name}.`);
     const [lo, hi] = SKD.vetRange(vet, lore), b = p.hp; p.hp = Math.min(p.max, p.hp + lo + Math.floor(R() * (hi - lo + 1))); floater(p.x, p.y, '+' + Math.round(p.hp - b), '#7ee08a'); log(`You treat ${p.name} for ${Math.round(p.hp - b)}.`, '#7ee08a'); },
   steal: t => { const e = t.e; if (e.gone || (e.kind === 'mon' && !alive(e)) || dist(e, P) > SKD.STEAL.range + .3) return log('Your mark slips away.');
     const pack = npcPack(e), items = pack.items.filter(i => SF.ITEMS[i.id].trade && !i.blessed);   // blessed clothes cannot be stolen (SF.BLESS)
@@ -2958,7 +2967,7 @@ function QW() { return ents.find(e => e.role === 'quaywarden') || { x: 97, y: 30
 function questTick() {
   const q = Q(); if (!P || P.ghost) return;
   if (q.beacon === 1 && !q.crabDead && !crabAlive()) { const d = MON.wreckcrab; addEnt({ kind: 'mon', type: 'wreckcrab', quest: true, name: d.n, x: QUEST_CRAB.x, y: QUEST_CRAB.y, hp: d.hp, max: d.hp, state: 'idle', home: { x: QUEST_CRAB.x, y: QUEST_CRAB.y }, sect: 0, ward: 0, purse: 0 }); }
-  if (q.beacon === 3 && !protAt(P.x, P.y) && Math.hypot(P.x - LM.gate.x, P.y - LM.gate.y) < 14) { q.beacon = 4; log('You pass Brine Road Gate. Full-loot wilderness rules apply out here: die and everything you carry stays on your body.', '#ff9a6a'); save(); }
+  if (q.beacon === 3 && !protAt(P.x, P.y) && Math.hypot(P.x - LM.gate.x, P.y - LM.gate.y) < 14) { q.beacon = 4; log('You pass Brine Road Gate. Full-loot wilderness rules apply out here' + (ghKeeps() ? '. ' + ghKeeps() : ': die and everything you carry stays on your body.'), '#ff9a6a'); save(); }
   tutTick();
 }
 function questCrabKilled() { Q().crabDead = true; log('The wreck crab scuttles no more. Interact with the beacon to light it.', '#ffe08a'); save(); }
@@ -3060,7 +3069,7 @@ function questMarkers(g, S) {
      its line until it is clear, else stands a little aside and still points the way; the words take the first clear place around it. */
   /* In view it stands over the goal and points down at it (2026-12-27). It used to go out there and leave a small "!": told to follow the arrow,
      newcomers stopped where it vanished, one at the very door of the Great Hall. A goal under a box of the HUD counts as out of view. h: how tall the goal is */
-  const arrow = (wx, wy, name, h = 54) => { const d = Math.hypot(wx - P.x, wy - P.y), [tx, ty] = S(wx, wy), [px, py] = S(P.x, P.y); if (d <= 1.5) return;
+  const arrow = (wx, wy, name, h = 54, hide = 1.5) => { const d = Math.hypot(wx - P.x, wy - P.y), [tx, ty] = S(wx, wy), [px, py] = S(P.x, P.y); if (d <= hide) return;
     const a = Math.atan2(ty - py, tx - px), t = (name ? name + ' · ' : '') + Math.round(d) + ' m', R0 = arrowHud(), hit = (l, u, r, b) => l < 0 || u < 0 || r > VW || b > VH || R0.some(q => l < q.right && r > q.left && u < q.bottom && b > q.top);
     const top = ty - h / CAM.f - 58 - (o.at.say && o.at.say.until > GT ? 52 : 0) + Math.sin(GT * 4) * 3;   // over what they are saying, never across it
     if (tx > 40 && tx < VW - 40 && ty < VH - 70 && !hit(tx - 16, top - 16, tx + 16, top + 20) && !hit(tx - 10, ty - 10, tx + 10, ty)) {
@@ -3076,9 +3085,8 @@ function questMarkers(g, S) {
     g.strokeStyle = '#000'; g.strokeText(t, lx, ly); g.fillStyle = '#ffd23a'; g.fillText(t, lx, ly); ARW.last = { head: [cx, cy], text: [lx - hw, ly - 11, lx + hw, ly + 4], t }; };
   /* underground or upstairs, with the errand out in the open: the stairs that lead there. The straight line pointed at a dungeon's wall */
   const T1 = o.way || (o.at.kind ? o.at : { x: o.at.x + .5, y: o.at.y + .5 }), up = surfaceOf(P.x, P.y, T1).stair; if (up && !surfaceOf(T1.x, T1.y).stair) { mk(up[0] + .5, up[1] + .5, '!', 54); arrow(up[0] + .5, up[1] + .5, 'the way out'); return; }
-  if (o.way) { mk(o.way.x, o.way.y, '!', 54); arrow(o.way.x, o.way.y, o.way.n); }   // a way in to find first (the castle gate, then the hall's door): the straight line ended at a wall
-  else { const via = arrowVia(o.at.kind ? o.at.x : o.at.x + .5, o.at.kind ? o.at.y : o.at.y + .5);
-    if (via && Math.hypot(via.x - P.x, via.y - P.y) > 1.5) { mk(via.x, via.y, '!', 54); arrow(via.x, via.y, via.n); }
+  { const via = arrowWay(o);   // a way in to find first (a gate, a corner, a moongate, a door; src/leads.js): the straight line ended at a wall
+    if (via) { mk(via.x, via.y, '!', 54); arrow(via.x, via.y, via.n, 54, via.near ? .15 : 1.5); }   // in a doorway the next step is under a metre off, and it is still shown
     else if (!o.at.kind) { mk(o.at.x + .5, o.at.y + .5, '!', 54); arrow(o.at.x + .5, o.at.y + .5, (o.at.name || '').split(',')[0]); }
     else if (o.at.kind === 'npc') { if (o.lead) mk(o.at.x, o.at.y, '!', 94); arrow(o.at.x, o.at.y, o.at.name.split(',')[0], 94); }
     else if (o.at.kind === 'mon') arrow(o.at.x, o.at.y, o.at.name, 40); }
@@ -3089,8 +3097,9 @@ function questMarkers(g, S) {
 function arrowVia(tx, ty) {
   const here = insideBuild(P.x, P.y), there = insideBuild(tx, ty); if (here === there) return null;
   const b = here || there, d = b && b.door; if (!d || !d.side) return null;
-  const o = here ? 1.7 : -1, s = d.side;   // on the way out a step past the doorway, on the way in a step inside it, so the next leg starts on the far side of the wall
-  return { x: d.x + .5 + (s === 'E' ? o : s === 'W' ? -o : 0), y: d.y + .5 + (s === 'S' ? o : s === 'N' ? -o : 0), n: here ? 'The door' : (b.n || 'The door') };
+  const z = s => s === 'E' || s === 'W', w = DOORS.find(q => q.x === d.x && q.y === d.y && z(d.side) === (q.axis === 'z')), [x, y] = w ? doorMid(w) : [d.x + .5, d.y + .5];   // the doorway itself (QA-04): the mark stood two metres out in the yard, where Interact reached no door
+  const near = Math.hypot(x - P.x, y - P.y) <= 1.5, ns = d.side === 'N' || d.side === 'S', o = !near ? 0 : Math.abs(ns ? x - P.x : y - P.y) > .3 ? (here ? -.9 : .9) : here ? 1.7 : -1.2;   // at the doorway: square before it, then a step on through it, so the next leg starts on the far side of the wall
+  return { x: x + (d.side === 'E' ? o : d.side === 'W' ? -o : 0), y: y + (d.side === 'S' ? o : d.side === 'N' ? -o : 0), n: here ? 'The door' : (b.n || 'The door'), door: w, near, out: !!here };
 }
 
 /* ================= RENDERING: low-res isometric buffer, fixed camera (yaw 45°, ~2:1 pitch) ================= */
@@ -6101,7 +6110,7 @@ function tapWorld(sx, sy) {
     if (again && P.war && !(P.armed && (P.armT || P.sel) === hits[0]) && (hits[0].kind === 'mon' && alive(hits[0]) && !isAlly(hits[0]) || hits[0].kind === 'npc' && npcUp(hits[0]))) armOn(hits[0]);   // war mode: the second tap attacks (the classic double-click); in peace a tap only selects
     return; }
   if (typeof shipTap === 'function' && shipTap(w)) return;   // a tap on a ship's deck (src/ships.js)
-  if (signTap(w)) return;   // a tap on a shop sign names the shop (src/shopicons.js)
+  if (!doorTapNear(w) && signTap(w)) return;   // a tap on a shop sign names the shop (src/shopicons.js)
   const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return useDoor(dr); return log('Walk up to the door.'); }
   const tl = tallAt(w.wx, w.wy); const tx = tl ? tl.x : Math.floor(w.x), ty = tl ? tl.y : Math.floor(w.y);
   const n = nodeAt(tx, ty); if (n) { P.sel = n; return; }

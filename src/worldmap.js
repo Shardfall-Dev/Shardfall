@@ -163,7 +163,7 @@ function wmYou() {
   const L = levelOf(Math.floor(P.x), Math.floor(P.y)), v = viewPos(); if (!L) return { x: v.x, y: v.y, up: !!v.st };
   const o = surfaceOf(P.x, P.y); return o && Number.isFinite(o.x) && !wmHidden(Math.floor(o.x), Math.floor(o.y)) ? { x: o.x, y: o.y, below: L.name || 'a dungeon' } : { below: L.name || 'a dungeon' };
 }
-function wmGoal() { const o = questObjective(); if (!o || !(o.way || o.at)) return null; const a = o.way || o.at, off = o.way || a.kind ? 0 : .5, w = surfaceOf(a.x + off, a.y + off); return { t: o.t, x: w.x, y: w.y, deep: !!w.stair, n: o.way ? o.way.n : (a.kind === 'npc' || !a.kind) && a.name ? a.name.split(',')[0] : '' }; }
+function wmGoal() { const o = questObjective(); if (!o || !(o.way || o.at)) return null; const a = o.way || o.at, off = o.way || a.kind ? 0 : .5, w = surfaceOf(a.x + off, a.y + off); const v = !o.lead && arrowWay(o); return { t: o.t, via: v && Math.hypot(v.x - w.x, v.y - w.y) > 3 ? v : null, x: w.x, y: w.y, deep: !!w.stair, n: o.way ? o.way.n : (a.kind === 'npc' || !a.kind) && a.name ? a.name.split(',')[0] : '' }; }
 function wmTag(g, t, x, y, px, col, D) { g.font = `600 ${px}px ${WM_HAND}`; const w = g.measureText(t).width + 10 * D, h = px * 1.5; g.fillStyle = 'rgba(247,237,208,.95)'; g.strokeStyle = col; g.lineWidth = Math.max(1, D); g.beginPath(); g.rect(x - w / 2, y - h / 2, w, h); g.fill(); g.stroke(); g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y + px * .06); g.textBaseline = 'alphabetic'; }
 /* drawn fresh every call: the goal, yourself, a place picked from the Nearby list */
 function wmLive(g, c) {
@@ -173,7 +173,7 @@ function wmLive(g, c) {
   g.save(); g.lineJoin = g.lineCap = 'round';
   if (goal && !you.below) { const [gx, gy] = mapPt(goal.x, goal.y), m = Math.round(Math.hypot(goal.x - you.x, goal.y - you.y)), dir = wmDir(goal.x - you.x, goal.y - you.y), inside = gx > 16 * D && gy > 16 * D && gx < cw - 16 * D && gy < ch - 16 * D;
     line += ' Your goal: ' + goal.t + (m > 2 ? ', ' + m + ' m ' + WM_DIRS[dir] : ', right here') + '.';
-    if (has && m > 4) { g.strokeStyle = 'rgba(154,42,28,.9)'; g.lineWidth = 2.2 * D; g.setLineDash([7 * D, 6 * D]); g.lineDashOffset = -GT * 14 * D; g.beginPath(); g.moveTo(px[0], px[1]); g.lineTo(gx, gy); g.stroke(); g.setLineDash([]); }
+    if (has && m > 4) { g.strokeStyle = 'rgba(154,42,28,.9)'; g.lineWidth = 2.2 * D; g.setLineDash([7 * D, 6 * D]); g.lineDashOffset = -GT * 14 * D; g.beginPath(); g.moveTo(px[0], px[1]); if (goal.via && !you.up) { const [vx, vy] = mapPt(goal.via.x, goal.via.y); g.lineTo(vx, vy); g.stroke(); g.globalAlpha = .4; g.beginPath(); g.moveTo(vx, vy); } g.lineTo(gx, gy); g.stroke(); g.globalAlpha = 1; g.setLineDash([]); }   // first to the gate or corner the golden arrow shows; from there, faintly, only the direction
     if (inside) { const k = 7 * D, b = Math.sin(GT * 4) * 2 * D;   // the spot: a red cross in ink, a gold seal bobbing over it
       g.strokeStyle = WM_HALO; g.lineWidth = 5 * D; g.beginPath(); g.moveTo(gx - k, gy - k); g.lineTo(gx + k, gy + k); g.moveTo(gx + k, gy - k); g.lineTo(gx - k, gy + k); g.stroke(); g.strokeStyle = WM_RED; g.lineWidth = 2.6 * D; g.stroke();
       g.fillStyle = '#e8b93a'; g.strokeStyle = WM_INK; g.lineWidth = 1.5 * D; g.beginPath(); g.arc(gx, gy - 20 * D + b, 8 * D, 0, 7); g.fill(); g.stroke(); g.fillStyle = WM_INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${12 * D}px ${WM_SERIF}`; g.fillText('!', gx, gy - 19.5 * D + b); g.textBaseline = 'alphabetic';
@@ -193,7 +193,7 @@ function wmLive(g, c) {
   g.restore();
   if (line !== WM.where) { WM.where = line; const el = $('#mapwhere'); if (el) el.textContent = line; }
   const gb = $('#mapgoalb'); if (gb && gb.hidden !== !goal) gb.hidden = !goal;
-  if (WM.open && (!WM.nearAt || Math.hypot(WM.nearAt.x - P.x, WM.nearAt.y - P.y) > 3)) wmNearFill();
+  if (WM.open && (!WM.nearAt || WM.gh !== ghKeeps() || Math.hypot(WM.nearAt.x - P.x, WM.nearAt.y - P.y) > 3)) wmNearFill();
 }
 function drawMap(force, moving) {
   const c = $('#mapc'); if (!c || !P || !c.width) return; if (force) WM.key = '';
@@ -245,11 +245,11 @@ function wmNearList() {
   out.sort((a, b) => a.d - b.d); const towns = out.filter(e => e.town).slice(0, 3); return out.filter(e => !e.town || towns.includes(e)).filter((e, i) => i < 16 || e.kind === 'warband').map(e => Object.assign(e, { dir: wmDir(e.x - px, e.y - py) }));
 }
 function wmNearFill() {
-  const el = $('#mapNear'); if (!el) return; WM.near = wmNearList(); WM.nearAt = { x: P.x, y: P.y };
+  const el = $('#mapNear'); if (!el) return; WM.near = wmNearList(); WM.nearAt = { x: P.x, y: P.y }; WM.gh = ghKeeps();
   const row = (e, i) => `<button class="mnr" data-a="mapgo" data-i="${i}"><img alt="" src="${wmIcon(e.kind)}"><span><b>${esc(e.n)}</b>${e.sub ? `<i>${esc(e.sub)}</i>` : ''}</span><em>${e.d < 6 ? 'here' : Math.round(e.d) + ' m'}<small>${e.d < 6 ? '' : WM_DIR2[e.dir]}</small></em></button>`;
   const close = WM.near.filter(e => e.d <= 120), far = WM.near.filter(e => e.d > 120);
   el.innerHTML = `<div class="mnh">Nearby</div>${close.length ? '' : '<p class="mnn">Nothing within a short walk. The nearest places:</p>'}${close.map(e => row(e, WM.near.indexOf(e))).join('')}${close.length && far.length ? '<div class="mnh mnh2">Further off</div>' : ''}${far.map(e => row(e, WM.near.indexOf(e))).join('')}` +
-    '<div class="mnk"><div class="mnh mnh2">Reading the map</div><p><i class="k-you"></i>You, and the way you face</p><p><i class="k-goal"></i>Your tracked goal</p><p><i class="k-safe"></i>Guarded ground: you keep your belongings</p><p><i class="k-loot"></i>Past the red line: full loot</p><p class="mnn">North is up-right, as in the world. Drag to move, pinch or scroll to zoom.</p></div>';
+    `<div class="mnk"><div class="mnh mnh2">Reading the map</div><p><i class="k-you"></i>You, and the way you face</p><p><i class="k-goal"></i>Your tracked goal</p><p><i class="k-safe"></i>Guarded ground: you keep your belongings</p><p><i class="k-loot"></i>Past the red line: full loot</p>${ghKeeps() ? `<p class="mnn" data-gh>${ghKeeps()} After that, all you carry stays on your body.</p>` : ''}<p class="mnn">North is up-right, as in the world. Drag to move, pinch or scroll to zoom.</p></div>`;
 }
 function mapNearToggle(on) { WM.open = on === undefined ? !WM.open : on; const s = $('#mapScr'); s.classList.toggle('near', WM.open); const b = $('#mapnearb'); if (b) b.classList.toggle('ac', WM.open); if (WM.open) wmNearFill(); sizeMap(); WM.key = ''; }
 function mapGo(i) { const e = WM.near[+i]; if (!e) return; WM.sel = { x: e.x, y: e.y, n: e.n, t: GT }; wmCentre(e.x, e.y, Math.max(MV.s, 2.6 * DPR)); if (matchMedia('(max-width:700px), (max-height:500px)').matches) mapNearToggle(false); }
