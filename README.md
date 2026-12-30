@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — The Cemetery Gate pays at the gate
+## v0.367 — The Cemetery Gate pays at the gate
 
 - **The Cemetery Gate.** The longest walk of Sergeant Hale's first errands (443 m there and back) paid 10 gold, and only once you were back. The restless skeleton now carries a purse of 15 gold, for whoever puts it down with their own blade, once. Hale adds 15.
 - **On the way.** When one errand is ready to hand in and another you hold is close by, the arrow goes there first and says so. The skeleton and the letter thief are 73 m apart: both errands together were 795 m of walking, now 461 m.
