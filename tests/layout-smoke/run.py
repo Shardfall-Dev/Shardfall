@@ -81,5 +81,7 @@ with sync_playwright() as p:
 # QA 2026-12-23: touch targets round the player and the left HUD column, at every listed size
 import subprocess
 check(subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hud.py'), f] + ([chrome] if chrome else [])).returncode == 0, 'tests/layout-smoke/hud.py passes')
+# playtest 2026-12-29: the online bar against the Chat log button, and your own bandage online
+check(subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'online_hud.py'), f] + ([chrome] if chrome else [])).returncode == 0, 'tests/layout-smoke/online_hud.py passes')
 check(not errs, 'no page errors', errs[:3])
 print('FAILED' if fails else 'PASS'); sys.exit(1 if fails else 0)

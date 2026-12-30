@@ -14,6 +14,15 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **What a bandage failed at.** A failed bandage says it failed to heal, not that it failed to stop bleeding, for you, for others and for pets.
 - Report: `docs/audits/2026-12-29-qa-01-07.md`.
 
+## v0.367 — Bandage bar online, and buttons out of each other's way
+
+- **Your own bandage shows online.** The bar under your feet runs for as long as the server works on the bandage, its slot is lit, and the help line stops asking you to press what you have already pressed.
+- **Chat log** no longer hides behind the online bar on smaller windows and in the handheld (Steam Deck) size.
+- On a phone held upright the target frame leaves the errand's help line readable, and **Cancel** for a held spell has moved to the edge of the screen: it stood where the person beside you stands, so tapping them let the spell go.
+- **A party invitation no longer shuts your bank, shop or trade.** With a window open the invitation waits: press Party on your own target frame to answer it.
+- An archer who attacks from too far is told to move closer, no longer to walk up and strike.
+- Tests: `tests/layout-smoke/online_hud.py`. Playtest notes: `docs/qa/2026-12-29-phone-pad-party.md`.
+
 ## v0.366 — A chat log you can open
 
 - Missed what someone said? Press **Chat log** by the minimap: every line said near you since you opened the game, with its time and who said it.
