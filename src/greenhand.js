@@ -62,6 +62,9 @@ function ghLine() {
   if (ghActive()) return `<div class="note gh">Greenhand: ${GH.leftText(P.greenhand)} of protection left. Say “${GH.RENOUNCE_LINE}” twice to give it up for good.</div>`;
   return '';
 }
+/* what a death in the wilds costs you as you stand now (QA-06, 2026-12-29): the map's legend, the journal and the gate all told a Greenhand, who keeps
+   everything, that they would lose it. For anyone else '' here, and full loot in the text that asks */
+const ghKeeps = () => ghActive() ? `As a Greenhand you keep your belongings there too, for ${GH.leftText(P.greenhand)} more of play.` : '';
 /* load: a save from before the rule is a veteran; a damaged value never grants protection */
 function ghLoad(c) { P.greenhand = c && c.greenhand !== undefined ? GH.clean(c.greenhand) : GH.veteran(); }
 window.__GH = { ghActive, ghHeld, ghTick, ghLootRefusal, ghSaid, ghHarmRefusal, ghAidRefusal, GHS };   // tests (tests/greenhand-smoke)

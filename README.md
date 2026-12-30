@@ -4,6 +4,16 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — The arrow finds the gate
+
+- **Round the wall, not through it.** The golden arrow leads to the next gate or corner when a wall, a moat or a fence stands between you and your goal, and the map's dashed line bends the same way. From the barracks to the cemetery that is the castle gate, the drawbridge, the road and the cemetery gate. It only points: nobody is walked anywhere, and with nothing in between it is the plain arrow it was (`wayRound`, `src/leads.js`).
+- **The door the arrow marks.** The mark stands in the doorway now, not two metres out in the yard, and Interact beside that door opens it even with a guard at your elbow. A step out of reach it names the door, not somebody behind the wall. At a shop's shut door Interact opens the door, not the shop you have just closed. A click on a door in reach opens it even where the shop's sign hangs across it.
+- **Named from afar.** The arrow names the person you go to, not "The door · 937 m", and it stays on screen while you stand in a doorway.
+- **Dry feet for the Royal Guard.** The two guards of the drawbridge stood in the moat, and the Exchange Bridge watchman in a lamp post. `tests/world-smoke/npc_stands.py` now checks where every person in the realm is put.
+- **What a Greenhand keeps.** The map's key, the journal and Brine Road Gate say that a Greenhand keeps their belongings outside the walls too, and for how long.
+- **What a bandage failed at.** A failed bandage says it failed to heal, not that it failed to stop bleeding, for you, for others and for pets.
+- Report: `docs/audits/2026-12-29-qa-01-07.md`.
+
 ## v0.366 — A chat log you can open
 
 - Missed what someone said? Press **Chat log** by the minimap: every line said near you since you opened the game, with its time and who said it.
