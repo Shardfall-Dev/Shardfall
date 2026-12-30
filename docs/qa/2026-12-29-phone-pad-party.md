@@ -93,7 +93,7 @@ This has not been tried on a real iPhone.
 ### Player experience, not changed
 - **A reload or a break of more than 10 s ends a newcomer's party.** A Greenhand leaves the world after the 10 s grace, and leaving the
   world leaves the party (`World.remove`, `partyGone`); a party of two is dissolved. As designed (`docs/server/LOGOUT.md`), but on a
-  phone a call is enough. Suggestion: hold a member's place for five minutes.
+  phone a call is enough. Suggestion: hold a member's place for five minutes. (Built 2026-12-30: `docs/server/SOCIAL.md` "Parties".)
 - **After a reload the start page puts the gold button on the offline "New character"**, also for somebody who was playing online a moment ago.
 - **Controller, A on a chosen enemy only logs "Selected".** The attack is RT + X, while Space on a keyboard attacks. An owner decision.
 - An archer who runs out of arrows in the wild is told "You have no arrows" at each attack; the help line does not say where to get more.

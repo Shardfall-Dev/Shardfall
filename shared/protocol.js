@@ -412,9 +412,10 @@
    another character in view (you lead a new party, or must lead yours), party { op: 'accept' | 'decline' } answers the invitation
    you hold (it stands 30 s), party { op: 'leave' } leaves, party { op: 'remove', id } (leader only) removes a member, party
    { op: 'loot', on } lets your party loot your body without a crime, or stops it. The invited character hears combat { k:
-   'pinvite', from, name, until }; every member hears combat { k: 'party', id, leader, members: [{ id, nid, name, loot }], msg? }
+   'pinvite', from, name, until }; every member hears combat { k: 'party', id, leader, members: [{ id, nid, name, loot, away? }], msg? }
    after each change (members: [] once you are out of it) and every 2 s combat { k: 'pstat', m: [[nid, hp %, x, y, ghost]] } for
-   the other members in the realm. Not saved: leaving the world leaves the party. No party chat (overhead speech only). Refusals:
+   the other members in the realm. Not saved: leaving the world leaves the party; a member whose line dropped is
+   away: true (nid 0) until it is back or its place, kept five minutes, runs out. No party chat (overhead speech only). Refusals:
    combat { k: 'refused', what: 'party', reason }.
    Since build vNEXT (MP-08c, guilds and guild wars; no version change: older clients ignore the new kinds): a guild is founded at a
    bank counter, counter { op: 'charter', at, name, abbr } (P.GUILD_FOUND_COST gold, confirmed after commit like a purchase). Then

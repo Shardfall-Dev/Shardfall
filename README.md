@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Your place in a party is kept
+
+- **A reload or a lost signal no longer ends your party.** Your place is kept for five minutes from the moment the line dropped, also for a Greenhand, whose body leaves the world after ten seconds. The others are told, the Party window shows who is missing, and a leader who comes back still leads.
+- Leaving the world on purpose from a safe place leaves the party at once, as before. The others can always leave, and a leader can remove a missing member.
+- Server and page; no save or database change. Rules: `PARTY.keepFor` in `server/src/world/party.ts`, docs in `docs/server/SOCIAL.md`. Tests: `tests/server/unit/party.test.ts`.
+
 ## v0.367 — Bandage bar online, and buttons out of each other's way
 
 - **Your own bandage shows online.** The bar under your feet runs for as long as the server works on the bandage, its slot is lit, and the help line stops asking you to press what you have already pressed.

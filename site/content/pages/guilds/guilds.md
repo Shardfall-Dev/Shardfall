@@ -24,6 +24,7 @@ A party is the smallest company. Online you can form one of up to **ten** player
 - Each member may switch on *Let my party loot my body*. Then the others may take from it without becoming criminals.
 - Otherwise a party changes nothing. Attacking a member is judged like any other attack, and there is no party chat, so you
   speak aloud as always. A party lasts until its members leave the world.
+- If your connection drops or your page reloads, your place in the party is kept for five minutes.
 
 ## Guilds
 

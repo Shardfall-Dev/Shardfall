@@ -57,7 +57,12 @@ nobody to party with.
   member is judged by the law like any other, beneficial spells already need no party, and there is **no party chat**: speech
   stays overhead (no chat window, standing decision).
 - **Not saved.** A party lives in the world process: a character that leaves the world (after the logout linger, D-05) leaves
-  its party; a server restart ends every party. A dropped connection that comes back within the linger keeps its place.
+  its party; a server restart ends every party.
+- **A dropped line keeps its place** (2026-12-30, from the playtest `docs/qa/2026-12-29-phone-pad-party.md`). A member whose
+  connection dropped or whose page reloaded keeps its place for `PARTY.keepFor` (5 minutes from the drop), also when its body has
+  already left the world (a Greenhand's does after 10 seconds). The others hear it, and the Party window shows *lost the connection,
+  place kept*. A leader still leads; anyone may leave, and a leader may remove the missing member. Meanwhile nobody may loot by party
+  right what is theirs. Leaving the world on purpose from a safe place leaves the party at once, as before.
 - **Page.** Another player's target frame ⋯ offers **Invite to party** (or **Remove from party** for the leader, with a *Party*
   chip on members); an invitation opens the **Party** window with Accept / Decline; your own target frame has **Party** while
   you are in one. The window lists members (★ the leader, health, distance or *far away*), the loot switch and Leave party.
