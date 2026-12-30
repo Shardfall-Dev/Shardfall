@@ -12,6 +12,7 @@ import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
 import { World, type Actor } from '../../../server/src/world/world';
+import { PARTY, LINES } from '../../../server/src/world/party';
 import { Ledger } from '../../../server/src/world/ledger';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -149,4 +150,39 @@ test('the owner is told where their body lies, nobody else is, and it is gone on
   const body = [...w.remains.values()].find(r => r.owner === b.characterId)!, [x, y, secs] = bodies(b)[0];
   assert.ok(Math.abs(x - body.s.x) < 0.1 && Math.abs(y - body.s.y) < 0.1 && secs > 60, 'the place and the time left'); assert.deepEqual(bodies(a), [], 'another player learns nothing');
   body.cont.items.length = 0; w.sendBodies(b.characterId); assert.deepEqual(bodies(b), [], 'nothing left to fetch');
+});
+
+/* 2026-12-30 (playtest docs/qa/2026-12-29-phone-pad-party.md): a Greenhand's body leaves the world 10 s after its line drops, and a reload
+   longer than that ended the party. The place is kept PARTY.keepFor seconds from the drop. The gateway's order is played: detach, then
+   remove, then a new add of the same character. */
+const drop = (w: World, a: Actor, after: number) => { w.detach(a.characterId); skip(w, after); w.remove(a.characterId); };
+const settle = (w: World) => { for (let i = 0; i < PARTY.statusEvery + 1; i++) w.step(); };
+test('a lost line keeps the place in a party: the others are told, the leader still leads, and the one who returns is in it', () => {
+  const { w, out, a, b, o } = setup(); const pt = form(w, a, b), id = a.characterId;
+  assert.equal(w.party(id, { op: 'loot', on: true }), null); out.length = 0;
+  drop(w, a, 10);
+  assert.equal(w.partyOf(b.characterId), pt); assert.equal(w.partyOf(id), pt); assert.equal(pt.leader, id);
+  const v = last(out, b), m = v.members.find((x: any) => x.id === id);
+  assert.equal(v.msg, LINES.lost('Ann')); assert.equal(m.name, 'Ann'); assert.equal(m.nid, 0); assert.equal(m.away, true);
+  assert.equal(w.partyLoot(id, b.characterId), false, 'no party looting of someone who is not in the world');
+  settle(w); assert.equal(w.partyOf(id), pt, 'the party step leaves it alone');
+  skip(w, 240); out.length = 0;
+  const back = join(w, 'Ann', o.x, o.y, person(true), { id });
+  assert.equal(last(out, b).msg, LINES.back('Ann')); const n = last(out, b).members.find((x: any) => x.id === id); assert.equal(n.nid, back.nid); assert.equal(n.away, undefined);
+  w.sendParty(id); assert.equal(last(out, back).members.length, 2); assert.equal(last(out, back).leader, id);
+  assert.equal(w.partyLoot(id, b.characterId), true, 'the loot switch is as it was left');
+  skip(w, 400); settle(w); assert.equal(w.partyOf(id), pt, 'the old deadline is forgotten');
+});
+test('the kept place runs out five minutes after the line dropped, and an ended party is not waiting for anyone', () => {
+  { const { w, out, a, b } = setup(); form(w, a, b); drop(w, b, 10); skip(w, PARTY.keepFor - 20); settle(w); assert.ok(w.partyOf(b.characterId));
+    skip(w, 20); settle(w); assert.equal(w.partyOf(b.characterId), undefined); assert.equal(w.partyOf(a.characterId), undefined); assert.equal(w.parties.size, 0);
+    assert.match(last(out, a).msg, /Bo leaves the party\..*disbanded/); }
+  { const { w, a, b } = setup(); form(w, a, b); drop(w, a, 10); drop(w, b, 10); skip(w, PARTY.keepFor); settle(w); assert.equal(w.parties.size, 0, 'a party whose members are all gone does not stay'); }
+  { const { w, a, b, o } = setup(); form(w, a, b); drop(w, b, 10); assert.equal(w.party(a.characterId, { op: 'remove', id: b.characterId }), null);
+    const n = join(w, 'Bo', o.x + 1, o.y, person(), { id: b.characterId }); assert.equal(w.partyOf(n.characterId), undefined, 'a leader may remove the missing'); }
+});
+test('no place is kept for a body that stood its five minutes, nor for one who leaves on purpose after coming back', () => {
+  { const { w, a, b } = setup(); form(w, a, b); drop(w, b, PARTY.keepFor - 1); assert.equal(w.partyOf(a.characterId), undefined); }
+  { const { w, a, b, o } = setup(); form(w, a, b); w.detach(b.characterId); skip(w, 3); join(w, 'Bo', o.x + 1, o.y, person(), { id: b.characterId });   // back within the grace
+    w.remove(b.characterId); assert.equal(w.partyOf(a.characterId), undefined, 'left on purpose: gone at once'); }
 });

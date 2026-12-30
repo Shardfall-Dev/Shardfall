@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.368</title>
+<title>Anniabreen Online v0.369</title>
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAwFBMVEWecRz/wS29iyowLzb/qBrMjRo7NTJVT0+qhT3/wDD/0i///39uUhydgkXjsUMMCw8AAAD9uy5KSlL/wy7ZlRr//wA9QlT/tzEqKjClg0AZFhf+02v/qlXImDb+vC75zWXmnRoVExYuJBb/fwD/uy7/vS4mHRE7O0KYfEGuhzb/AAD/uSxWUlP/qgAdHCF0ZEmGXhb/uy7+x0pQOxb/vC7/4XL//1ViWU1oXUuCbUfbpzXorC//zDP/wC9rTRiPZhk4DH2lAAAAQHRSTlP/Yv//Bf+OjYS9/wL////+APv+/v8B/hL+/pD/A/91/////wJPzf////8BKf8D////kv//rf8Di/////8HxP//tDyjsgAAAuBJREFUeNrtllt3ojAUhdHa+8yQGC46CorgDVCng1Wrtf3//6q5cknUAr7Mw5zVxQOwv+xzdmLRwIUybXK1zUvvaOcfhX18CQJ86Yc1AERuB0eEjkHrEuIcgMjdMUIQIjR2W/RGBcDCFHJSGNGwgbkoDfDxakEqFwhswi8FCPNyRP8yRPg9AGcWrVO5s1o5KWId0ceXARuwcGEmb+PKENBd4BcuAXwTREfxdnPX5rVrCsQxAqZ/HtAHvsvcI8RWF7VyxH3XL5rIA2wQPfKV9lw+XS6nHLHnjx4jYJ8E4OkHfBk4E3Idl0DMIDcR5NNIAXifCPtObGXyDGHFjmiD7DQJgEfzUly+o+eqUzTxQsZdAJh9od/vLEWeIqzdXhD6ZgHQEnqHNe/pSnlsFI4gbPKAdP15++Ty+T7mqYcMQOZP73ap/aV+ppa0jS57NwALAXgOIzp/NKf6gv3JqNAGJVAPCEbhMwf0wRpl/Rfb1+a6QmBzQGvahEbOD2vgEKv6iTMYqYT4wJvYUIDvjynxzVL0+p9hb6YrBOuNCsbkXGl4FFEWoDT/iWH0JAssCxZmhMUaPhluamCqywaMwatkQZ+mFlws1oDPRgjJBG4UA8bgtAXIxugDzQTvZASsA9UABigWRA9o/A5MDLDpTyfZAycMYIBi4YbvBQTtHIBswo5qgABkCx2+Hb8DUAMEIFsoC6AGaAuShZIAZoA6kCyUBDADDFC0UA7ADTBA0UI5ADdgUH3v9WdVgHfLHfxl9cur6uCTO+D/3z8rtzAy8gBYfQa6NswAaF4jxiQPSOrsxGYKQE6trfwxTAE/6h2mWw5AB68WgCVJAFq948ySlDOsAqBJyhlWAiQMkNQGkCTlDKsBcJIQfVwBwEnCg3cFAP8qyBlWBIwMOcOKAPn7oDogSa4EnPnY+g/4FwEIPXXbcVwWEMft7hMWccC7i6vxcL/d3v0uVXfb7f1Dg6jINxK4sr4ATR8u5AgW1eoAAAAASUVORK5CYII=">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -41222,9 +41222,10 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    another character in view (you lead a new party, or must lead yours), party { op: 'accept' | 'decline' } answers the invitation
    you hold (it stands 30 s), party { op: 'leave' } leaves, party { op: 'remove', id } (leader only) removes a member, party
    { op: 'loot', on } lets your party loot your body without a crime, or stops it. The invited character hears combat { k:
-   'pinvite', from, name, until }; every member hears combat { k: 'party', id, leader, members: [{ id, nid, name, loot }], msg? }
+   'pinvite', from, name, until }; every member hears combat { k: 'party', id, leader, members: [{ id, nid, name, loot, away? }], msg? }
    after each change (members: [] once you are out of it) and every 2 s combat { k: 'pstat', m: [[nid, hp %, x, y, ghost]] } for
-   the other members in the realm. Not saved: leaving the world leaves the party. No party chat (overhead speech only). Refusals:
+   the other members in the realm. Not saved: leaving the world leaves the party; a member whose line dropped is
+   away: true (nid 0) until it is back or its place, kept five minutes, runs out. No party chat (overhead speech only). Refusals:
    combat { k: 'refused', what: 'party', reason }.
    Since build vNEXT (MP-08c, guilds and guild wars; no version change: older clients ignore the new kinds): a guild is founded at a
    bank counter, counter { op: 'charter', at, name, abbr } (P.GUILD_FOUND_COST gold, confirmed after commit like a purchase). Then
@@ -42402,7 +42403,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.368","protocol":8,"rules":"6e282dac1f728a74d45c07d3bd469c4998260ef600250d31e595ac1bc2667387"};
+const SF_RELEASE = {"build":"0.369","protocol":8,"rules":"307e5340b596376f21e593503dbc69e858a90783a335ad6404ffde48551a69f6"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -45107,7 +45108,7 @@ function owPartyNews(p) {
   const W = ONW; if (!W) return;
   if (p.k === 'pstat') { W.pstat = new Map((p.m || []).filter(r => Array.isArray(r) && r.length >= 5).map(r => [r[0], { hp: r[1], x: r[2], y: r[3], ghost: !!r[4] }])); if (PANEL === 'party') renderPanel(); return; }
   if (p.k === 'pinvite') { W.pinv = { from: p.from, name: String(p.name || 'Someone'), until: GT + (p.until || 30) }; log(p.msg || `${W.pinv.name} invites you to join their party.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (PANEL === 'party') renderPanel(true); else if (!PANEL) openPanel('party'); else log('Press Party on your own target frame to answer.', '#a0e0a0'); return; }   // never pulled out of another window (playtest 2026-12-29: an invitation shut your bank, shop or trade)
-  const had = owInParty(); W.party = Array.isArray(p.members) && p.members.length ? { id: p.id, leader: p.leader, members: p.members.map(m => ({ id: String(m.id), nid: m.nid | 0, name: String(m.name || ''), loot: !!m.loot })) } : null;
+  const had = owInParty(); W.party = Array.isArray(p.members) && p.members.length ? { id: p.id, leader: p.leader, members: p.members.map(m => ({ id: String(m.id), nid: m.nid | 0, name: String(m.name || ''), loot: !!m.loot, away: !!m.away })) } : null;
   if (W.party) W.pinv = null; else W.pstat = new Map();
   if (p.msg) log(p.msg, '#a0e0a0');
   if (PANEL === 'party') { if (!W.party && !W.pinv && had) closePanel(); else renderPanel(true); }
@@ -45120,7 +45121,7 @@ function owPartyPanel() {
     const lead = owPartyLeads(), me = W.party.members.find(m => m.id === W.charId);
     h += `<div class="sec">Party (${W.party.members.length}/${(ONP && ONP.PARTY_MAX) || 10})</div>` + W.party.members.map(m => {
       const self = m.id === W.charId, st = self ? null : W.pstat.get(m.nid), f = self ? P.hp / SF.maxHp(P) : st ? st.hp / 100 : null;
-      const sub = self ? 'You' : !st ? 'far away' : st.ghost ? 'ghost' : howFar(st.x, st.y);
+      const sub = self ? 'You' : m.away ? 'lost the connection, place kept' : !st ? 'far away' : st.ghost ? 'ghost' : howFar(st.x, st.y);
       return `<div class="row"><span class="nm">${m.id === W.party.leader ? '★ ' : ''}${esc(m.name || 'Someone')} <small>${sub}${m.loot ? ' · may be looted' : ''}</small></span>${f !== null && !(st && st.ghost) ? hpBar(f) : ''}${lead && !self ? btn('premove', 'Remove', { id: m.id }) : ''}</div>`; }).join('')
       + `<div class="row"><span class="nm">Let my party loot my body</span>${btn('ploot', me && me.loot ? 'On' : 'Off', { on: me && me.loot ? 0 : 1 }, me && me.loot ? 'on' : '')}</div>`
       + `<p class="note">${lead ? 'You lead: choose another player, press ⋯ and Invite to party.' : 'Only the leader invites.'} There is no party chat: speak aloud as always.</p>`

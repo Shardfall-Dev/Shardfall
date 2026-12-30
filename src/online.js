@@ -2702,7 +2702,7 @@ function owPartyNews(p) {
   const W = ONW; if (!W) return;
   if (p.k === 'pstat') { W.pstat = new Map((p.m || []).filter(r => Array.isArray(r) && r.length >= 5).map(r => [r[0], { hp: r[1], x: r[2], y: r[3], ghost: !!r[4] }])); if (PANEL === 'party') renderPanel(); return; }
   if (p.k === 'pinvite') { W.pinv = { from: p.from, name: String(p.name || 'Someone'), until: GT + (p.until || 30) }; log(p.msg || `${W.pinv.name} invites you to join their party.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (PANEL === 'party') renderPanel(true); else if (!PANEL) openPanel('party'); else log('Press Party on your own target frame to answer.', '#a0e0a0'); return; }   // never pulled out of another window (playtest 2026-12-29: an invitation shut your bank, shop or trade)
-  const had = owInParty(); W.party = Array.isArray(p.members) && p.members.length ? { id: p.id, leader: p.leader, members: p.members.map(m => ({ id: String(m.id), nid: m.nid | 0, name: String(m.name || ''), loot: !!m.loot })) } : null;
+  const had = owInParty(); W.party = Array.isArray(p.members) && p.members.length ? { id: p.id, leader: p.leader, members: p.members.map(m => ({ id: String(m.id), nid: m.nid | 0, name: String(m.name || ''), loot: !!m.loot, away: !!m.away })) } : null;
   if (W.party) W.pinv = null; else W.pstat = new Map();
   if (p.msg) log(p.msg, '#a0e0a0');
   if (PANEL === 'party') { if (!W.party && !W.pinv && had) closePanel(); else renderPanel(true); }
@@ -2715,7 +2715,7 @@ function owPartyPanel() {
     const lead = owPartyLeads(), me = W.party.members.find(m => m.id === W.charId);
     h += `<div class="sec">Party (${W.party.members.length}/${(ONP && ONP.PARTY_MAX) || 10})</div>` + W.party.members.map(m => {
       const self = m.id === W.charId, st = self ? null : W.pstat.get(m.nid), f = self ? P.hp / SF.maxHp(P) : st ? st.hp / 100 : null;
-      const sub = self ? 'You' : !st ? 'far away' : st.ghost ? 'ghost' : howFar(st.x, st.y);
+      const sub = self ? 'You' : m.away ? 'lost the connection, place kept' : !st ? 'far away' : st.ghost ? 'ghost' : howFar(st.x, st.y);
       return `<div class="row"><span class="nm">${m.id === W.party.leader ? '★ ' : ''}${esc(m.name || 'Someone')} <small>${sub}${m.loot ? ' · may be looted' : ''}</small></span>${f !== null && !(st && st.ghost) ? hpBar(f) : ''}${lead && !self ? btn('premove', 'Remove', { id: m.id }) : ''}</div>`; }).join('')
       + `<div class="row"><span class="nm">Let my party loot my body</span>${btn('ploot', me && me.loot ? 'On' : 'Off', { on: me && me.loot ? 0 : 1 }, me && me.loot ? 'on' : '')}</div>`
       + `<p class="note">${lead ? 'You lead: choose another player, press ⋯ and Invite to party.' : 'Only the leader invites.'} There is no party chat: speak aloud as always.</p>`

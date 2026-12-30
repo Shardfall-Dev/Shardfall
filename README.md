@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## v0.368 — The Cemetery Gate pays at the gate, and the arrow finds the gate
+## v0.369 — The Cemetery Gate pays at the gate, and the arrow finds the gate
 
 - **The Cemetery Gate.** The longest walk of Sergeant Hale's first errands (443 m there and back) paid 10 gold, and only once you were back. The restless skeleton now carries a purse of 15 gold, for whoever puts it down with their own blade, once. Hale adds 15.
 - **On the way.** When one errand is ready to hand in and another you hold is close by, the arrow goes there first and says so. The skeleton and the letter thief are 73 m apart: both errands together were 795 m of walking, now 461 m.
@@ -21,6 +21,11 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **What a Greenhand keeps.** The map's key, the journal and Brine Road Gate say that a Greenhand keeps their belongings outside the walls too, and for how long.
 - **What a bandage failed at.** A failed bandage says it failed to heal, not that it failed to stop bleeding, for you, for others and for pets.
 - Report: `docs/audits/2026-12-29-qa-01-07.md`.
+## v0.368 — Your place in a party is kept
+
+- **A reload or a lost signal no longer ends your party.** Your place is kept for five minutes from the moment the line dropped, also for a Greenhand, whose body leaves the world after ten seconds. The others are told, the Party window shows who is missing, and a leader who comes back still leads.
+- Leaving the world on purpose from a safe place leaves the party at once, as before. The others can always leave, and a leader can remove a missing member.
+- Server and page; no save or database change. Rules: `PARTY.keepFor` in `server/src/world/party.ts`, docs in `docs/server/SOCIAL.md`. Tests: `tests/server/unit/party.test.ts`.
 
 ## v0.367 — Bandage bar online, and buttons out of each other's way
 
