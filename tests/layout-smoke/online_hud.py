@@ -4,6 +4,7 @@
 #   - upright on a phone the target frame stands beside the errand card, not over its help line;
 #   - upright, Cancel for a held spell is not where the person beside you stands;
 #   - an invitation to a party leaves an open window alone;
+#   - an archer out of bowshot is told to move closer, not to walk up and strike;
 #   - a bandage the server is working shows its bar under your feet, lights its slot and quiets the help line that asked for it.
 # usage: python3 tests/layout-smoke/online_hud.py Shardfall_vX.html [/path/to/chrome] [--shots DIR]
 import os, sys, json
@@ -63,6 +64,10 @@ with sync_playwright() as p:
       check(r['before'] is False and r['begin'] == [True, 'heal', 15, 0], 'online: a bandage begun is shown while it goes on', r)
       check(r['tended'] is False and r['other'] is True, 'somebody else tending you is not your own bandage, and does not end it', r)
       check(r['slips'] == 2 and r['done'] is None, 'slips are counted and the end clears it', r); check(r['friend'] == [False, 'res', 'Hanna'], 'a friend’s bandage names the friend', r)
+    if not touch:   # an archer was told to walk up to a creature out of bowshot (game.js armedLine asked the weapon for fields it does not have)
+      r = pg.evaluate("""() => { const S = __SF, P = S.P, had = P.equip.weapon, foe = d => ({ name: 'wolf', x: P.x + d, y: P.y }), out = {};
+        out.sword = S.armedLine(foe(6)); P.equip.weapon = S.SF.newItem('shortbow', 1); out.bow = S.armedLine(foe(30)); out.near = S.armedLine(foe(5)); P.equip.weapon = had; return out; }""")
+      check('Walk up' in r['sword'] and 'Out of range' in r['bow'] and 'Walk up' not in r['bow'] and r['near'].endswith('wolf.'), 'attacking from too far: a sword walks up, a bow moves closer, a bow in range says neither', r)
     # an invitation to a party never takes the window you have open (it shut the bank, a shop or a trade); your own target frame answers it
     pg.set_viewport_size({'width': 844, 'height': 390} if touch else {'width': 1280, 'height': 800}); r = pg.evaluate("""() => { const S = __SF, P = S.P, out = {}, inv = { k: 'pinvite', from: 'x', name: 'Aldric', until: 30 }, open = () => { const p = document.getElementById('panel'); return p.hidden ? null : p.dataset.kind; };
       S.ACT.close(); P.sel = null; S.owPartyNews(inv); out.free = open(); S.ACT.close(); S.openPanel('skills'); S.owPartyNews(inv); out.busy = open(); out.log = S.LOG[S.LOG.length - 1].t;
