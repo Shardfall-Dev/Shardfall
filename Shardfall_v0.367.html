@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.366</title>
+<title>Anniabreen Online v0.367</title>
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAwFBMVEWecRz/wS29iyowLzb/qBrMjRo7NTJVT0+qhT3/wDD/0i///39uUhydgkXjsUMMCw8AAAD9uy5KSlL/wy7ZlRr//wA9QlT/tzEqKjClg0AZFhf+02v/qlXImDb+vC75zWXmnRoVExYuJBb/fwD/uy7/vS4mHRE7O0KYfEGuhzb/AAD/uSxWUlP/qgAdHCF0ZEmGXhb/uy7+x0pQOxb/vC7/4XL//1ViWU1oXUuCbUfbpzXorC//zDP/wC9rTRiPZhk4DH2lAAAAQHRSTlP/Yv//Bf+OjYS9/wL////+APv+/v8B/hL+/pD/A/91/////wJPzf////8BKf8D////kv//rf8Di/////8HxP//tDyjsgAAAuBJREFUeNrtllt3ojAUhdHa+8yQGC46CorgDVCng1Wrtf3//6q5cknUAr7Mw5zVxQOwv+xzdmLRwIUybXK1zUvvaOcfhX18CQJ86Yc1AERuB0eEjkHrEuIcgMjdMUIQIjR2W/RGBcDCFHJSGNGwgbkoDfDxakEqFwhswi8FCPNyRP8yRPg9AGcWrVO5s1o5KWId0ceXARuwcGEmb+PKENBd4BcuAXwTREfxdnPX5rVrCsQxAqZ/HtAHvsvcI8RWF7VyxH3XL5rIA2wQPfKV9lw+XS6nHLHnjx4jYJ8E4OkHfBk4E3Idl0DMIDcR5NNIAXifCPtObGXyDGHFjmiD7DQJgEfzUly+o+eqUzTxQsZdAJh9od/vLEWeIqzdXhD6ZgHQEnqHNe/pSnlsFI4gbPKAdP15++Ty+T7mqYcMQOZP73ap/aV+ppa0jS57NwALAXgOIzp/NKf6gv3JqNAGJVAPCEbhMwf0wRpl/Rfb1+a6QmBzQGvahEbOD2vgEKv6iTMYqYT4wJvYUIDvjynxzVL0+p9hb6YrBOuNCsbkXGl4FFEWoDT/iWH0JAssCxZmhMUaPhluamCqywaMwatkQZ+mFlws1oDPRgjJBG4UA8bgtAXIxugDzQTvZASsA9UABigWRA9o/A5MDLDpTyfZAycMYIBi4YbvBQTtHIBswo5qgABkCx2+Hb8DUAMEIFsoC6AGaAuShZIAZoA6kCyUBDADDFC0UA7ADTBA0UI5ADdgUH3v9WdVgHfLHfxl9cur6uCTO+D/3z8rtzAy8gBYfQa6NswAaF4jxiQPSOrsxGYKQE6trfwxTAE/6h2mWw5AB68WgCVJAFq948ySlDOsAqBJyhlWAiQMkNQGkCTlDKsBcJIQfVwBwEnCg3cFAP8qyBlWBIwMOcOKAPn7oDogSa4EnPnY+g/4FwEIPXXbcVwWEMft7hMWccC7i6vxcL/d3v0uVXfb7f1Dg6jINxK4sr4ATR8u5AgW1eoAAAAASUVORK5CYII=">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -413,6 +413,7 @@ body.portrait #ghost{left:8px;top:calc(env(safe-area-inset-top) + 112px);width:c
 #topr .tcol{display:flex;flex-direction:column;gap:4px}#topr .tcol:not(:has(button:not([hidden]))){display:none}
 #b-heard{position:relative;width:42px;height:42px;font-size:10px;line-height:1.05}#b-heard[hidden]{display:none}#b-heard.new{box-shadow:0 0 0 2px #ffd060,0 2px 5px rgba(0,0,0,.6)}
 #b-heard i{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;padding:0 3px;box-sizing:border-box;border-radius:9px;background:#ffd060;color:#241505;font:700 11px/17px var(--px);font-style:normal;text-shadow:none}#b-heard i[hidden]{display:none}
+@media (min-width:621px) and (max-width:1400px){body.online #b-heard{margin-top:50px}}body.online.hh #b-heard{margin-top:50px}   /* a small computer screen, a tablet, the handheld size (Steam Deck): the online bar reached over the button, and a press on it opened nothing */
 @media (max-height:500px) and (orientation:landscape){body.online #b-heard{margin-top:46px}}   /* a phone on its side: the online bar reaches this far right, so the button stands under it */
 @media (max-height:500px) and (orientation:landscape) and (max-width:620px){body.online #b-heard{margin-top:96px}}   /* the smallest phones: the bar is two rows */
 .chl{padding:3px 0;overflow-wrap:anywhere}.chl b{color:#f2dfa8}.chl.own b{color:#9fd0ff}
@@ -577,6 +578,8 @@ ol.steps{margin:4px 0 6px;padding-left:22px}ol.steps li{margin:3px 0}ol.steps li
 #tgt.slim .tf-hp{margin:0 8px 0 0;height:3px}
 body.portrait #tgt{left:auto;right:8px;transform:none;top:calc(env(safe-area-inset-top) + 104px);width:200px}
 body.portrait #tgt.pop-in{animation:popin .12s ease-out}
+@media (max-width:620px){body.portrait:has(#tgt:not([hidden])) #obj{max-width:calc(100vw - 232px)}}   /* playtest 2026-12-29: upright, the target frame (200 px, on the right) lay over the end of the errand and its help line; the errand card keeps to its own side while somebody is selected */
+body.portrait #b-mcancel{--x:4px!important;--y:95px!important}   /* and Cancel for a held spell stood right beside you: a tap meant for the friend or the foe next to you let the spell go. It stands at the edge, between Interact and Attack */
 body.portrait #tgt.slim:has(.tf-h>.btn) .tf-h{flex-wrap:wrap;row-gap:0;justify-content:flex-end}body.portrait #tgt.slim:has(.tf-h>.btn) .tf-n{flex:1 0 calc(100% - 24px);-webkit-line-clamp:2;padding-top:4px}   /* upright, beside Trade or Talk a name had room for one letter ("A…"): it has its own row */
 #tgt:has(.tf-more.on){z-index:10}   /* opened with ⋯ on a sideways phone, the strip Last · Target · Self lay over its last buttons */
 
@@ -24760,7 +24763,7 @@ function setWar(on, why) {
 }
 function toggleWar() { if (P.ghost) return; setWar(!P.war); }
 /* you swing by yourself once in reach: from farther off the line says to walk up (or, with a bow, that you are out of range) */
-function armedLine(t) { const w = wDef(), d = dist(t, P); return 'Attack armed on ' + t.name + '.' + (w && w.reach && d > w.reach + .3 ? w.type === 'archery' || w.ranged ? ' Out of range: move closer.' : ' Walk up to it: you strike by yourself.' : ''); }
+function armedLine(t) { const w = wDef(), d = dist(t, P); return 'Attack armed on ' + t.name + '.' + (w && w.reach && d > w.reach + .3 ? w.ammo ? ' Out of range: move closer.' : ' Walk up to it: you strike by yourself.' : ''); }
 /* engage a chosen target from the combat stance; attacking an innocent is a crime, so it asks once */
 function armOn(t) {
   if (P.ghost || !t) return false;
@@ -29614,6 +29617,7 @@ function gqAccept(id) {
   gqAll()[id] = { s: 'active', p: [], at: GT }; P.cx.track = id; snd('quest.accept');
   log(`Quest accepted: ${d.n}.`, '#ffe08a'); if (id === 'BW1') log(`Hale points out of the door: “The yard, south of the barracks. ${tutMelee(wDef()) ? 'Weapon in hand, war mode, and go.' : 'Take the sword from your pack in hand first.'}”`, '#b6a68a'); if (id === 'CG1') log(tutDay() ? 'The cemetery gate is north of the castle, past the north road. Daylight: a good time to go.' : 'It is night. More of the dead walk in the cemetery now; Hale would wait for day.', '#b6a68a'); if (id === 'ED1') log('Tobias’s anvil stands beside the mine forge. Open crafting there: Weapons, then Dagger, in iron.', '#b6a68a'); if (id === 'FI1') log('Take your own pickaxe to the mountain face by the King’s Mine mouth. Hal Brightwater sells one if you have none.', '#b6a68a'); if (id === 'M1' || id === 'S1') log('You may use the guild pick at the marked Quay faces' + (id === 'S1' ? ', and Mara\'s tongs at her anvil.' : '.'), '#b6a68a');
   if (typeof BDS !== 'undefined' && BDS.esc) questEvent({ type: 'escort', op: 'take' });   // the traveller taken on before the work was asked for counts (server quests: World.questCounter)
+  if (id === 'RD1' && P.mount) questEvent({ type: 'ride', op: 'up' });   // and so does the horse you came on: a rider at Bree's was told to ride a horse
   save(); if (PANEL && P.talkTo && gqAway(id)) closePanel(); else renderPanel(true);
 }
 /* the reward and the last words of the way it ended (GQD[id].ends: sell, keep); without one, the giver's own */
@@ -35321,7 +35325,7 @@ function npcAction(t) { if (t.role === 'banker' || t.role === 'campbank') return
 const hpBar = (f, col) => `<div class="bar sm tf-hp"><i style="width:${Math.round(cl(f, 0, 1) * 100)}%;background:${col || (f > .5 ? '#5fd068' : f > .25 ? '#f0c040' : '#f04848')}"></i></div>`;
 function tfModel(t) {
   const m = { dot: 'neu', name: '', sub: [], bar: '', chips: [], acts: '', more: '' }; const dm = Math.round(tgtDist(t)) + ' m';
-  if (t === P) { m.dot = 'self'; m.name = P.name; m.sub.push('You'); m.bar = hpBar(P.hp / SF.maxHp(P)); m.acts = btn('useitem', 'Bandage', { id: 'bandage' }) + (typeof owInParty === 'function' && owInParty() ? btn('popen', 'Party', {}) : '') + (typeof owGuild === 'function' && ONW && ONW.guildOn ? btn('gopen', 'Guild', {}) : ''); m.more = btn('abil', 'Anatomy', { id: 'anatomy' }); }   // MP-08b: your party; MP-08c: your guild
+  if (t === P) { m.dot = 'self'; m.name = P.name; m.sub.push('You'); m.bar = hpBar(P.hp / SF.maxHp(P)); const inv = typeof owInParty === 'function' && ONW && ONW.pinv && ONW.pinv.until > GT; m.acts = (inv ? btn('popen', 'Party', {}, 'ac') : '') + btn('useitem', 'Bandage', { id: 'bandage' }) + (!inv && typeof owInParty === 'function' && owInParty() ? btn('popen', 'Party', {}) : '') + (typeof owGuild === 'function' && ONW && ONW.guildOn ? btn('gopen', 'Guild', {}) : ''); m.more = btn('abil', 'Anatomy', { id: 'anatomy' }); }   // MP-08b: your party (an invitation waiting comes first: a phone shows only the first button); MP-08c: your guild
   else if (t.kind === 'player') { const n = t.noto || 'innocent'; m.dot = n === 'murderer' ? 'red' : n === 'criminal' ? 'grey' : 'blue'; m.name = t.name; m.sub.push(cap1(n)); m.sub.push(dm); m.bar = t.ghost ? '' : hpBar(t.hp / t.max); }
   else if (t.kind === 'remote') { m.dot = 'blue'; m.name = t.name; m.sub.push(t.ghost ? 'Ghost' : t.title || 'Player'); m.sub.push(dm);   // another player online (src/online.js); MP-06-02: Trade
     m.acts = (t.ghost ? '' : btn('tropen', 'Trade', {}, 'ac')) + btn('bandother', t.ghost ? 'Resurrect' : 'Bandage', {});
@@ -42306,7 +42310,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.366","protocol":8,"rules":"6e282dac1f728a74d45c07d3bd469c4998260ef600250d31e595ac1bc2667387"};
+const SF_RELEASE = {"build":"0.367","protocol":8,"rules":"6e282dac1f728a74d45c07d3bd469c4998260ef600250d31e595ac1bc2667387"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -44024,7 +44028,6 @@ function owResume(w) {   // a reconnect: the server's position replaces the pred
   W.invBack = true;   // the inventory that follows is the first after the line came back (hsDeedTrack)
   W.hbSent = null; W.lkSent = null; W.skSent = {}; W.kitSent = null;   // MP-05-03b: tell the server the hotbar again (the change may not have reached it)
   W.seq = 0;   // a new connection numbers its intents from 0 again, as the server expects (SF-QA-016)
-  if (W.nid !== y.nid) P.bandage = null;   // a character made anew: its bandage ended with the old one
   W.nid = y.nid;   // after the grace ran out the server made the character anew, with a new id (SF-QA-017)
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;   // the old ids mean nothing now; the server re-announces everyone in view
   if (P.task && P.task.online && OW_TASK_STOP[P.task.kind]) { log(`${P.task.label} stopped when the connection dropped.`, '#ffb070'); P.task = null; }   // work the server let go of with the line; its bar would hang here for good
@@ -44124,12 +44127,12 @@ function onlineStep(dt) {
   for (let i = TIMERS.length - 1; i >= 0; i--) if (GT >= TIMERS[i].t) { const t = TIMERS.splice(i, 1)[0]; try { t.fn(); } catch (e) { console.error(e); } }
   for (let i = FX.length - 1; i >= 0; i--) if (GT - FX[i].t0 > FX[i].dur) FX.splice(i, 1);
   if (!P || !ONW) return; const W = ONW;
-  if (P.bandage && (P.ghost || GT > P.bandage.t1 + 3)) P.bandage = null;   // death ends it, and so does word that never came
   const live = W.L && W.L.ws && W.L.ws.readyState === 1 && W.L.status === 'connected';
   for (let i = EFX.length - 1; i >= 0; i--) { const f = EFX[i]; if ((f.until && GT > f.until) || (f.k === 'proj' && GT > f.t1 + .05)) EFX.splice(i, 1); }   // what flew and landed (game.js update does this offline)
   if (live && ++W.hbTick >= 20) { W.hbTick = 0; owHotbarSync(); roadNotice(); wpNotice(); owAutoPay(); drillTalk(); }
   if (live && W.voyages) annTick();   // walking into a public moongate opens its picker, as offline (nothing opened it online before)
   const mi = moveIntent(); let moving = live && mi.want > 0 && (mi.vx || mi.vy) && W.pending.length < OW_MAX_PENDING && !(P.rooted > GT);   // MP-05-02: a Paralyzing Blow holds you (the server stands you still too)
+  if (P.bandage && (P.ghost || ONW.L.status !== 'connected' || GT > P.bandage.t1 + 3)) P.bandage = null;
   if (P.stam <= 0 && P.sprintOn) { P.sprintOn = false; log('Out of stamina. Sprint off.', '#ffb070'); }
   let r; owAskTick(W);
   if (moving && owBehind(W) > 5 && (W.skip = (W.skip || 0) + 1) % 5 === 0) { r = { moved: 0, speed: P.speed }; W.skips = (W.skips || 0) + 1; }   // nothing sent, nothing walked: the character is a step behind on both sides alike
@@ -45011,7 +45014,7 @@ function owBodyLine(lead) { const b = owBodies()[0]; return b ? `${lead}Your bod
 function owPartyNews(p) {
   const W = ONW; if (!W) return;
   if (p.k === 'pstat') { W.pstat = new Map((p.m || []).filter(r => Array.isArray(r) && r.length >= 5).map(r => [r[0], { hp: r[1], x: r[2], y: r[3], ghost: !!r[4] }])); if (PANEL === 'party') renderPanel(); return; }
-  if (p.k === 'pinvite') { W.pinv = { from: p.from, name: String(p.name || 'Someone'), until: GT + (p.until || 30) }; log(p.msg || `${W.pinv.name} invites you to join their party.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (PANEL !== 'party') openPanel('party'); else renderPanel(true); return; }
+  if (p.k === 'pinvite') { W.pinv = { from: p.from, name: String(p.name || 'Someone'), until: GT + (p.until || 30) }; log(p.msg || `${W.pinv.name} invites you to join their party.`, '#a0e0a0'); try { snd('ui.open'); } catch (x) { } if (PANEL === 'party') renderPanel(true); else if (!PANEL) openPanel('party'); else log('Press Party on your own target frame to answer.', '#a0e0a0'); return; }   // never pulled out of another window (playtest 2026-12-29: an invitation shut your bank, shop or trade)
   const had = owInParty(); W.party = Array.isArray(p.members) && p.members.length ? { id: p.id, leader: p.leader, members: p.members.map(m => ({ id: String(m.id), nid: m.nid | 0, name: String(m.name || ''), loot: !!m.loot })) } : null;
   if (W.party) W.pinv = null; else W.pstat = new Map();
   if (p.msg) log(p.msg, '#a0e0a0');
@@ -45161,7 +45164,7 @@ function owTrapPanel() {
 }
 PANELS.bwtraps = owTrapPanel;
 Object.assign(window.__SF, { owGuildStanding, owTrapPanel, owTrapNews, owTrapNear });
-Object.assign(window.__SF, { owRecAgain, owInventory, owCounterAct, owBar, owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; }, owHotbarSync, ONP });   // for the browser suites (a page only fools itself: the server decides)
+Object.assign(window.__SF, { owRecAgain, owInventory, owCounterAct, owBar, owStdPanel, owStdNews, owStdCarrier, owStdOnw: o => { ONW = o; }, owHotbarSync, owUseNews, owPartyNews, armedLine, ONP });   // for the browser suites (a page only fools itself: the server decides)
 function owStdOpen(at) { const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070'); W.stdAt = at; openPanel('bwstd'); }
 function owBannerOpen(stone) {
   const W = ONW; if (!W || !W.bannerOn) return log('The banner war is not open on this server.', '#ffb070');
@@ -45569,12 +45572,17 @@ function owRunEntry(s) {
   log('Not available online yet: ' + (s.k === 'act' && typeof ABIL !== 'undefined' && ABIL[s.id] ? ABIL[s.id].n : 'that action') + '.', '#ffb070');
 }
 /* what the server says about a use: the line to show, numbers over heads, a potion's cooldown, being fed or poisoned */
+/* your own bandage while the server works it (P.bandage, as offline): the bar under your feet, the lit slot, the hands at work and the
+   Greenhand's help line all read it. Without it nothing showed for the 15 seconds, and the help line went on asking for the bandage that was
+   already going on. a: somebody else's hands. A bandage that is never answered (a lost line, a reconnect) ends by itself (onlineStep) */
+function owBandNews(p, t) {
+  if (p.id !== 'bandage' || p.a) return;
+  if (p.ph === 'begin') { const e = t || { name: 'your patient' }, dur = Number.isFinite(p.dur) && p.dur > 0 ? p.dur : SF.firstAidTime(p.kind === 'cure' || p.kind === 'res' ? p.kind : 'heal', e === P); P.bandage = { e, self: e === P, kind: p.kind === 'cure' || p.kind === 'res' ? p.kind : 'heal', t0: GT, t1: GT + dur, slips: 0 }; }
+  else if (p.ph === 'slip') { if (P.bandage) P.bandage.slips = p.slips || P.bandage.slips + 1; }
+  else if (p.ph === 'done') P.bandage = null;
+}
 function owUseNews(p, a, t) {
-  /* the bandage under way, for the eyes only (the server keeps the real one): the bar over the action bar, the slot's glow and the help line all read
-     P.bandage, which stayed empty online, so the line said "Press F to bandage yourself" for the fifteen seconds it was going on */
-  if (p.id === 'bandage' && p.ph === 'begin') { const self = !p.t || t === P; P.bandage = { online: true, e: self ? P : t || { name: 'them' }, kind: p.kind || 'heal', self, t0: GT, t1: GT + (p.dur || 10), slips: 0 }; }
-  if (p.id === 'bandage' && p.ph === 'slip' && P.bandage) P.bandage.slips = p.slips || P.bandage.slips + 1;
-  if (p.id === 'bandage' && p.ph === 'done' && !p.a) P.bandage = null;   // a: someone else's bandage on you
+  owBandNews(p, t);
   if (p.ph === 'begin') { try { snd(p.id === 'bandage' ? 'item.bandage' : 'item.drink', { key: 'P' }); } catch (e) { } }
   if (p.ph === 'done' && p.id !== 'bandage' && p.id !== 'poison') { const c = SF.CONSUMABLES[p.id]; if (c) { try { VFX.drink(P, SF_DRINK(c)); } catch (e) { } P.cd = P.cd || {}; P.cd[c.fam] = GT + (p.cd || c.cd); P.consumeGap = GT + SF.CONSUME_GAP; } try { snd(SF.ITEMS[p.id] && SF.ITEMS[p.id].use === 'eat' ? 'item.eat' : 'item.drink', { key: 'P' }); } catch (e) { } }
   if (p.fed) P.fed = GT + p.fed;

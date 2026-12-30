@@ -815,7 +815,7 @@ function setWar(on, why) {
 }
 function toggleWar() { if (P.ghost) return; setWar(!P.war); }
 /* you swing by yourself once in reach: from farther off the line says to walk up (or, with a bow, that you are out of range) */
-function armedLine(t) { const w = wDef(), d = dist(t, P); return 'Attack armed on ' + t.name + '.' + (w && w.reach && d > w.reach + .3 ? w.type === 'archery' || w.ranged ? ' Out of range: move closer.' : ' Walk up to it: you strike by yourself.' : ''); }
+function armedLine(t) { const w = wDef(), d = dist(t, P); return 'Attack armed on ' + t.name + '.' + (w && w.reach && d > w.reach + .3 ? w.ammo ? ' Out of range: move closer.' : ' Walk up to it: you strike by yourself.' : ''); }
 /* engage a chosen target from the combat stance; attacking an innocent is a crime, so it asks once */
 function armOn(t) {
   if (P.ghost || !t) return false;

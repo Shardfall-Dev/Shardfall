@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.366</title>
+<title>Anniabreen Online v0.367</title>
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAwFBMVEWecRz/wS29iyowLzb/qBrMjRo7NTJVT0+qhT3/wDD/0i///39uUhydgkXjsUMMCw8AAAD9uy5KSlL/wy7ZlRr//wA9QlT/tzEqKjClg0AZFhf+02v/qlXImDb+vC75zWXmnRoVExYuJBb/fwD/uy7/vS4mHRE7O0KYfEGuhzb/AAD/uSxWUlP/qgAdHCF0ZEmGXhb/uy7+x0pQOxb/vC7/4XL//1ViWU1oXUuCbUfbpzXorC//zDP/wC9rTRiPZhk4DH2lAAAAQHRSTlP/Yv//Bf+OjYS9/wL////+APv+/v8B/hL+/pD/A/91/////wJPzf////8BKf8D////kv//rf8Di/////8HxP//tDyjsgAAAuBJREFUeNrtllt3ojAUhdHa+8yQGC46CorgDVCng1Wrtf3//6q5cknUAr7Mw5zVxQOwv+xzdmLRwIUybXK1zUvvaOcfhX18CQJ86Yc1AERuB0eEjkHrEuIcgMjdMUIQIjR2W/RGBcDCFHJSGNGwgbkoDfDxakEqFwhswi8FCPNyRP8yRPg9AGcWrVO5s1o5KWId0ceXARuwcGEmb+PKENBd4BcuAXwTREfxdnPX5rVrCsQxAqZ/HtAHvsvcI8RWF7VyxH3XL5rIA2wQPfKV9lw+XS6nHLHnjx4jYJ8E4OkHfBk4E3Idl0DMIDcR5NNIAXifCPtObGXyDGHFjmiD7DQJgEfzUly+o+eqUzTxQsZdAJh9od/vLEWeIqzdXhD6ZgHQEnqHNe/pSnlsFI4gbPKAdP15++Ty+T7mqYcMQOZP73ap/aV+ppa0jS57NwALAXgOIzp/NKf6gv3JqNAGJVAPCEbhMwf0wRpl/Rfb1+a6QmBzQGvahEbOD2vgEKv6iTMYqYT4wJvYUIDvjynxzVL0+p9hb6YrBOuNCsbkXGl4FFEWoDT/iWH0JAssCxZmhMUaPhluamCqywaMwatkQZ+mFlws1oDPRgjJBG4UA8bgtAXIxugDzQTvZASsA9UABigWRA9o/A5MDLDpTyfZAycMYIBi4YbvBQTtHIBswo5qgABkCx2+Hb8DUAMEIFsoC6AGaAuShZIAZoA6kCyUBDADDFC0UA7ADTBA0UI5ADdgUH3v9WdVgHfLHfxl9cur6uCTO+D/3z8rtzAy8gBYfQa6NswAaF4jxiQPSOrsxGYKQE6trfwxTAE/6h2mWw5AB68WgCVJAFq948ySlDOsAqBJyhlWAiQMkNQGkCTlDKsBcJIQfVwBwEnCg3cFAP8qyBlWBIwMOcOKAPn7oDogSa4EnPnY+g/4FwEIPXXbcVwWEMft7hMWccC7i6vxcL/d3v0uVXfb7f1Dg6jINxK4sr4ATR8u5AgW1eoAAAAASUVORK5CYII=">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -413,6 +413,7 @@ body.portrait #ghost{left:8px;top:calc(env(safe-area-inset-top) + 112px);width:c
 #topr .tcol{display:flex;flex-direction:column;gap:4px}#topr .tcol:not(:has(button:not([hidden]))){display:none}
 #b-heard{position:relative;width:42px;height:42px;font-size:10px;line-height:1.05}#b-heard[hidden]{display:none}#b-heard.new{box-shadow:0 0 0 2px #ffd060,0 2px 5px rgba(0,0,0,.6)}
 #b-heard i{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;padding:0 3px;box-sizing:border-box;border-radius:9px;background:#ffd060;color:#241505;font:700 11px/17px var(--px);font-style:normal;text-shadow:none}#b-heard i[hidden]{display:none}
+@media (min-width:621px) and (max-width:1400px){body.online #b-heard{margin-top:50px}}body.online.hh #b-heard{margin-top:50px}   /* a small computer screen, a tablet, the handheld size (Steam Deck): the online bar reached over the button, and a press on it opened nothing */
 @media (max-height:500px) and (orientation:landscape){body.online #b-heard{margin-top:46px}}   /* a phone on its side: the online bar reaches this far right, so the button stands under it */
 @media (max-height:500px) and (orientation:landscape) and (max-width:620px){body.online #b-heard{margin-top:96px}}   /* the smallest phones: the bar is two rows */
 .chl{padding:3px 0;overflow-wrap:anywhere}.chl b{color:#f2dfa8}.chl.own b{color:#9fd0ff}
@@ -577,6 +578,8 @@ ol.steps{margin:4px 0 6px;padding-left:22px}ol.steps li{margin:3px 0}ol.steps li
 #tgt.slim .tf-hp{margin:0 8px 0 0;height:3px}
 body.portrait #tgt{left:auto;right:8px;transform:none;top:calc(env(safe-area-inset-top) + 104px);width:200px}
 body.portrait #tgt.pop-in{animation:popin .12s ease-out}
+@media (max-width:620px){body.portrait:has(#tgt:not([hidden])) #obj{max-width:calc(100vw - 232px)}}   /* playtest 2026-12-29: upright, the target frame (200 px, on the right) lay over the end of the errand and its help line; the errand card keeps to its own side while somebody is selected */
+body.portrait #b-mcancel{--x:4px!important;--y:95px!important}   /* and Cancel for a held spell stood right beside you: a tap meant for the friend or the foe next to you let the spell go. It stands at the edge, between Interact and Attack */
 body.portrait #tgt.slim:has(.tf-h>.btn) .tf-h{flex-wrap:wrap;row-gap:0;justify-content:flex-end}body.portrait #tgt.slim:has(.tf-h>.btn) .tf-n{flex:1 0 calc(100% - 24px);-webkit-line-clamp:2;padding-top:4px}   /* upright, beside Trade or Talk a name had room for one letter ("A…"): it has its own row */
 #tgt:has(.tf-more.on){z-index:10}   /* opened with ⋯ on a sideways phone, the strip Last · Target · Self lay over its last buttons */
 
