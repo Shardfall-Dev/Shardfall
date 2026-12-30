@@ -570,6 +570,7 @@ with sync_playwright() as p:
     near('Bess Kettleby'); S.ACT.gqacc({ q: 'MY3' }); Q({ type: 'make', out: 'cookedmeat', mat: null, qty: 4 }); give('cookedmeat', 4); S.ACT.gqclaim({ q: 'MY3' }); out.t.my3 = done('MY3');
     near('Wat'); S.ACT.gqacc({ q: 'TM2' }); Q({ type: 'tame', mon: 'hare' }); out.t.tm2n = (S.gq('TM2').p || []).slice(); Q({ type: 'tame', mon: 'horse' }); S.ACT.gqclaim({ q: 'TM2' }); out.t.tm2 = done('TM2');
     near('Bree Holloway'); S.ACT.gqacc({ q: 'RD1' }); Q({ type: 'ride', op: 'up' }); Q({ type: 'stable', op: 'in' }); S.ACT.gqclaim({ q: 'RD1' }); out.t.rd1 = done('RD1');
+    { const G = S.gqAll(), old = G.RD1, m0 = P.mount; delete G.RD1; P.mount = { type: 'horse', id: 'x' }; S.ACT.gqacc({ q: 'RD1' }); out.t.rd1m = (S.gq('RD1').p || [])[0]; P.mount = m0; G.RD1 = old; }   // the horse you came on counts
     near('Adda'); S.ACT.gqacc({ q: 'VS1' }); Q({ type: 'voyage', kind: 'boat', to: 'Moonglen' }); Q({ type: 'talk', npc: 'Sela, college bank' }); S.ACT.gqclaim({ q: 'VS1' }); out.t.vs1 = done('VS1');
     near('Merrin'); S.ACT.gqacc({ q: 'VS2' }); Q({ type: 'make', out: 'bandage', mat: null, qty: 10 }); give('bandage', 5); S.ACT.gqclaim({ q: 'VS2' }); out.t.vs2 = done('VS2');
     near('Brother Lune'); S.ACT.gqacc({ q: 'VS3' }); for (let i = 0; i < 4; i++) kill('skeleton'); S.ACT.gqclaim({ q: 'VS3' }); out.t.vs3 = done('VS3');
@@ -582,6 +583,7 @@ with sync_playwright() as p:
   check(t['my2n'] in ([], [0]) and t['my2'] == 'done', 'Ratmen in the Old Workings: a rat is not a ratman', t)
   check(t['my3'] == 'done' and t['tm2n'] in ([], [0]) and t['tm2'] == 'done', 'Supper for the Shift and A Horse of Your Own: cooked meat, a horse (not a hare)', t)
   check(all(t[k] == 'done' for k in ('rd1', 'vs1', 'vs2', 'vs3', 'br1', 'ml1')), 'Saddle Up, Word for Moonglen, Cloth for the Wounded, The Drowned Dead, Arrows for the Wardens, The Lamps of Moonglen', t)
+  check(t.get('rd1m') == 1, 'Saddle Up: the horse you came on counts as ridden', t.get('rd1m'))
   check(t['ft1a'] == 'active' and t['ft1n'] in ([], [0]) and t['ft1'] == 'done', 'Footpads in the Outer Fields: open without the sword drills; only footpads count', t)
   # 10i. Road quests, batch 7: Brackenwold, Moonglen, Vespar, the six dungeons. Taken and paid at the giver by the page's own panel
   # actions; kills are real blows (damageMon) and talks the game's own talk(); the other steps are fed as their events (the real

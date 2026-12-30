@@ -98,6 +98,7 @@ class J(FA.Bot):
         if u['panel'] or await s.p.evaluate(FA.SHUT):
           d = await s.p.evaluate("() => { const S = __SF, P = S.P, d = S.DOORS.filter(d => !d.open).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y))[0], q = S.pxOf((d.col[0] + d.col[2]) / 2, (d.col[1] + d.col[3]) / 2); return { x: d.x, y: d.y, scr: [(q[0] - S.CAM.x) / S.CAM.f, (q[1] - S.CAM.y) / S.CAM.f] }; }")
           s.ev('DOOR', e_gave=u['panel'], talk=u['talk'], sel=u['sel'], door=d, me=[u['x'], u['y']], last=s.lines[-2:]); await s.shut(); await s.p.mouse.click(d['scr'][0], d['scr'][1] - 24); await asyncio.sleep(.7); s.ev('door click', open=not await s.p.evaluate(FA.SHUT), panel=(await s.eye())['panel'])
+          if await s.p.evaluate(FA.SHUT): await s.shut(); await s.key('Escape', .4); w = await s.eye(); await s.key('e', .8); s.ev('door after Esc', sel=w['sel'], open=not await s.p.evaluate(FA.SHUT), panel=(await s.eye())['panel']); await s.shut()
     await s.walk(0, 0); return 'late'
   async def see(s): return await super().see() if s.left() > 0 else (_ for _ in ()).throw(Gone('time is up'))
   async def key(s, k, w=.35): await s.walk(0, 0); await s.p.keyboard.press(k); await asyncio.sleep(w)
@@ -236,6 +237,7 @@ class J(FA.Bot):
       if not p: p = v['to'] and [v['to']['x'], v['to']['y']]
       if not p: s.say('nobody says where', who, 'is'); return False
       r = await s.go(p[0], p[1], 1.9, 200, lambda q: False)
+      if r == 'blocked' and math.hypot(v['x'] - p[0], v['y'] - p[1]) > 60 and await s.gateto(p): continue
       if r != 'there': s.say('to', who, r); await asyncio.sleep(1); continue
       await s.shut(); await s.key('e', 1); v = await s.eye()
       if v['panel'] and v['panel'] != 'craft' and v['talk'] and v['talk'].startswith(who): s.mark('spoke to a person', who=v['talk']); return True
@@ -244,6 +246,10 @@ class J(FA.Bot):
       if e: await s.p.mouse.dblclick(e[0], e[1] - 20); await asyncio.sleep(1); v = await s.eye()
       if v['panel'] and v['panel'] != 'craft' and v['talk'] and v['talk'].startswith(who): s.say('E beside', who, 'did not open their window; a double-click did'); return True
     return False
+  async def gateto(s, p):   # no way on foot: the nearest moongate, and from there the one nearest to where we are going
+    g = await s.p.evaluate("p => { const S = __SF, P = S.P, L = S.ANN.gates.map((g, i) => [g.x, g.y, g.n, i]), d = (a, x, y) => Math.hypot(a[0] - x, a[1] - y), by = (x, y) => [...L].sort((a, b) => d(a, x, y) - d(b, x, y))[0]; return [by(P.x, P.y), by(p[0], p[1])]; }", p)
+    if g[0][3] == g[1][3]: return False
+    r = await s.go(g[0][0], g[0][1], 1.6, 240, lambda q: False); await s.key('e', 1); k = await s.ck(f'#panel [data-a=mgto][data-i="{g[1][3]}"]', 3); v = await s.eye(); s.say('by moongate from', g[0][2], 'to', g[1][2], r, k, 'now at', round(v['x']), round(v['y'])); await s.shut(); return k
   async def take(s, q, who):
     v = await s.eye()
     if (v['q'].get(q) or ['none'])[0] != 'none': return v['q'][q][0] == 'active'
@@ -421,6 +427,8 @@ async def tamer(s):
   await s.quest('TM2', 'Wat', lambda: tame(s, 'TM2', ['horse'], 900)); await ride(s); await s.quest('RD1', 'Bree Holloway', lambda: rd1(s)); await s.reconnect(); s.say('pets after reconnect', (await s.eye())['mine'])
   while True:   # a stronger beast, then hunting beside it
     await tame(s, None, ['grey_wolf', 'timber_wolf', 'wolf', 'black_bear', 'bear', 'brown_bear', 'great_hart', 'horse', 'deer', 'boar'], 240); await petfight(s, 240)
+async def lairs(s, types=None, far=330):   # where such creatures live, the nearest first (a player reads the map and the minimap's dots)
+  return await s.p.evaluate("([types, far]) => { const S = __SF, P = S.P, M = S.MON; return S.SPAWNS.filter(q => q.max > 0 && Math.hypot(q.x - P.x, q.y - P.y) < far && (types ? types.includes(q.type) : !(M[q.type] || {}).passive && ((M[q.type] || {}).diff || 99) < 40)).map(q => [q.x, q.y]).sort((a, b) => Math.hypot(a[0] - P.x, a[1] - P.y) - Math.hypot(b[0] - P.x, b[1] - P.y)).slice(0, 8); }", [types, far])
 async def tame(s, q, types, secs):
   t, had, miss = time.time(), len((await s.eye())['mine']), 0
   while time.time() - t < secs:
@@ -430,7 +438,9 @@ async def tame(s, q, types, secs):
     if not q and len(v['mine']) > had: s.say('tamed', v['mine'][-1]['name']); return True
     c = [m for m in v['mons'] if m['type'] in types and m['nid'] not in s.noloot]
     if not c:
-      to = v['to'] if q else {'x': [330, 260, 300, 400, 480][int(time.time() / 60) % 5], 'y': [860, 860, 800, 800, 820][int(time.time() / 60) % 5]}
+      to = v['to'] if q else None
+      if not q: L = await lairs(s, types); s.li = getattr(s, 'li', -1) + 1; to = {'x': L[s.li % len(L)][0], 'y': L[s.li % len(L)][1]} if L else None; to or s.say('no such beast near', round(v['x']), round(v['y']))
+      if not q and not to: return False
       if not to: await asyncio.sleep(1); continue
       r = await s.go(to['x'], to['y'], 3, 90, lambda q: False); miss += r != 'there'; await asyncio.sleep(1)
       if miss > 5: s.say('no way to an animal', to); return False
@@ -458,7 +468,10 @@ async def ride(s):
   v = await s.eye(); h = next((m for m in v['mine'] if m['type'] == 'horse'), None); s.say('horse', h)
   if not h: return
   await s.go(h['x'], h['y'], 1.5, 20, lambda q: False); await s.key('r', 1.5); s.say('rides', await s.p.evaluate('() => !!(__SF.P.mount || __SF.P.riding)'), s.lines[-2:]); await s.pic('ride')
-async def rd1(s): await ride(s); await stable(s, 'RD1')
+async def rd1(s):   # already in the saddle: down and up again counts on the old build
+  if await s.p.evaluate('() => !!(__SF.P.mount || __SF.P.riding)'): await s.key('r', 1.5); s.say('gets down:', s.lines[-1:], (await s.eye())['line'])
+  if (await s.eye())['line'].startswith('Ride'): await ride(s); await s.key('r', 1.5)
+  await stable(s, 'RD1')
 async def petfight(s, secs):
   t = time.time()
   while time.time() - t < secs:
@@ -466,7 +479,9 @@ async def petfight(s, secs):
     if v['ghost']: return await s.dead()
     if not v['mine']: return
     c = [m for m in v['mons'] if not m['calm'] and (m['diff'] or 0) < 40]
-    if not c: P = [(330, 860), (260, 860), (300, 800), (400, 800), (480, 820)][int(time.time() / 50) % 5]; await s.go(P[0], P[1], 4, 20, lambda q: bool([1 for m in q.get('mons', [])])); continue
+    if not c:
+      L = await lairs(s); s.li = getattr(s, 'li', -1) + 1; P = L[s.li % len(L)] if L else (330, 860)
+      await s.go(P[0], P[1], 4, 20, lambda q: bool([1 for m in q.get('mons', [])])); continue
     if c[0]['d'] > 9: await s.near(c[0], 8, 10); continue
     if await s.pick(c[0]): r = await s.ck('[data-a=petcmd][data-c=attack]', 1); s.ev('petattack', who=c[0]['name'], btn=r, last=s.lines[-1:])
     for _ in range(30):
@@ -501,7 +516,7 @@ async def dig(s, want):
         await asyncio.sleep(.5)
       await asyncio.sleep(3); L = ' '.join(s.lines[n0:]); s.ev('stroke', got=s.lines[n0:][-3:])
       if (await s.eye())['panel']: await s.shut(); break
-      if re.search(r'spent|worked out|nothing left|dry|no more|full|heavy|empty', L): break
+      if re.search(r'spent|worked out|nothing left|dry|no more|full|heavy|empty|exhausted|learned all', L): break
     i += 1
 async def smelt(s):
   g = await s.p.evaluate("() => { const S = __SF, P = S.P; return S.STATIONS.filter(q => q.k === 'forge').map(q => [q.x + .5, q.y + .5]).sort((a, b) => Math.hypot(a[0] - P.x, a[1] - P.y) - Math.hypot(b[0] - P.x, b[1] - P.y))[0]; }"); r = await s.go(g[0], g[1], 1.9, 120, lambda q: False); await s.key('e', .9); v = await s.eye(); await s.pic('forge') if 'forge' not in s.first else None; s.mark('forge', panel=v['panel'], reach=r)
@@ -520,7 +535,9 @@ async def forge(s, n):
   for _ in range(10):
     bars = sum(i[1] for i in (await s.eye())['pack'] if i[0] == 'ironbar')
     if bars < 3: break
-    if not await s.make('dagger' if n % 2 else 'mace'): break
+    out = await s.p.evaluate("b => { const S = __SF, SF = S.SF, P = S.P, v = P.skills.blacksmithy.v / 10; const L = SF.RECIPES.filter(r => r.station === 'anvil' && r.skill === 'blacksmithy' && (r.min || 0) <= v && !r.fixedMat && (r.lines ? r.lines.length && r.lines.every(l => l.form === 'ingot' && l.qty <= b) : r.inputs && Object.keys(r.inputs).join() === 'ironbar' && r.inputs.ironbar <= b)); const need = r => r.lines ? r.lines.reduce((n, l) => n + l.qty, 0) : r.inputs.ironbar; return L.map(r => [((SF.PRICES || {})[r.out] || 0) * (r.qty || 1) / need(r), r.out]).sort((a, b) => b[0] - a[0]).slice(0, 5); }", bars)   # what the bars alone will make, the dearest first
+    if s.p and n and not getattr(s, 'told', None): s.told = 1; s.say('can be forged of bars alone:', out)
+    if not out or not await s.make(out[min(n % 3, len(out) - 1)][1]): break
   await s.shut()
 async def orders(s):
   if await s.at('Tobias Ironhand'): await s.ck('#panel [data-a=tab][data-t=orders]'); await s.pic('orders'); r = await s.ck('#panel [data-a=wotake]', 1); s.say('work order', r, s.lines[-1:], (await s.eye())['line']); await s.shut()

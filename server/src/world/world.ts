@@ -9216,6 +9216,7 @@ export class World {
     if (cmd.act === 'accept') {   // done in the other order: company already formed or a traveller already at your side counts (friends who partied first had to leave and join again)
       if ((this.partyBy.get(a.characterId)?.members.length ?? 0) > 1) this.questHappened(a, { type: 'party', op: 'join' });
       if (this.escorts.journeys.has(a.characterId)) this.questHappened(a, { type: 'escort', op: 'take' });
+      if (d.id === 'RD1' && this.rideRow(a)) this.questHappened(a, { type: 'ride', op: 'up' });   // Saddle Up: the horse you came on
     }
     if (k) this.sink(a, 'counter', this.counterView(a, k));
     this.onTrade({ characterId: a.characterId, op: 'quest.' + cmd.act, keeper: k ? k.post.key : 'market', itemDef: d.id, gold: r.gold || undefined });
