@@ -4,6 +4,24 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.368 — The Cemetery Gate pays at the gate, and the arrow finds the gate
+
+- **The Cemetery Gate.** The longest walk of Sergeant Hale's first errands (443 m there and back) paid 10 gold, and only once you were back. The restless skeleton now carries a purse of 15 gold, for whoever puts it down with their own blade, once. Hale adds 15.
+- **On the way.** When one errand is ready to hand in and another you hold is close by, the arrow goes there first and says so. The skeleton and the letter thief are 73 m apart: both errands together were 795 m of walking, now 461 m.
+- **The line of help** now speaks up in the skeleton fight too: how to strike, and when to bandage. By Hale's rats it no longer tells a mage to throw a spell, which never counted there.
+- **A few errands at a time.** Sergeant Hale put up to six pieces of work on one page. A giver with more than three now shows what you have in hand and a few that suit you; **Ask what else there is** shows all the rest. Nothing is locked and nothing has to be done first that did not before.
+- **Shoulder to Shoulder** takes two players, so it is offered only when another player is near or you are in a party.
+- **After a moongate** the arrow to the nearest trees, water or ore looks again at once. It could point at the old place for up to 15 seconds.
+- **Newcomer counts:** the server counts, as day totals only, which errands new players take, finish and leave open (`docs/server/NEWCOMER_STEPS.md`).
+- Evidence: `docs/audits/2026-12-30-first-hour-time-to-reward.md`. Tools: `tools/qa/quest_pace.py`, `tools/qa/hale_round.py`.
+- **Round the wall, not through it.** The golden arrow leads to the next gate or corner when a wall, a moat or a fence stands between you and your goal, and the map's dashed line bends the same way. From the barracks to the cemetery that is the castle gate, the drawbridge, the road and the cemetery gate. It only points: nobody is walked anywhere, and with nothing in between it is the plain arrow it was (`wayRound`, `src/leads.js`).
+- **The door the arrow marks.** The mark stands in the doorway now, not two metres out in the yard, and Interact beside that door opens it even with a guard at your elbow. A step out of reach it names the door, not somebody behind the wall. At a shop's shut door Interact opens the door, not the shop you have just closed. A click on a door in reach opens it even where the shop's sign hangs across it.
+- **Named from afar.** The arrow names the person you go to, not "The door · 937 m", and it stays on screen while you stand in a doorway.
+- **Dry feet for the Royal Guard.** The two guards of the drawbridge stood in the moat, and the Exchange Bridge watchman in a lamp post. `tests/world-smoke/npc_stands.py` now checks where every person in the realm is put.
+- **What a Greenhand keeps.** The map's key, the journal and Brine Road Gate say that a Greenhand keeps their belongings outside the walls too, and for how long.
+- **What a bandage failed at.** A failed bandage says it failed to heal, not that it failed to stop bleeding, for you, for others and for pets.
+- Report: `docs/audits/2026-12-29-qa-01-07.md`.
+
 ## v0.367 — Bandage bar online, and buttons out of each other's way
 
 - **Your own bandage shows online.** The bar under your feet runs for as long as the server works on the bandage, its slot is lit, and the help line stops asking you to press what you have already pressed.
