@@ -11,7 +11,9 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **Interact beside Tobias** does what your errand asks: it opens the forge while the dagger is still to be made, and hands the dagger to Tobias once it is.
 - **Tame** stands on an animal's target card for everyone who has begun Animal Taming, no longer behind the ⋯ button.
 - **Saddle Up** counts the horse you came on.
-- Tests: `tests/server/barracks-rats.test.ts`, `tests/world-smoke/guidance.py`, `tests/abeerdoom-smoke/run.py`. Playtest notes: `docs/qa/2026-12-29-seven-journeys.md`; the player script is `tools/qa/journeys.py`.
+- **A target that got away** online no longer keeps your attack for ever: "Your target got away.", and the next creature you attack is struck. "Attacking" stands only on the one you are attacking.
+- **A mage is told when their spells stop teaching** Magery, and which circle would; the spellbook lists the circles that still teach.
+- Tests: `tests/server/target-got-away.test.ts`, `tests/magery-smoke/outgrown.js`, `tests/server/barracks-rats.test.ts`, `tests/world-smoke/guidance.py`, `tests/abeerdoom-smoke/run.py`. Playtest notes: `docs/qa/2026-12-29-seven-journeys.md`; the player script is `tools/qa/journeys.py`.
 
 ## v0.367 — Bandage bar online, and buttons out of each other's way
 

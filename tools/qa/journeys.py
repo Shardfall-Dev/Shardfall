@@ -5,7 +5,7 @@
 # writes DIR/<journey>.jsonl (every event, line and check), a screenshot a minute, and a summary at 5, 15, 30 and 60 minutes
 import asyncio, json, math, os, re, sys, time
 argv = sys.argv[1:]; opt = lambda n, d: argv[argv.index(n) + 1] if n in argv else d
-MIN = float(opt('--minutes', 60)); OUT = opt('--out', '/tmp/journeys'); JS = [a for a in argv if a in ('melee', 'mage', 'archer', 'tamer', 'smith', 'explorer', 'returning')] or ['melee', 'mage', 'archer', 'tamer', 'smith', 'explorer', 'returning']
+MIN = float(opt('--minutes', 60)); OUT = opt('--out', '/tmp/journeys'); JS = [a for a in argv if a in ('melee', 'mage', 'archer', 'tamer', 'smith', 'explorer', 'returning', 'fallen')] or ['melee', 'mage', 'archer', 'tamer', 'smith', 'explorer', 'returning']
 sys.argv = ['x', '--online']; ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path[:0] = [os.path.join(ROOT, 'tools', 'qa'), os.path.join(ROOT, 'tests', 'e2e')]
 import first_adventure as FA
 from playwright.async_api import async_playwright
@@ -15,7 +15,7 @@ EYE = """() => { const S = __SF, P = S.P, SF = S.SF, scr = e => { const q = S.px
     gold: c('gold'), band: c('bandage'), arrows: c('arrow'), pack: P.pack.items.map(i => [i.id, i.qty, i.uid, i.mat || null, i.starter ? 1 : 0]), eq: Object.fromEntries(Object.entries(P.equip).filter(e => e[1]).map(([k, v]) => [k, [v.id, v.dur === undefined ? null : v.dur, v.uid]])),
     skills: Object.fromEntries(Object.entries(P.skills).filter(e => e[1].v > 0).map(([k, v]) => [k, v.v])), stats: [P.str, P.dex, P.int],
     q: Object.fromEntries(Object.entries(G).map(([k, v]) => [k, [v.s, (v.p || []).join()]])), track: P.cx.track, line: o ? o.t : '', way: !!(o && o.way), to: w && w.x !== undefined ? { x: w.x, y: w.y, name: w.name || w.n || '' } : null, tip: ((document.querySelector('#obj small:not([hidden])') || {}).textContent) || '',
-    panel: S.PANEL, talk: P.talkTo && P.talkTo.name, sel: P.sel && !P.sel.gone ? { nid: P.sel.nid, name: P.sel.name, kind: P.sel.kind, x: P.sel.x, y: P.sel.y, d: d(P.sel) } : null, hour: S.hourOfDay ? S.hourOfDay() : null, water: S.tAt(Math.floor(P.x), Math.floor(P.y)) === S.T.WA, stand: S.canStand(P, P.x, P.y), screen: S.SCREEN,
+    panel: S.PANEL || S.SCREEN, talk: P.talkTo && P.talkTo.name, sel: P.sel && !P.sel.gone ? { nid: P.sel.nid, name: P.sel.name, kind: P.sel.kind, x: P.sel.x, y: P.sel.y, d: d(P.sel) } : null, hour: S.hourOfDay ? S.hourOfDay() : null, water: S.tAt(Math.floor(P.x), Math.floor(P.y)) === S.T.WA, stand: S.canStand(P, P.x, P.y), screen: S.SCREEN,
     mons: S.ents.filter(e => e.kind === 'mon' && !e.gone && !e.dead && !e.owner && !e.ownedBy && d(e) < 26).map(e => ({ nid: e.nid, type: e.type, name: e.name, x: e.x, y: e.y, hp: e.hp, mhp: e.max, d: d(e), los: S.los(P, e), quest: !!e.quest, scr: scr(e), diff: (S.MON[e.type] || {}).diff, calm: !!(S.MON[e.type] || {}).passive })).sort((a, b) => a.d - b.d).slice(0, 14),
     mine: S.ents.filter(e => e.kind === 'pet' && !e.gone && !e.dead && !e.foreign).map(e => ({ nid: e.nid, type: e.type, name: e.name, x: e.x, y: e.y, hp: e.hp, d: d(e), scr: scr(e) })),
     corps: S.ents.filter(e => e.kind === 'corpse' && !e.gone && d(e) < 14).map(e => ({ nid: e.nid, name: e.name, x: e.x, y: e.y, d: d(e), full: !!e.full, own: !!e.mine })).sort((a, b) => a.d - b.d).slice(0, 6),
@@ -114,7 +114,7 @@ class J(FA.Bot):
     r = await s.click(sel); await asyncio.sleep(w); return r
   async def shift(s, k): await s.walk(0, 0); await s.p.keyboard.press(k); await asyncio.sleep(.3)
   async def heal(s, v, calm=False):   # as a player does: a bandage when hurt, standing still when no foe is near
-    if v['bandaging'] or v['ghost'] or v['hp'] > v['max'] * (.85 if calm else .6): return False
+    if s.kind == 'fallen' and not s.deaths or v['bandaging'] or v['ghost'] or v['hp'] > v['max'] * (.85 if calm else .6): return False
     if getattr(s, 'mend', None) and calm and v['mana'] > 12:   # a mage mends with the spell it has: once to prepare, once more to lay it on
       await s.walk(0, 0); await s.p.keyboard.press(s.mend); await asyncio.sleep(2.6)
       if (await s.eye())['held']: await s.p.keyboard.press(s.mend); await asyncio.sleep(1); s.mark('mended by a spell'); return True
@@ -133,7 +133,7 @@ class J(FA.Bot):
     v = await s.eye(); f = next((x for x in v['mons'] if x['nid'] == m['nid']), None)
     if not f: return False
     for dy in (14, 26, 6):
-      if 60 < f['scr'][0] < 1040 and 90 < f['scr'][1] < 610: await s.p.mouse.click(f['scr'][0], f['scr'][1] - dy); await asyncio.sleep(.2)
+      if 60 < f['scr'][0] < 1040 and 90 < f['scr'][1] < 610 and not (f['scr'][0] > 840 and f['scr'][1] < 260): await s.p.mouse.click(f['scr'][0], f['scr'][1] - dy); await asyncio.sleep(.2)
       v = await s.eye()
       if v['sel'] and v['sel']['nid'] == m['nid']: return True
       f = next((x for x in v['mons'] if x['nid'] == m['nid']), f)
@@ -244,6 +244,7 @@ class J(FA.Bot):
       p = await s.p.evaluate("([n, q]) => { const S = __SF, e = S.ents.find(e => e.kind === 'npc' && !e.gone && (e.name || '').startsWith(n)); if (e) return [e.x, e.y]; const w = null, g = [...(window.__ONLINE.world.givers || []), ...(window.__ONLINE.world.teachers || []), ...(window.__qaPosts || [])].find(g => (g.name || '').startsWith(n)); return g ? [g.x, g.y] : w ? [w.x, w.y] : null; }", [who, q])
       if not p: p = v['to'] and [v['to']['x'], v['to']['y']]
       if not p: s.say('nobody says where', who, 'is'); return False
+      if math.hypot(v['x'] - p[0], v['y'] - p[1]) > 420 and await s.gateto(p): continue   # as the arrow says for such a way: the moongate
       r = await s.go(p[0], p[1], 1.9, 200, lambda q: False)
       if r == 'blocked' and math.hypot(v['x'] - p[0], v['y'] - p[1]) > 60 and await s.gateto(p): continue
       if r != 'there': s.say('to', who, r); await asyncio.sleep(1); continue
@@ -382,9 +383,26 @@ async def mage(s):
     for _ in range(6):
       if await s.ready('MG1'): return
       await s.p.keyboard.press(mend or k); await asyncio.sleep(2.5); v = await s.eye(); await s.p.keyboard.press(mend or k); await asyncio.sleep(1.2); s.ev('cast', line=s.lines[-2:], held=v['held'])
-  await s.quest('MG1', 'Magister Vell Arrant', cast); await s.learn('Magister Vell Arrant', 'resistingspells'); await s.buy('Magister Vell Arrant', 'scroll.12'); r = await s.useid('scroll.12'); r2 = await s.ck('[data-a=mlearn], button:has-text("Learn")'); s.say('scroll learnt', r, r2, s.lines[-2:]); await s.pic('scroll'); await s.shut()
-  await s.quest('VY1', 'Magister Vell Arrant', lambda: gates(s)); await s.buy('Nim Halloway', 'nightshade', 10); await s.learnspell('Magister Vell Arrant', 'scroll.18'); await s.quest('FT1', HALE, lambda: s.kills('FT1', ['bandit'], 700, k)); await s.reconnect()
-  await far_hunts(s, k)
+  await s.quest('MG1', 'Magister Vell Arrant', cast); await s.quest('VY1', 'Magister Vell Arrant', lambda: gates(s)); await s.reconnect()
+  await s.buy('Nim Halloway', 'nightshade', 20); await s.buy('Nim Halloway', 'mandrake_root', 10); await s.learnspell('Magister Vell Arrant', 'scroll.29'); await study(s)   # a circle IV spell: what the game now says would teach
+  async def lamps():
+    for _ in range(9):
+      v = await s.eye()
+      if 'Cast' not in (v['line'] or ''): break
+      await cast()
+    await s.at('Astronomer Iska')
+  await s.quest('ML1', 'Magister Orrin', lamps); await s.buy('Nettle', 'mandrake_root', 10); await study(s); await far_hunts(s, k)
+async def study(s):   # the new spell from the book itself, on yourself, till the reagents or the mind run out; what does it teach?
+  a = (await s.eye())['skills'].get('magery'); n = 0
+  for _ in range(12):
+    if (await s.eye())['mana'] < 12: await asyncio.sleep(30); continue
+    await s.shut(); await s.ck('button:text-is("Spells")') ; await asyncio.sleep(.5); await s.ck('#panel [data-a=mtab][data-c="4"]'); r = await s.ck('#panel [data-a=mcast][data-s="magery.29"]', 2.2); await s.shut(); v = await s.eye()
+    if not r: s.say('no such spell in the book', s.lines[-2:]); break
+    if v['held']:
+      n += 1; await s.p.mouse.click(550, 350)
+      await asyncio.sleep(.8)
+      if (await s.eye())['held']: await s.key('Escape', .4)
+  s.say('studied', n, 'casts; Magery', a, 'to', (await s.eye())['skills'].get('magery'), s.lines[-3:])
 async def gates(s):   # the public moongate: walk into the shimmer, choose a town, come back
   for n in range(2):
     v = await s.eye(); t = v['to']
@@ -590,15 +608,27 @@ async def returning(s):   # skills, gear and bank from months of play; what work
   if st:
     r = await s.go(st[0][0], st[0][1], .8, 400, lambda q: q['y'] > 1e5); await asyncio.sleep(2); await s.key('e', 2); v = await s.eye(); s.say('stair', r, 'at', round(v['x']), round(v['y']), s.lines[-2:]); await s.pic('dungeon'); s.mark('dungeon')
     H = await s.p.evaluate("() => { const S = __SF, P = S.P; return S.SPAWNS.filter(q => q.max > 0 && Math.hypot(q.x - P.x, q.y - P.y) < 90).map(q => [q.x, q.y, q.type]); }"); i = 0; s.say('lairs here', H[:12]); t = time.time()
-    while H and time.time() - t < 1200: i += 1; h = H[i % len(H)]; await s.hunt(lambda m: not m['calm'] and (m['diff'] or 0) < 75, lambda v: False, 100, None, lambda v: (h[0], h[1], h[2]))
+    while H and time.time() - t < 700: i += 1; h = H[i % len(H)]; await s.hunt(lambda m: not m['calm'] and (m['diff'] or 0) < 75, lambda v: False, 100, None, lambda v: (h[0], h[1], h[2]))
+    u = await s.p.evaluate("ST => { const S = __SF, P = S.P, inn = (x, y) => S.LEVELS.some(l => x >= l.x0 && x < l.x0 + 90 && y >= l.y0 && y < l.y0 + 90); return S.STAIRS.filter(q => inn(q.x, q.y) && !inn(q.to.x, q.to.y)).sort((a, b) => Math.hypot(a.to.x - ST[0], a.to.y - ST[1]) - Math.hypot(b.to.x - ST[0], b.to.y - ST[1])).map(q => [q.x + .5, q.y + .5])[0]; }", st[0][:2])   # the way we came
+    r = await s.go(u[0], u[1], .8, 200, lambda q: math.hypot(q['x'] - u[0], q['y'] - u[1]) > 150) if u else None
+    if u and r == 'blocked': v = await s.eye(); await s.walk(u[0] - v['x'], u[1] - v['y']); await asyncio.sleep(1.2); await s.walk(0, 0); await asyncio.sleep(1.5)   # the last step onto the stairs
+    await s.key('e', 2); v = await s.eye(); s.say('up the stairs', r, 'at', round(v['x']), round(v['y'])); await s.pic('up')
   await far_hunts(s)
+async def fallen(s):   # somebody with gear to lose dies far from town, comes back for it and puts it on again
+  before = sorted(i[:2] for i in (await s.eye())['pack']); L = await s.p.evaluate("() => __SF.P.pack.items.filter(i => __SF.SF.EQ.isGear(i.id)).map(i => [i.id, i.uid])")
+  for id, u in L: await s.shut(); await s.key('b', .5); await s.ck(f'#panel [data-u="{u}"]', .5); await s.ck(f'[data-a=equip][data-u="{u}"]', .8)
+  await s.shut(); worn = (await s.eye())['eq']; s.say('wears', worn, 'carries', before)
+  F = await s.p.evaluate("() => { const S = __SF, P = S.P; return S.SPAWNS.filter(q => q.max > 0 && q.x < 700 && q.y > 500 && S.MON[q.type] && S.MON[q.type].diff >= 45 && S.MON[q.type].aggro !== 0).map(q => [q.x, q.y, q.type, S.MON[q.type].diff, Math.hypot(q.x - P.x, q.y - P.y)]).filter(q => q[4] < 900).sort((a, b) => a[4] - b[4]).slice(0, 8); }"); s.say('dangerous places', F)
+  i = 0
+  while not s.deaths and F: h = F[i % len(F)]; i += 1; await s.hunt(lambda m: not m['calm'], lambda v: s.deaths > 0, 150, None, lambda v: (h[0], h[1], h[2]))
+  v = await s.eye(); s.say('after it all wears', v['eq'], 'carries', sorted(i[:2] for i in v['pack'])); await s.wearall(); v = await s.eye(); s.say('dressed again', v['eq'], 'same as before', {k: x[0] for k, x in v['eq'].items()} == {k: x[0] for k, x in worn.items()}); await s.pic('dressed')
 TRADE = {'melee': 'swordsman', 'mage': 'mage', 'archer': 'archer', 'tamer': 'tamer', 'smith': 'blacksmith', 'explorer': 'fencer'}
 OLD = dict(tag='Old', x=412, y=1050, stats=[90, 70, 40], bank=2500, skills=dict(swordsmanship=780, tactics=760, healing=720, anatomy=700, parrying=300, magery=350, resistingspells=450), items=[['sword', 1], ['chain_coif', 1], ['ringmail_tunic', 1], ['ringmail_leggings', 1], ['ringmail_gloves', 1], ['kite_shield', 1], ['bandage', 60], ['gold', 400], ['repairkit', 5]])
 async def one(b, kind, realm):
   ctx = await b.new_context(viewport={'width': 1100, 'height': 700}); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300])); s = J(pg, TRADE.get(kind, 'swordsman'), kind, realm); w = None; pg.on('pageerror', lambda e: s.ev('PAGEERROR', m=str(e)[:600])); pg.on('console', lambda m: m.type == 'error' and s.ev('console', m=m.text[:300]))
   try:
-    who = await asyncio.to_thread(realm.do, 'return player(o)', o=OLD) if kind == 'returning' else await asyncio.to_thread(realm.do, 'return account()'); await ctx.add_cookies([{'name': 'sf_session', 'value': who['token'], 'url': realm.url}]); await pg.goto(realm.url + '/?online=roster', timeout=120000)
-    if kind != 'returning': name = 'Q' + kind[:4] + ''.join(chr(97 + c % 26) for c in os.urandom(4)); await pg.click('[data-c=on-new]', timeout=60000); await asyncio.sleep(.5); await FA.creator(pg, TRADE[kind], name)
+    who = await asyncio.to_thread(realm.do, 'return player(o)', o=OLD) if kind in ('returning', 'fallen') else await asyncio.to_thread(realm.do, 'return account()'); await ctx.add_cookies([{'name': 'sf_session', 'value': who['token'], 'url': realm.url}]); await pg.goto(realm.url + '/?online=roster', timeout=120000)
+    if kind not in ('returning', 'fallen'): name = 'Q' + kind[:4] + ''.join(chr(97 + c % 26) for c in os.urandom(4)); await pg.click('[data-c=on-new]', timeout=60000); await asyncio.sleep(.5); await FA.creator(pg, TRADE[kind], name)
     else: name = who['name']
     await s.enter(); await asyncio.sleep(1.5); s.posts = await asyncio.to_thread(realm.do, 'return W.eco.posts.map(p => ({ name: p.name, x: p.x, y: p.y }))'); await pg.evaluate('p => { window.__qaPosts = p; }', s.posts); s.t0 = time.time(); w = asyncio.create_task(s.watch(name)); await globals()[kind](s)
   except Gone: s.say('the hour is over')
