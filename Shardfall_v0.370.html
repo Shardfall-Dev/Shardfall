@@ -29155,7 +29155,7 @@ const GQD = {
     grant: [{ id: 'garlic', qty: 2, ifNone: true }, { id: 'ginseng', qty: 2, ifNone: true }, { id: 'spider_silk', qty: 2, ifNone: true }, { id: 'black_pearl', qty: 2, ifNone: true }, { id: 'nightshade', qty: 2, ifNone: true }],
     steps: [
       { t: 'Cast any spell from your spellbook (prepare it, then tap a target; Lesser Mend works on yourself). Is the book empty? The Magister sells scrolls: open one from your pack and press Learn. A spell can fizzle; Nim Halloway sells more reagents', short: 'Cast a spell', need: 1, ev: e => e.type === 'cast' ? 1 : 0, at: () => gqNpc(GQD.MG1) }],
-    reward: { gold: 15 }, done: '“There is the first of many. Keep reagents in your pack, and read scrolls to learn the spells your book lacks. Later circles bring the Mark Rune and Rune Recall that carry you home.”',
+    reward: { gold: 15, items: [{ id: 'black_pearl', qty: 10, n: '10 black pearls' }, { id: 'nightshade', qty: 10, n: '10 nightshade' }] }, done: '“There is the first of many. Here are pearls and nightshade for ten more Arcane Arrows; make them count. Keep reagents in your pack, and read scrolls to learn the spells your book lacks. Later circles bring the Mark Rune and Rune Recall that carry you home.”',
     next: 'Rolf Tanager at the King’s Mews teaches taming (A Gentle Hand).' },
   TM1: { id: 'TM1', guild: 'abmews', npc: 'stable', town: 'abeerdoom', giver: 'Rolf Tanager', skill: 'animaltaming', min: 0, plain: true, n: 'A Gentle Hand',
     say: '“A beast will follow one who has won it. Start small: a hare, or a rat, which need no skill at all. Stand still beside it, say nothing foolish and let the taming run its few seconds; a wild creature that bites may turn on you if you fail. A tamed beast keeps its own hunger and loyalty: feed it, or it drifts back to the wild. You may keep a few. The fields outside the city gates are full of hares.”',
@@ -29391,7 +29391,7 @@ const GQD = {
     steps: [
       { t: 'Cast 3 spells from your spellbook (prepare, then tap a target)', short: 'Cast 3 spells', need: 3, ev: e => e.type === 'cast' ? 1 : 0, at: () => gqNpc(GQD.ML1) },
       { t: 'Speak to Astronomer Iska at the Moonglen college', short: 'Speak to Iska', need: 1, ev: e => e.type === 'talk' && e.npc.startsWith('Astronomer Iska') ? 1 : 0, at: () => gqNpc(GQD.MO1) }],
-    reward: { gold: 45 }, done: '“She told you about the long dusk, I expect. Good. The lamps are lit; the college thanks you.”',
+    reward: { gold: 45, items: [{ id: 'black_pearl', qty: 10, n: '10 black pearls' }, { id: 'nightshade', qty: 10, n: '10 nightshade' }] }, done: '“She told you about the long dusk, I expect. Good. The lamps are lit; the college thanks you, and pays its casters in reagents too.”',
     next: 'Astronomer Iska has a question about the tide (The Tide That Keeps Its Own Time).' },
   FT1: { id: 'FT1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', skill: 'tactics', min: 10, n: 'Footpads in the Outer Fields',
     say: '“Footpads have taken to the fields outside our gates, a few within sight of the walls and more further out: ragged men in worn leather, no match for a soldier but plenty for a traveller alone. Put three of them down with your own weapon. They carry little, but what they carry is worn starter leather, and a purse. Stay in war mode, mind your health, and fall back to the gates if it goes wrong.”',
