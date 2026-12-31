@@ -2,6 +2,8 @@ export interface Greenhand { s: number; end: null | 'time' | 'renounced' | 'vete
 export declare const VERSION: string;
 export declare const PLAY_S: number;
 export declare const LOOT_WAIT: number;
+export declare const PURSE: { diff: number; gold: [number, number] };
+export declare function purse(d: { boss?: boolean; diff?: number; loot?: Record<string, number[]> } | null | undefined, rng: () => number): number;
 export declare const CONFIRM_S: number;
 export declare const COLOR: string;
 export declare const TAG: string;

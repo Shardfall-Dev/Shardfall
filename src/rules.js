@@ -817,6 +817,15 @@ SF.BANK = {
   lumberjacking: { mult: [2.5, 5.5], wait: [2.5, 4.5] },
   fishing: { n: [8, 16], refill: [600, 1200] },
 };
+/* Reagents from every quest for whoever has Magery (owner, 2026-12-31: "mor reagents for all quests if u have magery"): a finished quest pays
+   these on top of its reward, once, as every quest pays once. The game and the server both ask here. list: the quest's own goods; what is
+   already among them is added up, and each such line carries its words in n. */
+SF.QUEST_REAG = { min: 30, give: [['black_pearl', 10, 'black pearls'], ['nightshade', 10, 'nightshade']] };
+SF.questGoods = (ch, list) => {
+  const L = (list || []).map(i => Object.assign({}, i)), Q = SF.QUEST_REAG; if (!(SF.SK.value(ch, 'magery') >= Q.min)) return L;
+  for (const [id, n, name] of Q.give) { const o = L.find(i => i.id === id), q = n + (o ? o.qty || 1 : 0); if (o) { o.qty = q; o.n = `${q} ${name}`; } else L.push({ id, qty: q, n: `${q} ${name}` }); }
+  return L;
+};
 SF.BANK_KINDS = { mining: 1, lumberjacking: 2, fishing: 3 };
 SF.bankKey = (skill, x, y) => { const k = SF.BANK_KINDS[skill]; if (!k) return -1; const S = SF.BANK.size; return ((Math.floor(y / S) * 65536) + Math.floor(x / S)) * 4 + k; };
 /* a fresh bank: stock is the node's own full stock (mining, wood), ignored for fish */

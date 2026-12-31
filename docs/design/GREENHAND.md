@@ -20,6 +20,7 @@ Source for the classic rules: the official uo.com new-player page (fetched 2026-
 | No other player may harm a Greenhand, and a Greenhand may harm no other player. Offline, a Greenhand may not attack an innocent townsperson either. | The original kept new players out of the lands where players can attack each other. Anniabreen is one land, so the protection goes both ways instead. |
 | A Greenhand may not steal. | "You can't steal from other players or NPCs." |
 | A Greenhand may loot a creature someone else killed only two minutes after it fell. | "You can't loot monsters you didn't kill until two minutes after they die." |
+| A Greenhand's own kill (or a pet's) of a creature below difficulty 50 that carries coin leaves 6 to 12 more gold (`GH.PURSE`, owner, 2026-12-31). Animals that carry nothing still carry nothing. | Our own rule: a new mage ran out of money for reagents within the first hour. Only a Greenhand's kills count, so nobody older can farm it. |
 | Nobody else may loot a Greenhand's kill. | "Other players can't loot monsters you killed." |
 | A Greenhand leaves the world at once on logout, from anywhere, with no five-minute linger (online: `safeRest` answers `'greenhand'`, `docs/server/LOGOUT.md`). | "You can log out instantly from anywhere." |
 | It ends after 5 hours of play, counted only while playing. | The original ended after 40 hours logged in and 450 skill points. The owner set 5 hours of play. The skill condition is left out, so the standing never outlasts the owner's 5 hours. |

@@ -530,7 +530,12 @@ test('starter lessons, batch 3: logs felled, fish landed, a fire lit and a camp 
   { const { a, k } = beside(w, 'Wren39', 'Magister Orrin', rec('magery', 'moonglen')); a.ch.pack.items.length = 0;
     assert.equal(ask(w, a, k, 'ML1', 'accept'), null); for (let i = 0; i < 3; i++) questEvent(SF, B, a.ch, { type: 'cast', spell: 'magery.1' });
     assert.match(ask(w, a, k, 'ML1', 'claim')!, /not finished/, 'the lamp-keeper is still to be heard'); questEvent(SF, B, a.ch, { type: 'talk', npc: 'Astronomer Iska' });
-    const n0 = SF.count(a.ch.pack, 'black_pearl'); assert.equal(ask(w, a, k, 'ML1', 'claim'), null); assert.equal(q(a, 'ML1').s, 'done'); assert.equal(SF.count(a.ch.pack, 'black_pearl') - n0, 10); }
+    const n0 = SF.count(a.ch.pack, 'black_pearl'); assert.equal(ask(w, a, k, 'ML1', 'claim'), null); assert.equal(q(a, 'ML1').s, 'done'); assert.equal(SF.count(a.ch.pack, 'black_pearl') - n0, 20, 'its own ten, and the ten every quest pays a mage'); }
+  for (const [name, magery, want] of [['Wren43', 300, 10], ['Wren44', 200, 0]] as const) {   // reagents from every quest with Magery 30 (owner, 2026-12-31): a fighter's errand too, once, and none below 30
+    const { a, k } = beside(w, name, 'Sergeant-at-arms Roderic Hale', rec('tactics')); a.ch.pack.items.length = 0; a.ch.skills.magery.v = magery;
+    assert.equal(ask(w, a, k, 'FT1', 'accept'), null); for (let i = 0; i < 3; i++) questEvent(SF, B, a.ch, { type: 'kill', mon: 'footpad', practice: null, wskill: 'swordsmanship', ranged: false });
+    assert.equal(ask(w, a, k, 'FT1', 'claim'), null); assert.deepEqual(['black_pearl', 'nightshade', 'bandage'].map(i => SF.count(a.ch.pack, i)), [want, want, 5]);
+    assert.ok(ask(w, a, k, 'FT1', 'claim')); assert.ok(ask(w, a, k, 'FT1', 'accept')); assert.equal(SF.count(a.ch.pack, 'black_pearl'), want, 'paid once'); }
   { const { a, k } = beside(w, 'Wren40', 'Sergeant-at-arms Roderic Hale', rec('tactics')); a.ch.pack.items.length = 0;
     assert.equal(ask(w, a, k, 'FT1', 'accept'), null, 'open without the sword drills, so an archer may take it'); assert.deepEqual(questEvent(SF, B, a.ch, { type: 'kill', mon: 'bandit', practice: null, wskill: 'swordsmanship', ranged: false }), [], 'a bandit is not a footpad');
     for (let i = 0; i < 3; i++) questEvent(SF, B, a.ch, { type: 'kill', mon: 'footpad', practice: null, wskill: 'swordsmanship', ranged: i === 2 });

@@ -4,6 +4,13 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — More gold and reagents for new mages
+
+- **Every quest pays reagents to a mage:** with Magery 30 or more, 10 black pearls and 10 nightshade on top of its reward, once for each quest.
+- **More gold for new players:** while you are a Greenhand (your first 5 hours), weak creatures that carry gold carry 6 to 12 more when you kill them. Older characters get what they always got.
+- Two mages played an hour with both and kept casting to the end. They first ran short at minutes 46 and 56, and town errands topped them up.
+- Tests: `tests/server/unit/quests.test.ts`, `tests/server/unit/greenhand.test.ts`, `tests/world-smoke/first_hour.py`.
+
 ## v0.371 — Reagents for new mages
 
 - **A First Spell** and **The Lamps of Moonglen** also pay 10 black pearls and 10 nightshade each: twenty Arcane Arrows in all. In two one-hour playtests a new mage was out of reagents and money by minute 22 to 33, because nearly everything near town that they can kill carries no gold. Shop prices are unchanged. It is a first help, not a cure: with it a third mage still ran dry, at minute 34.

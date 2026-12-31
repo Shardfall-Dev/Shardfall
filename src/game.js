@@ -921,6 +921,7 @@ function killMon(m, src, hx) {
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
+  if (!drill && mine && m.kind === 'mon' && ghActive()) { const q = SF_GREENHAND.purse(d, R); if (q > 0) cont.items.push(SF.newItem('gold', q)); }   // a new player's kill carries a little more (shared/greenhand.js PURSE; the server: items.ts rollLoot)
   if (!drill && m.kind === 'mon') { const g = SF_WILDPLACES.spoils(mine ? 'player' : '', SF.RARES.DROPS.place(m.x, m.y).region, d, R); if (g && SF.ITEMS[g[0]]) cont.items.push(SF_WILDPLACES.make(SF, g[0], g[1])); }   // what this region is known for, now and then (shared/wildplaces.js GOODS; the server: items.ts rollLoot)
   const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: (drill && m.name || d.n).replace(/^the /, '') + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: drill || !d.skin, ...(bare ? { drill: true } : {}), gear: d.scout ? gearSnapOf(m) : null, ...(d.scout ? { fell: m.actorId } : {}), vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
@@ -2959,9 +2960,9 @@ function beaconObjective() {
    weight and slot caps: what does not fit stays owed in quest.owed, is collected from him later, and is paid exactly once */
 function atBrann() { const n = P.talkTo; if (n && n.role === 'quaywarden' && !n.gone && !P.ghost && dist(n, P) <= 4) return true; log('You are too far from the Quaywarden.', '#ffb070'); closePanel(); return false; }
 const beaconOwed = () => { const o = Q().owed; return !!o && Object.keys(o).some(k => o[k] > 0); };
-const owedText = o => Object.keys(o).filter(k => o[k] > 0).map(k => k === 'gold' ? o[k] + ' gold' : o[k] + ' ' + SF.ITEMS[k].n.toLowerCase() + (o[k] > 1 ? 's' : '')).join(' and ');
+const owedText = o => Object.keys(o).filter(k => o[k] > 0).map(k => k === 'gold' ? o[k] + ' gold' : o[k] + ' ' + SF.ITEMS[k].n.toLowerCase() + (o[k] > 1 && k !== 'nightshade' ? 's' : '')).join(' and ');
 function payBeacon(quiet) { const o = Q().owed; if (!o) return; const got = {};
-  for (const k of ['bandage', 'gold']) { if (!(o[k] > 0)) continue; if (SF.addItem(P.pack, SF.newItem(k, o[k]), cap()).ok) { got[k] = o[k]; o[k] = 0; } }
+  for (const k of ['bandage', ...SF.QUEST_REAG.give.map(g => g[0]), 'gold']) { if (!(o[k] > 0)) continue; if (SF.addItem(P.pack, SF.newItem(k, o[k]), cap()).ok) { got[k] = o[k]; o[k] = 0; } }
   if (Object.keys(got).length) { log('You receive ' + owedText(got) + '.', '#7ee08a'); if (!quiet) snd('loot.coin'); }
   if (beaconOwed()) log('Your pack is full. The Quaywarden keeps ' + owedText(o) + ' for you: speak to him when you have room.', '#ffb070'); else delete Q().owed; }
 function QW() { return ents.find(e => e.role === 'quaywarden') || { x: 97, y: 303 }; }
@@ -4726,7 +4727,7 @@ const ACT = {
   qaccept: () => { if (Q().beacon !== 0) return; if (!atBrann()) return; const r = SF.addItem(P.pack, SF.newItem('wick', 1), cap()); if (!r.ok) return log(`You have no room for the wick (${r.reason}).`, '#ffb070');
     Q().beacon = 1; snd('quest.accept'); log('Quest accepted: A Light for the Quay. You receive a dry wick.', '#ffe08a'); say(P.talkTo || QW(), 'Lantern Road, north. Stick to the road.'); closePanel(); save(); },
   qwick: () => { if (Q().beacon !== 1 || hasWick()) return; if (!atBrann()) return; const r = SF.addItem(P.pack, SF.newItem('wick', 1), cap()); if (!r.ok) return log(`You have no room for the wick (${r.reason}).`, '#ffb070'); log('The Quaywarden hands you another wick.', '#ffe08a'); closePanel(); save(); },
-  qturn: () => { if (Q().beacon !== 2) return; if (!atBrann()) return; const q = Q(); q.beacon = 3; q.owed = Object.assign({}, BEACON_REWARD);   // done before paying: one reward only; what does not fit waits with Brann
+  qturn: () => { if (Q().beacon !== 2) return; if (!atBrann()) return; const q = Q(); q.beacon = 3; q.owed = Object.assign({}, BEACON_REWARD); for (const i of SF.questGoods(P, [])) q.owed[i.id] = i.qty;   // done before paying: one reward only; what does not fit waits with Brann
     snd('quest.complete'); log('Quest complete: A Light for the Quay.', '#7ee08a'); payBeacon(true); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); save(); renderPanel(true); },
   qpay: () => { if (!atBrann()) return; payBeacon(); save(); renderPanel(true); },
   atk: () => { if (!armMash()) toggleArm(); }, war: () => toggleWar(), interact, tact: () => phoneTact(tgtActReach, () => targetAction(P.sel)), bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
@@ -5683,18 +5684,18 @@ function gqAccept(id) {
   save(); if (PANEL && P.talkTo && gqAway(id)) closePanel(); else renderPanel(true);
 }
 /* the reward and the last words of the way it ended (GQD[id].ends: sell, keep); without one, the giver's own */
-const gqEnd = id => (GQD[id].ends || {})[gq(id).end] || null, gqPrize = (d, end) => (end ? d.ends[end] : d).reward;
+const gqEnd = id => (GQD[id].ends || {})[gq(id).end] || null, gqPrize = (d, end) => { const E = end ? d.ends[end] : null, r = (E || d).reward; return E && !E.npc ? r : Object.assign({}, r, { items: SF.questGoods(P, r.items) }); };   // with the reagents every quest pays a mage (SF.QUEST_REAG); a letter kept is paid by nobody
 /* the one who takes it instead of the giver: here, and is there something to hand over */
 const gqEndHere = (id, n) => { const E = GQD[id].ends && GQD[id].ends.sell; return !!E && !!n && gqGiver(E, n); };
 const gqPaidText = R => (R.gold ? ` +${R.gold} gold` : '') + (R.items || []).map((i, k) => (k || R.gold ? ' and ' : ' You have ') + (i.n || SF.ITEMS[i.id].n)).join('');
 function gqClaim(id, end) {
   const d = GQD[id], q = gq(id); if (q.s !== 'active' || !gqReady(id) || (end && !(d.ends && d.ends[end]))) return; const R = gqPrize(d, end);
   for (const s of d.steps) if (s.deliver && !dlvTake(s.deliver)) return log('You no longer have what was asked for.', '#ffb070');
-  q.s = 'done'; if (end) q.end = end; q.doneAt = GT; q.pending = R.gold; if (R.items) q.pendingItems = R.items.map(i => Object.assign({}, i));     // mark complete before paying: one reward only
+  q.s = 'done'; if (end) q.end = end; q.doneAt = GT; q.pending = R.gold; if ((R.items || []).length) q.pendingItems = R.items.map(i => Object.assign({}, i));     // mark complete before paying: one reward only
   for (const p of d.reward.pins || []) addPin(p);
   if (d.reward.ledger) P.cx.ledger = true;
   const led = P.cx.track === id; if (led) P.cx.track = null;
-  log(end ? `Quest complete: ${d.n}.${gqPaidText(R)}.` : `Quest complete: ${d.n}. +${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + (i.n || (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); LEAD.last = id; if (led || !P.cx.track) gqLead(id); save(); renderPanel(true);
+  log(end ? `Quest complete: ${d.n}.${gqPaidText(R)}.` : `Quest complete: ${d.n}. +${d.reward.gold} gold${R.items.map(i => ' and ' + (i.n || (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); LEAD.last = id; if (led || !P.cx.track) gqLead(id); save(); renderPanel(true);
 }
 /* what a quest hands over on Accept: Hale's practice sword for a recruit with no melee weapon, Tobias's bars, straps and (when you have none) tongs.
    All of it goes in or none of it does, so a full pack never half-starts a quest. */
@@ -5739,7 +5740,7 @@ function guildGoal() {
   const s = d.steps[i]; return { t: stepShort(s) + (s.need ? ` · ${Math.min(q.p[i] || 0, s.need)}/${s.need}` : ''), at: s.at(), id };
 }
 const rwItem = i => i.n || 'a fresh ' + SF.ITEMS[i.id].n.toLowerCase();
-function gqRewardText(d) { return `${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + rwItem(i)).join('')}`; }
+function gqRewardText(d) { return `${d.reward.gold} gold${gqPrize(d).items.map(i => ' and ' + rwItem(i)).join('')}`; }
 /* the skill a quest belongs to, in words: "Mining 0" beside its name read like part of the name */
 const gqSkillText = d => d.plain ? '' : SF.SKILL[d.skill].n + (d.min > 0 ? ` ${d.min} or more` : ', no skill needed yet');
 /* one line for a purchase: what, how many and the price ("You buy 20 bandages for 60 gold."); got: [item id, how many] pairs */

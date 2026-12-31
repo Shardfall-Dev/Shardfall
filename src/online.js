@@ -1699,7 +1699,7 @@ function owAutoPay() {
   if (!ONW || !ONW.economy || P.ghost) return;
   for (const id of autoQuests()) { if (!gqReady(id)) { delete OW_PAY[id]; continue; }
     const sig = owedSig(), o = OW_PAY[id] || (OW_PAY[id] = { sig, at: GT, n: 0 }); if (GT - o.at < (o.sig === sig ? 30 * 2 ** o.n : 2)) continue;   // the first ask is owOpeningPay's; a refusal, or an answer lost with the line, is asked again after half a minute, a minute, two...
-    if (!owedFits(GQD[id].reward.items || [])) { if (o.sig !== sig) { o.sig = sig; o.n = 0; } continue; }
+    if (!owedFits(gqPrize(GQD[id]).items)) { if (o.sig !== sig) { o.sig = sig; o.n = 0; } continue; }
     o.n = o.sig === sig ? Math.min(5, o.n + 1) : 0; o.sig = sig; o.at = GT; owAutoQuest('claim', id); }
 }
 function owOpeningPay() { at(1, () => { if (!ONW) return; const r = ['RM1', 'RM2'].find(gqReady); if (r) owAutoQuest('claim', r); else owBigOne(); }); }   // also at a login, when the line was cut between the last rat and the pay

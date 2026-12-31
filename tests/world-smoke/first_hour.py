@@ -107,6 +107,13 @@ with sync_playwright() as p:
   r = J(WORK, ['magery', [], False]); check(r['offers'] and r['offers'][0] == 'LT1' and len(r['offers']) == 3, 'a mage hears of the letter first', r)
   r = J("() => { const S = __SF, P = S.P, at = (d, o) => S.companyNear({ remotes: new Map([[1, Object.assign({ kind: 'remote', x: P.x + d, y: P.y }, o)]]) }); return [S.companyNear(null), at(10), at(60), at(10, { ghost: true }), at(5, { kind: 'mon' }), S.companyNear({ remotes: new Map(), party: { members: [{ id: 'a' }] } })]; }")
   check(r == [False, True, False, False, False, True], 'company is a living player within 40 m, or your party wherever it is', r)
+  # owner, 2026-12-31: every quest pays a mage reagents, and a Greenhand's kill of a weak creature that carries coin leaves a little more gold
+  r = J("""() => { const S = __SF, P = S.P, SF = S.SF, was = P.skills.magery.v, n = id => SF.count(P.pack, id), out = [];
+    for (const m of [500, 200]) { P.skills.magery.v = m; P.pack.items.length = 0; S.gqAll().BK1 = { s: 'active', p: [9, 9, 9, 9], at: 1 }; S.gqClaim('BK1'); out.push([S.gqAll().BK1.s, n('black_pearl'), n('nightshade'), S.LOG.map(l => l.t).filter(t => t.startsWith('Quest complete')).pop()]); }
+    P.skills.magery.v = was; const kill = (type, gh) => { P.greenhand = gh ? { s: 0, end: null } : { s: 0, end: 'veteran' }; let g = 0; for (let i = 0; i < 120; i++) { const d = S.MON[type], m = S.addEnt({ kind: 'mon', type, name: d.n, x: P.x + 1, y: P.y, hp: 1, max: d.hp, state: 'idle', home: { x: P.x, y: P.y }, sect: 0, ward: 0, purse: 0 }); S.killMon(m, P); const c = S.ents.filter(e => e.kind === 'corpse').pop(); g += c.cont.items.filter(i => i.id === 'gold').reduce((s, i) => s + i.qty, 0); c.gone = true; } return g / 120; };
+    const o = { quests: out, rat: kill('rat', true) - kill('rat', false), hare: kill('hare', true) - kill('hare', false) }; P.greenhand = { s: 0, end: null }; return o; }""")
+  check(r['quests'][0][:3] == ['done', 10, 10] and '10 black pearls and 10 nightshade' in r['quests'][0][3] and r['quests'][1][:3] == ['done', 0, 0], 'a quest pays a mage ten pearls and ten nightshade, and nobody below Magery 30', r['quests'])
+  check(7 < r['rat'] < 11 and r['hare'] == 0, 'a new player finds 6 to 12 more gold on a rat, and none on a hare', r)
   src = open(f, encoding='utf-8').read(); lets = [src[i:src.index(']', i)] for i in (src.index('const OW_UI = new Set('), src.index('const OW_COUNTER_ACTS = new Set('))]
   check(all(any("'%s'" % a in l for l in lets) for a in ('gqmoreall', 'gqgo', 'gqacc', 'gqclaim')), 'online lets every button of the Work page through')   # the press for the rest did nothing online at first
   check(not errs, 'no page errors', errs[:5]); b.close()

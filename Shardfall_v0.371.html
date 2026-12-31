@@ -1928,6 +1928,15 @@ SF.BANK = {
   lumberjacking: { mult: [2.5, 5.5], wait: [2.5, 4.5] },
   fishing: { n: [8, 16], refill: [600, 1200] },
 };
+/* Reagents from every quest for whoever has Magery (owner, 2026-12-31: "mor reagents for all quests if u have magery"): a finished quest pays
+   these on top of its reward, once, as every quest pays once. The game and the server both ask here. list: the quest's own goods; what is
+   already among them is added up, and each such line carries its words in n. */
+SF.QUEST_REAG = { min: 30, give: [['black_pearl', 10, 'black pearls'], ['nightshade', 10, 'nightshade']] };
+SF.questGoods = (ch, list) => {
+  const L = (list || []).map(i => Object.assign({}, i)), Q = SF.QUEST_REAG; if (!(SF.SK.value(ch, 'magery') >= Q.min)) return L;
+  for (const [id, n, name] of Q.give) { const o = L.find(i => i.id === id), q = n + (o ? o.qty || 1 : 0); if (o) { o.qty = q; o.n = `${q} ${name}`; } else L.push({ id, qty: q, n: `${q} ${name}` }); }
+  return L;
+};
 SF.BANK_KINDS = { mining: 1, lumberjacking: 2, fishing: 3 };
 SF.bankKey = (skill, x, y) => { const k = SF.BANK_KINDS[skill]; if (!k) return -1; const S = SF.BANK.size; return ((Math.floor(y / S) * 65536) + Math.floor(x / S)) * 4 + k; };
 /* a fresh bank: stock is the node's own full stock (mining, wood), ignored for fish */
@@ -9269,6 +9278,10 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
   const G = { VERSION: '1.1.0' };
   G.PLAY_S = 5 * 3600;        // owner, 2026-12-06: "first 5hrs of gameplay"
   G.LOOT_WAIT = 120;          // seconds before a Greenhand may loot a kill someone else made
+  /* a little more coin on what a new player can kill (owner, 2026-12-31: "Yeah more gold dropped"): a Greenhand's own kill of a creature below
+     PURSE.diff that carries coin at all leaves this much more. Only a Greenhand's, so it is no farm for anyone older */
+  G.PURSE = { diff: 50, gold: [6, 12] };
+  G.purse = (d, rng) => d && !d.boss && d.diff < G.PURSE.diff && d.loot && d.loot.gold ? G.PURSE.gold[0] + Math.floor(rng() * (G.PURSE.gold[1] - G.PURSE.gold[0] + 1)) : 0;
   G.CONFIRM_S = 30;           // the renouncing line must be said again within this many seconds
   G.COLOR = '#3fd46a';        // the green name
   G.TAG = '(Greenhand)';
@@ -24966,6 +24979,7 @@ function killMon(m, src, hx) {
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
+  if (!drill && mine && m.kind === 'mon' && ghActive()) { const q = SF_GREENHAND.purse(d, R); if (q > 0) cont.items.push(SF.newItem('gold', q)); }   // a new player's kill carries a little more (shared/greenhand.js PURSE; the server: items.ts rollLoot)
   if (!drill && m.kind === 'mon') { const g = SF_WILDPLACES.spoils(mine ? 'player' : '', SF.RARES.DROPS.place(m.x, m.y).region, d, R); if (g && SF.ITEMS[g[0]]) cont.items.push(SF_WILDPLACES.make(SF, g[0], g[1])); }   // what this region is known for, now and then (shared/wildplaces.js GOODS; the server: items.ts rollLoot)
   const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: (drill && m.name || d.n).replace(/^the /, '') + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: drill || !d.skin, ...(bare ? { drill: true } : {}), gear: d.scout ? gearSnapOf(m) : null, ...(d.scout ? { fell: m.actorId } : {}), vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
@@ -27004,9 +27018,9 @@ function beaconObjective() {
    weight and slot caps: what does not fit stays owed in quest.owed, is collected from him later, and is paid exactly once */
 function atBrann() { const n = P.talkTo; if (n && n.role === 'quaywarden' && !n.gone && !P.ghost && dist(n, P) <= 4) return true; log('You are too far from the Quaywarden.', '#ffb070'); closePanel(); return false; }
 const beaconOwed = () => { const o = Q().owed; return !!o && Object.keys(o).some(k => o[k] > 0); };
-const owedText = o => Object.keys(o).filter(k => o[k] > 0).map(k => k === 'gold' ? o[k] + ' gold' : o[k] + ' ' + SF.ITEMS[k].n.toLowerCase() + (o[k] > 1 ? 's' : '')).join(' and ');
+const owedText = o => Object.keys(o).filter(k => o[k] > 0).map(k => k === 'gold' ? o[k] + ' gold' : o[k] + ' ' + SF.ITEMS[k].n.toLowerCase() + (o[k] > 1 && k !== 'nightshade' ? 's' : '')).join(' and ');
 function payBeacon(quiet) { const o = Q().owed; if (!o) return; const got = {};
-  for (const k of ['bandage', 'gold']) { if (!(o[k] > 0)) continue; if (SF.addItem(P.pack, SF.newItem(k, o[k]), cap()).ok) { got[k] = o[k]; o[k] = 0; } }
+  for (const k of ['bandage', ...SF.QUEST_REAG.give.map(g => g[0]), 'gold']) { if (!(o[k] > 0)) continue; if (SF.addItem(P.pack, SF.newItem(k, o[k]), cap()).ok) { got[k] = o[k]; o[k] = 0; } }
   if (Object.keys(got).length) { log('You receive ' + owedText(got) + '.', '#7ee08a'); if (!quiet) snd('loot.coin'); }
   if (beaconOwed()) log('Your pack is full. The Quaywarden keeps ' + owedText(o) + ' for you: speak to him when you have room.', '#ffb070'); else delete Q().owed; }
 function QW() { return ents.find(e => e.role === 'quaywarden') || { x: 97, y: 303 }; }
@@ -28771,7 +28785,7 @@ const ACT = {
   qaccept: () => { if (Q().beacon !== 0) return; if (!atBrann()) return; const r = SF.addItem(P.pack, SF.newItem('wick', 1), cap()); if (!r.ok) return log(`You have no room for the wick (${r.reason}).`, '#ffb070');
     Q().beacon = 1; snd('quest.accept'); log('Quest accepted: A Light for the Quay. You receive a dry wick.', '#ffe08a'); say(P.talkTo || QW(), 'Lantern Road, north. Stick to the road.'); closePanel(); save(); },
   qwick: () => { if (Q().beacon !== 1 || hasWick()) return; if (!atBrann()) return; const r = SF.addItem(P.pack, SF.newItem('wick', 1), cap()); if (!r.ok) return log(`You have no room for the wick (${r.reason}).`, '#ffb070'); log('The Quaywarden hands you another wick.', '#ffe08a'); closePanel(); save(); },
-  qturn: () => { if (Q().beacon !== 2) return; if (!atBrann()) return; const q = Q(); q.beacon = 3; q.owed = Object.assign({}, BEACON_REWARD);   // done before paying: one reward only; what does not fit waits with Brann
+  qturn: () => { if (Q().beacon !== 2) return; if (!atBrann()) return; const q = Q(); q.beacon = 3; q.owed = Object.assign({}, BEACON_REWARD); for (const i of SF.questGoods(P, [])) q.owed[i.id] = i.qty;   // done before paying: one reward only; what does not fit waits with Brann
     snd('quest.complete'); log('Quest complete: A Light for the Quay.', '#7ee08a'); payBeacon(true); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); save(); renderPanel(true); },
   qpay: () => { if (!atBrann()) return; payBeacon(); save(); renderPanel(true); },
   atk: () => { if (!armMash()) toggleArm(); }, war: () => toggleWar(), interact, tact: () => phoneTact(tgtActReach, () => targetAction(P.sel)), bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
@@ -29728,18 +29742,18 @@ function gqAccept(id) {
   save(); if (PANEL && P.talkTo && gqAway(id)) closePanel(); else renderPanel(true);
 }
 /* the reward and the last words of the way it ended (GQD[id].ends: sell, keep); without one, the giver's own */
-const gqEnd = id => (GQD[id].ends || {})[gq(id).end] || null, gqPrize = (d, end) => (end ? d.ends[end] : d).reward;
+const gqEnd = id => (GQD[id].ends || {})[gq(id).end] || null, gqPrize = (d, end) => { const E = end ? d.ends[end] : null, r = (E || d).reward; return E && !E.npc ? r : Object.assign({}, r, { items: SF.questGoods(P, r.items) }); };   // with the reagents every quest pays a mage (SF.QUEST_REAG); a letter kept is paid by nobody
 /* the one who takes it instead of the giver: here, and is there something to hand over */
 const gqEndHere = (id, n) => { const E = GQD[id].ends && GQD[id].ends.sell; return !!E && !!n && gqGiver(E, n); };
 const gqPaidText = R => (R.gold ? ` +${R.gold} gold` : '') + (R.items || []).map((i, k) => (k || R.gold ? ' and ' : ' You have ') + (i.n || SF.ITEMS[i.id].n)).join('');
 function gqClaim(id, end) {
   const d = GQD[id], q = gq(id); if (q.s !== 'active' || !gqReady(id) || (end && !(d.ends && d.ends[end]))) return; const R = gqPrize(d, end);
   for (const s of d.steps) if (s.deliver && !dlvTake(s.deliver)) return log('You no longer have what was asked for.', '#ffb070');
-  q.s = 'done'; if (end) q.end = end; q.doneAt = GT; q.pending = R.gold; if (R.items) q.pendingItems = R.items.map(i => Object.assign({}, i));     // mark complete before paying: one reward only
+  q.s = 'done'; if (end) q.end = end; q.doneAt = GT; q.pending = R.gold; if ((R.items || []).length) q.pendingItems = R.items.map(i => Object.assign({}, i));     // mark complete before paying: one reward only
   for (const p of d.reward.pins || []) addPin(p);
   if (d.reward.ledger) P.cx.ledger = true;
   const led = P.cx.track === id; if (led) P.cx.track = null;
-  log(end ? `Quest complete: ${d.n}.${gqPaidText(R)}.` : `Quest complete: ${d.n}. +${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + (i.n || (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); LEAD.last = id; if (led || !P.cx.track) gqLead(id); save(); renderPanel(true);
+  log(end ? `Quest complete: ${d.n}.${gqPaidText(R)}.` : `Quest complete: ${d.n}. +${d.reward.gold} gold${R.items.map(i => ' and ' + (i.n || (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); LEAD.last = id; if (led || !P.cx.track) gqLead(id); save(); renderPanel(true);
 }
 /* what a quest hands over on Accept: Hale's practice sword for a recruit with no melee weapon, Tobias's bars, straps and (when you have none) tongs.
    All of it goes in or none of it does, so a full pack never half-starts a quest. */
@@ -29784,7 +29798,7 @@ function guildGoal() {
   const s = d.steps[i]; return { t: stepShort(s) + (s.need ? ` · ${Math.min(q.p[i] || 0, s.need)}/${s.need}` : ''), at: s.at(), id };
 }
 const rwItem = i => i.n || 'a fresh ' + SF.ITEMS[i.id].n.toLowerCase();
-function gqRewardText(d) { return `${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + rwItem(i)).join('')}`; }
+function gqRewardText(d) { return `${d.reward.gold} gold${gqPrize(d).items.map(i => ' and ' + rwItem(i)).join('')}`; }
 /* the skill a quest belongs to, in words: "Mining 0" beside its name read like part of the name */
 const gqSkillText = d => d.plain ? '' : SF.SKILL[d.skill].n + (d.min > 0 ? ` ${d.min} or more` : ', no skill needed yet');
 /* one line for a purchase: what, how many and the price ("You buy 20 bandages for 60 gold."); got: [item id, how many] pairs */
@@ -42420,7 +42434,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.371","protocol":8,"rules":"307e5340b596376f21e593503dbc69e858a90783a335ad6404ffde48551a69f6"};
+const SF_RELEASE = {"build":"0.371","protocol":8,"rules":"2a092f570d1e94acc69647cc871acbc98818e5daa23fee389d97203be1511997"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -44122,7 +44136,7 @@ function owAutoPay() {
   if (!ONW || !ONW.economy || P.ghost) return;
   for (const id of autoQuests()) { if (!gqReady(id)) { delete OW_PAY[id]; continue; }
     const sig = owedSig(), o = OW_PAY[id] || (OW_PAY[id] = { sig, at: GT, n: 0 }); if (GT - o.at < (o.sig === sig ? 30 * 2 ** o.n : 2)) continue;   // the first ask is owOpeningPay's; a refusal, or an answer lost with the line, is asked again after half a minute, a minute, two...
-    if (!owedFits(GQD[id].reward.items || [])) { if (o.sig !== sig) { o.sig = sig; o.n = 0; } continue; }
+    if (!owedFits(gqPrize(GQD[id]).items)) { if (o.sig !== sig) { o.sig = sig; o.n = 0; } continue; }
     o.n = o.sig === sig ? Math.min(5, o.n + 1) : 0; o.sig = sig; o.at = GT; owAutoQuest('claim', id); }
 }
 function owOpeningPay() { at(1, () => { if (!ONW) return; const r = ['RM1', 'RM2'].find(gqReady); if (r) owAutoQuest('claim', r); else owBigOne(); }); }   // also at a login, when the line was cut between the last rat and the pay

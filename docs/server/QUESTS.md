@@ -10,6 +10,10 @@ gateway and PostgreSQL).
 
 ## The quests
 
+Every quest also pays 10 black pearls and 10 nightshade to a character with Magery 30 or more when it is handed in (owner, 2026-12-31;
+`SF.QUEST_REAG` and `SF.questGoods` in `src/rules.js`, used by the game and the server). Each quest pays once, so this never repeats. A letter
+kept (LT1 `keep`) is paid by nobody. The table shows the rewards without it.
+
 | Id | Giver | Needs | Steps | Reward |
 | --- | --- | --- | --- | --- |
 | RM1 Rats at the Market | nobody (`auto`): the page of a new character asks for it on arrival and for its pay when it is done | a Greenhand with no work yet, in Abeerdoom | put down 3 market rats, by any blow or spell of yours | 15 gold and a leather cap |

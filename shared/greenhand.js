@@ -25,6 +25,10 @@
   const G = { VERSION: '1.1.0' };
   G.PLAY_S = 5 * 3600;        // owner, 2026-12-06: "first 5hrs of gameplay"
   G.LOOT_WAIT = 120;          // seconds before a Greenhand may loot a kill someone else made
+  /* a little more coin on what a new player can kill (owner, 2026-12-31: "Yeah more gold dropped"): a Greenhand's own kill of a creature below
+     PURSE.diff that carries coin at all leaves this much more. Only a Greenhand's, so it is no farm for anyone older */
+  G.PURSE = { diff: 50, gold: [6, 12] };
+  G.purse = (d, rng) => d && !d.boss && d.diff < G.PURSE.diff && d.loot && d.loot.gold ? G.PURSE.gold[0] + Math.floor(rng() * (G.PURSE.gold[1] - G.PURSE.gold[0] + 1)) : 0;
   G.CONFIRM_S = 30;           // the renouncing line must be said again within this many seconds
   G.COLOR = '#3fd46a';        // the green name
   G.TAG = '(Greenhand)';

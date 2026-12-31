@@ -303,6 +303,7 @@ ${table(['Item', 'Effect', 'Repeat delay'], Object.values(SF.CONSUMABLES).map(c 
 <ul><li>Creatures that would attack on sight leave you be, unless you strike them first. Your journal tells you when one holds back, so you learn which ones are dangerous.</li>
 <li>When you die you keep all your belongings, and your spirit is carried to the nearest healer or shrine. You come back with full health; everyone else comes back with a quarter of theirs.</li>
 <li>Other players cannot harm you, and you cannot harm other players or innocent townsfolk. You cannot steal.</li>
+<li>The weaker creatures you kill carry a little more gold (6 to 12 more), if they carry gold at all.</li>
 <li>Nobody else may loot a creature you killed. You may loot a creature someone else killed only two minutes after it fell.</li>
 <li>You cannot help criminals (grey) or murderers (red) or their pets: no healing, curing, blessing, bandaging or bringing them back to life, and no trading or partying with them. If someone in your party turns grey or red, you leave the party (you stay a Greenhand).</li></ul>
 <p>After 5 hours of play the standing ends and the full-loot rules of Anniabreen apply to you as to everyone. To give it up early, say <i>I WANT TO REVOKE MY GREENHAND STATUS</i> twice within 30 seconds. It is gone for good.</p>
