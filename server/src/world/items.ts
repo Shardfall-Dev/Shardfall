@@ -18,6 +18,7 @@ import crypto = require('node:crypto');
 import { duplicateId } from './integrity';
 import type { ShipState } from './ships';
 import WP = require('../../../shared/wildplaces');   // each region's goods
+import GH = require('../../../shared/greenhand');   // what a new player's kill carries more (PURSE)
 import HS = require('../../../shared/housing');   // QA-1812: a fallen house's ruins are named HS.RUINS_PREFIX + its name
 
 export const ITEMS = { reach: 2.2, openReach: 3, corpseLife: 240, bossCorpseLife: 600,
@@ -165,6 +166,7 @@ export function rollLoot(SF: any, d: { loot?: Record<string, number[]>; purse?: 
   { const xi = SF.MAGIC_LOOT.tierDrop(d, rng); if (xi) items.push(xi); }   // UOR-7 (game.js killMon): one more magic item now and then, by the creature's tier
   if (o && SF.RARES) { const ri = SF.RARES.kill(o.type || '', d, rng, !!o.winter, { who: o.who || '', x: o.x, y: o.y, dry: o.dry }); if (ri) { o.find = ri; items.push(ri); } }   // SBX-9 (game.js killMon): now and then a rare decoration
   if (d.purse && !pack) { const q = rnd(d.purse[0], d.purse[1]); if (q > 0) items.push(SF.newItem('gold', q)); }
+  if (o && o.who === 'greenhand') { const q = GH.purse(d, rng); if (q > 0) items.push(SF.newItem('gold', q)); }   // a new player's kill carries a little more (game.js killMon; shared/greenhand.js PURSE)
   if (o && o.who && SF.RARES) { const g = WP.spoils(o.who, SF.RARES.DROPS.place(o.x, o.y).region, d, rng); if (g && SF.ITEMS[g[0]]) items.push(WP.make(SF, g[0], g[1])); }   // what this region is known for, now and then (game.js killMon; shared/wildplaces.js GOODS)
   return items;
 }

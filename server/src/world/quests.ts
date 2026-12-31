@@ -18,7 +18,7 @@
 import { weaponOf } from './combat';
 import HEARTHWAKE = require('../../../shared/hearthwake');   // the winter event (season 'hearthwake')
 
-export interface Grant { id: string; qty: number; starter?: boolean; ifNone?: boolean; worn?: number }
+export interface Grant { id: string; qty: number; starter?: boolean; ifNone?: boolean; worn?: number; n?: string }   // n: its words, where SF.questGoods has set them
 export interface Deliver { id: string; mat?: string; n: number; fresh?: boolean; own?: string; all?: boolean }   // all: every one carried goes, not only n
 /* another way a quest can finish, once, instead of the claim at its giver (LT1): paid by someone else (npc, town, giver), or by nobody (npc null: kept) */
 export interface Ending { npc: string | null; town: string | null; giver: string | null; reward: { gold: number; items: Grant[] } }
@@ -328,7 +328,7 @@ export function claim(SF: any, B: QuestBook, ch: any, id: string, end?: string):
   if (!q || q.s !== 'active') return { ok: false, reason: q && q.s === 'done' ? 'That work is done and paid.' : 'You have not taken that work.' };
   if (currentStep(SF, B, ch, id) < d.steps.length) return { ok: false, reason: 'The work is not finished yet.' };
   if (end !== undefined && !(d.ends && Object.hasOwn(d.ends, end))) return { ok: false, reason: 'There is no such work here.' };
-  const R = end === undefined ? d.reward : d.ends![end].reward;
+  const E = end === undefined ? d : d.ends![end], R = { gold: E.reward.gold, items: (end !== undefined && !E.npc ? E.reward.items : SF.questGoods(ch, E.reward.items)) as Grant[] };   // with the reagents every quest pays a mage (src/rules.js SF.QUEST_REAG); a letter kept is paid by nobody
   const c0 = ch.pack, snap: [any, number][] = c0.items.map((it: any) => [it, it.qty]), put = () => { c0.items.length = 0; for (const [o, n] of snap) { o.qty = n; c0.items.push(o); } c0.ver++; };
   const taken: { def: string; qty: number; sid?: string }[] = [];
   for (const s of d.steps) {
@@ -345,8 +345,8 @@ export function claim(SF: any, B: QuestBook, ch: any, id: string, end?: string):
   if (!g.ok) { put(); return { ok: false, reason: 'Your pack is too full for the reward. Make room, then claim it.' }; }
   if (R.gold) SF.EQ.payFound(ch, R.gold);
   q.s = 'done'; if (end !== undefined) q.end = end; q.p = q.p.slice(); delete q.own; delete q.more;
-  if (end !== undefined) return { ok: true, msg: `Quest complete: ${d.n}.${R.gold ? ` +${R.gold} gold.` : ''}${R.items.length ? ` You have ${R.items.map(i => SF.ITEMS[i.id].n).join(' and ')}.` : ''}`, given: L, taken, gold: R.gold };
-  const what = d.reward.items.map(i => ' and ' + (i.qty > 1 ? i.qty + ' ' + SF.ITEMS[i.id].n.toLowerCase() + (i.id === 'nightshade' ? '' : 's') : (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase()));
+  if (end !== undefined) return { ok: true, msg: `Quest complete: ${d.n}.${R.gold ? ` +${R.gold} gold.` : ''}${R.items.length ? ` You have ${R.items.map(i => i.n || SF.ITEMS[i.id].n).join(' and ')}.` : ''}`, given: L, taken, gold: R.gold };
+  const what = R.items.map(i => ' and ' + (i.n ? i.n : i.qty > 1 ? i.qty + ' ' + SF.ITEMS[i.id].n.toLowerCase() + (i.id === 'nightshade' ? '' : 's') : (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase()));
   return { ok: true, msg: `Quest complete: ${d.n}. +${d.reward.gold} gold${what.join('')}.`, given: L, taken, gold: d.reward.gold };
 }
 /* game.js gqMoreOk / gqMore: one top-up of practice iron, when every bar or strap is spent and no dagger came of it.

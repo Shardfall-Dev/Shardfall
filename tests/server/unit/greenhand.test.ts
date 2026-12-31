@@ -13,6 +13,7 @@ import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/
 import { loadEconomy } from '../../../server/src/world/economy';
 import { loadResources } from '../../../server/src/world/gather';
 import GH = require('../../../shared/greenhand');
+import { rollLoot } from '../../../server/src/world/items';
 import { World, type Actor } from '../../../server/src/world/world';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -160,4 +161,11 @@ test('logout: a Greenhand leaves at once from anywhere (D-05 safeRest), a vetera
   assert.equal(w.restOf('Vet'), null);
   w.renounceGreenhand('Fern'); w.renounceGreenhand('Fern');
   assert.equal(w.restOf('Fern'), null, 'renounced: the five minutes apply');
+});
+
+test('a Greenhand\'s kill of a weak creature that carries coin leaves a little more gold; nobody else\'s does (owner, 2026-12-31)', () => {
+  const rng = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  const mean = (type: string, who: 'greenhand' | 'player' | '') => { const d = DATA.species[type] as any; let g = 0; for (let i = 0; i < 3000; i++) g += rollLoot(SF, d, rng, undefined, { type, who, x: 460, y: 1000 }).filter((it: any) => it.id === 'gold').reduce((s: number, it: any) => s + it.qty, 0); return g / 3000; };
+  for (const t of ['rat', 'footpad', 'zombie']) { const more = mean(t, 'greenhand') - mean(t, 'player'); assert.ok(more > 7.5 && more < 10.5, `${t}: ${more.toFixed(1)} more`); assert.ok(Math.abs(mean(t, 'player') - mean(t, '')) < 1.5); }
+  for (const t of ['hare', 'cow', 'bandit', 'orc']) assert.ok(Math.abs(mean(t, 'greenhand') - mean(t, 'player')) < 2, t + ' as before');
 });

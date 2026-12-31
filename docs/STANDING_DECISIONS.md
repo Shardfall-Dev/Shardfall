@@ -564,6 +564,14 @@ Asked what a new player's first real adventure after the king should be, the own
 gate with a letter and his own small loot; return it, sell it or keep it; optional, one new errand, no new land. The king sends newcomers
 to it before their trade's first errand, as a suggestion. `docs/design/STOLEN_LETTER.md`.
 
+## Gold and reagents for new mages (owner, 2026-12-31)
+
+New mages ran out of money and reagents about 25 minutes in. Asked whether creatures near town should drop a little gold or black pearls
+should get cheaper, the owner answered "Yeah more gold dropped." and "And mor reagents for all quests if u have magery." Built as: a
+Greenhand's kill of a weak creature that carries coin leaves 6 to 12 more gold (`PURSE` in `shared/greenhand.js`), so no older character
+can farm it; every quest also pays 10 black pearls and 10 nightshade with Magery 30 or more (`SF.QUEST_REAG` in `src/rules.js`), once
+each. Shop prices of reagents stay as they are. The amounts and the limits were chosen by the builder, not the owner.
+
 ## Taming pace (owner, 2026-12-27)
 
 At 50.3 Animal Taming the owner wrote: "100x taking to 53 would discourage people." Shown the measured numbers before and after, the
