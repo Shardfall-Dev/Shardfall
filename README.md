@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — More gold and reagents for new mages
+## v0.372 — More gold and reagents for new mages
 
 - **Every quest pays reagents to a mage:** with Magery 30 or more, 10 black pearls and 10 nightshade on top of its reward, once for each quest.
 - **More gold for new players:** while you are a Greenhand (your first 5 hours), weak creatures that carry gold carry 6 to 12 more when you kill them. Older characters get what they always got.
