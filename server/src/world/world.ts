@@ -118,7 +118,7 @@ const BANNER_WHY = {
 } as const;
 import { PARTY, LINES as PARTY_LINES, inviteRefusal, dropMember, partyLoots, greenhandsToDrop, type Party, type Invite } from './party';   // MP-08b
 import { Deeds, DEEDS } from './deeds';
-import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, currentStep, questsAt, spokenTo, givesAt, endsAt, questHold, questThingFor, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, audience, COURT, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
+import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, currentStep, questsAt, spokenTo, givesAt, endsAt, questHold, questThingFor, drillOn, counts, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, audience, COURT, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { ContractBook, CONTRACTS, HOLDER as CHOLDER, unpackContracts, newContract, newParcel, rowOf as rowOfRec, type Contract, type Parcel, type Rec } from './contracts';   // SBX-4, contracts and bounties
 import { VendorBook, VENDORS, unpackVendors, freshVendor, goodsView, wageOf, notePeak, rowOf as rowOfVendor, holder as vholder, type Vendor } from './vendors';   // UOR-4a, player vendors
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
@@ -1504,15 +1504,15 @@ export class World {
     if (r.hit && hpAfter <= 0) this.event(a.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a.nid, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const drill = c.practice;
-    const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, drill, a, c.bag, c.sp, c); }
+    const killed = p.hurt(c, r.hit ? r.dmg : 0, a), blow: QEvent | undefined = r.w && r.w.skill ? { type: 'kill', mon: type, practice: drill ? drill.key : null, wskill: r.w.skill, ranged: !!r.w.ammo } : undefined;
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, drill, a, c.bag, c.sp, c, blow); }
     /* MP-05-10 (game.js killMon): your own weapon's killing blow on a practice creature counts for its drill, if you are on that
        drill's step yourself (quests.ts: the step's rule takes the drill's key); a pet's, a spell's or a bleed's kill teaches
        no drill (they are told as `by`, for the work outside the yard). Closed beta 12-23: whose drill the creature was raised for no longer matters. In a full yard every rat
        has the same name, and a recruit who put down a neighbour's rat was taught nothing for it; the neighbour's comes back
        after the drill's wait. Hearthwake: any other creature your own weapon puts down is a kill too (practice null), as
        offline, for Rest for the Restless */
-    if (killed && r.w && r.w.skill) this.questHappened(a, { type: 'kill', mon: type, practice: drill ? drill.key : null, wskill: r.w.skill, ranged: !!r.w.ammo });
+    if (killed && blow) this.questHappened(a, blow);
     if (r.hit && r.dmg > 0) this.venomHit(a, p, c, r);   // MP-05-02c: a loaded blade poisons through the wound
     if (r.proc) this.procHit(a, p, c, r);
     /* MP-05-02b, the wide arc (crescent blade, scythe; game.js applyBlow): a melee blow that drew blood also strikes one more foe
@@ -1632,8 +1632,9 @@ export class World {
     if (hpAfter <= 0) this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a ? a.nid : undefined, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a || { nid: 0, s: c.s, speed: 0, ghost: true });
-    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', c.practice, a || undefined, c.bag, c.sp, c); }
-    if (killed && a) this.questHappened(a, { type: 'kill', mon: type, practice: c.practice ? c.practice.key : null, wskill: '', ranged: true, by: ['arc', 'proc', 'cleave', 'bleed', 'poison'].includes(why) ? 'wound' : 'spell' });   // the last life lost to your weapon's second hit, its bleed or its venom is your weapon's kill
+    const blow: QEvent = { type: 'kill', mon: type, practice: c.practice ? c.practice.key : null, wskill: '', ranged: true, by: ['arc', 'proc', 'cleave', 'bleed', 'poison'].includes(why) ? 'wound' : 'spell' };
+    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', c.practice, a || undefined, c.bag, c.sp, c, blow); }
+    if (killed && a) this.questHappened(a, blow);   // the last life lost to your weapon's second hit, its bleed or its venom is your weapon's kill
   }
   /* bleed ticks (SF.PROC.bleedDue): whole points every SF.PROC.BLEED_TICK s, from the character who opened the wound */
   private procStep() {
@@ -2049,8 +2050,9 @@ export class World {
     if (hpAfter <= 0) this.event(a.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a.nid, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a);   // even 0 provokes it, as a blow does
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, c.practice, a, c.bag, c.sp, c); }
-    if (killed) this.questHappened(a, { type: 'kill', mon: type, practice: c.practice ? c.practice.key : null, wskill: '', ranged: true, by: 'spell' });   // a spell counts where the work does not ask for a weapon (quests.ts ANY_KILL): the beacon's crab, the Winter Ledger
+    const blow: QEvent = { type: 'kill', mon: type, practice: c.practice ? c.practice.key : null, wskill: '', ranged: true, by: 'spell' };
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, c.practice, a, c.bag, c.sp, c, blow); }
+    if (killed) this.questHappened(a, blow);   // a spell counts where the work does not ask for a weapon (quests.ts ANY_KILL): the beacon's crab, the Winter Ledger
   }
   /* ---------- MP-05-06b: poison and cures ----------
      a cure on a character clears the poison the use state holds (MP-05-03) and gives the second of immunity offline's cure gives;
@@ -4046,6 +4048,7 @@ export class World {
     if (over) { a.dirty = true; this.greenhandOver(a, 'ended', GH.LINES.ended); return; }
     if (Math.floor(g.s / 60) !== m0) a.dirty = true;   // the minute count is saved with the next position write
   }
+  onErrand: ((accountId: string, quest: string, what: 'take' | 'done') => void) | null = null;   // a new character took or finished somebody's errand (ops/steps.ts)
   onNewcomer: ((accountId: string, step: 'rats' | 'bigrat' | 'court' | 'errand' | 'fell') => void) | null = null;   // a new character finished the first or second errand, met the king, finished a first errand of somebody's, or died (ops/steps.ts)
   onPlayed: ((accountId: string, from: number, to: number) => void) | null = null;   // a new account's seconds of play went on (ops/steps.ts)
   /* the standing is over: the character is told, and everyone in view sees the name lose its green */
@@ -5162,7 +5165,7 @@ export class World {
     if (res.kind === 'unskilled') return done('Curing a pet needs 60 Veterinary and 60 Animal Lore.');
     if (res.kind === 'curefail') return done('You fail to cure the poison.');
     if (res.kind === 'cure') { c.poison = undefined; this.event(c.realmId, c.s.x, c.s.y, { k: 'cured', a: a.nid, t: c.nid }); return done(`You cure ${name}.`, { cured: true }); }
-    if (res.kind === 'fail') return done('You fail to stop the bleeding.');
+    if (res.kind === 'fail') return done(`You fail to heal ${name}.`);
     const b = c.hp; c.hp = Math.min(c.max, c.hp + (res.amt || 0)); const amt = Math.round(c.hp - b);
     this.event(c.realmId, c.s.x, c.s.y, { k: 'heal', a: a.nid, t: c.nid, amt, hp: Math.ceil(c.hp) });
     return done(`You treat ${name} for ${amt}.`, { amt });
@@ -5357,8 +5360,9 @@ export class World {
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: pc.nid, t: t.nid, dmg: v, ward: ward || undefined, hp: hpAfter, max: t.max, spell: r.spell || undefined, resisted: r.resisted || undefined });
     if (r.hit && hpAfter <= 0) this.event(t.realmId, t.s.x, t.s.y, { k: 'death', t: t.nid, by: pc.nid, name: t.d.n });
     const x = t.s.x, y = t.s.y, sect = t.s.sect, d = t.d, type = t.type;
-    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, t.practice, o, t.bag, t.sp, t);
-      if (o && !o.ghost && Math.hypot(o.s.x - x, o.s.y - y) <= PARTY.questNear) this.questHappened(o, { type: 'kill', mon: type, practice: t.practice ? t.practice.key : null, wskill: '', ranged: true, by: 'pet' }); }   // your pet's or summon's kill beside you: the Winter Ledger's dungeon steps (quests.ts PARTY_KILL)
+    const blow: QEvent = { type: 'kill', mon: type, practice: t.practice ? t.practice.key : null, wskill: '', ranged: true, by: 'pet' };
+    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, t.practice, o, t.bag, t.sp, t, blow);
+      if (o && !o.ghost && Math.hypot(o.s.x - x, o.s.y - y) <= PARTY.questNear) this.questHappened(o, blow); }   // your pet's or summon's kill beside you: the Winter Ledger's dungeon steps (quests.ts PARTY_KILL)
     return r.hit ? v : 0;
   }
   /* ---------- MP-05-06b: the summons (conjure.ts; magic.js summonAt, summonTarget, summonTick, summonMelee, summonRanged, banish) ----------
@@ -5925,12 +5929,13 @@ export class World {
     this.remains.set(r.nid, r); this.place(r); return r;
   }
   private rareWho(a: Actor) { return GH.active(a.gh) ? 'greenhand' as const : 'player' as const; }   // who a rare find would go to (SF.RARES.DROPS, off)
-  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, practice?: Creature['practice'], by?: Actor, bag?: Bag, sp?: { key: string }, of?: Creature): Remains {
+  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, practice?: Creature['practice'], by?: Actor, bag?: Bag, sp?: { key: string }, of?: Creature, blow?: QEvent): Remains {
     const drill = !!practice || (!!d.gmEv && !d.gmLoot);   // SBX-8: an event's creature drops nothing unless an admin raised it with its loot
     const roll: Parameters<typeof rollLoot>[4] & object = { type, winter: this.hearthwakeOn(), who: by ? this.rareWho(by) : '', x, y, dry: this.rares.dry(this.SF, sp, this.now) };
-    /* what a practice foe carries (LT1's thief): only for the character whose step this fall moves, so once each (game.js drillHaul) */
+    /* what a practice foe carries (LT1's thief, CG1's skeleton): only for the character whose step this very blow moves, so once each (game.js
+       drillHaul). blow: a skeleton felled by a spell or an arrow teaches nothing and rises again, so its purse must not be paid for it */
     const pd = practice?.key && by?.ch && this.quests && !by.ghost && Math.hypot(by.s.x - x, by.s.y - y) <= PARTY.questNear ? this.quests.D.practice.find(p => p.key === practice.key) : undefined;
-    const haul = pd?.loot && drillOn(this.SF, this.quests!, by!.ch, pd) ? pd.loot.map(l => lootItem(this.SF, l.id, l.qty, l.pct ?? 100)) : [];
+    const haul = pd?.loot && blow && drillOn(this.SF, this.quests!, by!.ch, pd) && counts(this.quests!, pd.q + '.' + pd.step, blow) ? pd.loot.map(l => lootItem(this.SF, l.id, l.qty, l.pct ?? 100)) : [];
     const items = drill ? haul : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined, roll);   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
     if (!drill) { if (this.cemeterySpawners(realmId, type).some(s => Math.hypot(s.x - x, s.y - y) <= s.r + 8)) items.push(...cemeteryLoot(this.SF, type, this.crng as () => number)); }   // a town cemetery's first loot (game.js cemLoot): a creature of a cemetery spawner, near it, as offline's m.sp.cem
     const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { const m = this.mapMaker(realmId, this.crng)(lvl); if (m) { items.push(m); this.stats.mapsDropped++; } }   // MP-05-09f: game.js killMon's treasure maps
@@ -6379,7 +6384,7 @@ export class World {
     const r = SF.firstAidResolve({ kind: 'heal', heal: K.value(ch, 'healing'), ana: K.value(ch, 'anatomy'), slips: b.slips, missing: h.fr.max - h.fr.hp }, this.crng);
     const learned: Learned[] = [], ctx = { rng: this.crng, now: this.now, target: 'f' + t, locks: ch.statLocks };
     if (r.chance > 0) { for (const k of ['healing', 'anatomy']) { const bf = { str: ch.str, dex: ch.dex, int: ch.int }; note(SF, ch, bf, k, K.check(ch, k, USE.learnWindow[0], USE.learnWindow[1], ctx).learn, learned); } this.learned(a, learned); }
-    const sl = slipNote(b.slips); if (!r.success) return tell(`You fail to stop the bleeding${sl}.`, { t });
+    const sl = slipNote(b.slips); if (!r.success) return tell(`You fail to heal ${who}${sl}.`, { t });
     const amt = this.rescueOf(a.realmId)!.heal(h, r.amount, shownName(a.mg as Guise, a.info.name));
     this.event(h.f.realmId, h.f.s.x, h.f.s.y, { k: 'heal', a: a.nid, t, amt, hp: Math.ceil(h.fr.hp) });
     return tell(`You heal ${who} for ${amt} HP${sl}.`, { t, amt });
@@ -6406,7 +6411,7 @@ export class World {
     }
     const sl = slipNote(b.slips), told = (m: string) => { if (!b.self) this.sink(t, 'combat', { k: 'use', id: 'bandage', ph: 'done', kind: b.kind, a: a.nid, msg: m }); };
     if (b.kind === 'heal') {
-      if (!r.success) return tell(`You fail to stop the bleeding${sl}.`, { t: t.nid });
+      if (!r.success) return tell(`You fail to heal ${who}${sl}.`, { t: t.nid });
       const before = t.hp; t.hp = Math.min(st.max, t.hp + Math.max(1, Math.round(r.amount * SF.PROC.healMul(t, this.now)))); t.dirty = true; const amt = Math.round(t.hp - before); this.warbandHelped(a, t, amt);
       this.event(t.realmId, t.s.x, t.s.y, { k: 'heal', a: a.nid, t: t.nid, amt, hp: Math.ceil(t.hp) });
       told(`${shownName(a.mg as Guise, a.info.name)} heals you for ${amt} HP.`);
@@ -9222,6 +9227,7 @@ export class World {
     if (k) this.sink(a, 'counter', this.counterView(a, k));
     this.onTrade({ characterId: a.characterId, op: 'quest.' + cmd.act, keeper: k ? k.post.key : 'market', itemDef: d.id, gold: r.gold || undefined });
     if (cmd.act === 'accept') this.drills.delete(a.characterId);
+    if (!d.auto && cmd.act !== 'more' && GH.active(a.gh)) this.onErrand?.(a.accountId, d.id, cmd.act === 'accept' ? 'take' : 'done');
     if ((cmd.act === 'claim' || end) && GH.active(a.gh)) {   // every way it can end is an errand done: the letter sold or kept counted as nothing (QA356-06)
       const q = questsOf(ch), later = !d.auto && Object.keys(q).filter(id => q[id].s === 'done' && id !== COURT.ID && !B.byId.get(id)?.auto).length === 1;
       if (d.id === 'RM1' || d.id === 'RM2' || later) this.onNewcomer?.(a.accountId, d.id === 'RM1' ? 'rats' : d.id === 'RM2' ? 'bigrat' : 'errand');

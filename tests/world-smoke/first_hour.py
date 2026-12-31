@@ -32,6 +32,15 @@ with sync_playwright() as p:
   r = J("() => { const g = __SF.workplace(['forge'], { id: 'MY1', npc: 'smith', town: 'mynoc', giver: 'Brega' }, 'Forge'); return g && [g.name, g.x, g.y]; }")
   check(r and r[0] == 'Forge', 'a forge is found for the smelting', r)
 
+  # with the thief's letter in the pack and the skeleton's gate 60 m on, the arrow goes there before it goes home; not without other work in hand, after Stop tracking, or beside the giver
+  WAY = """([other, off, home]) => { const S = __SF, P = S.P, q = S.gqAll(); for (const k in q) delete q[k]; P.greenhand = { s: 0, end: null }; P.cx.recHide = false; P.cx.abAud = { n: 1 }; S.LEAD.off = off; S.LEAD.way = {};
+    const h = S.ents.find(e => e.kind === 'npc' && e.name.startsWith('Sergeant-at-arms Roderic Hale')), t = S.TUT_SPOT.letter(); P.x = home ? h.x : t.x; P.y = home ? h.y + 1.2 : t.y; P.pack.items = P.pack.items.filter(i => i.id !== 'royal_letter'); S.SF.addItem(P.pack, S.SF.newItem('royal_letter', 1), 9999);
+    q.BW1 = { s: 'done', p: [1, 2] }; q.LT1 = { s: 'active', p: [1], at: 1 }; if (other) q.CG1 = { s: 'active', p: [], at: 2 }; P.cx.track = 'LT1'; const ready = S.gqReady('LT1'); S.leadOnWay(); const first = P.cx.track; P.cx.track = 'LT1'; S.leadOnWay(); const out = { ready, first, again: P.cx.track };
+    P.pack.items = P.pack.items.filter(i => i.id !== 'royal_letter'); for (const k in q) delete q[k]; P.cx.track = null; S.LEAD.off = false; return out; }"""
+  r = J(WAY, [True, False, False]); check(r == {'ready': True, 'first': 'CG1', 'again': 'LT1'}, 'work done and more in hand close by: the arrow goes there first, and says so once', r)
+  for a, m in (([False, False, False], 'nothing else in hand'), ([True, True, False], 'after Stop tracking'), ([True, False, True], 'beside the giver')):
+    r = J(WAY, a); check(r['ready'] and r['first'] == 'LT1', m + ': the arrow leads to the giver', r)
+
   d = J("""() => { const S = __SF, lv = (x, y) => S.levelAt(Math.floor(x), Math.floor(y)), site = S.STAIRS.find(s => !s.dg && !lv(s.x, s.y) && s.y > 600), out = __at('WL1', [1, 0], site.x + 8.5, site.y + .5);
     const one = __at('WL1', [1, 0], site.to.x, site.to.y), s1 = S.STAIRS.find(s => lv(s.x, s.y) === 1 && lv(s.to.x, s.to.y) === 2), two = __at('WL1', [1, 0], s1.to.x, s1.to.y);
     return { site: [site.x, site.y], out, one, s1: [s1.x, s1.y], two, lvl: lv(two.x + .5, two.y + .5) }; }""")
@@ -73,6 +82,7 @@ with sync_playwright() as p:
   HELD = "([held, done]) => { const S = __SF, P = S.P, q = S.gqAll(); for (const k in q) delete q[k]; P.greenhand = { s: 0, end: null }; P.cx.abAud = { n: 1 }; P.cx.track = null; P.cx.recs = []; P.cx.recHide = false; P.ghost = false; S.LEAD.off = false; held.forEach(([id, p], i) => { q[id] = { s: 'active', p, at: 10 + i }; }); q[done] = { s: 'done', p: [], at: 1 }; S.gqLead(done); return [P.cx.track, S.LOG.slice(-1)[0].t]; }"
   r = J(HELD, [[['TJ1', [99, 99, 99, 99]], ['CF1', [0, 0]]], 'BK1']); check(r[0] == 'TJ1' and 'Ready to hand in' in r[1], 'work ready to hand in comes before newer work', r)
   r = J(HELD, [[['PT1', [0, 0, 0]]], 'BK1']); check(r[0] and r[0] != 'PT1', 'work that needs company is not what the arrow falls back on', r)
+  r = J("() => { const S = __SF, P = S.P, at = (x, y) => { P.x = x; P.y = y; const g = S.grounds('lumberjacking', 'Trees'); return g && g.x; }; return [at(357.5, 953.5), at(427.5, 1068.5)]; }"); check(r[0] != 252 and r[1] == 252, 'a jump across the city: the nearest trees are looked for again at once', r)
   r = J("() => { __SF.P.pack.items = __SF.P.pack.items.filter(i => i.id !== 'log' && i.id !== 'pine'); return __at('CF1', [0, 0], 427.5, 1068.5); }"); check(r['kind'] != 'npc' and r['x'] == 252, 'from the middle of Abeerdoom the arrow finds the trees', r)
   r = J("() => { const P = __SF.P; P.hp = __SF.SF.maxHp(P); return __at('TM1', [0], 288.5, 1099.5); }"); check(r['kind'] != 'npc' and r['n'], 'the first taming points at hares or rats, not back at the stablemaster', r)
   r = J("() => { const S = __SF, P = S.P; const full = __at('BD1', [0], 426.5, 921.5); P.hp = 5; const hurt = __at('BD1', [0], 426.5, 921.5); P.hp = S.SF.maxHp(P); return { full, hurt }; }"); check(r['full']['kind'] != 'npc' and r['full']['n'] and not r['hurt']['n'], 'unhurt, the bandage lesson points at rats to fight; hurt, nowhere: bind it here', r)
@@ -83,5 +93,21 @@ with sync_playwright() as p:
   J("() => { const S = __SF; S.closePanel(); S.openPanel('bag'); }"); pg.wait_for_timeout(300); t = pg.locator('#panel [data-tip]:visible').first.bounding_box()
   pg.mouse.move(t['x'] + t['width'] / 2, t['y'] + t['height'] / 2); pg.wait_for_timeout(900); a = J("() => !document.querySelector('#itip').hidden"); J("() => __SF.closePanel()"); pg.wait_for_timeout(600)
   check(a and J("() => document.querySelector('#itip').hidden"), 'the tooltip goes when its window does', a)
+  # a few things at a time (2026-12-30): Hale names a few pieces of work, one press shows the rest, nothing is locked, and work for two waits for company
+  WORK = """([skill, held, press]) => { const S = __SF, P = S.P, q = S.gqAll(); for (const k in q) delete q[k]; q.RM1 = { s: 'done', p: [], at: 0 }; for (const k in P.skills) P.skills[k].v = 0; P.skills[skill].v = 500; P.skills.tactics.v = 300;
+    P.greenhand = { s: 0, end: null }; P.cx.recs = []; P.cx.track = null; S.LEAD.last = null; held.forEach((id, i) => { q[id] = { s: 'active', p: [], at: i + 1 }; });
+    const n = S.ents.find(e => e.kind === 'npc' && e.name.startsWith('Sergeant-at-arms Roderic Hale')); P.x = n.x + 1; P.y = n.y; P.talkTo = n;
+    S.openPanel('trainer', 'work'); const b = document.querySelector('#panel [data-a=gqmoreall]'), more = b && b.textContent; if (press && b) b.click();
+    const el = document.querySelector('#panel'), r = { offers: [...el.querySelectorAll('[data-a=gqacc]')].map(x => x.dataset.q), more, left: !!el.querySelector('[data-a=gqmoreall]'), secs: [...el.querySelectorAll('.sec')].map(x => x.textContent), text: el.innerText };
+    S.closePanel(); return r; }"""
+  r = J(WORK, ['swordsmanship', [], False]); check(len(r['offers']) == 3 and {'LT1', 'BW1'} <= set(r['offers']) and 'PT1' not in r['offers'] and 'more' in (r['more'] or ''), 'Hale names three pieces of work, a fighter\'s first, none of it for two', r)
+  r = J(WORK, ['swordsmanship', [], True]); check({'LT1', 'BW1', 'WM1', 'LW1', 'FT1'} <= set(r['offers']) and not r['left'], 'one press shows all the rest, and every one can be taken', r)
+  r = J(WORK, ['swordsmanship', ['LT1', 'BW1'], False]); check(len(r['offers']) == 1 and r['secs'][0].startswith(('The Stolen Letter', 'A Blade')), 'with two pieces in hand he names one more, under what is in hand', r)
+  r = J(WORK, ['swordsmanship', ['LT1', 'BW1', 'WM1', 'LW1'], False]); check(len(r['offers']) == 1, 'however much is in hand, there is always something to take', r)
+  r = J(WORK, ['magery', [], False]); check(r['offers'] and r['offers'][0] == 'LT1' and len(r['offers']) == 3, 'a mage hears of the letter first', r)
+  r = J("() => { const S = __SF, P = S.P, at = (d, o) => S.companyNear({ remotes: new Map([[1, Object.assign({ kind: 'remote', x: P.x + d, y: P.y }, o)]]) }); return [S.companyNear(null), at(10), at(60), at(10, { ghost: true }), at(5, { kind: 'mon' }), S.companyNear({ remotes: new Map(), party: { members: [{ id: 'a' }] } })]; }")
+  check(r == [False, True, False, False, False, True], 'company is a living player within 40 m, or your party wherever it is', r)
+  src = open(f, encoding='utf-8').read(); lets = [src[i:src.index(']', i)] for i in (src.index('const OW_UI = new Set('), src.index('const OW_COUNTER_ACTS = new Set('))]
+  check(all(any("'%s'" % a in l for l in lets) for a in ('gqmoreall', 'gqgo', 'gqacc', 'gqclaim')), 'online lets every button of the Work page through')   # the press for the rest did nothing online at first
   check(not errs, 'no page errors', errs[:5]); b.close()
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)

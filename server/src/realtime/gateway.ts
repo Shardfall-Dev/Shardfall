@@ -73,7 +73,7 @@ import { cleanIgnores, changeIgnores, ignores } from '../world/ignore';   // MP-
 import { refuseClient, UPDATE_MESSAGE, type Release } from '../release';
 import { lingerLine } from '../world/logout';   // D-05
 import type { PlayerAlerts } from '../ops/player-alerts';
-import { endOf, stageOf, type End, type Steps } from '../ops/steps';
+import { endOf, stageOf, heldOf, type End, type Steps } from '../ops/steps';
 import HS = require('../../../shared/housing');   // MP-08h-02
 import WX = require('../../../shared/weather');   // UOR-9a: the welcome carries the server's wall clock (src/weather.js wxSync)
 import { isHouseTaken, type House, type HouseStore, type HouseItemWrite } from '../world/housing';
@@ -1626,7 +1626,8 @@ export class Gateway implements PageWorld, GuideWorld {
 
   /* where newcomers stop (ops/steps.ts): a Greenhand's stay in the world is over */
   private countEnd(e: Entry, a: Actor | null, how: End) {
-    if (e.counted || !a || !a.gh || !GH.active(a.gh)) return; e.counted = true; void this.steps?.ended(a.accountId, how, a.gh.s, stageOf(a.ch?.quests, !!a.ghost, new Set(this.world.quests?.D.quests.filter(q => q.auto).map(q => q.id))));
+    if (e.counted || !a || !a.gh || !GH.active(a.gh)) return; e.counted = true; const auto = new Set(this.world.quests?.D.quests.filter(q => q.auto).map(q => q.id));
+    void this.steps?.ended(a.accountId, how, a.gh.s, stageOf(a.ch?.quests, !!a.ghost, auto), heldOf(a.ch?.quests, auto));
   }
 
   private broadcast(realmId: string, type: string, payload: object, except?: string) {
