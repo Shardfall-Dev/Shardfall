@@ -2841,7 +2841,16 @@
     ],
     "reward": {
      "gold": 15,
-     "items": []
+     "items": [
+      {
+       "id": "black_pearl",
+       "qty": 10
+      },
+      {
+       "id": "nightshade",
+       "qty": 10
+      }
+     ]
     },
     "steps": [
      {
@@ -2863,7 +2872,16 @@
     "grant": [],
     "reward": {
      "gold": 45,
-     "items": []
+     "items": [
+      {
+       "id": "black_pearl",
+       "qty": 10
+      },
+      {
+       "id": "nightshade",
+       "qty": 10
+      }
+     ]
     },
     "steps": [
      {

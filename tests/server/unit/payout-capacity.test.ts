@@ -97,7 +97,7 @@ test("begging at the limit: the alms are whole, within the limit", () => {
 });
 
 test("a quest purse at the limit: the claim is never blocked by weight and never carries past the limit (the rest goes to the bank)", () => {
-  const B = questBook(RES.quests)!, d = B.byId.get('ML1')!; assert.ok(d && d.reward.gold > 0 && d.reward.items.length === 0);
+  const B = questBook(RES.quests)!, d = B.byId.get('VY1')!; assert.ok(d && d.reward.gold > 0 && d.reward.items.length === 0);
   const clone = { ...d, steps: [] as any[] }; B.byId.set('TQ', clone as any);   // a purse-only quest with its work already done
   try {
     for (const pol of ['bank', 'refuse']) policy(pol, () => {
