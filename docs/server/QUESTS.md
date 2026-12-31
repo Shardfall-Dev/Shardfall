@@ -26,7 +26,7 @@ gateway and PostgreSQL).
 | FP1 A Fair Price | Hal Brightwater, provisioner | none | buy anything at his counter; sell something back | 10 gold (20 gold on Accept) |
 | BD1 Binding Wounds | Brother Cael, healer | none | carry 2 bandage treatments through (a cure or a raising does not count) | 10 gold and 5 bandages (3 bandages on Accept) |
 | LS1 A Lesson Paid For | Sister Ilse, healer | none | buy one lesson from any teacher | 10 gold (20 gold on Accept) |
-| MG1 A First Spell | Magister Vell Arrant, mage | Magery 1.1 | cast any spell (a released cast) | 15 gold (reagents on Accept) |
+| MG1 A First Spell | Magister Vell Arrant, mage | Magery 1.1 | cast any spell (a released cast) | 15 gold, 10 black pearls and 10 nightshade (reagents on Accept) |
 | TM1 A Gentle Hand | Rolf Tanager, stablemaster | none | tame a hare or a rat | 15 gold |
 | WM1 Stand and Stand Down | Roderic Hale | none | enter war mode; return to peace | 10 gold |
 | LW1 The King's Peace | Roderic Hale | none | open Brother Cael's counter (speak to him) | 10 gold |
@@ -57,7 +57,7 @@ gateway and PostgreSQL).
 | VS2 Cloth for the Wounded | Merrin, tailor (Vespar) | Tailoring 10 | make 10 bandages; give Merrin 5 (a sewing kit if none) | 35 gold |
 | VS3 The Drowned Dead | Brother Lune, healer (Vespar) | Tactics 15 | put down 4 drowned skeletons with your own weapon | 40 gold and 5 bandages |
 | BR1 Arrows for the Wardens | Ash, fletcher (Brackenwold) | Bowcraft 10 | make 20 arrows; give Ash 15 (a knife if none) | 40 gold |
-| ML1 The Lamps of Moonglen | Magister Orrin (Moonglen) | Magery 20 | cast 3 spells; speak to Astronomer Iska | 45 gold |
+| ML1 The Lamps of Moonglen | Magister Orrin (Moonglen) | Magery 20 | cast 3 spells; speak to Astronomer Iska | 45 gold, 10 black pearls and 10 nightshade |
 | FT1 Footpads in the Outer Fields | Roderic Hale (Abeerdoom) | Tactics 10 (after CG1 until 2026-12-26: an archer never got there) | put down 3 footpads with your own weapon | 45 gold and 5 bandages |
 
 RM1 is the first minute (2026-12-24). `counter { op: 'quest', at, quest: 'RM1', act }` needs no keeper (`at` is your own id); only a Greenhand

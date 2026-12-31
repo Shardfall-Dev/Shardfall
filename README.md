@@ -4,6 +4,11 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.371 — Reagents for new mages
+
+- **A First Spell** and **The Lamps of Moonglen** also pay 10 black pearls and 10 nightshade each: twenty Arcane Arrows in all. In two one-hour playtests a new mage was out of reagents and money by minute 22 to 33, because nearly everything near town that they can kill carries no gold. Shop prices are unchanged. It is a first help, not a cure: with it a third mage still ran dry, at minute 34.
+- Test: `tests/server/unit/quests.test.ts`.
+
 ## v0.370 — Seven journeys, one hour each
 
 - **Hale's barracks rats fight back online.** Online they stood still beside a recruit; now they come at you first, as Hale says.

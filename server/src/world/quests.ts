@@ -346,7 +346,7 @@ export function claim(SF: any, B: QuestBook, ch: any, id: string, end?: string):
   if (R.gold) SF.EQ.payFound(ch, R.gold);
   q.s = 'done'; if (end !== undefined) q.end = end; q.p = q.p.slice(); delete q.own; delete q.more;
   if (end !== undefined) return { ok: true, msg: `Quest complete: ${d.n}.${R.gold ? ` +${R.gold} gold.` : ''}${R.items.length ? ` You have ${R.items.map(i => SF.ITEMS[i.id].n).join(' and ')}.` : ''}`, given: L, taken, gold: R.gold };
-  const what = d.reward.items.map(i => ' and ' + (i.qty > 1 ? i.qty + ' ' + SF.ITEMS[i.id].n.toLowerCase() + 's' : (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase()));
+  const what = d.reward.items.map(i => ' and ' + (i.qty > 1 ? i.qty + ' ' + SF.ITEMS[i.id].n.toLowerCase() + (i.id === 'nightshade' ? '' : 's') : (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase()));
   return { ok: true, msg: `Quest complete: ${d.n}. +${d.reward.gold} gold${what.join('')}.`, given: L, taken, gold: d.reward.gold };
 }
 /* game.js gqMoreOk / gqMore: one top-up of practice iron, when every bar or strap is spent and no dagger came of it.
