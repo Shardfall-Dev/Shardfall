@@ -11,7 +11,7 @@ import first_adventure as FA
 from playwright.async_api import async_playwright
 EYE = """() => { const S = __SF, P = S.P, SF = S.SF, scr = e => { const q = S.pxOf(e.x, e.y); return [(q[0] - S.CAM.x) / S.CAM.f, (q[1] - S.CAM.y) / S.CAM.f]; }, d = e => Math.hypot(e.x - P.x, e.y - P.y), c = id => SF.count(P.pack, id), W = S.W;
   const o = S.questObjective(), w = o && (o.way || o.at), G = S.gqAll();
-  return { x: P.x, y: P.y, hp: P.hp, max: SF.maxHp(P), mana: P.mana, ghost: !!P.ghost, armed: !!P.armed, armedOn: P.armed && (P.armT || P.sel || {}).nid || 0, task: P.task && P.task.label, bandaging: !!P.bandage, poison: !!P.poison, held: P.held && (P.held.id || 1), prep: !!P.prep, ranged: !!W.ranged || W.skill === 'archery', reach: W.reach || 1, wskill: W.skill,
+  return { x: P.x, y: P.y, hp: P.hp, max: SF.maxHp(P), mana: P.mana, ghost: !!P.ghost, ride: !!(P.mount || P.riding), armed: !!P.armed, armedOn: P.armed && (P.armT || P.sel || {}).nid || 0, task: P.task && P.task.label, bandaging: !!P.bandage, poison: !!P.poison, held: P.held && (P.held.id || 1), prep: !!P.prep, ranged: !!W.ranged || W.skill === 'archery', reach: W.reach || 1, wskill: W.skill,
     gold: c('gold'), band: c('bandage'), arrows: c('arrow'), pack: P.pack.items.map(i => [i.id, i.qty, i.uid, i.mat || null, i.starter ? 1 : 0]), eq: Object.fromEntries(Object.entries(P.equip).filter(e => e[1]).map(([k, v]) => [k, [v.id, v.dur === undefined ? null : v.dur, v.uid]])),
     skills: Object.fromEntries(Object.entries(P.skills).filter(e => e[1].v > 0).map(([k, v]) => [k, v.v])), stats: [P.str, P.dex, P.int],
     q: Object.fromEntries(Object.entries(G).map(([k, v]) => [k, [v.s, (v.p || []).join()]])), track: P.cx.track, line: o ? o.t : '', way: !!(o && o.way), to: w && w.x !== undefined ? { x: w.x, y: w.y, name: w.name || w.n || '' } : null, tip: ((document.querySelector('#obj small:not([hidden])') || {}).textContent) || '',
@@ -89,7 +89,8 @@ class J(FA.Bot):
         stuck = 0
         if tries > 6: s.say('STUCK on the way to', round(x), round(y), 'at', round(v['x'], 1), round(v['y'], 1)); await s.pic('stuck%d' % s.shotn); s.shotn += 1; return 'late'
         if not path: s.say('no way on to', round(x), round(y), 'left', round(r['left'], 1), 'from', round(v['x'], 1), round(v['y'], 1)); return 'blocked'
-      while path and math.hypot(path[0][0] - v['x'], path[0][1] - v['y']) < .45: path.pop(0)
+      near = [i for i, q in enumerate(path[:8]) if math.hypot(q[0] - v['x'], q[1] - v['y']) < (1.3 if v.get('ride') and i < len(path) - 1 else .45)]   # in the saddle a step carries past a point: go on from the farthest one reached, never back
+      if near: path = path[near[-1] + 1:]
       if not path:   # the way ends short of the place: the shore, a wall
         ends += 1
         if ends > 4: await s.walk(0, 0); s.say('the way ends', round(math.hypot(v['x'] - x, v['y'] - y)), 'm short of', round(x), round(y)); return 'blocked'
@@ -351,6 +352,13 @@ async def far_hunts(s, spell=None):   # what a fighter hunts once the lessons ar
         if s.kind == 'mage':
           for g in ('nightshade', 'black_pearl'):
             if next((i[1] for i in v['pack'] if i[0] == g), 0) < 10: await s.buy('Nim Halloway', g, 20 if v['gold'] > 220 else 10)
+          v = await s.eye()
+          if v['gold'] < 50 and next((i[1] for i in v['pack'] if i[0] == 'black_pearl'), 0) < 3:   # no reagents and no money for them: the town's other small errands, once, then the fists
+            s.mark('out of money and reagents'); s.say('out of money and reagents: gold', v['gold'], 'pack', [i[:2] for i in v['pack']])
+            if not getattr(s, 'odd', 0):
+              s.odd = 1; await s.quest('TJ1', 'Edwin Hartwood', lambda: gather(s, 'TJ1', 300)); await s.quest('CR1', 'Edwin Hartwood', lambda: craft(s, 'CR1', 'crook')); await s.quest('BD1', 'Brother Cael', lambda: binds(s)); continue
+            spell = None
+          else: spell = spell or s.k1
     L = await lairs(s); L = L or [(330, 860)]; h = L[n % len(L)]; s.ev('roam', line=v['line'], to=h)
     ok = await s.hunt(lambda m: not m['calm'] and m['type'] != 'horse' and (m['diff'] or 0) < 45 and m['d'] < 18, lambda v: bool(spell) and (v['mana'] < 8 or not all(any(i[0] == g for i in v['pack']) for g in ('nightshade', 'black_pearl'))), 100, spell, lambda v: (h[0], h[1], 'a haunt'))
     if spell and (await s.eye())['mana'] < 15:   # meditate from the bar
@@ -377,7 +385,7 @@ J.repair_all = repair_all
 async def spellkey(s, sid):   # the key of a spell on the bar
   i = await s.p.evaluate("n => __SF.P.hotbar.findIndex(h => h && h.k === 'spell' && __SF.SF.SPELL[h.id].n === n)", sid); return '1234567890-='[i] if 0 <= i < 12 else None
 async def mage(s):
-  await opening(s, 'sell'); k = await spellkey(s, 'Arcane Arrow'); mend = await spellkey(s, 'Lesser Mend'); s.mend = mend; s.say('keys', k, mend)
+  await opening(s, 'sell'); k = await spellkey(s, 'Arcane Arrow'); mend = await spellkey(s, 'Lesser Mend'); s.mend, s.k1 = mend, k; s.say('keys', k, mend)
   async def cast():
     await s.walk(0, 0); v = await s.eye()
     for _ in range(6):
@@ -461,9 +469,10 @@ async def tamer(s):
 async def lairs(s, types=None, far=330):   # where such creatures live, the nearest first (a player reads the map and the minimap's dots)
   return await s.p.evaluate("([types, far]) => { const S = __SF, P = S.P, M = S.MON; return S.SPAWNS.filter(q => q.max > 0 && Math.hypot(q.x - P.x, q.y - P.y) < far && (types ? types.includes(q.type) : !(M[q.type] || {}).passive && ((M[q.type] || {}).diff || 99) < 40)).map(q => [q.x, q.y]).sort((a, b) => Math.hypot(a[0] - P.x, a[1] - P.y) - Math.hypot(b[0] - P.x, b[1] - P.y)).slice(0, 8); }", [types, far])
 async def tame(s, q, types, secs):
+  hard = s.hard = getattr(s, 'hard', set())   # kinds the game said are beyond this tamer still
   t, had, miss = time.time(), len((await s.eye())['mine']), 0
   while time.time() - t < secs:
-    v = await s.eye()
+    v = await s.eye(); types = [k for k in types if k not in hard]
     if v['ghost']: await s.dead(); continue
     if q and await s.ready(q): return True
     if not q and len(v['mine']) > had: s.say('tamed', v['mine'][-1]['name']); return True
@@ -482,12 +491,15 @@ async def tame(s, q, types, secs):
       else: await s.go(m['x'], m['y'], 2, 5, lambda q: False)
       continue
     await s.walk(0, 0)
+    if await s.p.evaluate('() => __SF.P.war'): await s.key('Tab', .3)   # in the war stance the click that chooses an animal strikes it
     if not (v['sel'] and v['sel'].get('nid') == m['nid']) and not await s.pick(m): continue
     n0 = len(s.lines); r = await s.ck('[data-a=abil][data-id=tame]', .6) or (await s.ck('[data-a=tfmore]', .4) and await s.ck('[data-a=abil][data-id=tame]', .6))
     for _ in range(40):
       if not (await s.eye())['task']: break
       await asyncio.sleep(.5)
     await asyncio.sleep(3.2); s.ev('tame', who=m['name'], type=m['type'], btn=r, got=s.lines[n0:][-4:]); s.mark('taming tried')
+    if not q and any('too many followers' in l for l in s.lines[n0:]): s.say('pets fill every slot'); return False
+    if any('no chance of taming' in l for l in s.lines[n0:]): hard.add(m['type']); s.say('too hard still:', m['name'])
     if any(re.search(r'accepts you|is yours|You tame|follows you', l) for l in s.lines[n0:]): s.mark('animal tamed', who=m['name'])
   s.say('taming ran out of time', q, (await s.eye())['line']); return False
 async def stable(s, q):
@@ -546,6 +558,7 @@ async def dig(s, want):
         if not (await s.eye())['task']: break
         await asyncio.sleep(.5)
       await asyncio.sleep(3); L = ' '.join(s.lines[n0:]); s.ev('stroke', got=s.lines[n0:][-3:])
+      if re.search('too heavy', L): return   # a full pack: to the forge
       if (await s.eye())['panel']: await s.shut(); break
       if re.search(r'spent|worked out|nothing left|dry|no more|full|heavy|empty|exhausted|learned all', L): break
     i += 1
@@ -618,7 +631,7 @@ async def fallen(s):   # somebody with gear to lose dies far from town, comes ba
   before = sorted(i[:2] for i in (await s.eye())['pack']); L = await s.p.evaluate("() => __SF.P.pack.items.filter(i => __SF.SF.EQ.isGear(i.id)).map(i => [i.id, i.uid])")
   for id, u in L: await s.shut(); await s.key('b', .5); await s.ck(f'#panel [data-u="{u}"]', .5); await s.ck(f'[data-a=equip][data-u="{u}"]', .8)
   await s.shut(); worn = (await s.eye())['eq']; s.say('wears', worn, 'carries', before)
-  F = await s.p.evaluate("() => { const S = __SF, P = S.P; return S.SPAWNS.filter(q => q.max > 0 && q.x < 700 && q.y > 500 && S.MON[q.type] && S.MON[q.type].diff >= 45 && S.MON[q.type].aggro !== 0).map(q => [q.x, q.y, q.type, S.MON[q.type].diff, Math.hypot(q.x - P.x, q.y - P.y)]).filter(q => q[4] < 900).sort((a, b) => a[4] - b[4]).slice(0, 8); }"); s.say('dangerous places', F)
+  F = await s.p.evaluate("() => { const S = __SF, P = S.P; return S.SPAWNS.filter(q => q.max > 0 && S.MON[q.type] && S.MON[q.type].diff >= 48 && q.x < 700 && q.y > 500 && S.MON[q.type].aggro !== 0).map(q => [q.x, q.y, q.type, S.MON[q.type].diff, Math.hypot(q.x - P.x, q.y - P.y)]).filter(q => q[4] < 900).sort((a, b) => a[4] - b[4]).slice(0, 8); }"); s.say('dangerous places', F)
   i = 0
   while not s.deaths and F: h = F[i % len(F)]; i += 1; await s.hunt(lambda m: not m['calm'], lambda v: s.deaths > 0, 150, None, lambda v: (h[0], h[1], h[2]))
   v = await s.eye(); s.say('after it all wears', v['eq'], 'carries', sorted(i[:2] for i in v['pack'])); await s.wearall(); v = await s.eye(); s.say('dressed again', v['eq'], 'same as before', {k: x[0] for k, x in v['eq'].items()} == {k: x[0] for k, x in worn.items()}); await s.pic('dressed')
@@ -627,7 +640,7 @@ OLD = dict(tag='Old', x=412, y=1050, stats=[90, 70, 40], bank=2500, skills=dict(
 async def one(b, kind, realm):
   ctx = await b.new_context(viewport={'width': 1100, 'height': 700}); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300])); s = J(pg, TRADE.get(kind, 'swordsman'), kind, realm); w = None; pg.on('pageerror', lambda e: s.ev('PAGEERROR', m=str(e)[:600])); pg.on('console', lambda m: m.type == 'error' and s.ev('console', m=m.text[:300]))
   try:
-    who = await asyncio.to_thread(realm.do, 'return player(o)', o=OLD) if kind in ('returning', 'fallen') else await asyncio.to_thread(realm.do, 'return account()'); await ctx.add_cookies([{'name': 'sf_session', 'value': who['token'], 'url': realm.url}]); await pg.goto(realm.url + '/?online=roster', timeout=120000)
+    who = await asyncio.to_thread(realm.do, 'return player(o)', o=OLD if kind == 'returning' else dict(OLD, stats=[55, 35, 20], skills=dict(swordsmanship=450, tactics=350, healing=300, anatomy=250, parrying=200))) if kind in ('returning', 'fallen') else await asyncio.to_thread(realm.do, 'return account()'); await ctx.add_cookies([{'name': 'sf_session', 'value': who['token'], 'url': realm.url}]); await pg.goto(realm.url + '/?online=roster', timeout=120000)
     if kind not in ('returning', 'fallen'): name = 'Q' + kind[:4] + ''.join(chr(97 + c % 26) for c in os.urandom(4)); await pg.click('[data-c=on-new]', timeout=60000); await asyncio.sleep(.5); await FA.creator(pg, TRADE[kind], name)
     else: name = who['name']
     await s.enter(); await asyncio.sleep(1.5); s.posts = await asyncio.to_thread(realm.do, 'return W.eco.posts.map(p => ({ name: p.name, x: p.x, y: p.y }))'); await pg.evaluate('p => { window.__qaPosts = p; }', s.posts); s.t0 = time.time(); w = asyncio.create_task(s.watch(name)); await globals()[kind](s)
