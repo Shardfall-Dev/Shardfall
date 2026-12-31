@@ -4,6 +4,17 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.370 — Seven journeys, one hour each
+
+- **Hale's barracks rats fight back online.** Online they stood still beside a recruit; now they come at you first, as Hale says.
+- **"You strike by yourself. Stay beside it."** shows only when your blade can reach. A step too far away, the line tells you to move closer.
+- **Interact beside Tobias** does what your errand asks: it opens the forge while the dagger is still to be made, and hands the dagger to Tobias once it is.
+- **Tame** stands on an animal's target card for everyone who has begun Animal Taming, no longer behind the ⋯ button.
+- **Saddle Up** counts the horse you came on.
+- **A target that got away** online no longer keeps your attack for ever: "Your target got away.", and the next creature you attack is struck. "Attacking" stands only on the one you are attacking.
+- **A mage is told when their spells stop teaching** Magery, and which circle would; the spellbook lists the circles that still teach.
+- Tests: `tests/server/target-got-away.test.ts`, `tests/magery-smoke/outgrown.js`, `tests/server/barracks-rats.test.ts`, `tests/world-smoke/guidance.py`, `tests/abeerdoom-smoke/run.py`. Playtest notes: `docs/qa/2026-12-29-seven-journeys.md`; the player script is `tools/qa/journeys.py`.
+
 ## v0.369 — The Cemetery Gate pays at the gate, and the arrow finds the gate
 
 - **The Cemetery Gate.** The longest walk of Sergeant Hale's first errands (443 m there and back) paid 10 gold, and only once you were back. The restless skeleton now carries a purse of 15 gold, for whoever puts it down with their own blade, once. Hale adds 15.
@@ -213,7 +224,6 @@ The first walk of the game, from the rats at the market to Lord Scottish, is eas
 - Nothing to set up: the server makes the password and sends it with the address to the private Discord channel of the player alerts. `PLAYERS_PAGE_PASSWORD` sets another. `docs/server/LIVE_PAGE.md`.
 - Tests: `tests/server/live-page.test.ts`, `tests/server/unit/whereabouts.test.ts`.
 
-
 ## v0.350 — Where new players come from, and pets that come with you
 
 - **The first alert about a new player says where they came from:** the site or app whose link brought them (YouTube, Discord, Reddit, our website and so on), the country, and phone, tablet or computer. The morning post has the day's totals.
@@ -233,7 +243,6 @@ The first walk of the game, from the rats at the market to Lord Scottish, is eas
 - **Your pet's kill counts** for the Winter Ledger's dungeon steps, when you are alive and within 20 m, and so does a summon's. Tamers could not play the story.
 - Measured in `docs/design/QUEST_DIFFICULTY.md`. Tests: `tests/server/unit/quests.test.ts`, `tests/world-smoke/quest_ways.py`.
 
-
 ## v0.349 — A horse keeps its colour, and the Winter Ledger in company
 
 - **A horse (any tamed animal) keeps its colour** when you ride it, get down, stable it, claim it, trade it, turn it into a deed, or leave the game in the saddle. The ordinary coat came from the number an animal has while it stands in the world, and it gets a new one every time it steps back in. The coat is now the animal's own (`coat` on the pet's row, `SF_RAREHUES.coatOf`; rows without one keep the coat they are first seen in). Onlookers see the same coat under the rider, and a creature's body lies in the coat it lived in.
@@ -246,7 +255,6 @@ The first walk of the game, from the rats at the market to Lord Scottish, is eas
 - **A party shares the kill.** In the Winter Ledger's dungeons, a last blow by a party member within 20 m counts for you too. Three friends used to need three times the kills. Quests that ask for your own weapon, board hunts, deeds and loot are not shared.
 - **Sorrowstone asks for less:** two pale wraiths, or one grave knight, instead of twice that. It is still a place for company (`docs/design/QUEST_DIFFICULTY.md`).
 - Tests: `tests/server/unit/quests.test.ts`, `tests/server/winter-ledger.test.ts`.
-
 
 ## v0.348 — The quests played on foot, with monsters at full strength
 
@@ -899,7 +907,6 @@ The world's light, redrawn. Only the picture: how dark it is, creatures' senses,
 - **Options → Light:** Full, or Simple for the older light. A slow device drops the mist and long shadows by itself.
 - Cost at phone size with a 4 × slower processor (cloud machine, no graphics card): the same at night in town, 1 to 5 ms a frame more at other times, most at dawn. Not yet measured on a real phone.
 - How: `src/daylight.js` with small hooks; `docs/art/DAYLIGHT.md`. Tests: `tests/world-smoke/daylight.py`.
-
 
 ## v0.334 — Playing on a bad connection
 

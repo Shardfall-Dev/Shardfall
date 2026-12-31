@@ -1467,6 +1467,8 @@ export class World {
     a.wRef = wi;
     if (!a.armed) return;
     if (!a.war) { a.armed = 0; return; }   // no swing from peace (CLAUDE.md, war mode)
+    { const f = this.foeOf(a, a.armed)?.c || this.characterOf(a, a.armed);   // the target left your sight: the swing lets go of it. It held on for ever, and whatever you chose next was never struck (seven journeys, 2026-12-29)
+      if (f && Math.hypot(f.s.x - a.s.x, f.s.y - a.s.y) > this.viewRadius + LEAVE_MARGIN) { a.armed = 0; a.changed = true; this.sink(a, 'combat', { k: 'refused', what: 'attack', reason: 'Your target got away.' }); return; } }
     if (a.mg.prep) return;   // game.js attackTick: no swing or shot while a spell is being prepared (a held spell does not stop one); stays armed
     { const v = this.characterOf(a, a.armed); if (v) return this.pvpSwing(a, v, w); }   // PvP: a character's swing at another (docs/design/PVP_LAW.md)
     { const hg = this.bannerGuardOf(a.realmId, a.armed); if (hg) return this.sideGuardSwing(a, hg, w); }   // BW-07: at a hired guard of the enemy side
@@ -9223,6 +9225,7 @@ export class World {
     if (cmd.act === 'accept') {   // done in the other order: company already formed or a traveller already at your side counts (friends who partied first had to leave and join again)
       if ((this.partyBy.get(a.characterId)?.members.length ?? 0) > 1) this.questHappened(a, { type: 'party', op: 'join' });
       if (this.escorts.journeys.has(a.characterId)) this.questHappened(a, { type: 'escort', op: 'take' });
+      if (d.id === 'RD1' && this.rideRow(a)) this.questHappened(a, { type: 'ride', op: 'up' });   // Saddle Up: the horse you came on
     }
     if (k) this.sink(a, 'counter', this.counterView(a, k));
     this.onTrade({ characterId: a.characterId, op: 'quest.' + cmd.act, keeper: k ? k.post.key : 'market', itemDef: d.id, gold: r.gold || undefined });

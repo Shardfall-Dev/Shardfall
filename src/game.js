@@ -874,6 +874,7 @@ function attackTick() {
   if (!P.armed || P.ghost) return; const t = P.armT || P.sel;   // controls C8: the swing keeps the target you armed it on while the selection moves (src/targeting.js)
   if (!P.war) setWar(true, 'quiet');                                                     // armed implies the combat stance: nobody swings from peace
   if (!fighterAlive(t) || (t.kind !== 'mon' && !npcUp(t)) || t.hidden) { P.armed = false; P.armT = null; return; }   // never moves on to someone else
+  if (dist(t, P) > 44) { P.armed = false; P.armT = null; log('Your target got away.', '#ffb070'); return; }   // out of sight, as the server lets go of it (world.ts fightStep)
   if (P.prep || P.opening) return;
   swingAt(P, t);
 }
@@ -5678,6 +5679,7 @@ function gqAccept(id) {
   gqAll()[id] = { s: 'active', p: [], at: GT }; P.cx.track = id; snd('quest.accept');
   log(`Quest accepted: ${d.n}.`, '#ffe08a'); if (id === 'BW1') log(`Hale points out of the door: “The yard, south of the barracks. ${tutMelee(wDef()) ? 'Weapon in hand, war mode, and go.' : 'Take the sword from your pack in hand first.'}”`, '#b6a68a'); if (id === 'CG1') log(tutDay() ? 'The cemetery gate is north of the castle, past the north road. Daylight: a good time to go.' : 'It is night. More of the dead walk in the cemetery now; Hale would wait for day.', '#b6a68a'); if (id === 'ED1') log('Tobias’s anvil stands beside the mine forge. Open crafting there: Weapons, then Dagger, in iron.', '#b6a68a'); if (id === 'FI1') log('Take your own pickaxe to the mountain face by the King’s Mine mouth. Hal Brightwater sells one if you have none.', '#b6a68a'); if (id === 'M1' || id === 'S1') log('You may use the guild pick at the marked Quay faces' + (id === 'S1' ? ', and Mara\'s tongs at her anvil.' : '.'), '#b6a68a');
   if (typeof BDS !== 'undefined' && BDS.esc) questEvent({ type: 'escort', op: 'take' });   // the traveller taken on before the work was asked for counts (server quests: World.questCounter)
+  if (id === 'RD1' && P.mount) questEvent({ type: 'ride', op: 'up' });   // and so does the horse you came on: a rider at Bree's was told to ride a horse
   save(); if (PANEL && P.talkTo && gqAway(id)) closePanel(); else renderPanel(true);
 }
 /* the reward and the last words of the way it ended (GQD[id].ends: sell, keep); without one, the giver's own */

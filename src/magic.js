@@ -109,7 +109,7 @@ function prepTick() {
     const ch = sp.legacy ? SF.spellSuccess(M, sp.min) : MG.chance(sp, M, pr.scroll);
     const ok = R() < ch; skillUse('magery', ch, ok, null, sp.legacy ? [sp.min - 20, sp.min + 30] : SF.SK.magCircleWindow(pr.scroll ? Math.max(1, sp.circle - 2) : sp.circle));   // circle window: a circle stops teaching 20 points above its centre
     if (!ok) { log((pr.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.'), '#a8a8a8'); P.spellReadyAt = GT + MG.RECOVERY; snd('magic.fizzle', { key: 'P' }); FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); return; }
-    P.held = { sp, t0: GT, until: GT + MG.HOLD, scroll: pr.scroll, rid: pr.rid }; snd('magic.prepare', { key: 'P' });
+    P.held = { sp, t0: GT, until: GT + MG.HOLD, scroll: pr.scroll, rid: pr.rid }; snd('magic.prepare', { key: 'P' }); if (!pr.scroll) magOutgrown(sp);
     if (sp.tgt === 'self' && (sp.legacy || !['magery.56'].includes(sp.id))) { if (releaseHeld(P)) return; }
     armHeld();
   }
@@ -606,9 +606,18 @@ function bindMagicInput() {
 /* ---------- panels: spellbook, runes, forms, gates ---------- */
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 let MDET = null;
+/* the circles that still teach Magery at this skill and can be cast from the book: a circle stops teaching 20 points above its centre (SK.magCircleWindow) */
+const magTeaches = v => [1, 2, 3, 4, 5, 6, 7, 8].filter(c => { const [a, b] = SF.SK.magCircleWindow(c), sp = MG.SPELLS.find(s => s.circle === c); return v >= a && v < b && MG.bookChance(sp, v) > .1; });
+/* said once a visit: the spell you cast is too easy to teach you, and so is all else in your book. A new mage starts at 50.0 with circle I alone, which teaches to 20.0. */
+let MAGTOLD = 0, MAGCAST = 0;   // not in the first fights, when the errand's own lines matter: at the fifteenth such spell
+function magOutgrown(sp) {
+  const v = svReal('magery'), t = magTeaches(v); if (sp.legacy || !sp.circle || MAGTOLD || !t.length || v >= SF.SK.magCircleWindow(8)[1]) return;
+  if (MG.SPELLS.some(s => t.includes(s.circle) && knownSpells().has(s.id))) return;
+  if (++MAGCAST < 15) return; MAGTOLD = 1; log(`Your spells are too easy to teach you more Magery. Spells of circle ${ROMAN[t[0]]} would teach you: ${t[0] <= 4 ? 'a Magister sells the scrolls' : 'their scrolls are carried by dangerous creatures'}.`, '#d8c890');
+}
 function spellbookPanel() {
   const M = mval(), known = knownSpells(), hasBook = SF.count(P.pack, 'spellbook') > 0; const c = +(PTAB || 1) || 1;
-  let h = `<div class="note">Magery ${f1(P.skills.magery.v)} · Evaluating Intelligence ${f1(P.skills.evaluatingintelligence.v)} · ${hasBook ? known.size + ' / 64 spells in your book' : '<b class="warn">no spellbook in your pack</b>'}. Tap a slot to prepare, then tap a target to release (held ${MG.HOLD} s; you can keep fighting while it is held, ${matchMedia('(pointer:coarse)').matches ? 'the Cancel button lets it go' : 'Esc or the held button lets it go'}). Drag a sign to the bar, or long-press it.</div>`;
+  let h = `<div class="note">Magery ${f1(P.skills.magery.v)} · Evaluating Intelligence ${f1(P.skills.evaluatingintelligence.v)} · ${hasBook ? known.size + ' / 64 spells in your book' : '<b class="warn">no spellbook in your pack</b>'}. ${(t => t.length ? `Circle ${t.map(c => ROMAN[c]).join(', ')} still teaches you Magery. ` : '')(magTeaches(M))}Tap a slot to prepare, then tap a target to release (held ${MG.HOLD} s; you can keep fighting while it is held, ${matchMedia('(pointer:coarse)').matches ? 'the Cancel button lets it go' : 'Esc or the held button lets it go'}). Drag a sign to the bar, or long-press it.</div>`;
   h += `<div class="chips">${[1, 2, 3, 4, 5, 6, 7, 8].map(i => btn('mtab', ROMAN[i], { c: i }, i === c ? 'ac' : '')).join('')}</div>`;
   for (const sp of MG.SPELLS.filter(s => s.circle === c)) {
     const k = known.has(sp.id), sc = SF.count(P.pack, sp.scroll), ch = MG.bookChance(sp, M), rg = sp.regs.map(r => `${SF.ITEMS[r].n}${SF.count(P.pack, r) ? '' : ' ✗'}`).join(', ');

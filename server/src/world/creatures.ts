@@ -115,7 +115,7 @@ export function loadPopulation(repoRoot: string, terrain: Terrain, dragons = fal
 }
 
 /* what the creature system needs from the world loop */
-export interface PlayerView { nid: number; s: { x: number; y: number }; speed: number; ghost: boolean; hidden?: boolean }   // hidden (MP-05-08a): unseen, as a ghost is unhunted
+export interface PlayerView { nid: number; s: { x: number; y: number }; speed: number; ghost: boolean; hidden?: boolean; characterId?: string }   // hidden (MP-05-08a): unseen, as a ghost is unhunted
 export interface CreatureHost {
   nextNid(): number;
   /* owner 12-19 (shared/rarehues.js): a respawn's rare coat, drawn from the population's own 'hues' stream; null: an ordinary coat */
@@ -813,7 +813,7 @@ export class Population {
       const sensed = this.SIM.detect(sense, ctx, dd, { los: dd <= rng.sight && this.los(c.s.x, c.s.y, p.s.x, p.s.y), moving: p.speed > 1.2, noisy: false, hidden: false });
       if (!sensed) return; c.seenAt = this.t;
       if (d.temper === 'timid' && dd < (d.flight || 6) && dd < fleeD) { fleeFrom = p; fleeD = dd; }
-      if (enemy && !this.prot(p.s.x, p.s.y) && !(d.temper === 'territorial' && dd > d.aggro * (act === 'sleep' ? .5 : 1)) && dd < chaseD && !this.held(c, p)) { chase = p; chaseD = dd; }
+      if (enemy && (!this.prot(p.s.x, p.s.y) || (!!c.practice && c.practice.owner === p.characterId)) && !(d.temper === 'territorial' && dd > d.aggro * (act === 'sleep' ? .5 : 1)) && dd < chaseD && !this.held(c, p)) { chase = p; chaseD = dd; }   // a practice drill goes for its own character on guarded ground too (game.js ecoSeesPlayer): Hale's barracks rats "come at you first", and online they stood idle
     });
     if (fleeFrom && (c.cornerUntil || 0) > this.t) fleeFrom = null;   // 2026-12-18: just out of a corner it ran into ('flee', fleeStuck), it walks out before it bolts again (game.js ecoApply)
     if (fleeFrom) { const p = fleeFrom as PlayerView; if (c.state !== 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.rng() * 3; } c.state = 'flee'; c.threat = p.nid; c.target = 0; c.why = 'startled by a player'; this.callPack(c, null); return; }

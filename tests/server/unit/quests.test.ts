@@ -508,7 +508,9 @@ test('starter lessons, batch 3: logs felled, fish landed, a fire lit and a camp 
     const v = beside(w, 'Wren34', 'Bree Holloway', rec('animaltaming', 'vespar')); v.a.ch.pack.items.length = 0;
     assert.match(ask(w, v.a, v.k, 'RD1', 'accept')!, /Finish/, 'after A Horse of Your Own'); (v.a.ch as any).quests.TM2 = { s: 'done', p: [1] };
     assert.equal(ask(w, v.a, v.k, 'RD1', 'accept'), null); questEvent(SF, B, v.a.ch, { type: 'stable', op: 'in' }); assert.match(ask(w, v.a, v.k, 'RD1', 'claim')!, /not finished/, 'mounted and boarded');
-    questEvent(SF, B, v.a.ch, { type: 'ride', op: 'up' }); assert.equal(ask(w, v.a, v.k, 'RD1', 'claim'), null); assert.equal(q(v.a, 'RD1').s, 'done'); }
+    questEvent(SF, B, v.a.ch, { type: 'ride', op: 'up' }); assert.equal(ask(w, v.a, v.k, 'RD1', 'claim'), null); assert.equal(q(v.a, 'RD1').s, 'done');
+    delete (v.a.ch as any).quests.RD1; v.a.pets = [{ id: 'h', type: 'horse', rd: 1 }] as any; assert.equal(ask(w, v.a, v.k, 'RD1', 'accept'), null); assert.equal(q(v.a, 'RD1').p[0], 1, 'the horse you came on counts');
+    delete (v.a.ch as any).quests.RD1; v.a.pets = []; assert.equal(ask(w, v.a, v.k, 'RD1', 'accept'), null); assert.ok(!q(v.a, 'RD1').p[0], 'on foot it is still to be ridden'); }
   { const { a, k } = beside(w, 'Wren35', 'Adda, supplies', rec('swordsmanship', 'vespar')); a.ch.pack.items.length = 0;
     assert.equal(ask(w, a, k, 'VS1', 'accept'), null); questEvent(SF, B, a.ch, { type: 'voyage', kind: 'boat', to: 'the Royal Docks' }); assert.equal(q(a, 'VS1').p[0] || 0, 0, 'the wrong boat is not the way to Moonglen');
     questEvent(SF, B, a.ch, { type: 'voyage', kind: 'boat', to: 'Moonglen' }); assert.equal(q(a, 'VS1').p[0], 1); assert.match(ask(w, a, k, 'VS1', 'claim')!, /not finished/, 'and a word with Sela');

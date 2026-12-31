@@ -254,7 +254,13 @@ function teachObjective() {
    get the watch, and beside Tobias his forge. Once you have dealt with them a nearer station has its turn (stationFirst) */
 function errandPerson() {
   if (P.ghost) return null; const o = questObjective(), n = o && o.at, sel = P.sel; if (!n || n.kind !== 'npc' || n.gone || n.downed || dist(n, P) > 2.5 || !/^(Speak|Return|Give|Learn|Visit|Ask|Present|Bring)/.test(o.t)) return null;
-  return (sel && sel !== n && (sel.kind === 'npc' || sel.kind === 'corpse') && dist(sel, P) <= 2.5) || stationFirst(n) ? null : n;
+  return (sel && sel !== n && (sel.kind === 'npc' || sel.kind === 'corpse') && dist(sel, P) <= 2.5) || (!/^(Return|Give)/.test(o.t) && stationFirst(n)) ? null : n;   // the work is done and they wait for it: beside Tobias the forge opened at every press, and the dagger could not be handed in
+}
+/* the errand's next step is worked at the station you stand beside: it comes before the keeper you have already dealt with, however near they
+   are. Straight after Tobias's errand was taken, E at his anvil opened his shop, since he stood nearer than the anvil */
+function errandStation() {
+  const o = P.ghost ? null : questObjective(), a = o && !o.way && o.at; if (!a || a.kind === 'npc' || a.role || !Number.isFinite(a.x)) return false;
+  const s = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); return !!s && Math.hypot(a.x - s.x, a.y - s.y) <= 1.6;
 }
 /* the vein, tree or patch the errand's arrow points at, once you stand beside it. Interact takes that one and not whatever is nearest: by
    Moonglen's fields it cut flax while the work asked for the marshroot beside it. errandHere: and it comes before a keeper you have already
@@ -263,7 +269,7 @@ function errandNode() {
   const o = P.ghost ? null : questObjective(), a = o && !o.way && o.at; if (!a || a.kind || a.role || !Number.isFinite(a.x) || Math.hypot(a.x + .5 - P.x, a.y + .5 - P.y) > 2) return null;
   const n = nodeAt(Math.floor(a.x), Math.floor(a.y)); return n && n.skill !== 'fishing' ? n : null;
 }
-const errandHere = n => !!n && SERVED === n && !!errandNode();
+const errandHere = n => !!n && SERVED === n && (!!errandNode() || errandStation());
 /* badly hurt for the first time: which button helps. Once a session, only while a Greenhand */
 function leadHurt() {
   if (LEAD.hurt || P.ghost || !(P.hp > 0) || P.hp > SF.maxHp(P) * .45 || !ghActive() || !SF.count(P.pack, 'bandage')) return; LEAD.hurt = true;

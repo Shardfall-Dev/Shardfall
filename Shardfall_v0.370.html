@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.369</title>
+<title>Anniabreen Online v0.370</title>
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAwFBMVEWecRz/wS29iyowLzb/qBrMjRo7NTJVT0+qhT3/wDD/0i///39uUhydgkXjsUMMCw8AAAD9uy5KSlL/wy7ZlRr//wA9QlT/tzEqKjClg0AZFhf+02v/qlXImDb+vC75zWXmnRoVExYuJBb/fwD/uy7/vS4mHRE7O0KYfEGuhzb/AAD/uSxWUlP/qgAdHCF0ZEmGXhb/uy7+x0pQOxb/vC7/4XL//1ViWU1oXUuCbUfbpzXorC//zDP/wC9rTRiPZhk4DH2lAAAAQHRSTlP/Yv//Bf+OjYS9/wL////+APv+/v8B/hL+/pD/A/91/////wJPzf////8BKf8D////kv//rf8Di/////8HxP//tDyjsgAAAuBJREFUeNrtllt3ojAUhdHa+8yQGC46CorgDVCng1Wrtf3//6q5cknUAr7Mw5zVxQOwv+xzdmLRwIUybXK1zUvvaOcfhX18CQJ86Yc1AERuB0eEjkHrEuIcgMjdMUIQIjR2W/RGBcDCFHJSGNGwgbkoDfDxakEqFwhswi8FCPNyRP8yRPg9AGcWrVO5s1o5KWId0ceXARuwcGEmb+PKENBd4BcuAXwTREfxdnPX5rVrCsQxAqZ/HtAHvsvcI8RWF7VyxH3XL5rIA2wQPfKV9lw+XS6nHLHnjx4jYJ8E4OkHfBk4E3Idl0DMIDcR5NNIAXifCPtObGXyDGHFjmiD7DQJgEfzUly+o+eqUzTxQsZdAJh9od/vLEWeIqzdXhD6ZgHQEnqHNe/pSnlsFI4gbPKAdP15++Ty+T7mqYcMQOZP73ap/aV+ppa0jS57NwALAXgOIzp/NKf6gv3JqNAGJVAPCEbhMwf0wRpl/Rfb1+a6QmBzQGvahEbOD2vgEKv6iTMYqYT4wJvYUIDvjynxzVL0+p9hb6YrBOuNCsbkXGl4FFEWoDT/iWH0JAssCxZmhMUaPhluamCqywaMwatkQZ+mFlws1oDPRgjJBG4UA8bgtAXIxugDzQTvZASsA9UABigWRA9o/A5MDLDpTyfZAycMYIBi4YbvBQTtHIBswo5qgABkCx2+Hb8DUAMEIFsoC6AGaAuShZIAZoA6kCyUBDADDFC0UA7ADTBA0UI5ADdgUH3v9WdVgHfLHfxl9cur6uCTO+D/3z8rtzAy8gBYfQa6NswAaF4jxiQPSOrsxGYKQE6trfwxTAE/6h2mWw5AB68WgCVJAFq948ySlDOsAqBJyhlWAiQMkNQGkCTlDKsBcJIQfVwBwEnCg3cFAP8qyBlWBIwMOcOKAPn7oDogSa4EnPnY+g/4FwEIPXXbcVwWEMft7hMWccC7i6vxcL/d3v0uVXfb7f1Dg6jINxK4sr4ATR8u5AgW1eoAAAAASUVORK5CYII=">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13100,7 +13100,7 @@ function prepTick() {
     const ch = sp.legacy ? SF.spellSuccess(M, sp.min) : MG.chance(sp, M, pr.scroll);
     const ok = R() < ch; skillUse('magery', ch, ok, null, sp.legacy ? [sp.min - 20, sp.min + 30] : SF.SK.magCircleWindow(pr.scroll ? Math.max(1, sp.circle - 2) : sp.circle));   // circle window: a circle stops teaching 20 points above its centre
     if (!ok) { log((pr.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.'), '#a8a8a8'); P.spellReadyAt = GT + MG.RECOVERY; snd('magic.fizzle', { key: 'P' }); FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); return; }
-    P.held = { sp, t0: GT, until: GT + MG.HOLD, scroll: pr.scroll, rid: pr.rid }; snd('magic.prepare', { key: 'P' });
+    P.held = { sp, t0: GT, until: GT + MG.HOLD, scroll: pr.scroll, rid: pr.rid }; snd('magic.prepare', { key: 'P' }); if (!pr.scroll) magOutgrown(sp);
     if (sp.tgt === 'self' && (sp.legacy || !['magery.56'].includes(sp.id))) { if (releaseHeld(P)) return; }
     armHeld();
   }
@@ -13597,9 +13597,18 @@ function bindMagicInput() {
 /* ---------- panels: spellbook, runes, forms, gates ---------- */
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 let MDET = null;
+/* the circles that still teach Magery at this skill and can be cast from the book: a circle stops teaching 20 points above its centre (SK.magCircleWindow) */
+const magTeaches = v => [1, 2, 3, 4, 5, 6, 7, 8].filter(c => { const [a, b] = SF.SK.magCircleWindow(c), sp = MG.SPELLS.find(s => s.circle === c); return v >= a && v < b && MG.bookChance(sp, v) > .1; });
+/* said once a visit: the spell you cast is too easy to teach you, and so is all else in your book. A new mage starts at 50.0 with circle I alone, which teaches to 20.0. */
+let MAGTOLD = 0, MAGCAST = 0;   // not in the first fights, when the errand's own lines matter: at the fifteenth such spell
+function magOutgrown(sp) {
+  const v = svReal('magery'), t = magTeaches(v); if (sp.legacy || !sp.circle || MAGTOLD || !t.length || v >= SF.SK.magCircleWindow(8)[1]) return;
+  if (MG.SPELLS.some(s => t.includes(s.circle) && knownSpells().has(s.id))) return;
+  if (++MAGCAST < 15) return; MAGTOLD = 1; log(`Your spells are too easy to teach you more Magery. Spells of circle ${ROMAN[t[0]]} would teach you: ${t[0] <= 4 ? 'a Magister sells the scrolls' : 'their scrolls are carried by dangerous creatures'}.`, '#d8c890');
+}
 function spellbookPanel() {
   const M = mval(), known = knownSpells(), hasBook = SF.count(P.pack, 'spellbook') > 0; const c = +(PTAB || 1) || 1;
-  let h = `<div class="note">Magery ${f1(P.skills.magery.v)} · Evaluating Intelligence ${f1(P.skills.evaluatingintelligence.v)} · ${hasBook ? known.size + ' / 64 spells in your book' : '<b class="warn">no spellbook in your pack</b>'}. Tap a slot to prepare, then tap a target to release (held ${MG.HOLD} s; you can keep fighting while it is held, ${matchMedia('(pointer:coarse)').matches ? 'the Cancel button lets it go' : 'Esc or the held button lets it go'}). Drag a sign to the bar, or long-press it.</div>`;
+  let h = `<div class="note">Magery ${f1(P.skills.magery.v)} · Evaluating Intelligence ${f1(P.skills.evaluatingintelligence.v)} · ${hasBook ? known.size + ' / 64 spells in your book' : '<b class="warn">no spellbook in your pack</b>'}. ${(t => t.length ? `Circle ${t.map(c => ROMAN[c]).join(', ')} still teaches you Magery. ` : '')(magTeaches(M))}Tap a slot to prepare, then tap a target to release (held ${MG.HOLD} s; you can keep fighting while it is held, ${matchMedia('(pointer:coarse)').matches ? 'the Cancel button lets it go' : 'Esc or the held button lets it go'}). Drag a sign to the bar, or long-press it.</div>`;
   h += `<div class="chips">${[1, 2, 3, 4, 5, 6, 7, 8].map(i => btn('mtab', ROMAN[i], { c: i }, i === c ? 'ac' : '')).join('')}</div>`;
   for (const sp of MG.SPELLS.filter(s => s.circle === c)) {
     const k = known.has(sp.id), sc = SF.count(P.pack, sp.scroll), ch = MG.bookChance(sp, M), rg = sp.regs.map(r => `${SF.ITEMS[r].n}${SF.count(P.pack, r) ? '' : ' ✗'}`).join(', ');
@@ -23854,7 +23863,13 @@ function teachObjective() {
    get the watch, and beside Tobias his forge. Once you have dealt with them a nearer station has its turn (stationFirst) */
 function errandPerson() {
   if (P.ghost) return null; const o = questObjective(), n = o && o.at, sel = P.sel; if (!n || n.kind !== 'npc' || n.gone || n.downed || dist(n, P) > 2.5 || !/^(Speak|Return|Give|Learn|Visit|Ask|Present|Bring)/.test(o.t)) return null;
-  return (sel && sel !== n && (sel.kind === 'npc' || sel.kind === 'corpse') && dist(sel, P) <= 2.5) || stationFirst(n) ? null : n;
+  return (sel && sel !== n && (sel.kind === 'npc' || sel.kind === 'corpse') && dist(sel, P) <= 2.5) || (!/^(Return|Give)/.test(o.t) && stationFirst(n)) ? null : n;   // the work is done and they wait for it: beside Tobias the forge opened at every press, and the dagger could not be handed in
+}
+/* the errand's next step is worked at the station you stand beside: it comes before the keeper you have already dealt with, however near they
+   are. Straight after Tobias's errand was taken, E at his anvil opened his shop, since he stood nearer than the anvil */
+function errandStation() {
+  const o = P.ghost ? null : questObjective(), a = o && !o.way && o.at; if (!a || a.kind === 'npc' || a.role || !Number.isFinite(a.x)) return false;
+  const s = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire', 'spin', 'loom']); return !!s && Math.hypot(a.x - s.x, a.y - s.y) <= 1.6;
 }
 /* the vein, tree or patch the errand's arrow points at, once you stand beside it. Interact takes that one and not whatever is nearest: by
    Moonglen's fields it cut flax while the work asked for the marshroot beside it. errandHere: and it comes before a keeper you have already
@@ -23863,7 +23878,7 @@ function errandNode() {
   const o = P.ghost ? null : questObjective(), a = o && !o.way && o.at; if (!a || a.kind || a.role || !Number.isFinite(a.x) || Math.hypot(a.x + .5 - P.x, a.y + .5 - P.y) > 2) return null;
   const n = nodeAt(Math.floor(a.x), Math.floor(a.y)); return n && n.skill !== 'fishing' ? n : null;
 }
-const errandHere = n => !!n && SERVED === n && !!errandNode();
+const errandHere = n => !!n && SERVED === n && (!!errandNode() || errandStation());
 /* badly hurt for the first time: which button helps. Once a session, only while a Greenhand */
 function leadHurt() {
   if (LEAD.hurt || P.ghost || !(P.hp > 0) || P.hp > SF.maxHp(P) * .45 || !ghActive() || !SF.count(P.pack, 'bandage')) return; LEAD.hurt = true;
@@ -24012,7 +24027,7 @@ function newTip() {
     if (!own && P.held && P.held.sp.hostile) { const h = P.held.sp, hs = tipSpellAt(h.id, (P.hotbar || []).slice(0, 12).findIndex(x => x && x.k === 'spell' && x.id === h.id)), sel = P.sel && P.sel.kind === 'mon', c = tipBtn('act:cycle', 'q'), t = tipPad() ? tipThrow(hs) : hs.key ? hs.key + ' again' : tipThrow(hs);
       return touch ? `Now tap the ${foe.name}.` : !sel ? c ? `${c} picks a target for ${h.n}.` : tipNone('act:cycle', 'Next hostile') : t ? `${t} throws ${h.n} at the ${tgtActName(P.sel)}.` : tipNone('tgt:current', 'Target current'); }
     if (!own) { const s = tipSpell(); if (s && s.ready) return newFight(touch, foe); }   // also while the swings are on: a mage struck first is armed by the blow
-    if (P.armed) { const t = P.armT || P.sel, w = wDef(), far = !!t && dist(t, P) > (w.reach || 1) + .3;
+    if (P.armed) { const t = P.armT || P.sel, w = wDef(), far = !!t && dist(t, P) > (w.reach || 1) + (w.ammo ? .3 : .05);   // the swing's own reach (shared with the server's): at 1.6 m from a rat with a sword the line said "Stay beside it" and nothing struck
       if (w.ammo) return !SF.count(P.pack, w.ammo) ? `You have no ${w.ammo}s left. Take another weapon in hand.` : far ? 'Attack is on. Walk nearer.' : t && !los(P, t) ? 'Something is in the way. Step to one side.' : 'You shoot by yourself. Stand still.';   // an archer was told to stay beside it
       return far ? 'Attack is on. Walk up to it.' : 'You strike by yourself. Stay beside it.'; }
     return own ? tipArm(touch) : newFight(touch, foe);
@@ -24904,6 +24919,7 @@ function attackTick() {
   if (!P.armed || P.ghost) return; const t = P.armT || P.sel;   // controls C8: the swing keeps the target you armed it on while the selection moves (src/targeting.js)
   if (!P.war) setWar(true, 'quiet');                                                     // armed implies the combat stance: nobody swings from peace
   if (!fighterAlive(t) || (t.kind !== 'mon' && !npcUp(t)) || t.hidden) { P.armed = false; P.armT = null; return; }   // never moves on to someone else
+  if (dist(t, P) > 44) { P.armed = false; P.armT = null; log('Your target got away.', '#ffb070'); return; }   // out of sight, as the server lets go of it (world.ts fightStep)
   if (P.prep || P.opening) return;
   swingAt(P, t);
 }
@@ -29708,6 +29724,7 @@ function gqAccept(id) {
   gqAll()[id] = { s: 'active', p: [], at: GT }; P.cx.track = id; snd('quest.accept');
   log(`Quest accepted: ${d.n}.`, '#ffe08a'); if (id === 'BW1') log(`Hale points out of the door: “The yard, south of the barracks. ${tutMelee(wDef()) ? 'Weapon in hand, war mode, and go.' : 'Take the sword from your pack in hand first.'}”`, '#b6a68a'); if (id === 'CG1') log(tutDay() ? 'The cemetery gate is north of the castle, past the north road. Daylight: a good time to go.' : 'It is night. More of the dead walk in the cemetery now; Hale would wait for day.', '#b6a68a'); if (id === 'ED1') log('Tobias’s anvil stands beside the mine forge. Open crafting there: Weapons, then Dagger, in iron.', '#b6a68a'); if (id === 'FI1') log('Take your own pickaxe to the mountain face by the King’s Mine mouth. Hal Brightwater sells one if you have none.', '#b6a68a'); if (id === 'M1' || id === 'S1') log('You may use the guild pick at the marked Quay faces' + (id === 'S1' ? ', and Mara\'s tongs at her anvil.' : '.'), '#b6a68a');
   if (typeof BDS !== 'undefined' && BDS.esc) questEvent({ type: 'escort', op: 'take' });   // the traveller taken on before the work was asked for counts (server quests: World.questCounter)
+  if (id === 'RD1' && P.mount) questEvent({ type: 'ride', op: 'up' });   // and so does the horse you came on: a rider at Bree's was told to ride a horse
   save(); if (PANEL && P.talkTo && gqAway(id)) closePanel(); else renderPanel(true);
 }
 /* the reward and the last words of the way it ended (GQD[id].ends: sell, keep); without one, the giver's own */
@@ -35179,7 +35196,7 @@ if (window.__SF) Object.assign(window.__SF, { BAGL, bagLayoutSync, bagLayoutWrit
      selected inventory item   bagUid (game.js)       the highlighted backpack tile
      inspected inventory item  IPOP.key               the item whose information popup is open
      selected world entity     P.sel                  what the target frame shows
-     active combat target      combatTarget()         P.sel while the attack is armed (the armed swing never acquires)
+     active combat target      combatTarget()         P.armT, else P.sel, while the attack is armed (the armed swing never acquires)
      active interaction target interactTarget()       what Interact (E) would act on: the selection when it is in reach */
 
 /* ---------- popup manager: one stack, Escape closes the top entry, outside taps close without reaching the world ---------- */
@@ -35377,7 +35394,7 @@ const TARGET_RETAIN = { creature: 12, object: 5, slack: 1, grace: .75, jump: 6 }
 const TGT = { ref: null, lim: 0, far: 0, lv: 0, px: 0, py: 0, more: false, h: '', reason: '' };
 const isCreature = t => t && (t.kind === 'mon' || t.kind === 'npc' || t.kind === 'ally' || t.kind === 'pet' || t.kind === 'player');
 const tgtDist = t => t.kind === 'node' ? Math.hypot(t.x + .5 - P.x, t.y + .5 - P.y) : dist(t, P);
-const combatTarget = () => P && P.armed && P.sel && (P.sel.kind === 'mon' || P.sel.kind === 'npc') ? P.sel : null;
+const combatTarget = () => { const t = P && P.armed ? P.armT || P.sel : null; return t && (t.kind === 'mon' || t.kind === 'npc') ? t : null; };   // the one the swing is armed on (P.armT), not whoever is merely chosen
 function interactTarget() { const s = P && P.sel; if (!s || s === P) return null; const d = tgtDist(s); return (s.kind === 'npc' && d <= 2.5 && los(P, s)) || (s.kind === 'corpse' && d <= 2) || (s.kind === 'node' && d <= 2.2) ? s : null; }
 /* why a target stops being valid: gone from the world, dead without a corpse hand-over, hidden, a node whose ground changed */
 function tgtInvalid(t) {
@@ -35437,7 +35454,7 @@ function tfModel(t) {
     m.bar = hpBar(t.hp / t.max);
     if (combatTarget() === t) m.chips.push(['⚔ Attacking', 'atk']); if (t.poison) m.chips.push(['Poisoned', 'warn']); if (t.rooted > GT) m.chips.push(['Rooted', '']); if (t.pacified > GT) m.chips.push(['Lulled', '']); if (t.ward > 0) m.chips.push(['Ward', '']);
     if (ents.some(e => e.kind === 'pet' && !e.gone)) m.acts += btn('petcmd', 'Pets attack', { c: 'attack' }, 'on');
-    if (tameMin(t.type) !== null && !d.boss && !t.ownedBy) m.more += btn('abil', 'Tame', { id: 'tame' });   // every kind with a taming minimum (SK.TAME_MIN), as tameStart; never someone's pet (online)
+    if (tameMin(t.type) !== null && !d.boss && !t.ownedBy) { const o = sv('animaltaming') >= 10 || questObjective(), b = btn('abil', 'Tame', { id: 'tame' }); if (o === true || (o && /^Tame/.test(o.t))) m.acts += b; else m.more += b; }   // a tamer, or an errand that asks for it: in plain sight, not behind ⋯ ("press Tame", said Rolf, and no such button was on the screen).   // every kind with a taming minimum (SK.TAME_MIN), as tameStart; never someone's pet (online)
     if (tameMin(t.type) !== null || isAnimal(t)) m.more += btn('abil', 'Lore', { id: 'lore' }); if ((isAnimal(t) || tameMin(t.type) !== null) && !t.ownedBy && (SF.count(P.pack, 'crook') || (P.equip.weapon && P.equip.weapon.id === 'crook'))) m.more += btn('abil', 'Herd', { id: 'herd' });   // MP-05-07b: Animal Lore, Herding (game.js tfPanel)
     if (SF.count(P.pack, 'lute')) m.more += (d.boss ? '' : btn('abil', 'Lullaby', { id: 'peace' }) + btn('abil', 'Entice', { id: 'entice' }) + btn('abil', 'Provoke', { id: 'provoke' })) + btn('abil', 'Discord', { id: 'discordance' });   // SBX-15: the old Lullaby and Discord ids had no ability behind them; Discord is Discordance now (a boss too)
     if (HUMANOID[t.type] && !t.ownedBy && t.target !== P) m.more += btn('abil', 'Snoop', { id: 'snoop' }) + btn('abil', 'Steal', { id: 'steal' }); else if (d.purse && t.target !== P) m.more += btn('abil', 'Pickpocket', { id: 'pick' }); m.more += btn('abil', 'Anatomy', { id: 'anatomy' }); }   // MP-05-08b: Snoop / Steal on a humanoid's pack (game.js packOwner)
@@ -42403,7 +42420,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.369","protocol":8,"rules":"307e5340b596376f21e593503dbc69e858a90783a335ad6404ffde48551a69f6"};
+const SF_RELEASE = {"build":"0.370","protocol":8,"rules":"307e5340b596376f21e593503dbc69e858a90783a335ad6404ffde48551a69f6"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -44842,7 +44859,7 @@ function owSpell(p) {   // what the caster hears about its own spell
   if (owChestPhase(p, sp)) return;   // MP-05-06b: a held chest spell aims at a chest
   if (owUnveilPhase(p, sp)) return;   // MP-05-06b: a held Unveil aims at the ground
   if (p.ph === 'prep') { P.prep = { sp, t0: GT, t1: GT + (p.dur || sp.prep), x0: P.x, y0: P.y, scroll: !!p.scroll, online: true }; P.held = null; return; }
-  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (p.spent) log('Its last charge is spent.', '#b6a68a'); if (p.self || sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ if (sp.id === 'magery.56') openPanel('mform');   /* MP-05-06b: Borrowed Form asks for a shape (or tap yourself: the last one) */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap ${sp.tgt === 'friend' ? 'a person (or yourself)' : sp.tgt === 'anchor' ? 'a person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'a ghost within 2 m' : 'a creature'} to release; ${mgLetGo()}.`, '#ffe08a'); return; }
+  if (p.ph === 'held') { if (sp && P.prep && !P.prep.scroll && !p.spent) magOutgrown(sp); P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (p.spent) log('Its last charge is spent.', '#b6a68a'); if (p.self || sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ if (sp.id === 'magery.56') openPanel('mform');   /* MP-05-06b: Borrowed Form asks for a shape (or tap yourself: the last one) */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap ${sp.tgt === 'friend' ? 'a person (or yourself)' : sp.tgt === 'anchor' ? 'a person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'a ghost within 2 m' : 'a creature'} to release; ${mgLetGo()}.`, '#ffe08a'); return; }
   if (PANEL === 'mform') closePanel();   // Borrowed Form: the shape is taken, or the spell is gone
   P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd(launchSnd(sp), { key: 'P' }); } catch (e) { } }
   P.spellReadyAt = GT + SF.MAGERY.RECOVERY;

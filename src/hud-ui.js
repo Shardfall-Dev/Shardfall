@@ -5,7 +5,7 @@
      selected inventory item   bagUid (game.js)       the highlighted backpack tile
      inspected inventory item  IPOP.key               the item whose information popup is open
      selected world entity     P.sel                  what the target frame shows
-     active combat target      combatTarget()         P.sel while the attack is armed (the armed swing never acquires)
+     active combat target      combatTarget()         P.armT, else P.sel, while the attack is armed (the armed swing never acquires)
      active interaction target interactTarget()       what Interact (E) would act on: the selection when it is in reach */
 
 /* ---------- popup manager: one stack, Escape closes the top entry, outside taps close without reaching the world ---------- */
@@ -203,7 +203,7 @@ const TARGET_RETAIN = { creature: 12, object: 5, slack: 1, grace: .75, jump: 6 }
 const TGT = { ref: null, lim: 0, far: 0, lv: 0, px: 0, py: 0, more: false, h: '', reason: '' };
 const isCreature = t => t && (t.kind === 'mon' || t.kind === 'npc' || t.kind === 'ally' || t.kind === 'pet' || t.kind === 'player');
 const tgtDist = t => t.kind === 'node' ? Math.hypot(t.x + .5 - P.x, t.y + .5 - P.y) : dist(t, P);
-const combatTarget = () => P && P.armed && P.sel && (P.sel.kind === 'mon' || P.sel.kind === 'npc') ? P.sel : null;
+const combatTarget = () => { const t = P && P.armed ? P.armT || P.sel : null; return t && (t.kind === 'mon' || t.kind === 'npc') ? t : null; };   // the one the swing is armed on (P.armT), not whoever is merely chosen
 function interactTarget() { const s = P && P.sel; if (!s || s === P) return null; const d = tgtDist(s); return (s.kind === 'npc' && d <= 2.5 && los(P, s)) || (s.kind === 'corpse' && d <= 2) || (s.kind === 'node' && d <= 2.2) ? s : null; }
 /* why a target stops being valid: gone from the world, dead without a corpse hand-over, hidden, a node whose ground changed */
 function tgtInvalid(t) {
@@ -263,7 +263,7 @@ function tfModel(t) {
     m.bar = hpBar(t.hp / t.max);
     if (combatTarget() === t) m.chips.push(['⚔ Attacking', 'atk']); if (t.poison) m.chips.push(['Poisoned', 'warn']); if (t.rooted > GT) m.chips.push(['Rooted', '']); if (t.pacified > GT) m.chips.push(['Lulled', '']); if (t.ward > 0) m.chips.push(['Ward', '']);
     if (ents.some(e => e.kind === 'pet' && !e.gone)) m.acts += btn('petcmd', 'Pets attack', { c: 'attack' }, 'on');
-    if (tameMin(t.type) !== null && !d.boss && !t.ownedBy) m.more += btn('abil', 'Tame', { id: 'tame' });   // every kind with a taming minimum (SK.TAME_MIN), as tameStart; never someone's pet (online)
+    if (tameMin(t.type) !== null && !d.boss && !t.ownedBy) { const o = sv('animaltaming') >= 10 || questObjective(), b = btn('abil', 'Tame', { id: 'tame' }); if (o === true || (o && /^Tame/.test(o.t))) m.acts += b; else m.more += b; }   // a tamer, or an errand that asks for it: in plain sight, not behind ⋯ ("press Tame", said Rolf, and no such button was on the screen).   // every kind with a taming minimum (SK.TAME_MIN), as tameStart; never someone's pet (online)
     if (tameMin(t.type) !== null || isAnimal(t)) m.more += btn('abil', 'Lore', { id: 'lore' }); if ((isAnimal(t) || tameMin(t.type) !== null) && !t.ownedBy && (SF.count(P.pack, 'crook') || (P.equip.weapon && P.equip.weapon.id === 'crook'))) m.more += btn('abil', 'Herd', { id: 'herd' });   // MP-05-07b: Animal Lore, Herding (game.js tfPanel)
     if (SF.count(P.pack, 'lute')) m.more += (d.boss ? '' : btn('abil', 'Lullaby', { id: 'peace' }) + btn('abil', 'Entice', { id: 'entice' }) + btn('abil', 'Provoke', { id: 'provoke' })) + btn('abil', 'Discord', { id: 'discordance' });   // SBX-15: the old Lullaby and Discord ids had no ability behind them; Discord is Discordance now (a boss too)
     if (HUMANOID[t.type] && !t.ownedBy && t.target !== P) m.more += btn('abil', 'Snoop', { id: 'snoop' }) + btn('abil', 'Steal', { id: 'steal' }); else if (d.purse && t.target !== P) m.more += btn('abil', 'Pickpocket', { id: 'pick' }); m.more += btn('abil', 'Anatomy', { id: 'anatomy' }); }   // MP-05-08b: Snoop / Steal on a humanoid's pack (game.js packOwner)
