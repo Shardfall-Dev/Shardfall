@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — Seven journeys, one hour each
+## v0.370 — Seven journeys, one hour each
 
 - **Hale's barracks rats fight back online.** Online they stood still beside a recruit; now they come at you first, as Hale says.
 - **"You strike by yourself. Stay beside it."** shows only when your blade can reach. A step too far away, the line tells you to move closer.
