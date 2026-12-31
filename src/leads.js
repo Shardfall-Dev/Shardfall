@@ -4,14 +4,17 @@
    for you, nothing is saved, and "Stop tracking" ends the suggestions until you track something yourself.
    - gqLead(done): a Greenhand who hands work in is pointed at one more giver
    - gqChoices(), leadCard(): from the third piece of work on, up to three ways to go on, in the giver's window and the journal (2026-12-26)
+   - leadOnWay(): work done out there and more in hand close by: that first, then back to pay for both (2026-12-30)
+   - workHtml(n, ids): a giver with much to offer names a few things first, the rest on asking (2026-12-30)
    - giverWay(at), placeWay(at): the moongate, boat or ferry, for a person or a place over the water or far off
    - patch(item, n): the nearest ground a reagent grows on
    - haunt(types, n): where such creatures live, for a hunt's arrow
    - grounds(skill, n): the nearest wood, water or vein, for a gatherer's arrow
    - workplace(kinds, giver, n), crossing(giver, only), delve(types, x, y), lacking(id, n): a forge or fire, a moongate or ferry, the way
      down a dungeon, and whether a thing asked for is still to be found (played for a full hour, 2026-12-25)
+   - wayRound(x, y, n), arrowWay(o): the next gate or corner on the way there when a wall, moat or fence stands between (2026-12-29)
    - teachMap() / teachObjective(): who teaches a skill, and the way there from the Skills window */
-const LEAD = { off: false, hurt: false, last: null };
+const LEAD = { off: false, hurt: false, last: null, way: {}, all: null };
 /* the work that follows a skill, in order; then what is good for anybody, the nearest first. Tactics points at nothing here that kills a beginner */
 const LEAD_FIGHT = ['BW1', 'CG1', 'FT1'], LEAD_MINE = ['FI1', 'ED1', 'RP1'], LEAD_WOOD = ['TJ1', 'CR1'], LEAD_FISH = ['FS1', 'CK1'], LEAD_BEAST = ['TM1', 'ST1'], LEAD_MAGIC = ['MG1', 'VY1'], LEAD_HEAL = ['BD1', 'LS1'];
 const LEAD_BY = { swordsmanship: LEAD_FIGHT, macefighting: LEAD_FIGHT, fencing: LEAD_FIGHT, archery: ['WM1', 'FT1'], tactics: ['FT1'], wrestling: ['FT1'], mining: LEAD_MINE, blacksmithy: ['ED1', 'RP1', 'FI1'], tinkering: ['FI1', 'RP1'],
@@ -62,6 +65,15 @@ function gqLead(done) {
   if (GQD[id].town !== 'abeerdoom' && GQD[id].town !== GQD[done].town) return logKeep(`Further off now: ${why ? why + '. ' : ''}${who}${leadTown(id) ? (GQD[id].town === 'skaraland' ? ' at ' : ' in ') + leadTown(id) : ''} pays ${GQD[id].reward.gold} gold. ${giverWay(n) ? (giverWay(n).n.startsWith('Moongate') ? 'The arrow leads to the moongate' : 'The arrow leads to the boat') : 'Follow the arrow'}, or go your own way.`, '#ffe08a', 25);
   logKeep(`${who} has ${near ? 'more work' : 'work too'}: ${GQD[id].n}. ${near ? 'Ask, ' : 'Follow the arrow, '}or go your own way.`, '#ffe08a', 20);
 }
+/* The arrow of finished work points home. With other work in hand a short way off it goes there first: a recruit with the thief behind them walked
+   181 m back to Hale and the same road out again for the skeleton, 73 m from where the thief fell: 804 m for both, now 477. Asked once, as a piece of work becomes ready */
+const WAY_NEAR = 110;
+function leadOnWay() {
+  const id = P.cx.track; if (!id || !GQD[id] || !gqReady(id)) { if (id) delete LEAD.way[id]; return; } if (LEAD.way[id]) return; LEAD.way[id] = 1;
+  if (LEAD.off || P.cx.recHide || P.ghost || !ghActive() || TEACH) return; const g = jrGiver(GQD[id]), home = g ? dist(g, P) : 0; if (home < 30) return; let best = null, bd = Math.min(WAY_NEAR, home * 1.3);   // straight lines: Hale is 56 m from the thief over the castle wall and 181 m by the gate
+  for (const k of leadHeld()) { if (k === id || gqReady(k)) continue; const s = GQD[k].steps[gqStep(k)], a = s && s.at(); if (!a || !Number.isFinite(a.x) || levelAt(Math.floor(a.x), Math.floor(a.y)) !== levelAt(Math.floor(P.x), Math.floor(P.y))) continue; const d = dist(a, P); if (d < bd) { bd = d; best = k; } }
+  if (!best) return; P.cx.track = best; logKeep(`${GQD[id].n} is ready to hand in, and ${GQD[best].n} is only ${Math.round(bd)} m from here. The arrow goes there first; the pay will wait.`, '#ffe08a', 20); refreshHud();
+}
 /* ---------- where next ----------
    The arrow shows one way on. From the third piece of work the giver's window, and the journal while nothing is tracked, name up to three:
    what the arrow shows (or is still in hand), the bigger work of your trade, and something close by or something quite different */
@@ -74,6 +86,28 @@ function gqChoices() {
 const leadOpen = () => !P.cx.recHide && ghActive() && !abObjective() && Object.keys(gqAll()).filter(id => GQD[id] && id !== 'RM2' && gq(id).s === 'done').length >= 3;
 /* the work just handed in stands first in its giver's window, with the card under it: at the foot of a long list nobody saw it */
 const leadTop = id => LEAD.last === id && leadOpen(), leadFirst = ids => ids.some(leadTop) ? [...ids.filter(leadTop), ...ids.filter(id => !leadTop(id))] : ids;
+/* ---------- a few things at a time ----------
+   Sergeant Hale had up to six pieces of work on one page, one of them for two people, and newcomers left with several open. A giver's Work page shows
+   what is in hand, then at most three things in hand and on offer together (always one offer); one press shows all the rest. It is only the page: nothing
+   is locked, no order is asked for, and Accept works as before. Work that needs company waits until somebody is about */
+const WORK_FEW = 3, WORK_COMPANY = ['PT1'], COMPANY_NEAR = 40;
+const companyNear = (W = ONW) => !!W && (!!(W.party && W.party.members && W.party.members.length) || [...W.remotes.values()].some(e => e.kind === 'remote' && !e.gone && !e.ghost && dist(e, P) <= COMPANY_NEAR));
+const workWaits = id => WORK_COMPANY.includes(id) && gq(id).s === 'none' && !companyNear();
+const workOffer = id => gq(id).s === 'none' && !(GQD[id].after && gq(GQD[id].after).s !== 'done') && !gqShut(id);
+/* what suits you first: what the arrow leads to, what you were sent for, the letter, your trade's work; what you cannot take yet comes last */
+function workRank(id) {
+  if (!gqOpen(id)) return 9; if (P.cx.track === id) return 0; if ((P.cx.recs || []).some(r => r.q === id)) return 1; if (id === 'LT1') return 2; if (WORK_COMPANY.includes(id)) return 3;
+  return leadSkills().some(k => (LEAD_BY[k] || []).includes(id) || (LEAD_BIG[k] || []).includes(id)) ? 4 : LEAD_LATE.includes(id) ? 6 : 5;
+}
+function workHtml(n, ids) {
+  const L = leadFirst(ids), offers = L.filter(id => workOffer(id) && !leadTop(id)), waits = offers.filter(workWaits), open = offers.filter(id => !waits.includes(id));
+  const held = L.filter(id => gq(id).s === 'active' || leadTop(id) || (gq(id).s === 'done' && gqOwed(id))), rest = L.filter(id => !offers.includes(id) && !held.includes(id));
+  if (offers.length <= WORK_FEW && !waits.length) return L.map(gqBlock).join('');
+  const all = LEAD.all === n.name, room = Math.max(1, WORK_FEW - held.filter(id => gq(id).s === 'active').length), pick = open.map((id, i) => [workRank(id), i, id]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(r => r[2]);
+  const shown = all ? pick : pick.slice(0, room), more = pick.length - shown.length + (all ? 0 : waits.length);
+  const wait = id => gqOnlineOnly(id) ? gqBlock(id) : `<div class="sec">${esc(GQD[id].n)}</div><p class="note">This takes two. Ask again when another adventurer is near, or when you are in a party.</p>`;
+  return held.concat(shown).map(gqBlock).join('') + (more ? `<div class="row">${btn('gqmoreall', `Ask what else there is (${more} more)`, {})}</div>` : '') + (all ? waits.map(wait).join('') : '') + rest.map(gqBlock).join('');
+}
 function leadCard(other) {   // other: under the card of what is tracked, the ways that are not it (they showed only with nothing tracked, NPE-09)
   const L = leadOpen() ? gqChoices().filter(id => !other || id !== P.cx.track) : []; if (!L.length) return '';
   return `<div class="sec">${other ? 'Or go another way' : 'Where next?'}</div>` + L.map(id => { const d = GQD[id], held = gq(id).s === 'active', n = jrGiver(d), f = n && jrFar(n.x, n.y), near = f && f.m <= 2;
@@ -184,7 +218,7 @@ const lacking = (id, n) => SF.count(P.pack, id) < n;
 /* ---------- where gathering goes ---------- the nearest tree or vein you may work, or water with a bank to stand on */
 const GROUNDS = {};
 function grounds(skill, n, far = 240) {   // 240: from the middle of Abeerdoom the nearest trees are 175 tiles off, and at 170 the arrow turned back to the giver
-  const h = GROUNDS[skill] || (GROUNDS[skill] = { t: -99, at: undefined }); const hd = h.at ? Math.hypot(h.at.x - P.x, h.at.y - P.y) : 0; if (GT >= h.t && GT - h.t < (hd < 60 ? 4 : 15) && hd < far * 1.5) return h.at; h.t = GT; h.at = undefined;
+  const h = GROUNDS[skill] || (GROUNDS[skill] = { t: -99, at: undefined }); const hd = h.at ? Math.hypot(h.at.x - P.x, h.at.y - P.y) : 0; if (GT >= h.t && GT - h.t < (hd < 60 ? 4 : 15) && hd < far * 1.5 && Math.hypot(h.px - P.x, h.py - P.y) < 60) return h.at; h.t = GT; h.px = P.x; h.py = P.y; h.at = undefined;   // px, py: where you stood; through a moongate the old answer is worth nothing
   const o = surfaceOf(P.x, P.y), cx = Math.floor(o.x), cy = Math.floor(o.y), stand = { kind: 'npc' };
   const fits = (x, y) => { const q = nodeAt(x, y); if (skill === 'fishing' ? tAt(x, y) !== T.WA : !q || q.skill !== skill || (sv(skill) < SF.NODE_TIER_MIN[nodeTier(x, y)] || (RES.get(y * W + x) || { n: 1 }).n <= 0)) return false; return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => canStand(stand, x + a + .5, y + b + .5)); };
   for (let r = 1; r <= far; r++) { let best = null, bd = Infinity; const see = (x, y) => { const d = Math.hypot(x - cx, y - cy); if (d < bd && fits(x, y)) { bd = d; best = { x, y, name: n }; } };
@@ -241,4 +275,54 @@ function leadHurt() {
   if (LEAD.hurt || P.ghost || !(P.hp > 0) || P.hp > SF.maxHp(P) * .45 || !ghActive() || !SF.count(P.pack, 'bandage')) return; LEAD.hurt = true;
   const k = tipBtn('act:firstaid', 'f');   // on a controller its button, not the F of a keyboard nobody has in hand
   logKeep(tipTouch() ? 'You are badly hurt. Tap Bandage on the bar, or run: most beasts give up.' : `You are badly hurt. ${k ? `Press ${k} to bandage yourself` : tipNone('act:firstaid', 'Bandage').replace(/\.$/, '')}, or run: most beasts give up.`, '#ffb070', 12);
+}
+/* ---------- round what stands between ----------
+   The arrow pointed straight at its goal: from the barracks through the castle's wall and moat, by the cemetery through its fence (QA-02, QA-05,
+   2026-12-29). Now it asks the townsfolk's own path search which way a body can walk and points at the next gate on that way, or at the next
+   corner when even the gate is round something. A pointer only: nobody is moved, no line is drawn on the ground, nothing is saved, and where the
+   straight line is walkable, or the goal is over WAYR.MAX metres off, it stays the plain arrow it was. The search runs in slices of WAYR.MS a frame. */
+const WAYR = { MS: 2.5, MAX: 300, gx: 0, gy: 0, path: null, len: null, gates: [], i: 0, job: null, epoch: -1, next: -9, t: -9, out: null, searches: 0 };
+/* the ways in and out that have a name: [x, y, name, name in a sentence] */
+const WAY_GATES = () => WAYR.named || (WAYR.named = (() => { const A = AB_PLAN.anchors; return [[A.gatehouse[0] + 1, A.gatehouse[1], 'Castle gate', 'the castle gate'], [A.drawbridge[0] + 3.5, A.drawbridge[1], 'Royal drawbridge', 'the drawbridge'],
+  [...A.gate_north, 'North Gate', 'the North Gate'], [...A.gate_east, 'East Gate', 'the East Gate'], [...A.gate_west, 'West Gate', 'the West Gate'], [AB_PLAN.grave[2] - 3.5, AB_CEM.gate[0] + 1, 'Cemetery gate', 'the cemetery gate']]; })());
+function wayRound(gx, gy, name) {
+  const w = WAYR, d0 = Math.hypot(gx - P.x, gy - P.y); if (P.ghost || !(d0 > 4) || d0 > w.MAX || navLevel(P.x, P.y) !== navLevel(gx, gy)) return null;
+  const off = Math.hypot(gx - w.gx, gy - w.gy); if (off > 3) { if (off > 12) { w.path = null; w.out = null; w.next = -9; } w.gx = gx; w.gy = gy; w.job = null; w.stale = true; }   // someone walking keeps the old way until the new one is found
+  if (w.job) { const end = performance.now() + w.MS; let st; do st = w.job.step(400); while (st === 'running' && performance.now() < end); if (st === 'running') return w.path ? w.out : null; wayFound(w, w.job); w.job = null; w.t = -9; }
+  if (GT - w.t < .25 && GT >= w.t) return w.out; w.t = GT; w.out = null;
+  if (segFree(P.x, P.y, gx, gy, true)) return null;   // nothing in between
+  const ask = () => { if (GT < w.next && GT > w.next - 60) return; w.next = GT + 2; w.stale = false; w.epoch = NAV.epoch; w.searches++; const [sx, sy] = navSnap(Math.floor(P.x), Math.floor(P.y)), [tx, ty] = navSnap(Math.floor(gx), Math.floor(gy)), pad = 110, o = { doors: true };
+    w.job = SIM.newSearch({ sx, sy, gx: tx, gy: ty, passable: navPass(o), canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: 150000, goalR: 1.5, bounds: [Math.max(0, Math.min(sx, tx) - pad), Math.max(0, Math.min(sy, ty) - pad), Math.min(W - 1, Math.max(sx, tx) + pad), Math.min(H - 1, Math.max(sy, ty) + pad)] }); };
+  if (!w.path) { ask(); return null; }
+  /* where you are on it: the nearest step from a little behind the last one on; off it, a new way is looked for and the old one still serves */
+  const T = w.path, at = j => [T[j][0] + .5, T[j][1] + .5], dist2 = j => Math.hypot(T[j][0] + .5 - P.x, T[j][1] + .5 - P.y); let i = w.i, bd = Infinity;
+  for (let j = Math.max(0, w.i - 20); j < Math.min(T.length, w.i + 60); j++) { const d = dist2(j); if (d < bd) { bd = d; i = j; } }
+  if (bd > 9) { ask(); if (bd > 25) { w.path = null; return null; } } else if (w.stale) ask();
+  w.i = i; const end = T.length - 1, gate = w.gates.find(q => q.j > i && Math.hypot(q.x - P.x, q.y - P.y) > 1.5);
+  const to = gate || { x: gx, y: gy, j: end, say: name };   // only ever a point in plain sight: a gate named through a wall swung the arrow to and fro at every doorway
+  if (gate && wayFree(to.x, to.y)) return w.out = { x: gate.x, y: gate.y, n: gate.n };
+  let k = i, miss = 0; for (let j = i + 1; j <= to.j && miss < 4 && w.len[j] - w.len[i] < 70; j += 2) { const [x, y] = at(j); if (wayFree(x, y)) { k = j; miss = 0; } else miss++; }
+  while (k < to.j && dist2(k) < 1.8) k++;   // at the corner itself: a step or two on round it
+  const [x, y] = at(k); return w.out = { x, y, n: gate && Math.hypot(x - gate.x, y - gate.y) < 5 ? gate.n : 'This way' + (to.say ? ' to ' + to.say : '') };
+}
+/* can you walk straight there? Walls and water all the way, tree trunks only for the first stretch: further off you see them coming */
+function wayFree(x, y) {
+  const d = Math.hypot(x - P.x, y - P.y), n = Math.ceil(Math.min(d, 20) * 3); for (let i = 1; i < n; i++) if (navTrunk(P.x + (x - P.x) * i / 3 / d, P.y + (y - P.y) * i / 3 / d)) return false;
+  return segFree(P.x, P.y, x, y, true);
+}
+function wayFound(w, s) {
+  if (s.status !== 'found' || s.path.length < 2) { w.path = null; w.next = GT + 15; return; }   // no way on foot: the plain arrow, and another look later
+  const T = w.path = s.path, L = w.len = [0]; w.i = 0; for (let j = 1; j < T.length; j++) L.push(L[j - 1] + Math.hypot(T[j][0] - T[j - 1][0], T[j][1] - T[j - 1][1]));
+  w.gates = []; for (const [x, y, n, say] of WAY_GATES()) { let b = -1, bd = 3; for (let j = 0; j < T.length; j++) { const d = Math.hypot(T[j][0] + .5 - x, T[j][1] + .5 - y); if (d < bd) { bd = d; b = j; } } if (b >= 0) w.gates.push({ j: b, x, y, n, say }); }
+  w.gates.sort((a, b) => a.j - b.j);
+}
+/* what the golden arrow points at before the goal itself, or null: the way the objective names (a moongate, a boat), the door of the building
+   you or the goal are in (arrowVia), and round whatever stands before that. The court's way (abCourtWay) is made by hand and stays as it is */
+function arrowWay(o) {
+  if (!o || !o.at && !o.way) return null; const k = o.at && !o.at.kind ? .5 : 0;
+  if (o.way) return o.lead ? o.way : wayRound(o.way.x, o.way.y, '') || o.way;
+  if (!Number.isFinite(o.at.x)) return null;
+  const gx = o.at.x + k, gy = o.at.y + k, name = o.at.kind === 'mon' ? '' : (o.at.name || '').split(',')[0], via = arrowVia(gx, gy);
+  if (via && !via.out && via.n === 'The door' && name && Math.hypot(via.x - P.x, via.y - P.y) > 12) via.n = name;   // from afar it is who or what you go to: "The door · 937 m" said nothing
+  return via ? (via.near ? via : wayRound(via.x, via.y, name) || via) : wayRound(gx, gy, name);
 }

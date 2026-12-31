@@ -377,6 +377,11 @@ export function beaconRefusal(SF: any, B: QuestBook | null, ch: any, x: number, 
   return null;
 }
 
+/* what the event adds to step k ('CG1.0'), whoever is on it */
+export function counts(B: QuestBook, k: string, e: QEvent): number {
+  const rule = STEP_RULES[k]; if (!rule) return 0;
+  return e.type === 'kill' && (e.by === 'spell' && !ANY_KILL.has(k) || (e.shared || e.by === 'pet') && !PARTY_KILL.has(k)) ? 0 : rule(e, B);
+}
 /* game.js questEvent: what the event adds to every active quest's counting steps. Returns the steps that moved. */
 export interface Moved { id: string; i: number; n: number; need: number; done: boolean; ready: boolean }
 export function questEvent(SF: any, B: QuestBook, ch: any, e: QEvent): Moved[] {
@@ -384,9 +389,8 @@ export function questEvent(SF: any, B: QuestBook, ch: any, e: QEvent): Moved[] {
   for (const id of Object.keys(qs)) {
     const q = qs[id], d = B.byId.get(id); if (!d || q.s !== 'active') continue;
     d.steps.forEach((s, i) => {
-      const k = id + '.' + i, rule = STEP_RULES[k]; if (!s.need || !rule) return;
-      if (e.type === 'kill' && (e.by === 'spell' && !ANY_KILL.has(k) || (e.shared || e.by === 'pet') && !PARTY_KILL.has(k))) return;
-      const add = rule(e, B); if (!add) return;
+      const k = id + '.' + i; if (!s.need) return;
+      const add = counts(B, k, e); if (!add) return;
       if (OWN_STEPS.has(k) && 'sid' in e && e.sid) { q.own = (q.own || []).concat(e.sid).slice(-QUESTS.maxOwn); }
       const before = q.p[i] || 0; q.p[i] = Math.min(s.need, before + add);
       if (q.p[i] !== before) out.push({ id, i, n: q.p[i], need: s.need, done: q.p[i] >= s.need && before < s.need, ready: false });

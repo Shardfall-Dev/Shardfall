@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs = require('node:fs');
 import vm = require('node:vm');
-import { ADS, scrub, browserOf, dayHour, dayBefore, ourAddress, summary, endOf, stageOf, markOf } from '../../../server/src/ops/steps';
+import { ADS, scrub, browserOf, dayHour, dayBefore, ourAddress, summary, endOf, stageOf, heldOf, markOf } from '../../../server/src/ops/steps';
 import { sourceOf, countryOf, deviceOf, arrivalLine } from '../../../server/src/ops/arrival';
 
 test('an error text loses addresses, queries, long codes and long quotations, and keeps where it happened', () => {
@@ -28,7 +28,8 @@ test('a day ends at midnight in Warsaw', () => {
 });
 test('our own sign-up addresses', () => { assert.ok(ourAddress('Anniabreen+t1@example.com')); assert.ok(!ourAddress('someone@example.com')); });
 test('the daily summary reads as sentences and never breaks its code mark', () => {
-  const t = summary({ day: '2026-12-25', ends: { closed: { min0: 2, min5: 1 }, lost: { min1: 1 } }, stops: { start: 2, king: 2 }, resumed: { lost: 3 }, from: { from: { youtube: { open: 9, world: 2 }, direct: { open: 3 } }, land: { PL: { open: 12, world: 2 } }, on: {} }, steps: { open: 12, play: 5 }, ads: { b: { open: 4, play: 2, min1: 1 } }, errors: { kinds: 1, n: 3, top: 'a`b\nc' } });
+  const t = summary({ day: '2026-12-25', ends: { closed: { min0: 2, min5: 1 }, lost: { min1: 1 } }, stops: { start: 2, king: 2 }, resumed: { lost: 3 }, errands: { CG1: { take: 3, done: 1, held: 2 }, BW1: { take: 3, done: 3 } }, from: { from: { youtube: { open: 9, world: 2 }, direct: { open: 3 } }, land: { PL: { open: 12, world: 2 } }, on: {} }, steps: { open: 12, play: 5 }, ads: { b: { open: 4, play: 2, min1: 1 } }, errors: { kinds: 1, n: 3, top: 'a`b\nc' } }, id => id === 'CG1' ? 'The Cemetery Gate' : id);
+  assert.match(t, /Errands of new players: taken \*\*6\*\*, finished \*\*4\*\*\. In hand when a stay ended: The Cemetery Gate \*\*2\*\*\n/);
   assert.match(t, /Newcomers on 25 December/); assert.match(t, /ended: \*\*4\*\* \(closed the page \*\*3\*\*, 2 in the first minute; line lost \*\*1\*\*\); back in time after a break: \*\*3\*\*\nThey stopped: before the first rat \*\*2\*\*, on the way to the king \*\*2\*\*/); assert.match(t, /Opened the page: \*\*12\*\*/); assert.match(t, /Sent it: \*\*0\*\*/); assert.match(t, /\*\*3\*\* of 1 kind, most often `a b c`/);
   assert.match(t, /From ad b: opened \*\*4\*\*, pressed Play \*\*2\*\*, guest \*\*0\*\*, in the world \*\*0\*\*, 1 \/ 5 minutes \*\*1 \/ 0\*\*/); assert.ok(!t.includes('From ad a'));
   assert.match(t, /Came from: YouTube \*\*9\*\* \(2 new in the world\), direct or unknown \*\*3\*\*\nCountries: Poland \*\*12\*\* \(2 new in the world\)/); assert.ok(!t.includes('Playing on'));
@@ -76,4 +77,5 @@ test('how a stay ended and where the newcomer stood', () => {
   const at = (q: any, ghost = false) => stageOf(q, ghost, auto);
   assert.equal(at({ RM1: { s: 'active', p: [0] } }), 'start'); assert.equal(at({ RM1: { s: 'active', p: [2] } }), 'rats'); assert.equal(at({ RM1: { s: 'done', p: [3] }, RM2: { s: 'done', p: [1] } }), 'king');
   assert.equal(at({ RM1: { s: 'done' }, COURT: { s: 'done', p: [1] } }), 'court'); assert.equal(at({ COURT: { s: 'done', p: [1] }, BW1: { s: 'done' } }), 'errands'); assert.equal(at({}, true), 'ghost');
+  assert.deepEqual(heldOf({ RM2: { s: 'active' }, COURT: { s: 'active' }, BW1: { s: 'done' }, CG1: { s: 'active' } }, auto), ['CG1']); assert.deepEqual(heldOf(null, auto), []);
 });

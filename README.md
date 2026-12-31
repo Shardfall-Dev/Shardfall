@@ -15,6 +15,29 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **A mage is told when their spells stop teaching** Magery, and which circle would; the spellbook lists the circles that still teach.
 - Tests: `tests/server/target-got-away.test.ts`, `tests/magery-smoke/outgrown.js`, `tests/server/barracks-rats.test.ts`, `tests/world-smoke/guidance.py`, `tests/abeerdoom-smoke/run.py`. Playtest notes: `docs/qa/2026-12-29-seven-journeys.md`; the player script is `tools/qa/journeys.py`.
 
+## v0.369 — The Cemetery Gate pays at the gate, and the arrow finds the gate
+
+- **The Cemetery Gate.** The longest walk of Sergeant Hale's first errands (443 m there and back) paid 10 gold, and only once you were back. The restless skeleton now carries a purse of 15 gold, for whoever puts it down with their own blade, once. Hale adds 15.
+- **On the way.** When one errand is ready to hand in and another you hold is close by, the arrow goes there first and says so. The skeleton and the letter thief are 73 m apart: both errands together were 795 m of walking, now 461 m.
+- **The line of help** now speaks up in the skeleton fight too: how to strike, and when to bandage. By Hale's rats it no longer tells a mage to throw a spell, which never counted there.
+- **A few errands at a time.** Sergeant Hale put up to six pieces of work on one page. A giver with more than three now shows what you have in hand and a few that suit you; **Ask what else there is** shows all the rest. Nothing is locked and nothing has to be done first that did not before.
+- **Shoulder to Shoulder** takes two players, so it is offered only when another player is near or you are in a party.
+- **After a moongate** the arrow to the nearest trees, water or ore looks again at once. It could point at the old place for up to 15 seconds.
+- **Newcomer counts:** the server counts, as day totals only, which errands new players take, finish and leave open (`docs/server/NEWCOMER_STEPS.md`).
+- Evidence: `docs/audits/2026-12-30-first-hour-time-to-reward.md`. Tools: `tools/qa/quest_pace.py`, `tools/qa/hale_round.py`.
+- **Round the wall, not through it.** The golden arrow leads to the next gate or corner when a wall, a moat or a fence stands between you and your goal, and the map's dashed line bends the same way. From the barracks to the cemetery that is the castle gate, the drawbridge, the road and the cemetery gate. It only points: nobody is walked anywhere, and with nothing in between it is the plain arrow it was (`wayRound`, `src/leads.js`).
+- **The door the arrow marks.** The mark stands in the doorway now, not two metres out in the yard, and Interact beside that door opens it even with a guard at your elbow. A step out of reach it names the door, not somebody behind the wall. At a shop's shut door Interact opens the door, not the shop you have just closed. A click on a door in reach opens it even where the shop's sign hangs across it.
+- **Named from afar.** The arrow names the person you go to, not "The door · 937 m", and it stays on screen while you stand in a doorway.
+- **Dry feet for the Royal Guard.** The two guards of the drawbridge stood in the moat, and the Exchange Bridge watchman in a lamp post. `tests/world-smoke/npc_stands.py` now checks where every person in the realm is put.
+- **What a Greenhand keeps.** The map's key, the journal and Brine Road Gate say that a Greenhand keeps their belongings outside the walls too, and for how long.
+- **What a bandage failed at.** A failed bandage says it failed to heal, not that it failed to stop bleeding, for you, for others and for pets.
+- Report: `docs/audits/2026-12-29-qa-01-07.md`.
+## v0.368 — Your place in a party is kept
+
+- **A reload or a lost signal no longer ends your party.** Your place is kept for five minutes from the moment the line dropped, also for a Greenhand, whose body leaves the world after ten seconds. The others are told, the Party window shows who is missing, and a leader who comes back still leads.
+- Leaving the world on purpose from a safe place leaves the party at once, as before. The others can always leave, and a leader can remove a missing member.
+- Server and page; no save or database change. Rules: `PARTY.keepFor` in `server/src/world/party.ts`, docs in `docs/server/SOCIAL.md`. Tests: `tests/server/unit/party.test.ts`.
+
 ## v0.367 — Bandage bar online, and buttons out of each other's way
 
 - **Your own bandage shows online.** The bar under your feet runs for as long as the server works on the bandage, its slot is lit, and the help line stops asking you to press what you have already pressed.
@@ -201,7 +224,6 @@ The first walk of the game, from the rats at the market to Lord Scottish, is eas
 - Nothing to set up: the server makes the password and sends it with the address to the private Discord channel of the player alerts. `PLAYERS_PAGE_PASSWORD` sets another. `docs/server/LIVE_PAGE.md`.
 - Tests: `tests/server/live-page.test.ts`, `tests/server/unit/whereabouts.test.ts`.
 
-
 ## v0.350 — Where new players come from, and pets that come with you
 
 - **The first alert about a new player says where they came from:** the site or app whose link brought them (YouTube, Discord, Reddit, our website and so on), the country, and phone, tablet or computer. The morning post has the day's totals.
@@ -221,7 +243,6 @@ The first walk of the game, from the rats at the market to Lord Scottish, is eas
 - **Your pet's kill counts** for the Winter Ledger's dungeon steps, when you are alive and within 20 m, and so does a summon's. Tamers could not play the story.
 - Measured in `docs/design/QUEST_DIFFICULTY.md`. Tests: `tests/server/unit/quests.test.ts`, `tests/world-smoke/quest_ways.py`.
 
-
 ## v0.349 — A horse keeps its colour, and the Winter Ledger in company
 
 - **A horse (any tamed animal) keeps its colour** when you ride it, get down, stable it, claim it, trade it, turn it into a deed, or leave the game in the saddle. The ordinary coat came from the number an animal has while it stands in the world, and it gets a new one every time it steps back in. The coat is now the animal's own (`coat` on the pet's row, `SF_RAREHUES.coatOf`; rows without one keep the coat they are first seen in). Onlookers see the same coat under the rider, and a creature's body lies in the coat it lived in.
@@ -234,7 +255,6 @@ The first walk of the game, from the rats at the market to Lord Scottish, is eas
 - **A party shares the kill.** In the Winter Ledger's dungeons, a last blow by a party member within 20 m counts for you too. Three friends used to need three times the kills. Quests that ask for your own weapon, board hunts, deeds and loot are not shared.
 - **Sorrowstone asks for less:** two pale wraiths, or one grave knight, instead of twice that. It is still a place for company (`docs/design/QUEST_DIFFICULTY.md`).
 - Tests: `tests/server/unit/quests.test.ts`, `tests/server/winter-ledger.test.ts`.
-
 
 ## v0.348 — The quests played on foot, with monsters at full strength
 
@@ -887,7 +907,6 @@ The world's light, redrawn. Only the picture: how dark it is, creatures' senses,
 - **Options → Light:** Full, or Simple for the older light. A slow device drops the mist and long shadows by itself.
 - Cost at phone size with a 4 × slower processor (cloud machine, no graphics card): the same at night in town, 1 to 5 ms a frame more at other times, most at dawn. Not yet measured on a real phone.
 - How: `src/daylight.js` with small hooks; `docs/art/DAYLIGHT.md`. Tests: `tests/world-smoke/daylight.py`.
-
 
 ## v0.334 — Playing on a bad connection
 

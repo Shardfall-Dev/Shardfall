@@ -333,7 +333,7 @@ with sync_playwright() as p:
         f"the restless skeleton stands just inside the cemetery gate; guarded ground the ordinary dead cannot enter is {r['safe']} tiles east", r)
   check(r['res'].count('won') >= 7 and r['ready'] and r['sk'] == 0, f"a fresh swordsman beats the restless skeleton: {r['res'].count('won')} of {len(r['res'])} fights won", r['res'])
   r = run(pg, """const h = npcNamed('Sergeant-at-arms Roderic Hale'); tp(h.x, h.y + 1.5); talkTo('Sergeant-at-arms Roderic Hale'); const g0 = SF.count(P.pack, 'gold'); S.ACT.gqclaim({ q: 'CG1' }); S.ACT.gqclaim({ q: 'CG1' }); out.dg = SF.count(P.pack, 'gold') - g0; out.s = S.gq('CG1').s;""")
-  check(r['dg'] == 10 and r['s'] == 'done', 'the Cemetery Gate pays 10 gold once', r)
+  check(r['dg'] == 15 and r['s'] == 'done', 'the Cemetery Gate pays 15 gold once', r)
   pg.evaluate("() => __SF.save()"); pg.reload(); pg.wait_for_timeout(500); pg.click('[data-c=cont]'); pg.wait_for_timeout(900)
   r = pg.evaluate("() => { const S = __SF; return [S.gq('BW1').s, S.gq('CG1').s, S.ents.filter(e => e.quest === 'yard' || e.quest === 'grave').length]; }")
   check(r == ['done', 'done', 0], 'after a reload both drills stay done and no practice creature comes back', r)

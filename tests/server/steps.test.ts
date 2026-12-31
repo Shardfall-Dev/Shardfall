@@ -139,3 +139,10 @@ test('counts that cannot be written are kept for the next time', async () => {
   s.visit('back', { ip: '203.0.113.9', headers: { 'user-agent': CHROME } } as any); await s.flush(); down = false; await s.flush();
   assert.equal((await today()).back, before + 1);
 });
+
+test('an errand taken, finished and left in hand is written under its name and read back beside the other steps', async () => {
+  const who = '00000000-0000-4000-8000-0000000000aa', S = steps(), ours = S.ours; S.ours = async () => false;   // no such account: asked as if it were a player's
+  try { await S.errand(who, 'CG1', 'take'); await S.errand(who, 'CG1', 'take'); await S.errand(who, 'BW1', 'done'); await S.ended(who, 'closed', 400, 'errands', ['CG1']); } finally { S.ours = ours; }
+  const d = (await S.report(1)).days[0]; assert.deepEqual(d.errands, { CG1: { take: 2, held: 1 }, BW1: { done: 1 } }); assert.ok(!Object.keys(d.steps).some(k => k.startsWith('quest')));
+  assert.equal(S.errandName('CG1'), 'The Cemetery Gate');
+});

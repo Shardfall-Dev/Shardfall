@@ -16,12 +16,14 @@ Built 2026-12-27 after the owner's brief on keeping new players and the report `
   play, the held bumpers. In another set: the line names the set and how to reach it. Nothing at all: "has no button now: give it one in Options,
   Controls". Nothing is ever bound for the player.
 - **Beside the one, or the body, the errand names,** what to press comes before the cap to wear.
+- **Every practice foe has the line,** the cemetery skeleton too (2026-12-30). Where only your own blade, mace or spear counts (Hale's rats, the skeleton) it never names a
+  spell or a bow, and says so to whoever holds one.
 - **Next hostile** first picks the errand's practice foe over a nearer harmless animal (`tgtFirst`); what means you harm and is nearer keeps its place.
 
 ## The first fight
 - `ease: true` on the market, lane and yard drills: hit points = `SF.practiceHp(hp, skill)` = hp x (0.45 + 0.55 x skill / 30), never more
   than hp, where skill is the one the weapon in hand uses. Same function offline and on the server.
-  The cemetery skeleton and every wild creature are unchanged. Practice creatures give no loot, so nothing is gained by it.
+  The cemetery skeleton and every wild creature are unchanged. Practice creatures give no loot, so nothing is gained by it (the letter thief and the skeleton do, once a character: only the blow that counts for the errand finds it).
 - A drill sends only as many creatures as the step still asks for, and takes back the rest when the step is done.
 - Practice creatures do attack a Greenhand first (wild ones do not); Hale says so.
 

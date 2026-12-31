@@ -2,17 +2,21 @@
    accepts within PARTY.inviteFor seconds, at most P.PARTY_MAX members. Members see each other's health and where they are, and a
    member who lets the party loot them ("loot" on) may be looted by any other member without a crime. Members beside the killer share the kill for the story's dungeon steps (quests.ts PARTY_KILL). Nothing else changes: an attack
    on a member is judged by the law as any other, there is no party chat (speech stays overhead, no chat window), and a party is not
-   saved: a character that leaves the world leaves its party. Pure rules here (no clock, no sockets); World holds the realm's parties. */
+   saved: a character that leaves the world leaves its party, except that one whose line dropped (a reload, a lost signal) keeps its
+   place for PARTY.keepFor seconds from then (Member.away). Pure rules here (no clock, no sockets); World holds the realm's parties. */
 import P = require('../../../shared/protocol');
 
 export const PARTY = {
   inviteFor: 30,   // seconds an invitation stands
   inviteCd: 2,     // seconds between one character's invitations
   questNear: 20,   // metres: a member this near the one who struck the last blow shares the kill (quests.ts PARTY_KILL)
+  keepFor: 300,    // seconds a member's place is kept after its line dropped (2026-12-30: a Greenhand's reload over 10 s ended the party)
+  keepMin: 5,      // a place with less than this left is not kept: a veteran's body has stood the same five minutes in the world
   statusEvery: 40, // ticks between member status updates (2 s at 50 ms)
 };
 
-export interface Member { id: string; loot: boolean }
+/* away: out of the world with its place kept until then; its name, since no actor carries it meanwhile */
+export interface Member { id: string; loot: boolean; away?: { until: number; name: string } }
 export interface Party { id: number; realmId: string; leader: string; members: Member[] }
 export interface Invite { party: number; from: string; fromName: string; to: string; until: number }
 
@@ -22,6 +26,8 @@ export const LINES = {
   joined: (n: string) => `${n} joins the party.`,
   youJoined: (n: string) => `You join ${n}'s party.`,
   left: (n: string) => `${n} leaves the party.`,
+  lost: (n: string) => `${n} has lost the connection. Their place in the party is kept for a few minutes.`,
+  back: (n: string) => `${n} is back with the party.`,
   youLeft: 'You leave the party.',
   removed: (n: string) => `${n} is removed from the party.`,
   youRemoved: 'You are removed from the party.',

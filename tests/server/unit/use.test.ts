@@ -66,6 +66,13 @@ test('a bandage on yourself: spent at the start, heals after 15 s, teaches Heali
   assert.ok(healed >= 4, 'healed ' + healed);
 });
 
+test('a bandage that fails says what it failed at: wounds, or poison; it never speaks of bleeding (QA-07, 2026-12-29)', () => {
+  const { w, out } = world(), at = spot(), a = join(w, 'Hale', at.x, at.y, healer()); (w as any).crng = () => .9999;
+  const treat = () => { const b = stack(a, 'bandage') || give(w, a, 'bandage', 5); out.length = 0; assert.equal(w.item('Hale', { op: 'use', item: b.sid }), null); steps(w, 21); return uses(out, a).find(u => u.ph === 'done').msg; };
+  a.ch.skills.healing.v = 0; a.ch.skills.anatomy.v = 0; a.hp = 10; assert.match(treat(), /^You fail to heal yourself/);
+  a.ch.skills.healing.v = 600; a.ch.skills.anatomy.v = 600; (w as any).useOf('Hale').poison = { tier: 1, ticks: 50, next: 1e9 }; assert.match(treat(), /^You fail to cure the poison/);
+});
+
 test('a blow while bandaging is a slip; a healer who dies loses the bandage', () => {
   const { w, out } = world(); const o = spot(); const a = join(w, 'Slip', o.x, o.y);
   a.hp = 20; assert.equal(w.item('Slip', { op: 'use', item: stack(a, 'bandage').sid }), null);
