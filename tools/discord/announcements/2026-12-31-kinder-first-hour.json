@@ -1,0 +1,10 @@
+{
+ "channel": "announcements",
+ "embeds": [
+  {
+   "title": "🧭  A kinder first hour",
+   "url": "{site}news/2026-12-31-a-kinder-first-hour.html",
+   "description": "New in the open beta:\n\n💰  **The first errands** pay better and waste fewer steps\n⚔️  **Barracks rats fight back**, and an escaped target no longer holds your attack\n🧭  **The golden arrow** goes round walls, by the gate\n👥  **Your party waits five minutes** if your connection drops\n📱  **Phones:** buttons out of each other's way\n\n▶  **[Play now](https://test.anniabreen.com/)**  ·  **[Read the news]({site}news/2026-12-31-a-kinder-first-hour.html)**"
+  }
+ ]
+}
