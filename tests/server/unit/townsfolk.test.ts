@@ -529,3 +529,11 @@ test('two sent to one stop stand side by side, not inside each other (2026-12-27
     for (let a = 0; a < L.length; a++) for (let b = 0; b < a; b++) if (Math.hypot(L[a].s.x - L[b].s.x, L[a].s.y - L[b].s.y) < .3) pairs++; } }
   assert.ok(seen > 500, seen + ' looked at'); assert.ok(pairs <= seen * .004, pairs + ' times two on one spot, of ' + seen);
 });
+test('two already standing in one another step apart at their next stop, however near it is (2027-01-01)', () => {
+  const { w } = world(12); w.openRealm('realm'); const F = folkOf(w) as any, at = COL.nearestStand(T.world, 412, 1052, 6)!; const me = join(w, at.x, at.y); me.gmHidden = true;
+  const [a, b] = F.list.filter((f: Folk) => !f.seated).slice(0, 2); for (const f of [a, b]) { f.goal = null; F.put(f, at.x, at.y); }
+  const g = [0, 1, 2, 3, 4, 5, 6, 7].map(i => [at.x + Math.cos(i * Math.PI / 4) * .8, at.y + Math.sin(i * Math.PI / 4) * .8]).find(p => COL.canStand(T.world, p[0], p[1]))!;
+  F.goTo(b, g[0], g[1]); assert.ok(b.goal, 'on the move, though the stop is within a step'); for (let i = 0; i < 40 && b.goal; i++) F.walkStep(b, .05);
+  assert.ok(Math.hypot(a.s.x - b.s.x, a.s.y - b.s.y) >= .4, 'no longer inside each other');
+  F.put(a, at.x + 30, at.y); F.goTo(b, at.x, at.y); assert.equal(b.goal, null, 'with nobody in the same place, near enough is still there');
+});

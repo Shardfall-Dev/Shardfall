@@ -4,6 +4,15 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Bug hunt: the world itself
+
+- **You stay in sight.** Hearths, shop signs, statues, pillars, big trees, towers and the castle gatehouse turn see-through while you stand behind them. Of 74,495 walkable spots beside scenery in the towns and dungeons, 1,247 hid you almost completely; 77 are left, mostly under eaves and behind house walls.
+- **Creatures and people no longer walk through each other.** Two meeting head-on now step to different sides, and bodies that overlap push apart.
+- **Two townspeople no longer stay standing inside each other:** whoever goes to the next stop first steps away, however near that stop is.
+- **A new disguise never gives one of your last twelve names again.**
+- **A ship that turns no longer breaks off** the spell or work of those aboard.
+- Tests: `tests/world-smoke/hidden_behind.py`, `tests/world-smoke/crowdwalk.py`, `tests/server/unit/crowd-steer.test.ts`, `tests/server/unit/disguise.test.ts`, `tests/server/unit/townsfolk.test.ts`, `tests/server/unit/ships.test.ts`, `tests/magery-smoke/disguise.js`.
+
 ## v0.372 — More gold and reagents for new mages
 
 - **Every quest pays reagents to a mage:** with Magery 30 or more, 10 black pearls and 10 nightshade on top of its reward, once for each quest.

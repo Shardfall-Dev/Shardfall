@@ -34328,7 +34328,7 @@ function shipHeard(t) {
   const o = SHX.parse(t); if (!o) return false; const s = shipOf(P); if (!s || P.dead) return false;
   if (!shipKey(s)) { tillerSay(s, SHX.LINES.notCaptain); return true; }
   s.used = GT; const r = SHX.order(s, o, shipSea(), SHIPV.list);
-  if (r.turn) for (const e of ents) if (!e.gone && e.ship === s.id) { const q = r.turn(e.x, e.y); shipPut(e, s, q); }
+  if (r.turn) for (const e of ents) if (!e.gone && e.ship === s.id) { const q = r.turn(e.x, e.y), dx = q[0] - e.x, dy = q[1] - e.y; shipPut(e, s, q); if (e === P) for (const j of [P.task, P.prep]) if (j && j.x0 !== undefined) { j.x0 += dx; j.y0 += dy; } }   // turned with her, not walked: work and a spell go on
   tillerSay(s, r.line); return true;
 }
 const SHIP_SAY = { fwd: 'Forward', back: 'Back', left: 'Left', right: 'Right', fl: 'Forward left', fr: 'Forward right', tl: 'Turn left', tr: 'Turn right', about: 'Come about', stop: 'Stop', one: 'Forward one' };

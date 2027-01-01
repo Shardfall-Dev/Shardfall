@@ -5725,7 +5725,7 @@ export class World {
     const before = this.onBoard(r), res = SHX.order(sh, o, this.shipSea(), this.shipStates(r.realmId));
     if (res.turn) {   // a turn carries everyone aboard to the same place on the turned deck
       r.s.x = sh.x; r.s.y = sh.y; r.s.sect = sh.f; r.changed = true; this.place(r);
-      for (const b of [...before.people, ...before.pets] as (Actor | Creature)[]) { const q = res.turn(b.s.x, b.s.y); b.s.x = q[0]; b.s.y = q[1]; b.changed = true; this.place(b); if (b.kind === 'player') b.dirty = true; }
+      for (const b of [...before.people, ...before.pets] as (Actor | Creature)[]) { const q = res.turn(b.s.x, b.s.y), dx = q[0] - b.s.x, dy = q[1] - b.s.y; b.s.x = q[0]; b.s.y = q[1]; b.changed = true; this.place(b); if (b.kind === 'player') { b.dirty = true; this.carriedStill(b, dx, dy); } }   // turned with her, not walked: a spell or a stroke goes on
       for (const t of before.things) { const q = res.turn(t.s.x, t.s.y); t.s.x = q[0]; t.s.y = q[1]; t.changed = true; this.place(t); this.carriedNow.push(t); }
       this.carriedNow.push(r);
     }
