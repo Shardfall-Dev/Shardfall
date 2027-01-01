@@ -145,7 +145,7 @@ SK.learn = (ch, key, chance, success, ctx) => {
       let need = amt - Math.max(0, SF.SKILL_CAP - SF.totalSkill(ch));
       for (const dn of (ch.lowerRank || []).concat(Object.keys(ch.skills))) {
         if (need <= 0) break; const d = ch.skills[dn]; if (dn === key || !d || d.lock !== 'lower' || !(d.v > 0)) continue;
-        const take = Math.min(need, d.v); d.v -= take; need -= take; out.lowered = out.lowered || dn; out.loweredAmount = (out.loweredAmount || 0) + take;   // an atomic transfer
+        const take = Math.min(need, d.v); d.v -= take; need -= take; out.lowered = out.lowered || dn; (out.loweredAll = out.loweredAll || []).push(dn); out.loweredAmount = (out.loweredAmount || 0) + take;   // an atomic transfer
       }
       amt -= need; if (amt <= 0) { amt = 0; out.reason = 'skill cap 700 reached: set a skill to Lower'; }
     }

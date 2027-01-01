@@ -169,3 +169,8 @@ test('a Greenhand\'s kill of a weak creature that carries coin leaves a little m
   for (const t of ['rat', 'footpad', 'zombie']) { const more = mean(t, 'greenhand') - mean(t, 'player'); assert.ok(more > 7.5 && more < 10.5, `${t}: ${more.toFixed(1)} more`); assert.ok(Math.abs(mean(t, 'player') - mean(t, '')) < 1.5); }
   for (const t of ['hare', 'cow', 'bandit', 'orc']) assert.ok(Math.abs(mean(t, 'greenhand') - mean(t, 'player')) < 2, t + ' as before');
 });
+test('hunt 2027-01-01: the extra gold lies in the creature’s own heap of coins, never as a second one', () => {
+  let n = 0; const rng = () => (n = (n * 16807 + 7) % 2147483647) / 2147483647; const d = { diff: 20, loot: { gold: [5, 5] } } as any;
+  for (let i = 0; i < 50; i++) { const g = rollLoot(SF, d, rng, undefined, { type: 'x', who: 'greenhand', x: 460, y: 1000 }).filter((it: any) => it.id === 'gold'); assert.equal(g.length, 1); assert.ok(g[0].qty >= 11 && g[0].qty <= 17, String(g[0].qty)); }
+  assert.deepEqual(rollLoot(SF, d, rng, undefined, { type: 'x', who: 'player', x: 460, y: 1000 }).filter((it: any) => it.id === 'gold').map((it: any) => it.qty), [5]);
+});

@@ -22,6 +22,7 @@
   out.boughtKept = P.pack.items.some(i => i.id === o.lines[0].i && i.origin === 'npc');
   out.reward = P.pack.items.length >= n0 - o.lines.length * o.q;   // the pieces and the order went, the reward came (gold may join a stack)
   out.purse = purse0 === null || S.mktPurse(k) === purse0 - W.pay(o);
+  out.most = W.PAY_MAX === 1000 && W.payMax() === 600;   // alone, no order asks more than a purse can ever hold
   S.closePanel();
   return out;
 })();

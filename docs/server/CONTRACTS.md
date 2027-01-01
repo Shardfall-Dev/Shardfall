@@ -30,7 +30,7 @@ Rules and player view: [../design/CONTRACTS.md](../design/CONTRACTS.md).
   that stack's id; no id is in two places.
 - **Commands.** `contract { op }` at a bank with a board. `post`, `cancel`, `claim`, `deliver`, `collect` are value commands
   (confirmed after commit; `World.command` puts the records back with `contractMade` if one throws). `take` / `drop` (a hunt) are
-  answered at once and kept in memory (`contractTaken`). Answers are the board view (`combat { k: 'board', contracts, owed }`),
+  answered at once and kept in memory (`contractTaken`), also while the character is away, and saved in the row as `t: { character: { contract: kills } }` with the world's saves (the latest 2,000 characters; never gold, pruned when the hunt is off the board). Answers are the board view (`combat { k: 'board', contracts, owed }`),
   news `combat { k: 'contract', ph, msg }`. One command per character every 400 ms.
 - **Journal.** `contract.post` (category `contract_fee`, gold −fee, moves character −(reward+fee), `contracts` +reward),
   `contract.cancel` / `claim` / `deliver` / `collect` (moves between `contracts` and the character; goods as item moves).

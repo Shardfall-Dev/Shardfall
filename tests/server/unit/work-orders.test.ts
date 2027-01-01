@@ -47,12 +47,19 @@ test('rules: the hour\'s offer is the same everywhere, fits the crafter\'s skill
     for (const l of o.lines) assert.ok(SF.RECIPE[l.i].min <= sk, `${c} ${l.i} within skill ${sk}`);
     if (o.m) for (const l of o.lines) assert.ok(W.matGate(l.i, o.m) <= sk, 'the material is workable');
     if (o.x) assert.ok(sk >= W.EXC_FROM); if (o.k === 'l') assert.ok(sk >= W.LARGE_FROM && o.lines.length >= 2);
-    assert.ok(o.pay >= W.PAY_MIN && o.pay <= W.PAY_MAX && o.pay <= PURSES.purse && o.pay <= SIM.MKT_CFG.purse, 'a fresh purse covers any order, online and offline');
+    assert.ok(o.pay >= W.PAY_MIN && o.pay <= W.PAY_MAX && o.pay <= PURSES.purse, 'a fresh purse covers any order online');
     assert.ok(W.read(W.make(o)), 'the item reads back');
     assert.ok(!/bulk order|deed/i.test(o.name), 'our own name for it');
   }
   for (const c of W.CRAFT_IDS) for (const t of W.REWARDS[c]) for (const [id] of t) assert.ok(SF.ITEMS[id], c + ' reward ' + id + ' exists');
   assert.equal(W.craftOf('armourer'), 'smith'); assert.equal(W.craftOf('tanner'), 'tailor'); assert.equal(W.craftOf('workshop'), 'carpenter'); assert.equal(W.craftOf('innkeeper'), null);
+});
+
+test('owner 2027-01-01: an order pays up to 1,000 gold; few of a grandmaster smith’s pay less than the counter gives for the same pieces', () => {
+  let n = 0, less = 0, top = 0;
+  for (let i = 0; i < 600; i++) { const o = W.offer('c' + i, 'smith', 100, i * W.SLOT_MS); if (!o) continue; n++; top = Math.max(top, o.pay);
+    const sell = o.lines.reduce((g: number, l: any) => g + o.q * SF.sellPrice(crafted(l.i, { x: o.x, m: o.m }), .4), 0); if (o.pay < sell) less++; }
+  assert.equal(top, 1000); assert.ok(n > 500 && less / n < .15, `${less} of ${n}`);
 });
 
 test('rules: a forged or damaged order reads as spoilt; only crafted, unworn, plain pieces of the right quality and metal fit', () => {
