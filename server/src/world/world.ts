@@ -2255,10 +2255,10 @@ export class World {
     const taken = (n: string) => { const l = n.toLowerCase(); for (const o of this.actors.values()) if (o !== a && o.realmId === a.realmId && (o.info.name.toLowerCase() === l || shownName(o.mg as Guise, o.info.name).toLowerCase() === l)) return true; return l === real; };
     const crim = this.lawOf(a.realmId).flagged(a.characterId, this.now);   // a red with a live criminal flag is a criminal here too (review M3)
     const r = K.wear(a.ch.pack, kit, { ghost: !!a.ghost, greenhand: GH.active(a.gh), noto: crim ? 'criminal' : this.notoOf(a), bearer: !!(BB && BB.carried(a.characterId)), hidden: !!(a.hidden || a.hiding),
-      form: !!g.form, fighting: this.now - (a.lastCombat ?? -1e9) < K.FIGHT_S, real: a.info.name, look: a.info.appearance, taken }, () => crypto.randomInt(0, 0x100000000) / 0x100000000);   // its own unpredictable stream, never the combat one (review M2)
+      form: !!g.form, fighting: this.now - (a.lastCombat ?? -1e9) < K.FIGHT_S, real: a.info.name, look: a.info.appearance, taken, worn: g.worn }, () => crypto.randomInt(0, 0x100000000) / 0x100000000);   // its own unpredictable stream, never the combat one (review M2)
     if (!r.ok) return r.reason;
     if (r.gone) this.moved.push({ sid: kit.sid, def: K.ID, qty: 1, from: a.characterId });
-    g.disguise = K.state(r, this.now); this.stats.disguises++;
+    g.disguise = K.state(r, this.now, g); this.stats.disguises++;
     this.inventoryChanged(a, true);
     this.restat(a, true); this.lookOut(a);
     this.event(a.realmId, a.s.x, a.s.y, { k: 'spell', a: a.nid, t: a.nid, id: 'disguise_kit', guise: 1, dur: r.dur });   // the puff others see

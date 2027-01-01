@@ -4713,12 +4713,14 @@ K.refusal = c => c.ghost ? 'Ghosts cannot disguise themselves.'
   : c.form ? 'You cannot disguise a borrowed shape.'
   : c.hidden ? 'You cannot change your face while hidden.'
   : c.fighting ? 'You cannot put on a disguise in the middle of a fight.' : null;
-/* a borrowed name: never the real one, never one the world already has (taken(name) true) */
-K.pickName = (rng, real, taken) => {
+/* a borrowed name: never the real one, never one the world already has (taken(name) true), never one of this character's last few
+   (worn: K.LAST_WORN names, kept in its casting state by K.state): whoever remembers the old face by its name must not know the new one */
+K.LAST_WORN = 12;
+K.pickName = (rng, real, taken, worn) => {
   const low = String(real || '').toLowerCase();
   for (let k = 0; k < 40; k++) {
     const n = K.FIRST[Math.floor(rng() * K.FIRST.length) % K.FIRST.length] + ' ' + K.LAST[Math.floor(rng() * K.LAST.length) % K.LAST.length];
-    if (n.toLowerCase() !== low && !(taken && taken(n))) return n;
+    if (n.toLowerCase() !== low && !(worn && worn.includes(n)) && !(taken && taken(n))) return n;
   }
   return null;
 };
@@ -4733,20 +4735,20 @@ K.pickLook = (rng, look) => {
   return CR.normalizeLook(out);
 };
 /* use the kit: one use spent (the last spends the kit). Returns { ok, reason } or { ok, name, look, dur, left, gone } and the
-   caller sets the casting state's disguise to K.state(r, now). c as in K.refusal, plus real (the name), look (the appearance),
-   taken (a name already in the world). */
+   caller sets the casting state's disguise to K.state(r, now, g), which also notes the name in g.worn. c as in K.refusal, plus real (the name), look (the appearance),
+   taken (a name already in the world), worn (the casting state's g.worn). */
 K.wear = (pack, kit, c, rng) => {
   if (!kit || kit.id !== K.ID || !pack || !pack.items.includes(kit)) return { ok: false, reason: 'Your disguise kit is not in your pack.' };
   const no = K.refusal(c); if (no) return { ok: false, reason: no };
   const left = K.uses(kit); if (!left) return { ok: false, reason: 'The kit is used up.' };
-  const name = K.pickName(rng, c.real, c.taken); if (!name) return { ok: false, reason: 'You cannot think of a name nobody else bears. Try again.' };
+  const name = K.pickName(rng, c.real, c.taken, c.worn); if (!name) return { ok: false, reason: 'You cannot think of a name nobody else bears. Try again.' };
   const look = K.pickLook(rng, c.look);
   let gone = false;
   if (left <= 1) { pack.items.splice(pack.items.indexOf(kit), 1); gone = true; } else kit.uses = left - 1;
   pack.ver++;
   return { ok: true, name, look, dur: K.DUR, left: gone ? 0 : left - 1, gone };
 };
-K.state = (r, now) => ({ name: r.name, until: now + r.dur, look: r.look, kit: 1 });
+K.state = (r, now, g) => { if (g) { g.worn = (g.worn || []).concat(r.name).slice(-K.LAST_WORN); } return { name: r.name, until: now + r.dur, look: r.look, kit: 1 }; };
 /* is this casting state wearing a kit's disguise (the spell's has no kit mark) */
 K.worn = g => !!(g && g.disguise && g.disguise.kit);
 /* the face others see: the kit's look while it is worn, else the character's own */
@@ -14941,13 +14943,13 @@ function disguiseItemActions(it) {
 /* what the rules need to know about you now */
 function disguiseCtx() {
   return { ghost: !!P.ghost, greenhand: typeof ghActive === 'function' && ghActive(), noto: LAW.flagged(aidOf(P), GT) ? 'criminal' : notoOf(P) || 'innocent', bearer: false, hidden: !!P.hidden,
-    form: !!(P.mg && P.mg.form && P.mg.form.until > GT), fighting: GT - (P.lastCombat || -99) < SF.DISGUISE.FIGHT_S, real: P.name, look: P.look, taken: null };
+    form: !!(P.mg && P.mg.form && P.mg.form.until > GT), fighting: GT - (P.lastCombat || -99) < SF.DISGUISE.FIGHT_S, real: P.name, look: P.look, taken: null, worn: P.mg && P.mg.worn };
 }
 function disguiseWear(uid) {
   if (typeof ONW !== 'undefined' && ONW) { const sid = owSidOf(uid); if (!sid) return log('That is not in your pack.', '#ffb070'); return void owItemCmd('disguise', { item: sid }); }
   const kit = P.pack.items.find(i => i.uid === +uid), r = SF.DISGUISE.wear(P.pack, kit, disguiseCtx(), Math.random);
   if (!r.ok) return log(r.reason, '#ffb070');
-  const g = mgOf(P); g.disguise = SF.DISGUISE.state(r, GT); DG.n++;
+  const g = mgOf(P); g.disguise = SF.DISGUISE.state(r, GT, g); DG.n++;
   FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); log(SF.DISGUISE.LINES.worn(r.name, r.left), '#c8e0ff'); snd('ui.page'); save(); renderPanel();
 }
 /* the disguise ends (why: a SF.DISGUISE.LINES key); only a kit's disguise unless any is true */
@@ -42358,17 +42360,21 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
      about CROWD.lookT s of walk ahead, crowdLook); it returns the direction to step.
      · only someone ahead (within CROWD.look along the way, nearer than the walker's goal `reach`) and across the way (within
        CROWD.pass of the line) is in the way; the nearest and most central one decides how far to turn, up to CROWD.turn;
-     · the side is the far side from them, or, met head-on, the walker's own left: both of two walkers meeting each keep to their
-       left, so they part instead of dancing; once chosen a side is held CROWD.hold s (no flip-flop as the two draw level);
+     · the side is the far side from them, or, met head-on (within CROWD.centre of the line), the side the one ahead leaves more
+       room on, and dead in line (CROWD.same) the walker's own left: two walkers meeting see the same of each other, so they part
+       instead of dancing. Only the one dead ahead settles it, never a companion at the walker's shoulder (2027-01-01: that made
+       both step the same way); once chosen a side is held CROWD.hold s (no flip-flop as the two draw level). Someone at the very
+       edge of the way counts for nothing and more as they come nearer the line (CROWD.edge), so a file abreast pushes nobody;
      · the turn eases in and out (CROWD.ease s), so the line of walk bends instead of jerking; facing stays on the path;
-     · bodies already overlapping (nearer than CROWD.body) push the walker apart a little (a crowd thins out, never stacks);
+     · bodies already overlapping (nearer than CROWD.body) push the walker apart (a crowd thins out, never stacks), a little along the
+       way (CROWD.push) and firmly to the side (CROWD.shove);
      · the callers leave out whoever stands within CROWD.atGoal of the walker's goal (a guard walking up to his merchant, a
        customer to a keeper): that one is where it is going, not in its way;
      · the callers step the way round only when it is open (at least CROWD.free of the step made); walled that way (a corridor, a
        stair head), they step straight on, as before, and never pin themselves against a wall to give someone room.
      st is the walker's own small record ({ side, until, off; quiet: the callers' next look when nobody was near, CROWD.quiet s on });
      nothing here draws dice, so offline and online agree. */
-  M.CROWD = { look: 1.4, lookT: 1.1, lookMax: 2.8, pass: .9, body: .5, turn: 1.35, hold: .8, ease: .12, push: 1.2, centre: .12, quiet: .2, free: .8, atGoal: 1.2 };
+  M.CROWD = { look: 1.4, lookT: 1.1, lookMax: 2.8, pass: .8, body: .5, turn: 1.8, hold: .8, ease: .12, push: 1.2, shove: 8, centre: .12, quiet: .2, free: .8, atGoal: 1.2, edge: 3, same: .01 };
   M.crowdLook = spd => Math.min(M.CROWD.lookMax, Math.max(M.CROWD.look, (spd || 0) * M.CROWD.lookT));   // how far ahead a walker looks: about a second of its own walk
   /* how far a walker searches for others: its look, plus what it and someone coming the other way (up to a run, ~6 m/s) can close
      while it rests a quiet spell (CROWD.quiet). Searching only the look let two files meet inside it unseen when a quiet spell
@@ -42376,23 +42382,23 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   M.crowdSeek = spd => M.crowdLook(spd) + ((spd || 0) + 6) * M.CROWD.quiet;
   M.crowdSteer = function (st, x, y, dx, dy, buf, n, now, dt, reach, spd) {
     const C = M.CROWD, L0 = M.crowdLook(spd), look = Math.min(L0, reach === undefined ? L0 : reach);
-    let lat = 0, near = 0, central = false, px = 0, py = 0;
+    let lat = 0, near = 0, central = 0, px = 0, py = 0, cl = 0;
     for (let i = 0; i < n; i++) {
       const rx = buf[2 * i] - x, ry = buf[2 * i + 1] - y, d = Math.hypot(rx, ry);
       if (d < C.body) { if (d > 1e-6) { px -= rx / d * (C.body - d); py -= ry / d * (C.body - d); } }
       const along = rx * dx + ry * dy; if (along <= 0 || along > look) continue;
       const l = rx * -dy + ry * dx, al = Math.abs(l); if (al >= C.pass) continue;   // l > 0: on the walker's left
-      const u = (1 - along / (L0 + .01)) * .55 + (1 - al / C.pass) * .45;
-      if (al < C.centre) central = true; else lat += l > 0 ? -u : u;   // away from each one, the nearest and most central counting most
+      const w = 1 - al / C.pass, u = ((1 - along / (L0 + .01)) * .55 + w * .45) * Math.min(1, w * C.edge);
+      if (al < C.centre) { if (u > central) { central = u; cl = l; } } else lat += l > 0 ? -u : u;   // away from each one, the nearest and most central counting most
       if (u > near) near = u;
     }
-    /* someone dead ahead: the side already chosen (held CROWD.hold s), else the way the others push, else the walker's own left */
-    if (near > 0) { if (!(st.until > now && st.side)) st.side = lat > .05 ? 1 : lat < -.05 ? -1 : 1; st.until = now + C.hold; } else if (!(st.until > now)) st.side = 0;
-    if (central) lat += near * st.side;
+    /* someone dead ahead: the side already chosen (held CROWD.hold s), else the far side from them, else the walker's own left */
+    if (central) { if (!(st.until > now && st.side)) st.side = cl > C.same ? -1 : 1; st.until = now + C.hold; lat += near * st.side; } else if (!(st.until > now)) st.side = 0;
     const target = Math.max(-1, Math.min(1, lat)) * C.turn, k = 1 - Math.exp(-dt / C.ease);
     st.off = (st.off || 0) + (target - (st.off || 0)) * k; if (Math.abs(st.off) < 1e-3 && !target) st.off = 0;
     if (!st.off && !px && !py) return [dx, dy];
-    const ox = dx + -dy * st.off + px * C.push, oy = dy + dx * st.off + py * C.push, L = Math.hypot(ox, oy);
+    const aside = (px * -dy + py * dx) * (C.shove - C.push), turn = st.off + aside;
+    const ox = dx + -dy * turn + px * C.push, oy = dy + dx * turn + py * C.push, L = Math.hypot(ox, oy);
     return L > 1e-6 ? [ox / L, oy / L] : [dx, dy];
   };
 
@@ -42434,7 +42440,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.372","protocol":8,"rules":"2a092f570d1e94acc69647cc871acbc98818e5daa23fee389d97203be1511997"};
+const SF_RELEASE = {"build":"0.372","protocol":8,"rules":"dc64e537f7488260faba0257898ef8893628b8966107a08f28cebf53096fc39a"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

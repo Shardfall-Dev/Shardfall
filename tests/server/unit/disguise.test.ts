@@ -63,6 +63,8 @@ test('rules: a tailor\'s kit with five uses, ordinary names never your own, a ch
   assert.equal(r.left, 4); assert.equal(kit.uses, 4); assert.equal(SF.itemName(kit), 'Disguise kit (4 uses)');
   { const q = [.999, .999, 0, 0]; let i = 0; assert.equal(K.pickName(() => q[i++ % 4], 'x', (nm: string) => nm === 'Gunnor Saltmere'), 'Alwen Fernley', 'never a name the world has'); }
   assert.equal(K.pickName(Math.random, 'x', () => true), null, 'no free name: refused, nothing spent');
+  { const q = [.999, .999, 0, 0]; let i = 0; assert.equal(K.pickName(() => q[i++ % 4], 'x', null, ['Gunnor Saltmere']), 'Alwen Fernley', 'never the name borrowed last time'); }
+  { const g: any = {}; for (let i = 0; i < 20; i++) K.state({ name: 'N' + i, dur: 1, look: null }, 0, g); assert.equal(g.worn.length, K.LAST_WORN); assert.equal(g.worn.at(-1), 'N19', 'the last few names are kept'); }
   kit.uses = 1; const last = K.wear(pack, kit, c, Math.random); assert.ok(last.ok); assert.equal(last.gone, true); assert.equal(pack.items.length, 0, 'the last use spends the kit');
   assert.match(K.wear(pack, kit, c, Math.random).reason, /not in your pack/);
   const st = K.state(r, 100); assert.equal(st.until, 100 + K.DUR); assert.equal(st.kit, 1); assert.ok(K.worn({ disguise: st })); assert.ok(!K.worn({ disguise: { name: 'Grey wanderer', until: 9 } }), 'the spell is no kit');

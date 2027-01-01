@@ -58,12 +58,14 @@ K.refusal = c => c.ghost ? 'Ghosts cannot disguise themselves.'
   : c.form ? 'You cannot disguise a borrowed shape.'
   : c.hidden ? 'You cannot change your face while hidden.'
   : c.fighting ? 'You cannot put on a disguise in the middle of a fight.' : null;
-/* a borrowed name: never the real one, never one the world already has (taken(name) true) */
-K.pickName = (rng, real, taken) => {
+/* a borrowed name: never the real one, never one the world already has (taken(name) true), never one of this character's last few
+   (worn: K.LAST_WORN names, kept in its casting state by K.state): whoever remembers the old face by its name must not know the new one */
+K.LAST_WORN = 12;
+K.pickName = (rng, real, taken, worn) => {
   const low = String(real || '').toLowerCase();
   for (let k = 0; k < 40; k++) {
     const n = K.FIRST[Math.floor(rng() * K.FIRST.length) % K.FIRST.length] + ' ' + K.LAST[Math.floor(rng() * K.LAST.length) % K.LAST.length];
-    if (n.toLowerCase() !== low && !(taken && taken(n))) return n;
+    if (n.toLowerCase() !== low && !(worn && worn.includes(n)) && !(taken && taken(n))) return n;
   }
   return null;
 };
@@ -78,20 +80,20 @@ K.pickLook = (rng, look) => {
   return CR.normalizeLook(out);
 };
 /* use the kit: one use spent (the last spends the kit). Returns { ok, reason } or { ok, name, look, dur, left, gone } and the
-   caller sets the casting state's disguise to K.state(r, now). c as in K.refusal, plus real (the name), look (the appearance),
-   taken (a name already in the world). */
+   caller sets the casting state's disguise to K.state(r, now, g), which also notes the name in g.worn. c as in K.refusal, plus real (the name), look (the appearance),
+   taken (a name already in the world), worn (the casting state's g.worn). */
 K.wear = (pack, kit, c, rng) => {
   if (!kit || kit.id !== K.ID || !pack || !pack.items.includes(kit)) return { ok: false, reason: 'Your disguise kit is not in your pack.' };
   const no = K.refusal(c); if (no) return { ok: false, reason: no };
   const left = K.uses(kit); if (!left) return { ok: false, reason: 'The kit is used up.' };
-  const name = K.pickName(rng, c.real, c.taken); if (!name) return { ok: false, reason: 'You cannot think of a name nobody else bears. Try again.' };
+  const name = K.pickName(rng, c.real, c.taken, c.worn); if (!name) return { ok: false, reason: 'You cannot think of a name nobody else bears. Try again.' };
   const look = K.pickLook(rng, c.look);
   let gone = false;
   if (left <= 1) { pack.items.splice(pack.items.indexOf(kit), 1); gone = true; } else kit.uses = left - 1;
   pack.ver++;
   return { ok: true, name, look, dur: K.DUR, left: gone ? 0 : left - 1, gone };
 };
-K.state = (r, now) => ({ name: r.name, until: now + r.dur, look: r.look, kit: 1 });
+K.state = (r, now, g) => { if (g) { g.worn = (g.worn || []).concat(r.name).slice(-K.LAST_WORN); } return { name: r.name, until: now + r.dur, look: r.look, kit: 1 }; };
 /* is this casting state wearing a kit's disguise (the spell's has no kit mark) */
 K.worn = g => !!(g && g.disguise && g.disguise.kit);
 /* the face others see: the kit's look while it is worn, else the character's own */

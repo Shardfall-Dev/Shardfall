@@ -12,7 +12,10 @@
   const n = S.LIFE.npcs.find(x => x.life && S.npcUp(x)); S.lawWitness(P, n, 'theft');
   out.knownInDisguise = S.lawRefuses(n);
   S.disguiseEnd('off'); out.off = !P.mg.disguise; out.unknownBarefaced = !S.lawRefuses(n);
-  S.disguiseWear(kit.uid); out.unknownNewFace = !S.lawRefuses(n);
+  /* the same dice twice: the new face still gets another name (the witness knew you again 1 time in 576) */
+  { const rnd = Math.random, seq = () => { let i = 0; return () => [.3, .6, .1, .8, .45, .2, .7, .9, .05, .55][i++ % 10]; };
+    try { Math.random = seq(); S.disguiseWear(kit.uid); const a = P.mg.disguise.name; S.lawWitness(P, n, 'theft'); Math.random = seq(); S.disguiseWear(kit.uid); out.newName = P.mg.disguise.name !== a; kit.uses += 1; } finally { Math.random = rnd; } }
+  out.unknownNewFace = !S.lawRefuses(n);
   /* it wears off */
   P.mg.disguise.until = S.GT + .01; for (let i = 0; i < 4; i++) S.update(.05); out.woreOff = !P.mg.disguise;
   /* a guard's blow tears it off */
