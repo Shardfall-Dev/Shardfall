@@ -85,13 +85,13 @@ function ctKind(k) { ctVals(); if (['deliver', 'hunt', 'bounty'].includes(k)) BD
 function bdTfState() { P.cx = P.cx || {}; const s = P.cx.ctr && typeof P.cx.ctr === 'object' ? P.cx.ctr : (P.cx.ctr = { done: {}, taken: {} }); s.done = s.done || {}; s.taken = s.taken || {}; return s; }
 function bdTfView(town, now) {
   const C = SF.CONTRACT, st = bdTfState(), day = Math.floor(now / 86400000);
-  for (const m of [st.done, st.taken]) for (const id of Object.keys(m)) { const d = +String(id).split('.')[2]; if (!(d >= day - 1)) delete m[id]; }   // yesterday's are gone
+  for (const m of [st.done, st.taken]) for (const id of Object.keys(m)) { const d = +String(id).split('.')[2]; if (!(d >= (m === st.taken ? day : day - 1))) delete m[id]; }   // yesterday's are gone: a hunt left from it was on no board to claim or drop, and held one of the three places all day
   return C.townsfolk(town, now).filter(c => !st.done[c.id]).map(c => C.view(c, now, null, st.taken[c.id]));
 }
 function bdTfAct(a, id) {
   const n = P.talkTo, town = bdTown(n), C = SF.CONTRACT, now = Date.now(); if (!town) return;
   const c = C.townsfolk(town, now).find(x => x.id === id), st = bdTfState(); if (!c || st.done[id]) { BDS.msg = 'That job is gone from the board.'; return renderPanel(true); }
-  if (a === 'cttake') { if (Object.keys(st.taken).length >= C.TAKEN_MAX) BDS.msg = `You have ${C.TAKEN_MAX} hunts taken up already. Drop one first.`; else { st.taken[id] = 0; BDS.msg = `You take up the hunt: ${c.n} ${C.HUNT[c.mon]}. Only kills from now on count.`; } save(); return renderPanel(true); }
+  if (a === 'cttake') { if (Object.keys(st.taken).length >= C.TAKEN_MAX) BDS.msg = `You have ${C.TAKEN_MAX} hunts taken up already. Drop one first.`; else { st.taken[id] = 0; BDS.msg = `You take up the hunt: ${c.n} ${C.HUNT[c.mon]}. From now on each one that falls to your own weapon counts; spells and pets do not.`; } save(); return renderPanel(true); }
   if (a === 'ctdrop') { delete st.taken[id]; BDS.msg = 'You drop the hunt.'; save(); return renderPanel(true); }
   if (a === 'ctclaim') { const got = st.taken[id]; if (got === undefined) BDS.msg = 'You have not taken up that hunt.'; else if (got < c.n) BDS.msg = `You have ${got} of ${c.n} ${C.HUNT[c.mon]}.`; else return bdTfPay(c, st, () => delete st.taken[id]); return renderPanel(true); }
   if (a === 'ctdeliver') {
@@ -106,7 +106,7 @@ function bdTfPay(c, st, take) {
 /* a creature you killed counts for the hunts you took up (game.js questEvent 'kill') */
 function bdTfKill(mon) {
   if (typeof ONW !== 'undefined' && ONW) return; const st = P && P.cx && P.cx.ctr; if (!st || !st.taken) return; const C = SF.CONTRACT;
-  for (const id of Object.keys(st.taken)) { const p = id.split('.'), c = C.townsfolk(p[1], +p[2] * 86400000).find(x => x.id === id); if (!c || !C.huntCounts(c, mon) || st.taken[id] >= c.n) continue; st.taken[id]++; log(`Hunt for ${c.by}: ${st.taken[id]} of ${c.n} ${C.HUNT[c.mon]}.${st.taken[id] >= c.n ? ' Claim it at the bank in ' + SF.BOARD.NAMES[c.town] + '.' : ''}`, '#ffe08a'); }
+  for (const id of Object.keys(st.taken)) { const p = id.split('.'), c = C.townsfolk(p[1], +p[2] * 86400000).find(x => x.id === id); if (!c || c.exp <= Date.now() || !C.huntCounts(c, mon) || st.taken[id] >= c.n) continue; st.taken[id]++; log(`Hunt for ${c.by}: ${st.taken[id]} of ${c.n} ${C.HUNT[c.mon]}.${st.taken[id] >= c.n ? ' Claim it at the bank in ' + SF.BOARD.NAMES[c.town] + '.' : ''}`, '#ffe08a'); }
 }
 const bdVals = () => { const a = document.getElementById('bdtitle'), b = document.getElementById('bdtext'); if (a) BDS.comp.title = a.value; if (b) BDS.comp.text = b.value; return { title: BDS.comp.title, text: BDS.comp.text }; };
 const bdFail = r => log(r, '#ffb070');

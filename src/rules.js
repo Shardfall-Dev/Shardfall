@@ -712,7 +712,7 @@ for (const [id, base] of [['dagger', 'dagger'], ['sword', 'longsword'], ['hammer
 for (const id of SF.WEAPON_NEW) { const w = SF.WEAPONS[id]; if (w.mat === 'metal') Object.assign(SF.ITEMS[id], { base: w.n.toLowerCase().replace(/^executioner's/, "executioner's"), prim: 'metal' }); else SF.ITEMS[id].prim = 'wood'; }
 // the bow and both crossbows are wood-primary recipes (any wood), so the item says so too: the GM menu and tools can then offer woods
 for (const id of ['shortbow', 'crossbow', 'heavycrossbow']) SF.ITEMS[id].prim = 'wood';
-SF.matOf = it => { if (!it) return null; const d = SF.ITEMS[it.id]; return it.material || d.mat || (d.prim === 'metal' ? 'iron' : null); };
+SF.matOf = it => { if (!it) return null; const d = SF.ITEMS[it.id]; return it.material || d.mat || (d.prim === 'metal' || d.matItem === 'metal' ? 'iron' : null); };   // matItem: rivets and the like lying in a cache or a purse carry no metal, and no recipe took them
 SF.matName = m => SF.METAL[m] ? SF.METAL[m].n : SF.WOOD[m] ? SF.WOOD[m].short : '';
 SF.itemName = it => { const d = SF.ITEMS[it.id]; if (it.id === 'bank_note') return 'Bank note · ' + SF.goldText(SF.noteValue(it)) + ' gold'; if (!d.base) return SF.WORK_TOOLS[it.id] && it.material && SF.MAT[it.material] && it.material !== 'iron' && it.material !== 'pine' ? SF.matName(it.material) + ' ' + d.n.toLowerCase() : d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
 /* ---------------- bank notes (UOR-1a, docs/design/BANK_NOTES_AND_RUNE_TOMES.md) ----------------
@@ -743,7 +743,7 @@ SF.removeMat = (c, id, mat, qty) => {
   for (let i = c.items.length - 1; i >= 0 && qty > 0; i--) { const it = c.items[i]; if (it.id !== id || (mat && SF.matOf(it) !== mat)) continue; const t = Math.min(qty, it.qty); it.qty -= t; qty -= t; if (it.qty <= 0) c.items.splice(i, 1); }
   c.ver++; return true;
 };
-SF.canStack = (a, b) => SF.ITEMS[a.id].stack && a.id === b.id && (a.q || 0) === (b.q || 0) && (a.maker || null) === (b.maker || null) && (a.material || null) === (b.material || null) && (a.poison || 0) === (b.poison || 0)
+SF.canStack = (a, b) => SF.ITEMS[a.id].stack && a.id === b.id && (a.q || 0) === (b.q || 0) && (a.maker || null) === (b.maker || null) && (SF.ITEMS[a.id].matItem ? SF.matOf(a) === SF.matOf(b) : (a.material || null) === (b.material || null)) && (a.poison || 0) === (b.poison || 0)
   && (a.quality || 'normal') === (b.quality || 'normal');   // CRAFT-03: normal and exceptional never merge; marked stacks merge only with the same maker   // poisoned food stays apart (Poisoning)
 SF.itemKg = it => SF.ITEMS[it.id].kg * (it.kgMul || 1) * (it.qty === undefined ? 1 : it.qty);
 

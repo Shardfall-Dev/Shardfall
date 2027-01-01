@@ -14,7 +14,8 @@
   const hunt = jobs.find(c => c.kind === 'hunt'), dlv = jobs.find(c => c.kind === 'deliver');
   S.bdTfKill(hunt.mon); out.notBefore = !S.bdTfState().taken[hunt.id];
   out.take = click('cttake', `[data-id="${hunt.id}"]`); out.taken = S.bdTfState().taken[hunt.id] === 0;
-  S.bdTfKill('no_such_beast'); for (let i = 0; i < hunt.n; i++) S.bdTfKill(hunt.mon);
+  S.bdTfKill('no_such_beast'); { const kill = o => S.questEvent(Object.assign({ type: 'kill', mon: hunt.mon, practice: null, wskill: '', ranged: true }, o)), got = () => S.bdTfState().taken[hunt.id]; kill({ by: 'spell' }); kill({ by: 'pet' }); out.ownWeapon = got() === 0 && /your own weapon/.test(html()); kill({ by: 'wound' }); out.wound = got() === 1; }   // what your blade's bleed or venom ended counts; a spell or a pet does not, and the board says so
+  for (let i = 1; i < hunt.n; i++) S.bdTfKill(hunt.mon);
   out.counted = S.bdTfState().taken[hunt.id] === hunt.n;
   S.openPanel('board'); let g0 = SF.count(P.pack, 'gold');
   out.claim = click('ctclaim', `[data-id="${hunt.id}"]`); out.huntPaid = SF.count(P.pack, 'gold') - g0 === hunt.reward;
@@ -23,6 +24,8 @@
   SF.addItem(P.pack, SF.newItem(dlv.item, dlv.qty + 2)); g0 = SF.count(P.pack, 'gold');
   out.deliver = click('ctdeliver', `[data-id="${dlv.id}"]`); out.dlvPaid = SF.count(P.pack, 'gold') - g0 === dlv.reward && SF.count(P.pack, dlv.item) >= 2;
   out.kept = !!(P.cx.ctr && P.cx.ctr.done[dlv.id] && P.cx.ctr.done[hunt.id]);
+  { const st = S.bdTfState(), y = C.townsfolk(town, Date.now() - 86400000).filter(c => c.kind === 'hunt'); st.taken = {}; for (const c of y) st.taken[c.id] = 0; st.taken['tf.mynoc.' + y[0].id.split('.')[2] + '.0'] = 0; S.bdTfKill(y[0].mon); out.lapsed = st.taken[y[0].id] === 0;   // three hunts left over from yesterday
+    S.openPanel('board'); const h = C.townsfolk(town, Date.now()).find(c => c.kind === 'hunt' && !st.done[c.id]); out.freed = click('cttake', `[data-id="${h.id}"]`) && Object.keys(st.taken).join() === h.id; }
   S.closePanel();
   return out;
 })();

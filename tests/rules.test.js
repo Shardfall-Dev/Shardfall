@@ -33,6 +33,9 @@ eq([p.diff, p.ok], [15, true], 'rivets at Blacksmithy 0'); near(p.chance, .3625,
 r = SF.craftAttempt(c, c.pack, p, seq([0]), cap, {}); eq([SF.countMat(c.pack, 'rivet', 'iron'), r.items[0].material], [8, 'iron'], '8 iron rivets');
 c.skills.blacksmithy.v = 100; p = SF.craftPlan(c, c.pack, SF.RECIPE.hinges, 'iron'); r = SF.craftAttempt(c, c.pack, p, seq([0]), cap, {}); eq([SF.countMat(c.pack, 'rivet', 'iron'), SF.countMat(c.pack, 'hinge', 'iron')], [4, 2], 'hinges take 4 matching rivets');
 SF.addItem(c.pack, SF.newItem('rivet', 4, { material: 'copper' })); eq(c.pack.items.filter(i => i.id === 'rivet').length, 2, 'copper rivets stack apart from iron');
+// rivets lying in a cache or a purse carry no metal: they are iron, lie in the iron heap and go into every recipe (hunt 2027-01-01)
+c = ch({ blacksmithy: 10 }); SF.addItem(c.pack, SF.newItem('rivet', 3)); SF.addItem(c.pack, SF.newItem('rivet', 1, { material: 'iron' })); SF.addItem(c.pack, SF.newItem('ironbar', 2)); eq([c.pack.items.filter(i => i.id === 'rivet').length, SF.countMat(c.pack, 'rivet', 'iron'), SF.countMat(c.pack, 'rivet', 'copper'), SF.itemName(c.pack.items[0])], [1, 4, 0, 'Iron rivet'], 'loose rivets are iron');
+p = SF.craftPlan(c, c.pack, SF.RECIPE.hinges, 'iron'); eq(p.ok, true, 'and make a hinge pair'); r = SF.craftAttempt(c, c.pack, p, seq([0]), cap, {}); eq([SF.countMat(c.pack, 'rivet', 'iron'), SF.countMat(c.pack, 'hinge', 'iron')], [0, 2], 'and are used up');
 // smelting gates
 c = ch({ mining: 64.9 }); p = SF.craftPlan(c, c.pack, SF.RECIPE.smelt_dull_copper); eq(p.ok, false, '64.9 cannot smelt dull copper');
 eq([SF.strokeMaterial('mining', 'dull_copper', 64.9, () => 0), SF.strokeMaterial('mining', 'dull_copper', 65, () => 0)], ['iron', 'dull_copper'], '65.0 Mining gate for Dull Copper');

@@ -1823,7 +1823,7 @@ for (const [id, base] of [['dagger', 'dagger'], ['sword', 'longsword'], ['hammer
 for (const id of SF.WEAPON_NEW) { const w = SF.WEAPONS[id]; if (w.mat === 'metal') Object.assign(SF.ITEMS[id], { base: w.n.toLowerCase().replace(/^executioner's/, "executioner's"), prim: 'metal' }); else SF.ITEMS[id].prim = 'wood'; }
 // the bow and both crossbows are wood-primary recipes (any wood), so the item says so too: the GM menu and tools can then offer woods
 for (const id of ['shortbow', 'crossbow', 'heavycrossbow']) SF.ITEMS[id].prim = 'wood';
-SF.matOf = it => { if (!it) return null; const d = SF.ITEMS[it.id]; return it.material || d.mat || (d.prim === 'metal' ? 'iron' : null); };
+SF.matOf = it => { if (!it) return null; const d = SF.ITEMS[it.id]; return it.material || d.mat || (d.prim === 'metal' || d.matItem === 'metal' ? 'iron' : null); };   // matItem: rivets and the like lying in a cache or a purse carry no metal, and no recipe took them
 SF.matName = m => SF.METAL[m] ? SF.METAL[m].n : SF.WOOD[m] ? SF.WOOD[m].short : '';
 SF.itemName = it => { const d = SF.ITEMS[it.id]; if (it.id === 'bank_note') return 'Bank note · ' + SF.goldText(SF.noteValue(it)) + ' gold'; if (!d.base) return SF.WORK_TOOLS[it.id] && it.material && SF.MAT[it.material] && it.material !== 'iron' && it.material !== 'pine' ? SF.matName(it.material) + ' ' + d.n.toLowerCase() : d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
 /* ---------------- bank notes (UOR-1a, docs/design/BANK_NOTES_AND_RUNE_TOMES.md) ----------------
@@ -1854,7 +1854,7 @@ SF.removeMat = (c, id, mat, qty) => {
   for (let i = c.items.length - 1; i >= 0 && qty > 0; i--) { const it = c.items[i]; if (it.id !== id || (mat && SF.matOf(it) !== mat)) continue; const t = Math.min(qty, it.qty); it.qty -= t; qty -= t; if (it.qty <= 0) c.items.splice(i, 1); }
   c.ver++; return true;
 };
-SF.canStack = (a, b) => SF.ITEMS[a.id].stack && a.id === b.id && (a.q || 0) === (b.q || 0) && (a.maker || null) === (b.maker || null) && (a.material || null) === (b.material || null) && (a.poison || 0) === (b.poison || 0)
+SF.canStack = (a, b) => SF.ITEMS[a.id].stack && a.id === b.id && (a.q || 0) === (b.q || 0) && (a.maker || null) === (b.maker || null) && (SF.ITEMS[a.id].matItem ? SF.matOf(a) === SF.matOf(b) : (a.material || null) === (b.material || null)) && (a.poison || 0) === (b.poison || 0)
   && (a.quality || 'normal') === (b.quality || 'normal');   // CRAFT-03: normal and exceptional never merge; marked stacks merge only with the same maker   // poisoned food stays apart (Poisoning)
 SF.itemKg = it => SF.ITEMS[it.id].kg * (it.kgMul || 1) * (it.qty === undefined ? 1 : it.qty);
 
@@ -2544,7 +2544,7 @@ SK.learn = (ch, key, chance, success, ctx) => {
       let need = amt - Math.max(0, SF.SKILL_CAP - SF.totalSkill(ch));
       for (const dn of (ch.lowerRank || []).concat(Object.keys(ch.skills))) {
         if (need <= 0) break; const d = ch.skills[dn]; if (dn === key || !d || d.lock !== 'lower' || !(d.v > 0)) continue;
-        const take = Math.min(need, d.v); d.v -= take; need -= take; out.lowered = out.lowered || dn; out.loweredAmount = (out.loweredAmount || 0) + take;   // an atomic transfer
+        const take = Math.min(need, d.v); d.v -= take; need -= take; out.lowered = out.lowered || dn; (out.loweredAll = out.loweredAll || []).push(dn); out.loweredAmount = (out.loweredAmount || 0) + take;   // an atomic transfer
       }
       amt -= need; if (amt <= 0) { amt = 0; out.reason = 'skill cap 700 reached: set a skill to Lower'; }
     }
@@ -15047,13 +15047,13 @@ function ctKind(k) { ctVals(); if (['deliver', 'hunt', 'bounty'].includes(k)) BD
 function bdTfState() { P.cx = P.cx || {}; const s = P.cx.ctr && typeof P.cx.ctr === 'object' ? P.cx.ctr : (P.cx.ctr = { done: {}, taken: {} }); s.done = s.done || {}; s.taken = s.taken || {}; return s; }
 function bdTfView(town, now) {
   const C = SF.CONTRACT, st = bdTfState(), day = Math.floor(now / 86400000);
-  for (const m of [st.done, st.taken]) for (const id of Object.keys(m)) { const d = +String(id).split('.')[2]; if (!(d >= day - 1)) delete m[id]; }   // yesterday's are gone
+  for (const m of [st.done, st.taken]) for (const id of Object.keys(m)) { const d = +String(id).split('.')[2]; if (!(d >= (m === st.taken ? day : day - 1))) delete m[id]; }   // yesterday's are gone: a hunt left from it was on no board to claim or drop, and held one of the three places all day
   return C.townsfolk(town, now).filter(c => !st.done[c.id]).map(c => C.view(c, now, null, st.taken[c.id]));
 }
 function bdTfAct(a, id) {
   const n = P.talkTo, town = bdTown(n), C = SF.CONTRACT, now = Date.now(); if (!town) return;
   const c = C.townsfolk(town, now).find(x => x.id === id), st = bdTfState(); if (!c || st.done[id]) { BDS.msg = 'That job is gone from the board.'; return renderPanel(true); }
-  if (a === 'cttake') { if (Object.keys(st.taken).length >= C.TAKEN_MAX) BDS.msg = `You have ${C.TAKEN_MAX} hunts taken up already. Drop one first.`; else { st.taken[id] = 0; BDS.msg = `You take up the hunt: ${c.n} ${C.HUNT[c.mon]}. Only kills from now on count.`; } save(); return renderPanel(true); }
+  if (a === 'cttake') { if (Object.keys(st.taken).length >= C.TAKEN_MAX) BDS.msg = `You have ${C.TAKEN_MAX} hunts taken up already. Drop one first.`; else { st.taken[id] = 0; BDS.msg = `You take up the hunt: ${c.n} ${C.HUNT[c.mon]}. From now on each one that falls to your own weapon counts; spells and pets do not.`; } save(); return renderPanel(true); }
   if (a === 'ctdrop') { delete st.taken[id]; BDS.msg = 'You drop the hunt.'; save(); return renderPanel(true); }
   if (a === 'ctclaim') { const got = st.taken[id]; if (got === undefined) BDS.msg = 'You have not taken up that hunt.'; else if (got < c.n) BDS.msg = `You have ${got} of ${c.n} ${C.HUNT[c.mon]}.`; else return bdTfPay(c, st, () => delete st.taken[id]); return renderPanel(true); }
   if (a === 'ctdeliver') {
@@ -15068,7 +15068,7 @@ function bdTfPay(c, st, take) {
 /* a creature you killed counts for the hunts you took up (game.js questEvent 'kill') */
 function bdTfKill(mon) {
   if (typeof ONW !== 'undefined' && ONW) return; const st = P && P.cx && P.cx.ctr; if (!st || !st.taken) return; const C = SF.CONTRACT;
-  for (const id of Object.keys(st.taken)) { const p = id.split('.'), c = C.townsfolk(p[1], +p[2] * 86400000).find(x => x.id === id); if (!c || !C.huntCounts(c, mon) || st.taken[id] >= c.n) continue; st.taken[id]++; log(`Hunt for ${c.by}: ${st.taken[id]} of ${c.n} ${C.HUNT[c.mon]}.${st.taken[id] >= c.n ? ' Claim it at the bank in ' + SF.BOARD.NAMES[c.town] + '.' : ''}`, '#ffe08a'); }
+  for (const id of Object.keys(st.taken)) { const p = id.split('.'), c = C.townsfolk(p[1], +p[2] * 86400000).find(x => x.id === id); if (!c || c.exp <= Date.now() || !C.huntCounts(c, mon) || st.taken[id] >= c.n) continue; st.taken[id]++; log(`Hunt for ${c.by}: ${st.taken[id]} of ${c.n} ${C.HUNT[c.mon]}.${st.taken[id] >= c.n ? ' Claim it at the bank in ' + SF.BOARD.NAMES[c.town] + '.' : ''}`, '#ffe08a'); }
 }
 const bdVals = () => { const a = document.getElementById('bdtitle'), b = document.getElementById('bdtext'); if (a) BDS.comp.title = a.value; if (b) BDS.comp.text = b.value; return { title: BDS.comp.title, text: BDS.comp.text }; };
 const bdFail = r => log(r, '#ffb070');
@@ -24174,7 +24174,7 @@ const STAT_NAME = { str: 'Strength', dex: 'Dexterity', int: 'Intelligence' };
 const skillTen = (from, to) => Math.floor(to / 100 + 1e-6) > Math.floor(from / 100 + 1e-6);   // owner, 2026-12-24: the gain sound is for each full ten (10.0, 20.0 … 100.0) only; values are in tenths
 function noteLearn(key, r) {
   if (!r) return r;
-  SKLOG.push({ k: key, at: GT, r: r.gained ? `+${f1(r.amount)} → ${f1(P.skills[key].v)}` + (r.lowered ? ` (−${f1(r.loweredAmount || r.amount)} ${SF.SKILL[r.lowered].n})` : '') : r.reason || '' }); if (SKLOG.length > 80) SKLOG.shift();
+  SKLOG.push({ k: key, at: GT, r: r.gained ? `+${f1(r.amount)} → ${f1(P.skills[key].v)}` + (r.lowered ? ` (−${f1(r.loweredAmount || r.amount)} ${(r.loweredAll || [r.lowered]).map(k => SF.SKILL[k].n).join(', ')})` : '') : r.reason || '' }); if (SKLOG.length > 80) SKLOG.shift();
   if (r.gained) { log(`${SF.SKILL[key].n} +${f1(r.amount)} (${f1(P.skills[key].v)})`, '#7fd4ff', 'skill'); if (skillTen(P.skills[key].v - r.amount, P.skills[key].v)) snd('skill.gain'); }
   if (r.stat && P.base && typeof recomputeStats === 'function') recomputeStats();
   if (r.stat) { log(`Your ${STAT_NAME[r.stat.stat]} rises to ${r.stat.value}.` + (r.stat.lowered ? ` Your ${STAT_NAME[r.stat.lowered]} falls to ${(P.base || P)[r.stat.lowered]} (it is set to Lower, and 225 is the most anyone can hold).` : ''), '#ffe08a', 'skill');
@@ -24979,7 +24979,7 @@ function killMon(m, src, hx) {
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) { const m = newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)); if (m) cont.items.push(m); }   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
-  if (!drill && mine && m.kind === 'mon' && ghActive()) { const q = SF_GREENHAND.purse(d, R); if (q > 0) cont.items.push(SF.newItem('gold', q)); }   // a new player's kill carries a little more (shared/greenhand.js PURSE; the server: items.ts rollLoot)
+  if (!drill && mine && m.kind === 'mon' && ghActive()) { const q = SF_GREENHAND.purse(d, R); if (q > 0) { const g = cont.items.find(i => i.id === 'gold'); if (g) g.qty += q; else cont.items.push(SF.newItem('gold', q)); } }   // one heap of coins: a new player's kill carries a little more (shared/greenhand.js PURSE; the server: items.ts rollLoot)
   if (!drill && m.kind === 'mon') { const g = SF_WILDPLACES.spoils(mine ? 'player' : '', SF.RARES.DROPS.place(m.x, m.y).region, d, R); if (g && SF.ITEMS[g[0]]) cont.items.push(SF_WILDPLACES.make(SF, g[0], g[1])); }   // what this region is known for, now and then (shared/wildplaces.js GOODS; the server: items.ts rollLoot)
   const corpse = addEnt({ kind: 'corpse', mon: m.type, ...(m.hue ? { hue: m.hue } : {}), sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: (drill && m.name || d.n).replace(/^the /, '') + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: drill || !d.skin, ...(bare ? { drill: true } : {}), gear: d.scout ? gearSnapOf(m) : null, ...(d.scout ? { fell: m.actorId } : {}), vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
@@ -29720,7 +29720,7 @@ const gqReady = id => gq(id).s === 'active' && gqStep(id) >= GQD[id].steps.lengt
 function questEvent(e) {
   deedNote(e);   // src/deeds-ui.js; kills are told by killMon
   P.cx.eid = (P.cx.eid || 0) + 1; e.eid = P.cx.eid;
-  if (e.type === 'kill' && !e.practice && e.wskill && typeof bdTfKill === 'function') bdTfKill(e.mon);   // SBX-4: the townsfolk's hunts taken up at a board
+  if (e.type === 'kill' && !e.practice && (e.wskill || e.by === 'wound') && typeof bdTfKill === 'function') bdTfKill(e.mon);   // SBX-4: the townsfolk's hunts taken up at a board
   for (const id in GQD) { const q = gq(id); if (q.s !== 'active') continue; const d = GQD[id]; let moved = false;
     d.steps.forEach((s, i) => { if (!s.ev || e.by === 'spell' && !s.any || e.by === 'pet' && !s.pet) return; const add = s.ev(e); if (!add) return; if (s.own && e.uid) (q.own = q.own || []).push(e.uid); const before = q.p[i] || 0; q.p[i] = Math.min(s.need, before + add); if (q.p[i] !== before) { moved = true; if (q.p[i] >= s.need && before < s.need) log(`${d.n}: ${stepShort(s)} — done.`, '#ffe08a'); } });
     if (moved && !d.auto && gqReady(id)) log(`${d.n}: return to ${GUILDS.find(g => g.k === d.guild).who.split(',')[0]}.`, '#ffe08a'); }
@@ -42434,7 +42434,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.372","protocol":8,"rules":"2a092f570d1e94acc69647cc871acbc98818e5daa23fee389d97203be1511997"};
+const SF_RELEASE = {"build":"0.372","protocol":8,"rules":"87a5e150fb65ebcd98d8bdeef71522a24239bea13f2039adb5d5ffc6ee48d0ef"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

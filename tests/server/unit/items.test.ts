@@ -127,7 +127,8 @@ test('a creature killed online leaves remains with its species’ loot; its kill
   }
   assert.ok(rem, 'remains appeared'); assert.equal(rem.owner, null); assert.equal(rem.killer, 'Looter');
   const d = DATA.species[rem.mon] as any;
-  for (const it of rem.cont.items) { assert.ok(it.id in (d.loot || {}) || it.id === 'gold', it.id + ' is from the loot table'); const rg = d.loot[it.id] || [0, 1e9]; if (it.id !== 'gold') assert.ok(it.qty >= rg[0] && it.qty <= rg[1]); }
+  for (const it of rem.cont.items) { if (it.magic || it.charm) continue;   // now and then any creature carries a magic item (SF.MAGIC_LOOT.tierDrop): this test failed by chance when it did
+    assert.ok(it.id in (d.loot || {}) || it.id === 'gold', it.id + ' is from the loot table'); const rg = d.loot[it.id] || [0, 1e9]; if (it.id !== 'gold') assert.ok(it.qty >= rg[0] && it.qty <= rg[1]); }
   assert.ok(Math.abs(rem.expires - w.now - (d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife)) < 1);
   const before = units(allItems(ch)), loot = units(rem.cont.items);
   if (rem.cont.items.length) { assert.equal(w.item('Looter', { op: 'takeall', from: rem.nid }), null); for (const k in loot) assert.equal((units(allItems(ch))[k] || 0) - (before[k] || 0), loot[k], k); }

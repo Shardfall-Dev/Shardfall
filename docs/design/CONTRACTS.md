@@ -46,5 +46,5 @@ collecting: moves back to a character. Lapsing and earning a bounty move nothing
 - A red's friend or second account can kill the red and take the bounty: gold moves from the poster to the red's side, none is
   created. Partial payouts or party/guild checks would be a design call for the owner.
 - Taken hunts are kept in memory only: a restart or leaving the world drops them (the kills counted so far are lost).
-- Hunts count weapon kills (as quest kills do); spell and pet kills do not.
+- Hunts count weapon kills (as quest kills do), also one that your weapon's bleed, venom or second blow ended; spell and pet kills do not, and the board says so.
 - Ten accounts could fill one town's board (30) for a week for about 600 gold in fees.

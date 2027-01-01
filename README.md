@@ -4,6 +4,16 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Bug hunt: quests and progress after the first hour
+
+- **Hunts from the notice board** now count a creature that your weapon's bleed, venom or second blow finished. The board says that spells and pets do not count, and online that leaving the world drops the hunt.
+- **A lapsed hunt frees its place.** You may hold three hunts. One left from yesterday (single-player), or one somebody else finished (online), was on no board to claim or drop, and still kept you from taking another.
+- **Loose rivets are iron rivets.** Rivets found in caches near Mynoc, or in a smith's pocket, carried no metal: no recipe and no quest took them, and they lay in a heap of their own.
+- **At the 700 skill cap** the page shows every skill that paid for a gain. When two skills set to Lower paid for one, the second looked too high until you came back.
+- The new player's extra gold lies in one heap with the creature's other coins.
+- Played without finding a bug, the economy run on v0.372, and what was not tested: `docs/qa/2027-01-01-quests-and-progress.md`.
+- Tests: `tests/server/unit/contracts.test.ts`, `tests/server/unit/greenhand.test.ts`, `tests/magery-smoke/contracts.js`, `tests/rules.test.js`, `tests/skills-gain.test.js`.
+
 ## v0.372 — More gold and reagents for new mages
 
 - **Every quest pays reagents to a mage:** with Magery 30 or more, 10 black pearls and 10 nightshade on top of its reward, once for each quest.

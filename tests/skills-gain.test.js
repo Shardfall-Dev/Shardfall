@@ -29,6 +29,9 @@ eq(SK.POLICY.antiMacro, false, 'the anti-automation hook is off');
   c.skills.alchemy.v = 10; eq(SF.totalSkill(c), 7000, 'at 700.0');
   let r = SK.learn(c, 'alchemy', .5, true, { rng: () => 0 }); eq([r.gained, r.reason, SF.totalSkill(c)], [false, 'skill cap 700 reached: set a skill to Lower', 7000], 'at the cap with nothing lowered: no gain');
   c.skills.mining.lock = 'lower'; r = SK.learn(c, 'alchemy', .5, true, { rng: () => 0 }); eq([r.gained, r.lowered, SF.totalSkill(c) <= 7000, c.skills.mining.v < 1000], [true, 'mining', true, true], 'a lowered skill pays for the gain, total stays 700.0'); }
+/* two skills set to Lower pay for one gain when the first is nearly empty: both are named, or the page keeps showing the second too high (hunt 2027-01-01) */
+{ const c = ch({ tactics: 100, swordsmanship: 100, anatomy: 100, healing: 100, parrying: 100, magery: 100, mining: 99, cooking: .2 }); c.skills.cooking.v = 2; c.skills.alchemy.v = 8; eq(SF.totalSkill(c), 7000, 'at 700.0'); c.skills.cooking.lock = c.skills.mining.lock = 'lower'; c.lowerRank = ['cooking', 'mining'];
+  const r = SK.learn(c, 'alchemy', .5, true, { rng: () => .99, stats: { str: 50, dex: 50, int: 50 } }); eq([r.gained, r.amount, r.loweredAll, c.skills.cooking.v, c.skills.mining.v, SF.totalSkill(c)], [true, 4, ['cooking', 'mining'], 0, 988, 7000], 'both donors are named'); }
 /* stats: gain on skill gain, 100 per stat, 225 total with atrophy, never below 10 */
 { const c = ch({ blacksmithy: 50 }, { str: 50, dex: 50, int: 50 }); const r = SK.learn(c, 'blacksmithy', .5, true, { rng: () => 0 }); eq([r.stat && r.stat.stat, c.str], ['str', 51], 'Blacksmithy raises Strength'); }
 { const c = ch({ magery: 50 }, { str: 100, dex: 25, int: 100 }); const r = SK.learn(c, 'magery', .5, true, { rng: () => 0 }); eq([c.int, r.stat], [100, null], 'a stat at 100 stays'); }
