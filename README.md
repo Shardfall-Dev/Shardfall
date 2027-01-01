@@ -20,7 +20,7 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - Tests: `tests/world-smoke/hidden_behind.py`, `tests/world-smoke/crowdwalk.py`, `tests/e2e/house_flow.py`, `tests/server/unit/vendors.test.ts`, `tests/server/unit/crowd-steer.test.ts`, `tests/server/unit/disguise.test.ts`, `tests/server/unit/townsfolk.test.ts`, `tests/server/unit/ships.test.ts`, `tests/magery-smoke/disguise.js`.
 - **Upright tablets and small windows:** the online bar no longer lies over the quest line, your health bars or the minimap. Where it would, it takes two rows in the room between them.
 - **Upright phones:** the message lines end before the Interact button instead of running under it.
-- **World map:** place names move just above or below the goal marker instead of hiding under it. A new character's first map had "West Bank" covered.
+- **World map:** on a new character's first map the goal marker covered "West Bank". Its tag now goes where no name is written, town and land names move clear of its cross and seal, and a building's name stays under its building.
 - Tests: `tests/layout-smoke/online_hud.py`, `tests/map-smoke/run.py`.
 - **Hunts from the notice board** count whatever you bring down: by weapon, by its bleed, venom or second blow, by spell, or by a pet or summon beside you (20 m). A friend's kill still does not count.
 - **Online, a hunt you took is kept while you are away** and through a restart of the realm, with its count. While nobody who took it is in the world, its poster may take it down.
