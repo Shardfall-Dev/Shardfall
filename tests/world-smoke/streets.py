@@ -15,7 +15,7 @@ JS = """() => { const S = __SF, o = {}, st = S.STREET;
   o.col = [h, n]; o.doors = S.DOORS.length; o.seats = JSON.stringify([...S.ANN.seatMap.values()].map(s => [s.x, s.y]));
   o.n = st.put.length; o.towns = st.towns; o.lamps = st.lamps; o.bad = []; o.people = [];
   for (const [id, x, y] of st.put) if (!boxes.some(z => x >= z[0] && x <= z[2] + 1 && y >= z[1] && y <= z[3] + 1)) o.bad.push([id, x, y, 'outside the towns']);
-  const spots = S.ents.filter(e => e.kind === 'npc').flatMap(e => [[e.name, e.x, e.y], ...(e.life && e.life.home ? [[e.name + ' at home', e.life.home.x, e.life.home.y]] : [])]);
+  const spots = window.__spots;
   for (const [id, x, y] of st.put) { const s = S.STREET_SIZE[id], r = [x - s[0] / 2, y - s[1] / 2, x + s[0] / 2, y + s[1] / 2];
     for (const b of S.KBUILD) if (r[0] < b.x + b.w - .05 && r[2] > b.x + .05 && r[1] < b.y + b.h - .05 && r[3] > b.y + .05) o.bad.push([id, x, y, 'in a building']);
     for (const d of S.DOORS) { const m = d.axis === 'z' ? [d.x, d.y + .5] : [d.x + .5, d.y]; if (r[0] < m[0] + .6 && r[2] > m[0] - .6 && r[1] < m[1] + .6 && r[3] > m[1] - .6) o.bad.push([id, x, y, 'doorway']); }
@@ -25,7 +25,9 @@ with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox']); R = []
   for q in ('?streets=old', ''):
     pg = b.new_page(viewport={'width': 844, 'height': 390}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.goto('file://' + f + q); pg.wait_for_timeout(500)
-    pg.evaluate("o => __CC.quick(o)", {'name': 'Tess'}); pg.wait_for_timeout(1000); R.append(pg.evaluate(JS)); check(not errs, (q or 'new streets') + ': no errors', errs[:3]); pg.close()
+    # where people were put, read before anyone takes a step: the goods have no collider, so a traveller who has set out may walk past through them
+    pg.evaluate("""o => { __CC.quick(o); window.__spots = __SF.ents.filter(e => e.kind === 'npc').flatMap(e => [[e.name, e.x, e.y], ...(e.life && e.life.home ? [[e.name + ' at home', e.life.home.x, e.life.home.y]] : [])]); }""", {'name': 'Tess'})
+    check(pg.evaluate('__spots.length') > 100, 'the towns have their people'); pg.wait_for_timeout(1000); R.append(pg.evaluate(JS)); check(not errs, (q or 'new streets') + ': no errors', errs[:3]); pg.close()
   a, n = R
   check(a['n'] == 0, '?streets=old leaves every town as it was', a['n'])
   t = n['towns']
