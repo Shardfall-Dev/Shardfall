@@ -9,11 +9,14 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **Hunts from the notice board** count whatever you bring down: by weapon, by its bleed, venom or second blow, by spell, or by a pet or summon beside you (20 m). A friend's kill still does not count.
 - **Online, a hunt you took is kept while you are away** and through a restart of the realm, with its count. While nobody who took it is in the world, its poster may take it down.
 - **A lapsed hunt frees its place.** You may hold three hunts. One left from yesterday (single-player), or one somebody else finished (online), was on no board to claim or drop, and still kept you from taking another.
+- **Work orders pay up to 1,000 gold online** (they stopped at 600). About one in ten of a grandmaster smith's orders now pays less than the shop counter would for the same pieces; it was one in three. In single-player the limit stays 600, because that is all a shop's purse holds there.
+- **Two hunters, one hunt:** whoever took the same hunt hears at once that somebody else was paid for it.
 - **Loose rivets are iron rivets.** Rivets found in caches near Mynoc, or in a smith's pocket, carried no metal: no recipe and no quest took them, and they lay in a heap of their own.
 - **At the 700 skill cap** the page shows every skill that paid for a gain. When two skills set to Lower paid for one, the second looked too high until you came back.
 - The new player's extra gold lies in one heap with the creature's other coins.
+- **A press on the target card counts** while the creature moves. About one press in six on Tame or Pets attack was lost when the creature took a step under it.
 - Played without finding a bug, the economy run on v0.372, and what was not tested: `docs/qa/2027-01-01-quests-and-progress.md`.
-- Tests: `tests/server/unit/contracts.test.ts`, `tests/server/unit/greenhand.test.ts`, `tests/magery-smoke/contracts.js`, `tests/rules.test.js`, `tests/skills-gain.test.js`.
+- Tests: `tests/server/unit/contracts.test.ts`, `tests/server/unit/work-orders.test.ts`, `tests/server/unit/greenhand.test.ts`, `tests/magery-smoke/contracts.js`, `tests/magery-smoke/workorders.js`, `tests/ui-smoke/run.py`, `tests/rules.test.js`, `tests/skills-gain.test.js`.
 
 ## v0.372 — More gold and reagents for new mages
 
