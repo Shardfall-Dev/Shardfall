@@ -24,7 +24,7 @@ import { publicItem } from './items';
 
 /* rowBudget: bytes the realm's row may grow to (LIVING.maxRowBytes is 2 MB; a record changed and not yet written is carried twice);
    recMax: the most one record may take (20 pieces with properties come to about 10 KB); maxRecords: contracts and parcels in a realm */
-export const CONTRACTS = { maxRecords: 6000, rowBudget: 1_200_000, recMax: 16_000, pulseEvery: 5 };
+export const CONTRACTS = { maxRecords: 6000, rowBudget: 1_200_000, recMax: 16_000, pulseEvery: 5, takenRow: 2000 };   // takenRow: characters whose taken hunts the row keeps, the latest (about 130 bytes each)
 export const HOLDER = 'contracts';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NO_PROP = new Set(['uid', 'sid', 'id', 'qty']);
@@ -56,6 +56,22 @@ export class ContractBook {
   kept: unknown[] = []; frozen: unknown = null;
   /* earned bounties waiting for their contract to be clean (a world change never touches a record another character is changing) */
   wins: { id: string; killer: string; acct: string; name: string }[] = [];
+  /* hunts taken up: character → contract id → kills counted (World.contractTaken, shared by every realm's book). Saved beside the records as
+     t, never gold: a crash loses at most the kills since the last save */
+  taken = new Map<string, Map<string, number>>();
+  takenOut(): Record<string, Record<string, number>> | null {
+    const o: [string, Record<string, number>][] = [];
+    for (const [who, t] of this.taken) { const m: Record<string, number> = {}; for (const [id, n] of t) { const c = this.byId.get(id); if (c && !c.gone && c.k === 'c') m[id] = n; } if (Object.keys(m).length) o.push([who, m]); }
+    return o.length ? Object.fromEntries(o.slice(-CONTRACTS.takenRow)) : null;
+  }
+  takenIn(t: unknown) {
+    if (!t || typeof t !== 'object' || Array.isArray(t)) return;
+    for (const [who, m] of Object.entries(t as Record<string, unknown>).slice(-CONTRACTS.takenRow)) {
+      if (!UUID.test(who) || !m || typeof m !== 'object') continue; const has = new Map<string, number>();
+      for (const [id, n] of Object.entries(m as Record<string, unknown>)) { const c = this.byId.get(id); if (c && c.k === 'c' && c.kind === 'hunt' && Number.isSafeInteger(n) && (n as number) >= 0) has.set(id, Math.min(n as number, c.n!)); }
+      if (has.size) this.taken.set(who, has);
+    }
+  }
   private sizes = new WeakMap<object, { rev: number; n: number }>();
   constructor(readonly realmId: string) {}
   bytes(): number {
@@ -73,7 +89,7 @@ export class ContractBook {
   /* gold the row holds now (contracts' rewards and parcels' gold), for tests and the GM view */
   held(): number { let g = 0; for (const r of this.byId.values()) if (!r.gone) g += r.k === 'c' ? r.reward : r.gold; return g; }
   /* ---- saving (as VendorBook) ---- */
-  pack(writer?: string): { r: any[] } {
+  pack(writer?: string): { r: any[]; t?: Record<string, Record<string, number>> } {
     if (this.frozen) return this.frozen as { r: any[] };
     const out: any[] = this.kept.slice();
     for (const r of this.byId.values()) {
@@ -82,7 +98,7 @@ export class ContractBook {
       if (row) out.push(row);
       if (r.dirtyBy && r.dirtyBy === writer) r.sent = { rev: r.rev, row };
     }
-    return { r: out };
+    const t = this.takenOut(); return t ? { r: out, t } : { r: out };
   }
   due(characterId: string) { for (const r of this.byId.values()) if (r.dirtyBy === characterId) return true; return false; }
   written(characterId: string) {

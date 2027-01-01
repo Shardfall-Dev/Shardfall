@@ -959,7 +959,6 @@ export class World {
     const a = this.actors.get(characterId); if (!a) return null;
     this.tradeLeft(characterId, 'left');   // MP-06-02: an open trade ends, nothing moves
     this.partyGone(a);   // MP-08b: a party is not saved: leaving the world leaves it (a lost line keeps the place a while)
-    this.contractTaken.delete(characterId);   // SBX-4: taken hunts are not saved: leaving the world drops them
     this.guildGone(a);   // MP-08c: its standing invitations lapse (membership is saved with the realm)
     this.guard('banner', () => this.stdLeft(a));   // BW-06: leaving the world gives a carried standard back
     { const BB = this.bannerBooks.get(a.realmId); if (BB) BB.entered.delete(characterId); this.guardStruck.delete(characterId); } this.bannerCds.delete('s|' + characterId);
@@ -9602,14 +9601,14 @@ export class World {
   private contractBooks = new Map<string, ContractBook>();
   contractsLive = false;
   private contractMade: (() => void) | null = null;   // a command's record changes, put back if it throws (World.command)
-  private contractTaken = new Map<string, Map<string, number>>();   // hunts a character has taken: contract id → kills counted (not saved)
+  private contractTaken = new Map<string, Map<string, number>>();   // hunts a character has taken: contract id → kills counted; kept while the character is away and saved in the realm's contracts row (2027-01-01)
   private contractClock = new Map<string, number>();
   get contractsOn() { return this.contractsLive && this.boardsOn && !!this.ledger; }
-  contractsOf(realmId: string): ContractBook { let B = this.contractBooks.get(realmId); if (!B) this.contractBooks.set(realmId, B = new ContractBook(realmId)); return B; }
+  contractsOf(realmId: string): ContractBook { let B = this.contractBooks.get(realmId); if (!B) { this.contractBooks.set(realmId, B = new ContractBook(realmId)); B.taken = this.contractTaken; } return B; }
   restoreContracts(realmId: string, data: any) {
     const B = this.contractsOf(realmId); B.clear();
     if (!this.SF || !this.SF.CONTRACT) return { contracts: 0, parcels: 0, kept: 0, why: [] as string[] };
-    const r = unpackContracts(data, this.SF); for (const x of r.records) B.add(x); B.kept = r.kept;
+    const r = unpackContracts(data, this.SF); for (const x of r.records) B.add(x); B.kept = r.kept; B.takenIn(data.t);
     return { contracts: r.records.filter(x => x.k === 'c').length, parcels: r.records.filter(x => x.k === 'o').length, kept: r.kept.length, why: r.why };
   }
   freezeContracts(realmId: string, data: unknown) { const B = this.contractsOf(realmId); B.clear(); B.frozen = data; }
@@ -9635,6 +9634,10 @@ export class World {
          the world's next save */
       const k = this.actors.get(w.killer), by = k && k.ch && k.realmId === realmId ? k : null;
       this.contractWin(B, c, w, by); if (by) this.lawSaveNow(by);
+    }
+    for (const [id, t] of this.contractTaken) {   // a hunt that is off every board is nobody's any more
+      for (const h of [...t.keys()]) if (![...this.contractBooks.values()].some(b => { const o = b.byId.get(h); return !!o && !o.gone; })) t.delete(h);
+      if (!t.size) this.contractTaken.delete(id);
     }
     for (const c of B.contracts()) if (!c.dirtyBy && c.exp <= now) {
       const p = newParcel({ owner: c.owner, acct: c.acct, gold: c.reward, goods: [], why: 'lapsed', title: this.SF.CONTRACT.title(c), at: now });
@@ -9713,8 +9716,8 @@ export class World {
       if (t && t.has(c.id)) return 'You have taken that hunt already.';
       if (t) for (const id of [...t.keys()]) { const o = B.byId.get(id); if (!o || o.gone || o.k !== 'c' || o.exp <= this.wall()) t.delete(id); }   // one somebody else finished, or that lapsed, is on no board to be dropped and held its place
       if (t && t.size >= C.TAKEN_MAX) return `You have ${C.TAKEN_MAX} hunts taken up already. Drop one first.`;
-      if (!t) this.contractTaken.set(characterId, t = new Map()); t.set(c.id, 0);
-      this.sink(a, 'combat', this.boardView(a, r.town, `You take up the hunt: ${c.n} ${C.HUNT[c.mon!]}. From now on each one you bring down counts, by weapon, by spell or by a pet beside you. Leaving the world drops the hunt.`)); return null;
+      if (!t) t = new Map(); t.set(c.id, 0); this.contractTaken.delete(characterId); this.contractTaken.set(characterId, t);   // the latest last: the row keeps the latest (CONTRACTS.takenRow)
+      this.sink(a, 'combat', this.boardView(a, r.town, `You take up the hunt: ${c.n} ${C.HUNT[c.mon!]}. From now on each one you bring down counts, by weapon, by spell or by a pet beside you.`)); return null;
     }
     if (!t || !t.delete(c.id)) return 'You have not taken that hunt.';
     this.sink(a, 'combat', this.boardView(a, r.town, 'You drop the hunt.')); return null;
@@ -9760,7 +9763,7 @@ export class World {
       case 'cancel': {
         const c = this.contractRecord(B, cmd.id, me); if (typeof c === 'string') return c;
         if (c.owner !== me) return 'Only the one who posted it may take a contract down.';
-        if (c.kind === 'hunt') for (const t of this.contractTaken.values()) if (t.has(c.id)) return 'Someone has taken up that hunt. It stays until it is done or lapses.';
+        if (c.kind === 'hunt') for (const [id, t] of this.contractTaken) if (t.has(c.id) && this.actors.has(id)) return 'Someone has taken up that hunt. It stays until it is done or lapses.';
         this.contractUndoable(B, c); B.touch(c, me); c.gone = true; pay(c.reward);
         journal('cancel', { moves: { [H]: -c.reward, [me]: c.reward }, detail: { contract: c.id, kind: c.kind } });
         return done(`You take the contract down. The reward of ${c.reward.toLocaleString('en-GB')} gold is back in your bank; the fee is the clerk's.`);

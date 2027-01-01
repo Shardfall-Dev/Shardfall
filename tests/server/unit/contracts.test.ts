@@ -131,6 +131,19 @@ test('hunt 2027-01-01: a hunt counts what your weapon, its bleed or second blow,
   const { a: other } = at(w, 'Other', 'abeerdoom'); for (const id of ids.slice(1)) { assert.equal(w.contract(other.characterId, { op: 'take', at: ab.nid, id }), null); (w as any).contractKill(other, 'orc'); assert.equal(w.contract(other.characterId, { op: 'claim', at: ab.nid, id }), null); saved(w, other.characterId); }
   goTo(w, h, 'abeerdoom'); const four = post(3); assert.equal(w.contract(h.characterId, { op: 'take', at: ab.nid, id: four }), null); assert.deepEqual([...(w as any).contractTaken.get(h.characterId).keys()], [ids[0], four]);
 });
+test('2027-01-01: a taken hunt and its count are kept while its hunter is away and through a restart; its poster may take it down meanwhile', () => {
+  const { w } = world(); const { a: poster, k: ab } = at(w, 'Poster', 'abeerdoom'); bankGold(poster, 1000); const acct = uid(); const { a: h } = at(w, 'Hunter', 'abeerdoom', acct); const id = h.characterId, taken = () => (w as any).contractTaken.get(id);
+  assert.equal(w.contract(poster.characterId, { op: 'post', at: ab.nid, kind: 'hunt', reward: 100, mon: 'orc', n: 3 }), null); saved(w, poster.characterId); const B = w.contractsOf('realm'), c = B.contracts()[0];
+  assert.equal(w.contract(id, { op: 'take', at: ab.nid, id: c.id }), null); (w as any).contractKill(h, 'orc');
+  w.remove(id); assert.equal(taken().get(c.id), 1, 'kept while away');
+  const row = JSON.parse(JSON.stringify(B.pack())); assert.deepEqual(row.t, { [id]: { [c.id]: 1 } });
+  /* a restart: another process reads the row; what is no longer a hunt on a board, or is nonsense, is left out */
+  const { w: w2 } = world(); row.t[id][uid()] = 2; row.t.nobody = { [c.id]: 1 }; row.t[uid()] = { [c.id]: -4 }; w2.restoreContracts('realm', row);
+  assert.deepEqual([...(w2 as any).contractTaken].map(([k, m]: any) => [k, [...m]]), [[id, [[c.id, 1]]]]); (w2 as any).contractPulse('realm'); assert.equal((w2 as any).contractTaken.size, 1);
+  assert.equal(w2.restoreContracts('realm', { r: row.r }).contracts, 1, 'a row of an older server has none');
+  /* nobody who took it is here: the poster may take it down, and the hunter's place is free */
+  assert.equal(w.contract(poster.characterId, { op: 'cancel', at: ab.nid, id: c.id }), null); assert.equal((B.pack(poster.characterId) as any).t, undefined); saved(w, poster.characterId); (w as any).contractClock.clear(); w.contractPulse('realm'); assert.equal(taken(), undefined);
+});
 test('a hunt counts only kills after it is taken, and is claimed at its own board; a taken hunt cannot be cancelled', () => {
   const { w, ledger } = world();
   const { a: poster, k: ab } = at(w, 'Poster', 'abeerdoom'); bankGold(poster, 1000);
