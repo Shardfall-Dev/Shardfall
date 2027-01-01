@@ -14,7 +14,7 @@
   const hunt = jobs.find(c => c.kind === 'hunt'), dlv = jobs.find(c => c.kind === 'deliver');
   S.bdTfKill(hunt.mon); out.notBefore = !S.bdTfState().taken[hunt.id];
   out.take = click('cttake', `[data-id="${hunt.id}"]`); out.taken = S.bdTfState().taken[hunt.id] === 0;
-  S.bdTfKill('no_such_beast'); { const kill = o => S.questEvent(Object.assign({ type: 'kill', mon: hunt.mon, practice: null, wskill: '', ranged: true }, o)), got = () => S.bdTfState().taken[hunt.id]; kill({ by: 'spell' }); kill({ by: 'pet' }); out.ownWeapon = got() === 0 && /your own weapon/.test(html()); kill({ by: 'wound' }); out.wound = got() === 1; }   // what your blade's bleed or venom ended counts; a spell or a pet does not, and the board says so
+  S.bdTfKill('no_such_beast'); { const kill = o => S.questEvent(Object.assign({ type: 'kill', mon: hunt.mon, practice: null, wskill: '', ranged: true }, o)), got = () => S.bdTfState().taken[hunt.id]; out.ownWeapon = /by weapon, by spell or by a pet/.test(html()); kill({ by: 'spell', practice: 'x' }); out.ownWeapon = out.ownWeapon && got() === 0; for (const by of ['spell', 'pet', 'wound']) { S.bdTfState().taken[hunt.id] = 0; kill({ by }); out[by] = got() === 1; } }   // whatever ended it counts, never a practice creature
   for (let i = 1; i < hunt.n; i++) S.bdTfKill(hunt.mon);
   out.counted = S.bdTfState().taken[hunt.id] === hunt.n;
   S.openPanel('board'); let g0 = SF.count(P.pack, 'gold');

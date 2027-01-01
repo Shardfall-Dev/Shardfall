@@ -16,7 +16,7 @@ At any town's bank, in the board panel, "Post a contract":
 | Kind | The job | Where it is done | Who is paid |
 | --- | --- | --- | --- |
 | Delivery | bring N of a tradeable item (bought, gathered or crafted) | hand it over at the bank of the town named (the posting town too: a craft or fetch order) | the deliverer, at once, into the bank; the goods wait for the poster at any bank |
-| Hunt | slay N creatures of a kind (17 kinds, from dock rats to earth elementals) | take it up at its board; only kills after that count (weapon kills, as quest kills); claim it back at the same board | the first hunter to claim |
+| Hunt | slay N creatures of a kind (17 kinds, from dock rats to earth elementals) | take it up at its board; only kills after that count (by weapon, spell or a pet beside you); claim it back at the same board | the first hunter to claim |
 | Bounty | a price on a red's head | the red must be in the realm and a murderer when it is posted | whoever deals the killing blow while the target is still red, never a character of the target's own account; collected at any bank |
 
 - Reward 50 to 1,000,000 gold (a bounty at least 100). The clerk's fee is 5 % of the reward, at least 10 gold: a gold sink,
@@ -46,5 +46,5 @@ collecting: moves back to a character. Lapsing and earning a bounty move nothing
 - A red's friend or second account can kill the red and take the bounty: gold moves from the poster to the red's side, none is
   created. Partial payouts or party/guild checks would be a design call for the owner.
 - Taken hunts are kept in memory only: a restart or leaving the world drops them (the kills counted so far are lost).
-- Hunts count weapon kills (as quest kills do), also one that your weapon's bleed, venom or second blow ended; spell and pet kills do not, and the board says so.
+- Hunts count what you bring down by weapon, by spell, or by a pet or summon within 20 m of you (2027-01-01, the coordinator's pick, Asmax may change it); a party member's kill does not count.
 - Ten accounts could fill one town's board (30) for a week for about 600 gold in fees.

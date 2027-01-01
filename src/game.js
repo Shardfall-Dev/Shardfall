@@ -5662,7 +5662,7 @@ const gqReady = id => gq(id).s === 'active' && gqStep(id) >= GQD[id].steps.lengt
 function questEvent(e) {
   deedNote(e);   // src/deeds-ui.js; kills are told by killMon
   P.cx.eid = (P.cx.eid || 0) + 1; e.eid = P.cx.eid;
-  if (e.type === 'kill' && !e.practice && (e.wskill || e.by === 'wound') && typeof bdTfKill === 'function') bdTfKill(e.mon);   // SBX-4: the townsfolk's hunts taken up at a board
+  if (e.type === 'kill' && !e.practice && typeof bdTfKill === 'function') bdTfKill(e.mon);   // SBX-4: the townsfolk's hunts taken up at a board
   for (const id in GQD) { const q = gq(id); if (q.s !== 'active') continue; const d = GQD[id]; let moved = false;
     d.steps.forEach((s, i) => { if (!s.ev || e.by === 'spell' && !s.any || e.by === 'pet' && !s.pet) return; const add = s.ev(e); if (!add) return; if (s.own && e.uid) (q.own = q.own || []).push(e.uid); const before = q.p[i] || 0; q.p[i] = Math.min(s.need, before + add); if (q.p[i] !== before) { moved = true; if (q.p[i] >= s.need && before < s.need) log(`${d.n}: ${stepShort(s)} — done.`, '#ffe08a'); } });
     if (moved && !d.auto && gqReady(id)) log(`${d.n}: return to ${GUILDS.find(g => g.k === d.guild).who.split(',')[0]}.`, '#ffe08a'); }

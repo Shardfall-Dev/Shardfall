@@ -9242,7 +9242,7 @@ export class World {
   /* Stage 8: the Help page was opened (gateway help { op: 'status' }): Where to Turn */
   helpOpened(characterId: string) { const a = this.actors.get(characterId); if (a && a.kind === 'player') this.questHappened(a, { type: 'help' }); }
   private questHappened(a: Actor, e: QEvent, saved = false) {
-    if (e.type === 'kill' && !e.practice && !e.shared && (e.wskill || e.by === 'wound') && this.contractTaken.size) this.guard('contracts', () => this.contractKill(a, e.mon));   // SBX-4: a taken hunt counts the kill, also one your weapon's bleed, venom or second blow ended
+    if (e.type === 'kill' && !e.practice && !e.shared && this.contractTaken.size) this.guard('contracts', () => this.contractKill(a, e.mon));   // SBX-4: a taken hunt counts the kill, by weapon, spell or a pet beside you (2027-01-01); never a party member's
     if (e.type !== 'kill' && a.ch) this.guard('deeds', () => this.deeds.note(a, e));   // a kill is counted where the creature falls (deeds.ts fell)
     if (e.type === 'kill' && !e.shared && !e.practice) for (const m of this.partyBy.get(a.characterId)?.members || []) {   // the living members beside the killer
       const o = m.id === a.characterId ? undefined : this.actors.get(m.id);
@@ -9714,7 +9714,7 @@ export class World {
       if (t) for (const id of [...t.keys()]) { const o = B.byId.get(id); if (!o || o.gone || o.k !== 'c' || o.exp <= this.wall()) t.delete(id); }   // one somebody else finished, or that lapsed, is on no board to be dropped and held its place
       if (t && t.size >= C.TAKEN_MAX) return `You have ${C.TAKEN_MAX} hunts taken up already. Drop one first.`;
       if (!t) this.contractTaken.set(characterId, t = new Map()); t.set(c.id, 0);
-      this.sink(a, 'combat', this.boardView(a, r.town, `You take up the hunt: ${c.n} ${C.HUNT[c.mon!]}. From now on each one that falls to your own weapon counts; spells and pets do not. Leaving the world drops the hunt.`)); return null;
+      this.sink(a, 'combat', this.boardView(a, r.town, `You take up the hunt: ${c.n} ${C.HUNT[c.mon!]}. From now on each one you bring down counts, by weapon, by spell or by a pet beside you. Leaving the world drops the hunt.`)); return null;
     }
     if (!t || !t.delete(c.id)) return 'You have not taken that hunt.';
     this.sink(a, 'combat', this.boardView(a, r.town, 'You drop the hunt.')); return null;
