@@ -1,6 +1,8 @@
 # The HUD of the online game, on a page that is told it is online (playtest of phone, controller and party play, 2026-12-29):
 #   - the Chat log button answers at its own centre at every size: the online bar lay over it on screens up to about 1120 px wide, for a
 #     guest (one button more) up to 1250, and in the handheld size (Steam Deck);
+#   - the online bar lies over neither the errand line, the player frame nor the minimap (it did on an upright tablet and in a small window);
+#   - upright on a phone the message lines do not run under the Interact button;
 #   - upright on a phone the target frame stands beside the errand card, not over its help line;
 #   - upright, Cancel for a held spell is not where the person beside you stands;
 #   - an invitation to a party leaves an open window alone;
@@ -20,10 +22,13 @@ ONLINE = """guest => { const S = __SF, ws = { readyState: 1, send() {}, addEvent
   document.body.classList.add('online', 'online-items', 'online-fight'); S.owBar(); const b = document.getElementById('owbar');
   if (guest && !b.querySelector('[data-ow=keep]')) { const k = document.createElement('button'); k.className = 'ccb sm'; k.dataset.ow = 'keep'; k.textContent = 'Keep'; b.appendChild(k); }
   document.getElementById('b-heard').hidden = false; }"""
+COVERS = """() => { const q = i => { const e = document.querySelector(i); return e && !e.hidden ? e.getBoundingClientRect() : null; }, b = q('#owbar'), out = {};
+  for (const i of ['#me', '#obj', '#topr']) { const r = q(i); if (r && Math.min(r.right, b.right) - Math.max(r.left, b.left) > 12 && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 12) out[i] = [r.left, r.top, r.right, r.bottom].map(Math.round); }
+  if (Object.keys(out).length) out.bar = [b.left, b.top, b.right, b.bottom].map(Math.round); return out; }"""
 HIT = """() => { const b = document.getElementById('b-heard'), r = b.getBoundingClientRect(), o = document.getElementById('owbar').getBoundingClientRect(), m = document.querySelector('#topr .mm').getBoundingClientRect(), bad = [];
   for (const [x, y] of [[.5, .5], [.12, .12], [.88, .12], [.12, .88], [.88, .88]]) { const e = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); if (!e || !(e === b || b.contains(e))) bad.push(e ? e.id || e.className || e.tagName : 'nothing'); }
   return { bad, button: [r.left, r.top, r.right, r.bottom].map(Math.round), bar: [o.left, o.top, o.right, o.bottom].map(Math.round), in: r.left >= 0 && r.right <= innerWidth }; }"""
-SIZES = [(1024, 768, True), (1024, 768, False), (1100, 700, False), (1180, 820, True), (1200, 800, False), (1280, 720, False), (1366, 768, False), (1920, 1080, False), (768, 1024, True), (844, 390, True), (667, 375, True), (390, 844, True)]
+SIZES = [(1024, 768, True), (1024, 768, False), (1100, 700, False), (1180, 820, True), (1200, 800, False), (1280, 720, False), (1366, 768, False), (1920, 1080, False), (768, 1024, True), (844, 390, True), (667, 375, True), (750, 342, True), (820, 1180, True), (800, 600, False), (390, 844, True)]
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
   for touch in (False, True):
@@ -36,10 +41,15 @@ with sync_playwright() as p:
         if t != touch: continue
         pg.set_viewport_size({'width': w, 'height': h}); pg.wait_for_timeout(350); r = pg.evaluate(HIT); tag = f"{w}x{h}{' touch' if touch else ''}{' guest' if guest else ''}"
         check(not r['bad'] and r['in'], f'{tag}: the Chat log button is clear of the online bar', r)
+        c = pg.evaluate(COVERS); check(not c, f'{tag}: the online bar covers neither the errand line, the player frame nor the minimap', c)
         if shots: pg.screenshot(path=os.path.join(shots, tag.replace(' ', '-') + '.png'))
       if not touch:
         pg.set_viewport_size({'width': 1280, 'height': 800}); pg.evaluate("() => document.body.classList.add('hh')"); pg.wait_for_timeout(350); r = pg.evaluate(HIT)
         check(not r['bad'] and r['in'], f"handheld size 1280x800{' guest' if guest else ''}: the Chat log button is clear of the online bar", r); pg.evaluate("() => document.body.classList.remove('hh')")
+    if touch:   # upright, something to interact with: the message lines end before the Interact button
+      pg.set_viewport_size({'width': 390, 'height': 844}); pg.evaluate("() => { const S = __SF; S.log('A long line a newcomer is given: put on the leather cap, one more rat ran up the lane, follow the golden arrow to it.'); }"); pg.wait_for_timeout(300)
+      r = pg.evaluate("""() => { const S = __SF, b = document.getElementById('b-int'), was = b.hidden; b.hidden = false; S.hudFit(); const a = b.getBoundingClientRect(), l = document.getElementById('log').getBoundingClientRect(), o = { log: [l.left, l.top, l.right, l.bottom].map(Math.round), act: [a.left, a.top, a.right, a.bottom].map(Math.round) }; b.hidden = was; return o; }""")
+      check(r['log'][2] <= r['act'][0] or r['act'][3] <= r['log'][1] or r['act'][1] >= r['log'][3], '390x844 upright: the message log ends before the Interact button', r)
     if touch:   # upright, somebody selected: the target frame beside the errand card and its help line, not over them
       for w, h in ((390, 844), (360, 740), (430, 932)):
         pg.set_viewport_size({'width': w, 'height': h}); pg.wait_for_timeout(300)

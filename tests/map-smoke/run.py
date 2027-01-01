@@ -68,6 +68,18 @@ with sync_playwright() as p:
         const sh = S.SHRINES.find(z => z.id === k[1]), dx = sh.x - g.x, dy = sh.y - g.y, want = Math.atan2((dx + dy) / 2, dx - dy) / (Math.PI / 4), got = A.indexOf(t.replace(/[^→↘↓↙←↖↑↗]/g, '')); let off = Math.abs(want - got) % 8; off = Math.min(off, 8 - off); out.push([t, +off.toFixed(2)]); }
       return out; }""")
     check(len(r) >= 5 and all(o <= 1.3 for _, o in r), 'signposts point the way the towns lie on the screen', r)
+    # no name on the world map lies under the goal's cross, seal or tag (2027-01 bug hunt: "West Bank" was hidden under the first goal)
+    HOOK = """() => { window.__txt = []; const P = CanvasRenderingContext2D.prototype, f = P.fillText; P.fillText = function (t, x, y) { const m = this.measureText(t); window.__txt.push([this.canvas.isConnected ? this.canvas.id || 'other' : '', t, x, y, x - m.width / 2, y - m.actualBoundingBoxAscent, x + m.width / 2, y + m.actualBoundingBoxDescent]); return f.apply(this, arguments); }; }"""
+    # the sheet (names) is a canvas of its own and ends with the compass N; the goal's seal is the "!" drawn on the map on screen, 19.5 above the spot
+    UNDER = """() => { let sheet = [], last = [], seal = null; for (const r of window.__txt) { if (!r[0]) { sheet.push(r); if (r[1] === 'N') { last = sheet; sheet = []; } } else if (r[0] === 'mapc' && r[1] === '!') seal = r; }
+      if (!seal) return { names: last.length, under: ['no goal seal drawn'] }; const x = seal[2], y = seal[3] + 19.5, mark = [[x - 8, y - 28, x + 8, y + 7], [x - 50, y + 13, x + 50, y + 27]];
+      return { names: last.length, under: last.filter(r => mark.some(q => r[4] < q[2] && r[6] > q[0] && r[5] < q[3] && r[7] > q[1])).map(r => r[1]) }; }"""
+    for size in [(844, 390), (1280, 720), (390, 844)]:
+        pg2 = b.new_page(viewport={'width': size[0], 'height': size[1]}); pg2.on('pageerror', lambda e: errs.append(str(e)))
+        pg2.goto('file://' + f); pg2.wait_for_timeout(500); pg2.evaluate('localStorage.clear()'); pg2.reload(); pg2.wait_for_timeout(600)
+        pg2.evaluate("o => __CC.quick(o)", {'name': 'Mapper', 'template': 'swordsman', 'town': 'abeerdoom'}); pg2.wait_for_timeout(900)
+        pg2.evaluate(HOOK); pg2.keyboard.press('m'); pg2.wait_for_timeout(900); r = pg2.evaluate(UNDER)
+        check(r['names'] > 2 and not r['under'], f'{size[0]}x{size[1]}: no map name lies under the goal marker', r); pg2.close()
     check(not errs, 'no page errors', errs[:3])
     b.close()
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

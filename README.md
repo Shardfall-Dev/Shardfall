@@ -7,7 +7,6 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 ## v0.373 — Bug hunt: several players and the world
 
 - **Party:** when the leader leaves, the lead goes to a member who is there, not to one whose place is only being kept. A deleted character no longer holds a place.
-- **Two devices or a reload:** work under way ends when your character is taken over by another connection, as it does when the line drops.
 - **At the edge of the screen** you see what really happens to the others: their deaths, clothes, names, mounts and emptied bodies.
 - **Pets:** the Pets window follows a pet that heals by itself or goes back to following after a fight.
 - **Taming together:** the animal keeps still until both tamers are done.
@@ -19,6 +18,10 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 - **A ship that turns no longer breaks off** the spell or work of those aboard.
 - **Hired vendors.** Hiring one now opens its window and says so at once (the answer came a moment before the vendor and was dropped). Your open vendor window shows a sale: the sold thing is gone and its gold is there.
 - Tests: `tests/world-smoke/hidden_behind.py`, `tests/world-smoke/crowdwalk.py`, `tests/e2e/house_flow.py`, `tests/server/unit/vendors.test.ts`, `tests/server/unit/crowd-steer.test.ts`, `tests/server/unit/disguise.test.ts`, `tests/server/unit/townsfolk.test.ts`, `tests/server/unit/ships.test.ts`, `tests/magery-smoke/disguise.js`.
+- **Upright tablets and small windows:** the online bar no longer lies over the quest line, your health bars or the minimap. Where it would, it takes two rows in the room between them.
+- **Upright phones:** the message lines end before the Interact button instead of running under it.
+- **World map:** place names move just above or below the goal marker instead of hiding under it. A new character's first map had "West Bank" covered.
+- Tests: `tests/layout-smoke/online_hud.py`, `tests/map-smoke/run.py`.
 
 ## v0.372 — More gold and reagents for new mages
 
