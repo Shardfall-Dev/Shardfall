@@ -120,10 +120,11 @@ function wmLayer(c) {
   taken.push([cw - R * 3.1, 0, cw, R * 3.1], [0, ch - 46 * D, 190 * D, ch]);
   { const el = $('#mapwhere'), cr = c.getBoundingClientRect(), k = cw / (cr.width || 1), b = el && el.textContent ? el.getBoundingClientRect() : null; if (b) taken.push([(b.left - cr.left) * k - 4 * D, (b.top - cr.top) * k - 4 * D, (b.right - cr.left) * k + 4 * D, (b.bottom - cr.top) * k + 4 * D]); }
   const fits = (x, y, w, h, force) => { const b = [x - w / 2, y - h, x + w / 2, y + h * .3]; if (!force) { if (b[2] < 12 * D || b[0] > cw - 12 * D || b[3] < 12 * D || b[1] > ch - 12 * D) return false; for (const q of taken) if (b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) return false; } taken.push(b); return true; };
-  /* the goal's cross, seal and tag are drawn on top of the sheet (wmLive): a name that would lie under them is moved just above or below */
-  const go = wmGoal(), gp = go && !wmYou().below ? mapPt(go.x, go.y) : null, mark = gp ? [[gp[0] - 12 * D, gp[1] - 30 * D, gp[0] + 12 * D, gp[1] + 9 * D], [gp[0] - 55 * D, gp[1] + 11 * D, gp[0] + 55 * D, gp[1] + 30 * D]] : [];
-  const clear = (x, y, w, h) => mark.some(q => x - w / 2 < q[2] && x + w / 2 > q[0] && y - h < q[3] && y + h * .3 > q[1]) ? (y - h / 2 < gp[1] ? gp[1] - 31 * D - h * .3 : gp[1] + 31 * D + h) : y;
-  const label = (t, x, y, font, px, fill, force, space) => { g.font = font; wmSpace(g, space || 0); const w = g.measureText(t).width + 6 * D; y = clear(x, y, w, px * 1.15); const ok = fits(x, y, w, px * 1.15, force); if (ok) wmText(g, t, x, y, font, fill, Math.max(2.5, px * .26)); wmSpace(g, 0); return ok; };
+  /* the goal's cross and seal are drawn on top of the sheet (wmLive). The name of a town or of the land is moved just above or below them;
+     a building's or a dungeon's name stays where it is, under its own mark. The goal's tag keeps off every name written here. */
+  const go = wmGoal(), gp = go && !wmYou().below ? mapPt(go.x, go.y) : null; WM.names = [];
+  const clear = (x, y, w, h) => gp && x - w / 2 < gp[0] + 12 * D && x + w / 2 > gp[0] - 12 * D && y - h < gp[1] + 9 * D && y + h * .3 > gp[1] - 30 * D ? (y - h / 2 < gp[1] ? gp[1] - 31 * D - h * .3 : gp[1] + 10 * D + h) : y;
+  const label = (t, x, y, font, px, fill, force, space, move) => { g.font = font; wmSpace(g, space || 0); const w = g.measureText(t).width + 6 * D, h = px * 1.15; if (move) y = clear(x, y, w, h); const ok = fits(x, y, w, h, force); if (ok) { wmText(g, t, x, y, font, fill, Math.max(2.5, px * .26)); WM.names.push([x - w / 2, y - h, x + w / 2, y + h * .3]); } wmSpace(g, 0); return ok; };
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
   const f = Math.max(11, Math.min(15, 9 + sc * 1.6)) * D;   // the size of an ordinary name
   /* ship routes: a dotted course over the water, a boat at each end */
@@ -133,8 +134,8 @@ function wmLayer(c) {
   /* towns: a drawn town from afar; among the streets only the name, moved up or down when something already stands there */
   const towns = ANN.towns.map(t => ({ n: t.n, x: t.x, y: t.y, cap: t.id === 'abeerdoom' })).concat([{ n: LM.quay.n, x: LM.quay.x, y: LM.quay.y }]);
   const townNames = () => { for (const t of towns) { const x = X(t.x, t.y), y = Y(t.x, t.y), k = (t.cap ? 8 : 6.5) * D * Math.min(1.25, Math.max(.8, .7 + sc * .2)), px = f * (t.cap ? 1.5 : 1.22), font = `700 ${px}px ${WM_SERIF}`;
-    if (sc < 1.6) { wmTown(g, x, y + k * .3, k, t.cap); taken.push([x - k * 1.2, y - k * 1.8, x + k * 1.2, y + k * .4]); label(t.n, x, y - k * (t.cap ? 2.7 : 1.9), font, px, WM_INK, true, 1.2 * D); }
-    else for (const dy of [-8 * D, -8 * D - px * 1.7, px * 1.9, -8 * D - px * 3.4, px * 3.6]) if (label(t.n, x, y + dy, font, px, WM_INK, false, 1.2 * D)) break; } };
+    if (sc < 1.6) { wmTown(g, x, y + k * .3, k, t.cap); taken.push([x - k * 1.2, y - k * 1.8, x + k * 1.2, y + k * .4]); label(t.n, x, y - k * (t.cap ? 2.7 : 1.9), font, px, WM_INK, true, 1.2 * D, true); }
+    else for (const dy of [-8 * D, -8 * D - px * 1.7, px * 1.9, -8 * D - px * 3.4, px * 3.6]) if (label(t.n, x, y + dy, font, px, WM_INK, false, 1.2 * D, true)) break; } };
   for (const q of ANN.gates) { const x = X(q.x, q.y), y = Y(q.x, q.y), k = 5 * D; if (x < -k * 2 || y < -k * 2 || x > cw + k * 2 || y > ch + k * 2) continue; wmMoongate(g, x, y, k); taken.push([x - k, y - k * 2, x + k, y + k * .3]); }   // moongates stand under the town names, never over them
   if (sc < 1.6) townNames();
   /* dungeon mouths (already on the old map, with their names) */
@@ -152,7 +153,7 @@ function wmLayer(c) {
   { const x = X(LM.gate.x + 6, LM.gate.y + 9), y = Y(LM.gate.x + 6, LM.gate.y + 9); if (sc > .9) label('full-loot beyond', x, y + 14 * D, `italic ${f * .8}px ${WM_HAND}`, f * .8, WM_RED); }
   /* the names of the land: wide, slanted and quiet */
   for (const l of ANN.labels) { if (l.dungeon) continue; if (l.minor && sc < (phone ? .8 : .5)) continue; const px = f * (l.minor ? .92 : 1.25);
-    label(l.minor ? l.n : l.n.toUpperCase(), X(l.x, l.y), Y(l.x, l.y), `italic ${l.minor ? 400 : 700} ${px}px ${WM_HAND}`, px, l.minor ? 'rgba(74,52,30,.92)' : 'rgba(86,58,30,.82)', false, (l.minor ? 1 : 3.5) * D); }
+    label(l.minor ? l.n : l.n.toUpperCase(), X(l.x, l.y), Y(l.x, l.y), `italic ${l.minor ? 400 : 700} ${px}px ${WM_HAND}`, px, l.minor ? 'rgba(74,52,30,.92)' : 'rgba(86,58,30,.82)', false, (l.minor ? 1 : 3.5) * D, true); }
   /* your own pins from the guilds, and the last vein surveyed */
   for (const pn of (P.cx.pins || []).concat(P.cx.vein ? [{ n: 'Surveyed: ' + P.cx.vein.n, x: P.cx.vein.x, y: P.cx.vein.y }] : [])) { const x = X(pn.x + .5, pn.y + .5), y = Y(pn.x + .5, pn.y + .5); g.fillStyle = '#1f6a66'; g.strokeStyle = WM_INK; g.lineWidth = D; g.beginPath(); g.arc(x, y, 3 * D, 0, 7); g.fill(); g.stroke(); label(pn.n, x, y + f, `italic ${f * .82}px ${WM_HAND}`, f * .82, '#14504c'); }
   /* the rose and a scale to judge a walk by */
@@ -180,7 +181,8 @@ function wmLive(g, c) {
     if (inside) { const k = 7 * D, b = Math.sin(GT * 4) * 2 * D;   // the spot: a red cross in ink, a gold seal bobbing over it
       g.strokeStyle = WM_HALO; g.lineWidth = 5 * D; g.beginPath(); g.moveTo(gx - k, gy - k); g.lineTo(gx + k, gy + k); g.moveTo(gx + k, gy - k); g.lineTo(gx - k, gy + k); g.stroke(); g.strokeStyle = WM_RED; g.lineWidth = 2.6 * D; g.stroke();
       g.fillStyle = '#e8b93a'; g.strokeStyle = WM_INK; g.lineWidth = 1.5 * D; g.beginPath(); g.arc(gx, gy - 20 * D + b, 8 * D, 0, 7); g.fill(); g.stroke(); g.fillStyle = WM_INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${12 * D}px ${WM_SERIF}`; g.fillText('!', gx, gy - 19.5 * D + b); g.textBaseline = 'alphabetic';
-      if (m > 4 && (!has || Math.hypot(gx - px[0], gy - px[1]) > 60 * D)) wmTag(g, (goal.n ? goal.n + ' · ' : 'Goal · ') + m + ' m', gx, gy + 20 * D, f, WM_RED, D); }
+      if (m > 4 && (!has || Math.hypot(gx - px[0], gy - px[1]) > 60 * D)) { const t = (goal.n ? goal.n + ' · ' : 'Goal · ') + m + ' m'; g.font = `600 ${f}px ${WM_HAND}`; const w = g.measureText(t).width + 10 * D;   // the tag goes under the cross, lower or above the seal: wherever no name is
+        const ty = [20, 42, -42].map(d => gy + d * D).find(y => !(WM.names || []).some(q => gx - w / 2 < q[2] && gx + w / 2 > q[0] && y - f * .75 < q[3] && y + f * .75 > q[1])); wmTag(g, t, gx, ty === undefined ? gy + 20 * D : ty, f, WM_RED, D); } }
     else { const a = Math.atan2(gy - ch / 2, gx - cw / 2), ex = Math.max(34 * D, Math.min(cw - 34 * D, cw / 2 + Math.cos(a) * cw)), ey = Math.max(34 * D, Math.min(ch - 34 * D, ch / 2 + Math.sin(a) * ch)), t = Math.min((ex - cw / 2) / (Math.cos(a) * cw || 1e-9), (ey - ch / 2) / (Math.sin(a) * ch || 1e-9));
       const x = cw / 2 + Math.cos(a) * cw * Math.abs(t), y = ch / 2 + Math.sin(a) * ch * Math.abs(t), qx = Math.max(34 * D, Math.min(cw - 34 * D, x)), qy = Math.max(34 * D, Math.min(ch - 34 * D, y));
       g.save(); g.translate(qx, qy); g.rotate(a); g.fillStyle = '#e8b93a'; g.strokeStyle = WM_INK; g.lineWidth = 1.6 * D; g.beginPath(); g.moveTo(15 * D, 0); g.lineTo(-8 * D, -10 * D); g.lineTo(-3 * D, 0); g.lineTo(-8 * D, 10 * D); g.closePath(); g.fill(); g.stroke(); g.restore();

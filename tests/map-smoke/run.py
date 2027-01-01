@@ -70,16 +70,19 @@ with sync_playwright() as p:
     check(len(r) >= 5 and all(o <= 1.3 for _, o in r), 'signposts point the way the towns lie on the screen', r)
     # no name on the world map lies under the goal's cross, seal or tag (2027-01 bug hunt: "West Bank" was hidden under the first goal)
     HOOK = """() => { window.__txt = []; const P = CanvasRenderingContext2D.prototype, f = P.fillText; P.fillText = function (t, x, y) { const m = this.measureText(t); window.__txt.push([this.canvas.isConnected ? this.canvas.id || 'other' : '', t, x, y, x - m.width / 2, y - m.actualBoundingBoxAscent, x + m.width / 2, y + m.actualBoundingBoxDescent]); return f.apply(this, arguments); }; }"""
-    # the sheet (names) is a canvas of its own and ends with the compass N; the goal's seal is the "!" drawn on the map on screen, 19.5 above the spot
-    UNDER = """() => { let sheet = [], last = [], seal = null; for (const r of window.__txt) { if (!r[0]) { sheet.push(r); if (r[1] === 'N') { last = sheet; sheet = []; } } else if (r[0] === 'mapc' && r[1] === '!') seal = r; }
-      if (!seal) return { names: last.length, under: ['no goal seal drawn'] }; const x = seal[2], y = seal[3] + 19.5, mark = [[x - 8, y - 28, x + 8, y + 7], [x - 50, y + 13, x + 50, y + 27]];
-      return { names: last.length, under: last.filter(r => mark.some(q => r[4] < q[2] && r[6] > q[0] && r[5] < q[3] && r[7] > q[1])).map(r => r[1]) }; }"""
-    for size in [(844, 390), (1280, 720), (390, 844)]:
-        pg2 = b.new_page(viewport={'width': size[0], 'height': size[1]}); pg2.on('pageerror', lambda e: errs.append(str(e)))
+    # the sheet (names) is a canvas of its own and ends with the compass N; on the map on screen the goal's seal is the "!" drawn 19.5 above
+    # the spot and its tag ends in " m". The tag keeps off every name; the cross and seal keep off town and land names (in capitals here).
+    # A building's name never moves (tests/stability-smoke/audit101.py).
+    UNDER = """() => { const D = DPR_, W = window.__txt; let sheet = [], last = [], seal = null, tag = null; for (const r of W) { if (!r[0]) { sheet.push(r); if (r[1] === 'N') { last = sheet; sheet = []; } } else if (r[0] === 'mapc') { if (r[1] === '!') seal = r; if (/ · \\d+ m$/.test(r[1])) tag = r; } }
+      if (!seal || !tag) return { names: last.length, under: ['no goal seal or tag drawn'] }; const x = seal[2], y = seal[3] + 19.5 * D, cross = [x - 8 * D, y - 28 * D, x + 8 * D, y + 7 * D], t = [tag[4] - 4 * D, tag[5] - 3 * D, tag[6] + 4 * D, tag[7] + 3 * D];
+      const hit = (r, q) => r[4] < q[2] && r[6] > q[0] && r[5] < q[3] && r[7] > q[1];
+      return { names: last.length, under: last.filter(r => hit(r, t) || (r[1] === r[1].toUpperCase() && r[1].length > 2 && hit(r, cross))).map(r => r[1]) }; }"""
+    for w, h, dpr in [(844, 390, 1), (844, 390, 3), (1280, 720, 1), (390, 844, 1), (390, 844, 3)]:
+        ctx = b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, has_touch=dpr > 1, is_mobile=dpr > 1); pg2 = ctx.new_page(); pg2.on('pageerror', lambda e: errs.append(str(e)))
         pg2.goto('file://' + f); pg2.wait_for_timeout(500); pg2.evaluate('localStorage.clear()'); pg2.reload(); pg2.wait_for_timeout(600)
         pg2.evaluate("o => __CC.quick(o)", {'name': 'Mapper', 'template': 'swordsman', 'town': 'abeerdoom'}); pg2.wait_for_timeout(900)
-        pg2.evaluate(HOOK); pg2.keyboard.press('m'); pg2.wait_for_timeout(900); r = pg2.evaluate(UNDER)
-        check(r['names'] > 2 and not r['under'], f'{size[0]}x{size[1]}: no map name lies under the goal marker', r); pg2.close()
+        pg2.evaluate(HOOK); pg2.keyboard.press('m'); pg2.wait_for_timeout(900); r = pg2.evaluate(UNDER.replace('DPR_', '__SF.DPR'))
+        check(r['names'] > 2 and not r['under'], f'{w}x{h} at {dpr}x: no map name lies under the goal marker', r); ctx.close()
     check(not errs, 'no page errors', errs[:3])
     b.close()
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)
