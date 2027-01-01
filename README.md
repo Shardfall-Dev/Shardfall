@@ -4,6 +4,15 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## vNEXT — Several players at once
+
+- **Party:** when the leader leaves, the lead goes to a member who is there, not to one whose place is only being kept. A deleted character no longer holds a place.
+- **Two devices or a reload:** work under way ends when your character is taken over by another connection, as it does when the line drops.
+- **At the edge of the screen** you see what really happens to the others: their deaths, clothes, names, mounts and emptied bodies.
+- **Pets:** the Pets window follows a pet that heals by itself or goes back to following after a fight.
+- **Taming together:** the animal keeps still until both tamers are done.
+- Tests: `tests/server/several-players.test.ts`. Notes: `docs/server/SOCIAL.md`, `docs/server/PETS.md`.
+
 ## v0.372 — More gold and reagents for new mages
 
 - **Every quest pays reagents to a mage:** with Magery 30 or more, 10 black pearls and 10 nightshade on top of its reward, once for each quest.

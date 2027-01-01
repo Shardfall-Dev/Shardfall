@@ -45951,6 +45951,7 @@ function owPetNews(p, t) {
   if (p.ph === 'failed') { P.task = null; log('You fail to tame the creature.'); if (p.angry) log('You seem to anger the beast!', '#ff8a6a'); return; }
   if (p.ph === 'tamed') { P.task = null; W.tamedNid = p.t; log('It seems to accept you as master.', '#7ee08a'); { const h = SF_RAREHUES.clean(p.type, p.hue); if (h) log(`Its ${SF_RAREHUES.gradeName(h)} ${SF_RAREHUES.HUES[h].n} coat is yours now; it keeps it for life.`, '#ffe08a'); } return; }
   if (p.ph === 'order') { if (t) t.order = p.order; return; }
+  if (p.ph === 'now') { for (const r of Array.isArray(p.l) ? p.l : []) { const e = Array.isArray(r) && owEnt(r[0]); if (e && e.kind === 'pet') { if (Number.isFinite(r[1])) e.hp = r[1]; if (typeof r[2] === 'string') e.order = r[2]; } } return; }   // healed by itself, or back to following after a fight
   if (p.ph === 'unseen') { log(cap1(nm) + ' cannot see you.'); return; }
   if (p.ph === 'balked') { log(cap1(nm) + ' looks at you and winces.'); return; }
   if (p.ph === 'released') { if (P.sel === t) P.sel = null; const sl = p.summon && SUMMON_LOOK[String(p.type || '').replace('conj:', '')];
