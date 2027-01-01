@@ -35507,8 +35507,11 @@ renderTarget = function () {
     if (m.acts || TGT.more) h += `<div class="acts tf-acts">${m.acts}${TGT.more ? m.more : ''}</div>`;
   }
   if (h === TGT.h && !el.hidden) return;
+  if (TGT.press && !el.hidden && TGT.press.sel === P.sel && performance.now() - TGT.press.t < 1500) return;   // a button under a finger stays put: every metre the creature moved rebuilt the card, and a press that fell across it was lost
   const appear = el.hidden; TGT.h = h; el.innerHTML = h; el._h = h; el.hidden = false; if (appear) { el.classList.remove('pop-in'); void el.offsetWidth; el.classList.add('pop-in'); }
 };
+addEventListener('pointerdown', e => { TGT.press = P && e.target.closest && e.target.closest('#tgt [data-a]') ? { sel: P.sel, t: performance.now() } : null; }, true);
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { if (TGT.press) setTimeout(() => { TGT.press = null; }, 0); }, true);   // the click comes right after the release
 Object.assign(ACT, { desel: () => tgtClear('manual'), tfmore: () => { TGT.more = !TGT.more; } });
 /* Escape with nothing open: a spell being prepared or held goes first (alone), then aim, task and armed attack, then the target */
 function escapeWorld() {
