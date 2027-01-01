@@ -5,7 +5,7 @@ description: Blue, grey and red names, murder counts, town guards, full loot, bo
 rows: [D1, D2, D3, D4, D5, D10, A4]
 order: 45
 ---
-Anniabreen keeps the law of the old days, offline and online alike. Your name is **blue** while you are innocent, **grey** while you are a criminal and **red** as a murderer.
+Anniabreen keeps the law of the old days. Your name is **blue** while you are innocent, **grey** while you are a criminal and **red** as a murderer.
 
 ## Names, crimes and murder
 

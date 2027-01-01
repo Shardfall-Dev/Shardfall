@@ -1,13 +1,13 @@
 ---
 title: Troubleshooting and questions
 nav: FAQ
-description: Short answers to common questions about playing Anniabreen Online: saves, phones, controllers, online and offline play.
+description: Short answers to common questions about playing Anniabreen Online: saves, phones, controllers and playing online.
 rows: [G1, G2, G3, G4, G9]
 order: 90
 ---
 ## Can I play online yet?
 
-Yes, in the open beta. It is free, needs no key and is for players 16 or older. There are 200 places and 50 players can be online at once. Press [Play now](https://test.anniabreen.com/), and join our [Discord](https://discord.gg/g5gNRxPzNM). All characters and everything they own are wiped before launch. The first start loads a few MB and usually takes a few seconds. More art and sound load as you explore, so Wi-Fi is nicer the first time. At most five new accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play Online** again; you come back to the same spot. The full launch is still to come.
+Yes, in the open beta. It is free, needs no key and is for players 16 or older. There are 200 places and 50 players can be online at once. Press [Play now](https://test.anniabreen.com/), and join our [Discord](https://discord.gg/g5gNRxPzNM). All characters and everything they own are wiped before launch. The first start loads a few MB and usually takes a few seconds. More art and sound load as you explore, so Wi-Fi is nicer the first time. At most five new accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play** again; you come back to the same spot. The full launch is still to come.
 
 ## What do I keep from the beta?
 
@@ -15,11 +15,11 @@ The names of the characters you have played, a beta cape and the title Beta Vete
 
 ## How do I sign in?
 
-Online play uses an account: sign up with an email address and confirm it, and reset a forgotten password by email. When the title shows **Play now**, you can also start as a guest without an email: the character is deleted after 7 days unless you add one, and then it stays with everything on it. The single-player game needs no account.
+Online play uses an account: sign up with an email address and confirm it, and reset a forgotten password by email. When the title shows **Play now**, you can also start as a guest without an email: the character is deleted after 7 days unless you add one, and then it stays with everything on it.
 
 ## Where is my character saved?
 
-Offline, in your browser on that device. Clearing the browser's site data deletes it. Old saves keep loading when the game is updated. An offline save is never used online: online characters live on the server.
+On the server, with your account. The game is played online only. If you once played alone in your browser, that character is still saved there and has not been deleted, but it cannot be moved online.
 
 ## Does it work on a phone?
 

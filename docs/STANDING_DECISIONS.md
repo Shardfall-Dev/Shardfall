@@ -218,6 +218,11 @@ Asmax answered, word for word: "Yes make town trades t?profitable".
   change sends every Play link to the realm and stops publishing the offline game on GitHub Pages. The offline build stays in
   the repository for tests, CI and trailer capture. Sign-up: email, Google and Discord (Apple needs a paid developer account;
   off unless the owner asks).
+- 2027-01-01 22:48 UTC: "Can we delete single player? Maybe people play that and we not tracking". **The public test realm
+  (test.anniabreen.com) is online only too** (`ONLINE_ONLY=true` in `server/deploy/fly.staging.toml`): no public page offers a
+  game alone, and a server that does not answer says "try again". A character played alone stays saved in its browser, and
+  the title says so. The offline code stays for tests, simulations and trailer capture; the password-locked test build at
+  /play/ stays for testers.
 
 ## Hosting and repository (owner, 2026-12-14 and 2026-12-15)
 

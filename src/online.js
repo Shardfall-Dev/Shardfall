@@ -399,7 +399,7 @@ function onFrame(title, body, wide) {
 function onHtml() {
   const v = ON.view, busy = ON.busy ? ' disabled' : '';
   if (v === 'loading') return onFrame('Connecting…', '<p class="ccnote">Reaching the Anniabreen Online server.</p>');
-  if (v === 'unavailable' && (ON.unsure || onHosted() && !ON.err)) return onFrame('No answer from the server', onStuckHtml());
+  if (v === 'unavailable' && (ON.unsure || ON_ONLY || onHosted())) return onFrame('No answer from the server', onStuckHtml());   // the realm's own page: try again, never a game alone
   if (v === 'unavailable') return onFrame('Online play is not available here', `<p>${ON.err ? onEsc(ON.err) : 'This copy of the game is not connected to an Anniabreen Online server (for example the GitHub Pages build). Online play needs the server.'}</p>
     <p class="ccnote">Offline play works exactly as before and your saved character is untouched.</p><div class="ccmenu">${ccBtn('on-home', 'Back to the title', {}, 'pri big')}</div>`);
   if (v === 'signin') return onFrame('Sign in', `${guestSigninNote()}<form class="onform" data-f="signin" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="username" inputmode="email" required maxlength="254"')}

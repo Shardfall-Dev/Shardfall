@@ -5,7 +5,7 @@ description: How dye tubs colour cloth and how to write, sign and keep a book in
 rows: [F10]
 order: 64
 ---
-Two small pleasures of the realm, the same offline and online.
+Two small pleasures of the realm.
 
 ## Dye tubs
 
