@@ -16,7 +16,7 @@ own names. Offline and online, one set of rules: `src/disguise.js` (`SF.DISGUISE
 | Taking it off | Any time, free ("Take off"). |
 
 The kit's names are kept: no new character may be created with one (`CR.checkName`), and a character who enters the world with a
-name someone is wearing strips that disguise. So a borrowed name never copies a real one.
+name someone is wearing strips that disguise. So a borrowed name never copies a real one. A kit also never gives the same player one of the last twelve names it gave them (`K.LAST_WORN`).
 
 ## What a disguise never changes
 

@@ -144,6 +144,7 @@ test('UOR-4a: stocking, prices, buying with backpack then bank gold, the owner t
   assert.equal(SF.count(b.ch.pack, 'gold'), 0); assert.equal(SF.count(b.ch.bank, 'gold'), 350, '100 from the pack, 150 from the bank');
   assert.ok(b.ch.pack.items.some((i: any) => i.sid === blade.sid), 'the very item, same id'); assert.equal(v.gold, 250); assert.equal(v.goods.length, 1);
   assert.match(last(out, o, 'sold').msg, /sold .* to Piran for 250 gold/);
+  assert.equal(last(out, o, 'sold').item, blade.sid); assert.equal(last(out, o, 'sold').gold, 250, 'the hirer\'s open window can show the sale');
   const j = L.takeCharacter(bid).find(e => e.op === 'vendor.buy')!; assert.deepEqual(j.moves, { [bid]: -250, [holder(v.id)]: 250 }); assert.equal(j.category, null, 'a transfer, not a sink');
   // the vendor is the buyer's until that write commits: the owner and other buyers wait
   assert.equal(v.dirtyBy, bid); assert.match(w.vendor(ownerId, { op: 'collect', at: v.keeper.nid })!, /busy/);

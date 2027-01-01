@@ -134,13 +134,15 @@ function genShopSigns() {
   }
 }
 function drawShopSign(g, p) {
-  const S = p.sign; g.strokeStyle = '#2a2622'; g.lineWidth = 3; g.lineCap = 'round';
+  const S = p.sign, ga = g.globalAlpha; if (COVER.on && coversYou(S.bx, S.by, S.bw, S.bh + 14)) g.globalAlpha = ga * .45;   // over your head: see-through (game.js drawPiece)
+  g.strokeStyle = '#2a2622'; g.lineWidth = 3; g.lineCap = 'round';
   g.beginPath(); g.moveTo(S.X, S.Y); g.lineTo(S.ax, S.ay); g.stroke();   // the iron arm
   g.lineWidth = 2; g.beginPath(); g.moveTo(S.X, S.Y + 12); g.lineTo(S.X + (S.ax - S.X) * .45, S.Y + (S.ay - S.Y) * .45); g.stroke();   // its strut
   g.fillStyle = '#2a2622'; g.fillRect(S.X - 2, S.Y - 3, 4, 17);   // wall plate
   const im = signImg(S.k);
   if (im) { const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = true; g.drawImage(im, S.bx, S.by, S.bw, S.bh); g.imageSmoothingEnabled = sm; }
   else { g.fillStyle = '#5a3c22'; g.fillRect(S.bx + 4, S.by + 8, S.bw - 8, S.bh - 12); }   // the painting still decoding
+  g.globalAlpha = ga;
 }
 /* the sign under a world-pixel point (screenToWorld's wx, wy), nearest the viewer first */
 function signAtScreen(wx, wy) { let best = null; for (const S of SIGN.list) if (wx >= S.bx && wx <= S.bx + S.bw && wy >= S.by + 4 && wy <= S.by + S.bh && (!best || S.x + S.y > best.x + best.y)) best = S; return best; }

@@ -16,7 +16,7 @@ export const GUISE_NAMES = ['Hooded traveller', 'Grey wanderer', 'Marsh pilgrim'
 
 /* what a character's casting state (a.mg) carries: the borrowed name and shape, each with the world time it ends */
 /* SBX-6: a disguise kit's face is the same disguise, marked kit with the changed look (src/disguise.js SF.DISGUISE) */
-export interface Guise { disguise?: { name: string; until: number; look?: any; kit?: 1 }; form?: { type: string; until: number }; lastForm?: string }
+export interface Guise { disguise?: { name: string; until: number; look?: any; kit?: 1 }; form?: { type: string; until: number }; lastForm?: string; worn?: string[] }   // worn: the kit names borrowed lately (SF.DISGUISE.pickName)
 
 /* magic.js effectOn 'disguise'. Returns the name and the seconds. */
 export function castDisguise(SF: any, g: Guise, M: number, now: number, rng: () => number): { name: string; dur: number } {

@@ -41,7 +41,7 @@ nobody to party with.
 - **Rules** (`server/src/world/party.ts`, `World.party`). Inviting someone with no party makes you the leader of a new party
   once they accept; in a party only the leader invites. At most `P.PARTY_MAX` (10) members. Nobody already in a party can be
   invited. An invitation stands 30 s (`PARTY.inviteFor`), one per invited character (a newer one replaces it), and a character
-  invites at most every 2 s. When the leader leaves, the next member leads; a party left with one member ends. An invitation
+  invites at most every 2 s. When the leader leaves, the longest-standing member who is in the world leads (one whose place is only kept, when nobody else is left); a party left with one member ends. An invitation
   from someone the invited player ignores (MP-08a) goes nowhere and nobody is told.
 - **Shared kills** (2026-12-26, [../design/QUEST_DIFFICULTY.md](../design/QUEST_DIFFICULTY.md)). A member's killing blow counts for every living member
   within `PARTY.questNear` (20 m) of them, for the Winter Ledger's dungeon steps only (`PARTY_KILL`, `quests.ts`). Work that asks for your
@@ -62,7 +62,8 @@ nobody to party with.
   connection dropped or whose page reloaded keeps its place for `PARTY.keepFor` (5 minutes from the drop), also when its body has
   already left the world (a Greenhand's does after 10 seconds). The others hear it, and the Party window shows *lost the connection,
   place kept*. A leader still leads; anyone may leave, and a leader may remove the missing member. Meanwhile nobody may loot by party
-  right what is theirs. Leaving the world on purpose from a safe place leaves the party at once, as before.
+  right what is theirs. Leaving the world on purpose from a safe place leaves the party at once, as before. A kept place ends at once when its
+  character is deleted.
 - **Page.** Another player's target frame ⋯ offers **Invite to party** (or **Remove from party** for the leader, with a *Party*
   chip on members); an invitation opens the **Party** window with Accept / Decline; your own target frame has **Party** while
   you are in one. The window lists members (★ the leader, health, distance or *far away*), the loot switch and Leave party.

@@ -55,11 +55,13 @@ export function inviteRefusal(p: Party | undefined, self: string, targetParty: P
   return null;
 }
 
-/* take a member out: leader is the new leader's id when the leader changed; ended when one member or none is left */
+/* take a member out: leader is the new leader's id when the leader changed; ended when one member or none is left. The lead goes to the
+   member longest in the party of those in the world, and to one whose place is only kept when nobody else is left: an absent leader can
+   neither invite nor remove anyone */
 export function dropMember(p: Party, id: string): { leader: string | null; ended: boolean } {
   p.members = p.members.filter(m => m.id !== id);
   if (p.members.length < 2) return { leader: null, ended: true };
-  if (p.leader === id) { p.leader = p.members[0].id; return { leader: p.leader, ended: false }; }
+  if (p.leader === id) { p.leader = (p.members.find(m => !m.away) || p.members[0]).id; return { leader: p.leader, ended: false }; }
   return { leader: null, ended: false };
 }
 

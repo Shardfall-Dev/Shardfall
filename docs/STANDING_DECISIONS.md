@@ -109,7 +109,7 @@ recommended answer was taken under the owner's go-ahead ("Lfg", 2026-12-13, with
   without breaking full loot or Weapon System V1.1. They never take the other game's names or wording: no "Bulk Order Deed", "BOD",
   "Champion Spawn" or the like, in code, data, docs or text a player sees.
 - First built: **work orders** (SBX-3, `src/workorders.js` `SF.WORK`, `docs/design/WORK_ORDERS.md`). Pay comes out of the keeper's
-  purse (D-03, at most 600 gold an order, so a fresh purse pays it offline and online); rewards are materials, fine tools and rare
+  purse (D-03, at most 1,000 gold an order online and 600 offline, so a fresh purse pays it; raised from 600 on 2027-01-01, Asmax: "Yes for smith"); rewards are materials, fine tools and rare
   dyes, never a stat or a fighting bonus.
 
 ## Bounties only on reds (2026-12-13)

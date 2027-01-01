@@ -34,13 +34,16 @@ function vnNews(p) {
     return;
   }
   if (p.op === 'view') {
-    const e = ONW.remotes.get(p.nid); if (!e) return;
+    const e = ONW.remotes.get(p.nid);
+    /* a vendor just hired: its window is sent a moment before the vendor itself comes into view. It was dropped, so hiring one opened
+       nothing and said nothing (bug hunt 2027-01-01) */
+    if (!e) { const tries = (p.tries || 0) + 1, W = ONW; if (tries <= 30) setTimeout(() => { if (ONW === W && ONW) vnNews(Object.assign(p, { tries })); }, 100); return; }
     VND.view = p; P.talkTo = e; if (typeof p.name === 'string') e.name = p.name; e.quit = !!p.quit;
     if (p.msg) log(p.msg, '#e8d8b0');
     if (PANEL !== 'vendor') { openPanel('vendor'); try { snd('ui.open'); } catch (x) { } } else renderPanel();
     return;
   }
-  if (p.op === 'sold') { log(p.msg || 'Your vendor made a sale.', '#a0e0a0'); try { snd('loot.coin'); } catch (x) { } return; }
+  if (p.op === 'sold') { log(p.msg || 'Your vendor made a sale.', '#a0e0a0'); try { snd('loot.coin'); } catch (x) { } vnSold(p); return; }
   if (p.op === 'quit') { log(p.msg || 'Your vendor has quit.', '#ffb070'); return; }
   if (p.op === 'gone') { log(p.msg || 'The vendor leaves.', '#e8d8b0'); if (VND.view && VND.view.id === p.id) { VND.view = null; if (PANEL === 'vendor') closePanel(); } P.talkTo = null; return; }
 }
@@ -73,6 +76,13 @@ function vnPanel() {
   return [String(v.name).split(',')[0] + (v.quit ? ' (closed)' : ', vendor'), h];
 }
 PANELS.vendor = vnPanel;
+/* the hirer's open window after a sale: the good is gone and the gold is there. While something is being typed the window waits for the
+   next answer, so a sale never wipes a half-written price */
+function vnSold(p) {
+  const v = VND.view; if (!v || v.id !== p.id || !p.item) return;
+  v.goods = v.goods.filter(g => g.id !== p.item); if (Number.isFinite(p.gold)) v.gold = p.gold;
+  const f = document.activeElement; if (PANEL === 'vendor' && !(f && f.tagName === 'INPUT' && f.closest && f.closest('#panel'))) renderPanel();
+}
 function vnSend(p) { const v = VND.view; if (!v) return; owSend('vendor', Object.assign({ at: v.nid }, p)); }
 const vnNum = id => { const el = document.getElementById(id); const n = el ? Math.floor(+el.value) : NaN; return Number.isSafeInteger(n) ? n : NaN; };
 ACT.vnbuy = d => { vnSend({ op: 'buy', item: d.s, price: +d.p }); try { snd('loot.coin'); } catch (x) { } };

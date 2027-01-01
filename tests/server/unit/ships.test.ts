@@ -408,4 +408,7 @@ test('a sailing deck carries you, it does not walk you: a spell is prepared, an 
   assert.ok(Math.hypot(sh.x - x, sh.y - y) > .5, 'she sailed on'); assert.ok(Math.hypot(a.s.x - shot.x0, a.s.y - shot.y0) < 1e-6, 'the shot counts no step'); (w as any).shots.length = 0;
   assert.ok(out.some(m => m[0] === a && m[1] === 'combat' && m[2].k === 'spell' && m[2].ph === 'held'), 'the spell is held');
   w.cast('Mara', { op: 'cancel' }); a.mana = 50; ticks(w, 3); assert.equal(w.cast('Mara', { op: 'prep', spell: sp.id }), null); (a.mg as any).prep.x0 -= SF.PREP_DRIFT + .05; w.step(); assert.equal((a.mg as any).prep, null, 'a step of your own still loses it');
+  /* 2027-01-01: the same when she turns about: her deck swings them round, they take no step */
+  w.ship('Mara', { op: 'order', text: 'Stop' }); ticks(w, 3); a.mana = 50; assert.equal(w.cast('Mara', { op: 'prep', spell: sp.id }), null); const bx = a.s.x, by = a.s.y;
+  w.ship('Mara', { op: 'order', text: 'Come about' }); assert.ok(Math.hypot(a.s.x - bx, a.s.y - by) > .5, 'the turn carried the caster round'); w.step(); w.step(); assert.ok((a.mg as any).prep, 'the spell goes on through a turn');
 });

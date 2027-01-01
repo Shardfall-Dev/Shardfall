@@ -4,6 +4,36 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.373 — Bug hunt: several players and the world
+
+- **Party:** when the leader leaves, the lead goes to a member who is there, not to one whose place is only being kept. A deleted character no longer holds a place.
+- **At the edge of the screen** you see what really happens to the others: their deaths, clothes, names, mounts and emptied bodies.
+- **Pets:** the Pets window follows a pet that heals by itself or goes back to following after a fight.
+- **Taming together:** the animal keeps still until both tamers are done.
+- Tests: `tests/server/several-players.test.ts`. Notes: `docs/server/SOCIAL.md`, `docs/server/PETS.md`.
+- **You stay in sight.** Hearths, shop signs, statues, pillars, big trees, towers, moongates, two-storey roofs and the castle gatehouse turn see-through while you stand behind them. Of 74,495 walkable spots beside scenery in the towns and dungeons, 1,247 hid you almost completely; 53 are left, where several see-through walls stand one behind another and you show faintly.
+- **Creatures and people no longer walk through each other.** Two meeting head-on now step to different sides, and bodies that overlap push apart.
+- **Two townspeople no longer stay standing inside each other:** whoever goes to the next stop first steps away, however near that stop is.
+- **A new disguise never gives one of your last twelve names again.**
+- **A ship that turns no longer breaks off** the spell or work of those aboard.
+- **Hired vendors.** Hiring one now opens its window and says so at once (the answer came a moment before the vendor and was dropped). Your open vendor window shows a sale: the sold thing is gone and its gold is there.
+- Tests: `tests/world-smoke/hidden_behind.py`, `tests/world-smoke/crowdwalk.py`, `tests/e2e/house_flow.py`, `tests/server/unit/vendors.test.ts`, `tests/server/unit/crowd-steer.test.ts`, `tests/server/unit/disguise.test.ts`, `tests/server/unit/townsfolk.test.ts`, `tests/server/unit/ships.test.ts`, `tests/magery-smoke/disguise.js`.
+- **Upright tablets and small windows:** the online bar no longer lies over the quest line, your health bars or the minimap. Where it would, it takes two rows in the room between them.
+- **Upright phones:** the message lines end before the Interact button instead of running under it.
+- **World map:** on a new character's first map the goal marker covered "West Bank". Its tag now goes where no name is written, town and land names move clear of its cross and seal, and a building's name stays under its building.
+- Tests: `tests/layout-smoke/online_hud.py`, `tests/map-smoke/run.py`.
+- **Hunts from the notice board** count whatever you bring down: by weapon, by its bleed, venom or second blow, by spell, or by a pet or summon beside you (20 m). A friend's kill still does not count.
+- **Online, a hunt you took is kept while you are away** and through a restart of the realm, with its count. While nobody who took it is in the world, its poster may take it down.
+- **A lapsed hunt frees its place.** You may hold three hunts. One left from yesterday (single-player), or one somebody else finished (online), was on no board to claim or drop, and still kept you from taking another.
+- **Work orders pay up to 1,000 gold online** (they stopped at 600). About one in ten of a grandmaster smith's orders now pays less than the shop counter would for the same pieces; it was one in three. In single-player the limit stays 600, because that is all a shop's purse holds there.
+- **Two hunters, one hunt:** whoever took the same hunt hears at once that somebody else was paid for it.
+- **Loose rivets are iron rivets.** Rivets found in caches near Mynoc, or in a smith's pocket, carried no metal: no recipe and no quest took them, and they lay in a heap of their own.
+- **At the 700 skill cap** the page shows every skill that paid for a gain. When two skills set to Lower paid for one, the second looked too high until you came back.
+- The new player's extra gold lies in one heap with the creature's other coins.
+- **A press on the target card counts** while the creature moves. About one press in six on Tame or Pets attack was lost when the creature took a step under it.
+- Played without finding a bug, the economy run on v0.372, and what was not tested: `docs/qa/2027-01-01-quests-and-progress.md`.
+- Tests: `tests/server/unit/contracts.test.ts`, `tests/server/unit/work-orders.test.ts`, `tests/server/unit/greenhand.test.ts`, `tests/magery-smoke/contracts.js`, `tests/magery-smoke/workorders.js`, `tests/ui-smoke/run.py`, `tests/rules.test.js`, `tests/skills-gain.test.js`.
+
 ## v0.372 — More gold and reagents for new mages
 
 - **Every quest pays reagents to a mage:** with Magery 30 or more, 10 black pearls and 10 nightshade on top of its reward, once for each quest.

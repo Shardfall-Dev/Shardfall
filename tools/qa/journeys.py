@@ -1,11 +1,11 @@
 # Whole journeys, played for up to an hour each: melee, mage, archer, tamer, miner and smith, an explorer who follows no errand, and a
 # returning player (owner's QA brief 2026-12-29). Built on first_adventure.py: every act is a key or a mouse click on what is on the screen;
 # the page and the server are only READ (where things are, whether the two agree). The one thing set by hand is the returning player's past.
-# usage: TEST_ADMIN_DATABASE_URL=… python3 tools/qa/journeys.py [melee mage archer tamer smith explorer returning] [--minutes 60] [--out DIR]
+# usage: TEST_ADMIN_DATABASE_URL=… python3 tools/qa/journeys.py [melee mage archer tamer smith explorer returning mage2 tamer2] [--minutes 60] [--out DIR]
 # writes DIR/<journey>.jsonl (every event, line and check), a screenshot a minute, and a summary at 5, 15, 30 and 60 minutes
 import asyncio, json, math, os, re, sys, time
 argv = sys.argv[1:]; opt = lambda n, d: argv[argv.index(n) + 1] if n in argv else d
-MIN = float(opt('--minutes', 60)); OUT = opt('--out', '/tmp/journeys'); JS = [a for a in argv if a in ('melee', 'mage', 'archer', 'tamer', 'smith', 'explorer', 'returning', 'fallen')] or ['melee', 'mage', 'archer', 'tamer', 'smith', 'explorer', 'returning']
+MIN = float(opt('--minutes', 60)); OUT = opt('--out', '/tmp/journeys'); JS = [a for a in argv if a in ('melee', 'mage', 'archer', 'tamer', 'smith', 'explorer', 'returning', 'fallen', 'mage2', 'tamer2')] or ['melee', 'mage', 'archer', 'tamer', 'smith', 'explorer', 'returning']
 sys.argv = ['x', '--online']; ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path[:0] = [os.path.join(ROOT, 'tools', 'qa'), os.path.join(ROOT, 'tests', 'e2e')]
 import first_adventure as FA
 from playwright.async_api import async_playwright
@@ -49,7 +49,7 @@ class J(FA.Bot):
     s.down = want
   # ---- the watcher beside the player: every line of the log, page against server, a picture a minute, checkpoints ----
   async def watch(s, name):
-    n, marks = 0, [5, 15, 30, 60]; last = None
+    n, marks = 0, [5, 15, 30, 60, 90, 120]; last = None
     while True:
       await asyncio.sleep(3); n += 1
       try:
@@ -214,6 +214,7 @@ class J(FA.Bot):
     while time.time() - t < 420:
       v = await s.eye()
       if not v['ghost']: break
+      if v['y'] < 200 and v['x'] < 200 and time.time() - t > 20 and await s.ck('[data-a=ghostret]', 2): s.say('back to the shrine by the ghost panel’s button'); continue   # below ground: the way out is the panel's button
       if not v['tip'].startswith('Press'):   # the golden arrow leads a ghost to the nearest healer or shrine
         r = await s.p.evaluate("() => { const S = __SF, P = S.P, L = [...(S.HEALERS || []), ...(S.SHRINES || []), ...S.ents.filter(e => e.kind === 'npc' && e.role === 'healer')]; return L.map(e => [e.x, e.y]).sort((a, b) => Math.hypot(a[0] - P.x, a[1] - P.y) - Math.hypot(b[0] - P.x, b[1] - P.y))[0]; }")
         if r: await s.ghostgo({'x': r[0], 'y': r[1]}, 60)
@@ -252,6 +253,7 @@ class J(FA.Bot):
       await s.shut(); await s.key('e', 1); v = await s.eye()
       if v['panel'] and v['panel'] != 'craft' and v['talk'] and v['talk'].startswith(who): s.mark('spoke to a person', who=v['talk']); return True
       s.ev('talkmiss', who=who, got=[v['panel'], v['talk']], last=s.lines[-2:], tip=v['tip']); await s.shut()
+      if 'onto the stairs' in ' '.join(s.lines[-1:]): await s.go(p[0], p[1], .3, 20, lambda q: math.hypot(q['x'] - p[0], q['y'] - p[1]) > 60); await asyncio.sleep(1); continue
       e = await s.p.evaluate("n => { const S = __SF, e = S.ents.find(e => e.kind === 'npc' && !e.gone && (e.name || '').startsWith(n)); if (!e) return null; const q = S.pxOf(e.x, e.y); return [(q[0] - S.CAM.x) / S.CAM.f, (q[1] - S.CAM.y) / S.CAM.f]; }", who)
       if e: await s.p.mouse.dblclick(e[0], e[1] - 20); await asyncio.sleep(1); v = await s.eye()
       if v['panel'] and v['panel'] != 'craft' and v['talk'] and v['talk'].startswith(who): s.say('E beside', who, 'did not open their window; a double-click did'); return True
@@ -635,15 +637,94 @@ async def fallen(s):   # somebody with gear to lose dies far from town, comes ba
   i = 0
   while not s.deaths and F: h = F[i % len(F)]; i += 1; await s.hunt(lambda m: not m['calm'], lambda v: s.deaths > 0, 150, None, lambda v: (h[0], h[1], h[2]))
   v = await s.eye(); s.say('after it all wears', v['eq'], 'carries', sorted(i[:2] for i in v['pack'])); await s.wearall(); v = await s.eye(); s.say('dressed again', v['eq'], 'same as before', {k: x[0] for k, x in v['eq'].items()} == {k: x[0] for k, x in worn.items()}); await s.pic('dressed')
+# ---- past the first hour (2027-01-01): a grown mage and a grown tamer, the board's hunts, leaving the world in between, and the Winter Ledger ----
+PASTS = {
+  'mage2': dict(tag='Mag', x=412, y=1050, stats=[100, 25, 100], bank=2500, skills=dict(magery=900, evaluatingintelligence=850, meditation=700, resistingspells=600, macefighting=500, tactics=400, healing=400), items=[['gold', 2500], ['bandage', 60], ['black_pearl', 150], ['mandrake_root', 150], ['sulfurous_ash', 150], ['garlic', 60], ['ginseng', 60], ['spider_silk', 60], ['nightshade', 150], ['scroll.42', 1], ['leather_tunic', 1], ['leather_leggings', 1], ['leather_sleeves', 1], ['leather_gloves', 1], ['leather_gorget', 1], ['leather_cap', 1]]),
+  'tamer2': dict(tag='Tam', x=412, y=1050, stats=[100, 45, 80], bank=2500, skills=dict(animaltaming=760, animallore=750, veterinary=700, macefighting=650, tactics=600, healing=600, anatomy=400), items=[['gold', 1500], ['bandage', 200], ['leather_tunic', 1], ['leather_leggings', 1]])}
+POST = """const B = W.contractsOf('anniabreen'), now = Date.now(), id = () => globalThis.crypto.randomUUID(), me = id(), ac = id();
+  for (const [mon, n, reward] of L) for (let i = 0; i < 2; i++) B.add({ k: 'c', id: id(), kind: 'hunt', town: 'abeerdoom', owner: me, acct: ac, by: 'Old Garret', at: now, exp: now + 6 * 864e5, reward, fee: 10, note: '', mon, n, rev: 1, dirtyBy: null, base: null, inDb: false, sent: null, gone: false });
+  return B.contracts().length;"""
+async def board(s, act):   # the notice board at the West Bank: take every hunt it offers, or claim
+  if not await s.at('Aldous Penwright'): return 0
+  await s.ck('#panel [data-a=bdopen]', 1.2); n = 0
+  for _ in range(3):
+    if not await s.ck(f'#panel [data-a={act}]', 1.2): break
+    n += 1; s.say(act, re.sub(r'\s+', ' ', await s.p.evaluate("() => (document.querySelector('#panel .note, #panel') || {}).innerText || ''"))[:260])
+  await s.pic(f'board-{act}'); await s.shut(); return n
+async def counts(s): return await asyncio.to_thread(s.r.do, "const a = [...W.actors.values()].find(a => a.info && a.info.name === name); const t = a && W.contractTaken.get(a.characterId), B = W.contractsOf('anniabreen'); return t ? [...t].map(([id, n]) => { const c = B.byId.get(id); return c && !c.gone ? [c.mon, n, c.n] : null; }).filter(Boolean) : [];", name=s.who)
+async def leave(s):   # out to the title by the page itself, a minute away past the linger, back in
+  c0 = await counts(s); await s.reconnect(); c1 = await counts(s); s.say('hunts before and after the page was closed', c0, c1); return c0 == c1
+async def huntboard(s, secs, fight):
+  t = time.time()
+  while time.time() - t < secs:
+    open_ = [c for c in await counts(s) if c[1] < c[2]]
+    if not open_: break
+    L = await lairs(s, [open_[0][0]], 420); s.hb = getattr(s, 'hb', -1) + 1
+    if not L: s.say('no such creature anywhere near', open_[0]); break
+    h = L[s.hb % len(L)]; await fight([c[0] for c in open_], h)
+  s.say('the hunts stand at', await counts(s), f'after {time.time() - t:.0f}s')
+async def delve(s, q, who, mons, fight, secs=900):   # accept, follow the arrow down the stairs, put down what the step names, then talk to whom it names, and claim
+  async def work():
+    t = time.time(); d0 = s.deaths
+    while time.time() - t < secs and not await s.ready(q):
+      v = await s.eye(); m = [x for x in v['mons'] if x['type'] in mons and x['d'] < 16] or [x for x in v['mons'] if x['d'] < 6 and not x['calm']]
+      if v['ghost']: await s.dead(); continue
+      if s.deaths - d0 > 2: s.say(q, 'given up after three deaths'); return
+      if m: await fight([x['type'] for x in m], (m[0]['x'], m[0]['y'])); continue
+      if v['line'].startswith('Speak') or 'Ask ' in v['line']: await s.at(re.sub(r'.*Speak to (the )?|,.*| \(.*', '', v['line'])); continue
+      if not v['to']: await asyncio.sleep(1); continue
+      if math.hypot(v['to']['x'] - v['x'], v['to']['y'] - v['y']) > 420 and await s.gateto([v['to']['x'], v['to']['y']]): continue
+      r = await s.go(v['to']['x'], v['to']['y'], .9, 150, lambda u: any(x['type'] in mons and x['d'] < 9 or x['d'] < 4 and not x['calm'] for x in u['mons'])); s.ev('delve', to=v['to'], r=r, line=v['line'])
+      if r == 'blocked' and not await s.gateto([v['to']['x'], v['to']['y']]): await s.walk(v['to']['x'] - v['x'], v['to']['y'] - v['y']); await asyncio.sleep(1); await s.walk(0, 0)
+      if r in ('there', 'blocked'): await s.key('e', 1.6); await s.shut()
+  ok = await s.quest(q, who, work); s.say(q, 'finished' if ok else 'NOT FINISHED', 'deaths so far', s.deaths); return ok
+LEDGER = [('WL1', 'Sister Ilse', ['sentinel', 'captain', 'bellkeeper']), ('WL2', 'Archivist Venn', ['mummy', 'false_king']), ('WL3', 'Tollin', ['earth_elemental', 'hollow_mother']), ('WL4', 'Quill', ['giant_serpent', 'gilded_wyrm'])]
+async def veteran(s, fight):
+  s.say('hunts posted', await asyncio.to_thread(s.r.do, POST, L=[['rat', 3, 60], ['boar', 2, 80], ['hound', 2, 90]])) if s.kind == 'mage2' else await asyncio.sleep(8)
+  await board(s, 'cttake'); await leave(s); await huntboard(s, 1300, fight); await leave(s); g = (await s.eye())['gold']; n = await board(s, 'ctclaim'); s.say('hunts claimed', n)
+  for q, who, mons in LEDGER:
+    if not await delve(s, q, who, mons, fight): break
+  await board(s, 'cttake')
+  while True: await huntboard(s, 900, fight); await far_hunts(s, getattr(s, 'k1', None)) if s.kind == 'mage2' else await petfight(s, 240)
+async def mage2(s):
+  await s.buy('Magister Vell Arrant', 'spellbook')
+  for it in ('scroll.18', 'scroll.29', 'scroll.30'): await s.learnspell('Magister Vell Arrant', it)
+  r = await s.useid('scroll.42'); r2 = await s.ck('[data-a=mlearn], button:has-text("Learn")'); s.say('Aether Bolt learnt', r, r2, s.lines[-1:]); await s.shut(); await s.wearall(); await s.wearall()
+  for c, sp, slot in ((6, '42', 2), (4, '30', 5), (3, '18', 3), (4, '29', 4)):   # onto the bar from the book, as the book says
+    await s.shut(); await s.ck('button:text-is("Spells")') or await s.ck('button:text-is("Spells")'); await s.ck(f'#panel [data-a=mtab][data-c="{c}"]', .5); await s.ck(f'#panel [data-a=assign][data-id="magery.{sp}"]', .6); await s.ck(f'button[data-slot="{slot}"]', .5)
+  await s.shut()
+  k = await spellkey(s, 'Aether Bolt') or await spellkey(s, 'Forked Lightning') or await spellkey(s, 'Arcane Arrow'); s.k1 = k; s.mend = await spellkey(s, 'Greater Mend') or await spellkey(s, 'Lesser Mend'); s.say('keys', k, s.mend, await s.p.evaluate("() => __SF.P.hotbar.map(h => h && h.id)"))
+  async def fight(types, h):
+    await s.hunt(lambda m: m['type'] in types and m['d'] < 18, lambda v: v['mana'] < 22, 100, k, lambda v: (h[0], h[1], 'a haunt'))
+    if (await s.eye())['mana'] < 60 and not [m for m in (await s.eye())['mons'] if m['d'] < 9 and not m['calm']]: i = await s.p.evaluate("() => __SF.P.hotbar.findIndex(h => h && h.k === 'act' && h.id === 'meditate')"); i >= 0 and await s.key('1234567890-='[i], .5); await asyncio.sleep(15)
+  await veteran(s, fight)
+async def tamer2(s):
+  await s.wearall()
+  for _ in range(4):
+    if not await tame(s, None, ['black_bear', 'brown_bear', 'cougar', 'timber_wolf', 'grey_wolf', 'dire_wolf'], 300): break
+  s.say('pets', [m['name'] for m in (await s.eye())['mine']]); await s.pic('pets')
+  async def fight(types, h):
+    v = await s.eye(); c = [m for m in v['mons'] if (m['type'] in types or m['d'] < 6 and not m['calm'])]
+    if v['ghost']: return await s.dead()
+    if not v['mine']: s.say('no pets left'); await tame(s, None, ['black_bear', 'cougar', 'timber_wolf', 'grey_wolf', 'great_hart'], 400); return
+    if not c: await s.go(h[0], h[1], 4, 60, lambda u: any(m['type'] in types for m in u['mons'])); await asyncio.sleep(1); return
+    if c[0]['d'] > 9 or not c[0]['los']: await s.near(c[0], 7, 10)
+    if await s.pick(c[0]): r = await s.ck('[data-a=petcmd][data-c=attack]', 1); s.ev('petattack', who=c[0]['name'], btn=r, last=s.lines[-1:])
+    for _ in range(30):
+      v = await s.eye()
+      if v['ghost'] or c[0]['nid'] not in [m['nid'] for m in v['mons']]: break
+      await s.heal(v); await asyncio.sleep(1)
+    await s.loot()
+  await veteran(s, fight)
 TRADE = {'melee': 'swordsman', 'mage': 'mage', 'archer': 'archer', 'tamer': 'tamer', 'smith': 'blacksmith', 'explorer': 'fencer'}
 OLD = dict(tag='Old', x=412, y=1050, stats=[90, 70, 40], bank=2500, skills=dict(swordsmanship=780, tactics=760, healing=720, anatomy=700, parrying=300, magery=350, resistingspells=450), items=[['sword', 1], ['chain_coif', 1], ['ringmail_tunic', 1], ['ringmail_leggings', 1], ['ringmail_gloves', 1], ['kite_shield', 1], ['bandage', 60], ['gold', 400], ['repairkit', 5]])
 async def one(b, kind, realm):
   ctx = await b.new_context(viewport={'width': 1100, 'height': 700}); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300])); s = J(pg, TRADE.get(kind, 'swordsman'), kind, realm); w = None; pg.on('pageerror', lambda e: s.ev('PAGEERROR', m=str(e)[:600])); pg.on('console', lambda m: m.type == 'error' and s.ev('console', m=m.text[:300]))
   try:
-    who = await asyncio.to_thread(realm.do, 'return player(o)', o=OLD if kind == 'returning' else dict(OLD, stats=[55, 35, 20], skills=dict(swordsmanship=450, tactics=350, healing=300, anatomy=250, parrying=200))) if kind in ('returning', 'fallen') else await asyncio.to_thread(realm.do, 'return account()'); await ctx.add_cookies([{'name': 'sf_session', 'value': who['token'], 'url': realm.url}]); await pg.goto(realm.url + '/?online=roster', timeout=120000)
-    if kind not in ('returning', 'fallen'): name = 'Q' + kind[:4] + ''.join(chr(97 + c % 26) for c in os.urandom(4)); await pg.click('[data-c=on-new]', timeout=60000); await asyncio.sleep(.5); await FA.creator(pg, TRADE[kind], name)
+    who = await asyncio.to_thread(realm.do, 'return player(o)', o=OLD if kind == 'returning' else PASTS[kind] if kind in PASTS else dict(OLD, stats=[55, 35, 20], skills=dict(swordsmanship=450, tactics=350, healing=300, anatomy=250, parrying=200))) if kind in ('returning', 'fallen', *PASTS) else await asyncio.to_thread(realm.do, 'return account()'); await ctx.add_cookies([{'name': 'sf_session', 'value': who['token'], 'url': realm.url}]); await pg.goto(realm.url + '/?online=roster', timeout=120000)
+    if kind not in ('returning', 'fallen', *PASTS): name = 'Q' + kind[:4] + ''.join(chr(97 + c % 26) for c in os.urandom(4)); await pg.click('[data-c=on-new]', timeout=60000); await asyncio.sleep(.5); await FA.creator(pg, TRADE[kind], name)
     else: name = who['name']
-    await s.enter(); await asyncio.sleep(1.5); s.posts = await asyncio.to_thread(realm.do, 'return W.eco.posts.map(p => ({ name: p.name, x: p.x, y: p.y }))'); await pg.evaluate('p => { window.__qaPosts = p; }', s.posts); s.t0 = time.time(); w = asyncio.create_task(s.watch(name)); await globals()[kind](s)
+    s.who = name; await s.enter(); await asyncio.sleep(1.5); s.posts = await asyncio.to_thread(realm.do, 'return W.eco.posts.map(p => ({ name: p.name, x: p.x, y: p.y }))'); await pg.evaluate('p => { window.__qaPosts = p; }', s.posts); s.t0 = time.time(); w = asyncio.create_task(s.watch(name)); await globals()[kind](s)
   except Gone: s.say('the hour is over')
   except Exception as e: import traceback; s.say('STOPPED', repr(e)[:300], traceback.format_exc()[-900:]); await s.pic('stopped')
   try: s.check('end', await s.p.evaluate(EYE)); s.ev('END', first=s.first, kills=s.slain, deaths=s.deaths, mism=s.mism, errs=errs); print(f'[{kind}] END first {s.first} | page errors {errs[:3]} | mismatches {s.mism[:6]}', flush=True)
