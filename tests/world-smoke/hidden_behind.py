@@ -28,7 +28,7 @@ with sync_playwright() as p:
     pg.evaluate("() => { window.requestAnimationFrame = () => 0; }"); pg.wait_for_timeout(200)
     r = pg.evaluate(AUDIT, None); print('     %d spots, %d still covered' % (r['n'], r['bad']))
     check(r['n'] > 60000, 'the walkable spots beside scenery were looked at', r['n'])
-    check(r['bad'] <= 120, 'scenery in front of you fades (1,247 covered spots before the fix; what is left is mostly under eaves and behind house walls)', r)
+    check(r['bad'] <= 80, 'scenery in front of you fades (1,247 covered spots before the fix, 53 after it: several see-through layers in a row)', r)
     w = pg.evaluate(AUDIT, [[495.5, 856.5], [496.5, 856.5], [466.5, 1117.5], [467.5, 1117.5]]); check(w['n'] == 4 and not w['bad'], "behind Abeerdoom's wall towers and watchtower you stay in sight", w)
     check(not err, 'no page errors', err[:3]); b.close()
 print('ALL PASS' if not fails else '%d FAILED' % fails); sys.exit(bool(fails))

@@ -106,7 +106,7 @@ const VFX = (() => {
     else { g.save(); g.translate(Math.round(X), Math.round(Y)); if (rot) g.rotate(rot); if (flip) g.scale(-1, 1); g.drawImage(im, sx_, sy_, A.w, A.h, -A.ox * sc, -A.oy * sc, A.w * sc, A.h * sc); g.restore(); }
     g.globalAlpha = 1;
   }
-  function pxLoop(g, k, X, Y, sc, seed) { if (!pxHas(k)) return false; const A = PXS[k]; pxFrame(g, k, Math.floor(GT * A.fps + (seed || 0)) % A.n, X, Y, sc || PXSC); return true; }
+  function pxLoop(g, k, X, Y, sc, seed, a) { if (!pxHas(k)) return false; const A = PXS[k]; pxFrame(g, k, Math.floor(GT * A.fps + (seed || 0)) % A.n, X, Y, sc || PXSC, 0, 0, a); return true; }
   /* play sheet k once at a place in the world; o: z (px above the ground), sc, flip, rot, lt (its light: 'fire' | 'bolt' | 'magic'), kind,
      hold (seconds: a looping sheet keeps going that long), pri: what survives when too much happens at once (docs/art/EFFECTS_AUDIT.md):
      0 decoration and crafts, 1 other people's blows (crowd), 2 other people's spells, 3 your own blows and those on you, 4 danger */

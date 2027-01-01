@@ -2200,13 +2200,17 @@ function drawPiece(g, p) { COVER.on = !p.roof && (!p.grp || !!p.draw) && coverAi
    shop's bookcase or hearth seen through its faded wall, a tower (2027-01-01: you vanished behind some 1,200 spots of the towns and
    dungeons). Only what hides the whole body does, head to knee, so a table or a fence in front of you stays solid. COVER.x, y: your feet on screen */
 const COVER = { on: false, x: 0, y: 0 };
+const LM_COVER = { gate: [28, 96], cart_scale: [64, 110], bw_stone: [16, 80] };   // landmarks painted in code: half width and height of what can stand over you
 function coverAim(d) {
-  if (!P || P.gone) return false; const vx = VIEW ? P.x - VIEW.dx : P.x, vy = VIEW ? P.y - VIEW.dy : P.y; if (d <= vx + vy || d > vx + vy + 14) return false;
+  if (!P || P.gone) return false; const vx = VIEW ? P.x - VIEW.dx : P.x, vy = VIEW ? P.y - VIEW.dy : P.y; if (d <= vx + vy || d > vx + vy + 18) return false;
   COVER.x = SX(vx, vy); COVER.y = SY(vx, vy) - (VIEW ? STOREY_PX : 0); return true;
 }
 const coversYou = (X, Y, w, h) => { const m = Math.min(4, w * .08); return X + m <= COVER.x - 6 && X + w - m >= COVER.x + 6 && Y <= COVER.y - 46 && Y + h >= COVER.y - 14; };
 function drawPieceOf(g, p) {
-  if (p.draw) return p.draw(g, p);
+  if (p.draw) {
+    const b = COVER.on && LM_COVER[p.lm]; if (!b || !coversYou(SX(p.x, p.y) - b[0], SY(p.x, p.y) - b[1], 2 * b[0], b[1])) return p.draw(g, p);
+    const a = g.globalAlpha; g.globalAlpha = a * .45; try { return p.draw(g, p); } finally { g.globalAlpha = a; }
+  }
   const fade = tallHides(p);
   if (P && (PIECE_IN.f !== NPM.frame || PIECE_IN.x !== P.x || PIECE_IN.y !== P.y)) { PIECE_IN.f = NPM.frame; PIECE_IN.x = P.x; PIECE_IN.y = P.y; PIECE_IN.b = insideBuild(P.x, P.y); }
   const ST = VIEW, inB = P && (ST ? ST.host : PIECE_IN.b), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block; upstairs you are in the storey's host
@@ -2228,7 +2232,7 @@ function hidesPlayer(wx, wy, d, reach, wide) {
 }
 function wallHides(p) { return hidesPlayer(p.x + .5, p.y, p.d, 4.5 + (p.up ? STOREY_PX / HH : 0)); }   // an upper wall reaches a storey higher
 /* roof tiles over the player fade tile by tile, so only the part of a building the player is behind goes see-through */
-function roofTileHides(b, x, y, lift) { const u = lift ? STOREY_PX / HH : 0, vp = VIEW ? { x: P.x - VIEW.dx, y: P.y - VIEW.dy } : P; return P && vp.x > b.x - 3 && vp.x < b.x + b.w + 3 + u && vp.y > b.y - 8 - u && vp.y < b.y + b.h + 1 && hidesPlayer(x + .5, y + .5, b.x + b.w + b.y + b.h - .4, HIDE_REACH + 2 + u, 4.5) && Math.hypot(x - vp.x, y - vp.y) < 8 + u; }
+function roofTileHides(b, x, y, lift) { const u = lift ? STOREY_PX / HH : 0, vp = VIEW ? { x: P.x - VIEW.dx, y: P.y - VIEW.dy } : P; return P && vp.x > b.x - 3 - u && vp.x < b.x + b.w + 3 + u && vp.y > b.y - 8 - u && vp.y < b.y + b.h + 1 && hidesPlayer(x + .5, y + .5, b.x + b.w + b.y + b.h - .4, HIDE_REACH + 2 + u, 4.5) && Math.hypot(x - vp.x, y - vp.y) < 8 + u; }
 /* ---- town dressing: props with small colliders ---- */
 function dressQuay() {
   const prop = (id, x, y) => place(id, x, y, { col: true });

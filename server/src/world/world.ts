@@ -3508,7 +3508,7 @@ export class World {
     this.inventoryChanged(a, true);
     const what = (g.it.qty > 1 ? g.it.qty + ' ' : '') + (SF.itemName ? SF.itemName(g.it) : g.it.id);
     this.vendorView(a, v, 'You buy ' + what + ' for ' + price.toLocaleString('en-GB') + ' gold' + (fromBank ? ' (' + fromBank.toLocaleString('en-GB') + ' from your bank)' : '') + '.');
-    const o = this.actors.get(v.owner); if (o && o.realmId === a.realmId && o !== a) this.sink(o, 'combat', { k: 'vendor', op: 'sold', id: v.id, msg: v.name + ' sold ' + what + ' to ' + a.info.name + ' for ' + price.toLocaleString('en-GB') + ' gold.' });
+    const o = this.actors.get(v.owner); if (o && o.realmId === a.realmId && o !== a) this.sink(o, 'combat', { k: 'vendor', op: 'sold', id: v.id, item: g.it.sid, gold: v.gold, msg: v.name + ' sold ' + what + ' to ' + a.info.name + ' for ' + price.toLocaleString('en-GB') + ' gold.' });
     return null;
   }
   private vendorManage(a: Actor, B: VendorBook, v: Vendor, cmd: VendorCmd): string | null {
@@ -3530,7 +3530,7 @@ export class World {
         this.inventoryChanged(a, true); this.vendorView(a, v); return null;
       }
       case 'price': {
-        const g = v.goods.find(x => x.it.sid === cmd.item); if (!g) return 'That is not on the stall.';
+        const g = v.goods.find(x => x.it.sid === cmd.item); if (!g) { this.vendorView(a, v); return 'That is not on the stall.'; }   // sold meanwhile: the window as it is now
         if (!HS.vendorPriceOk(cmd.price)) return 'Set a price from 1 to ' + HS.VENDOR.PRICE_MAX.toLocaleString('en-GB') + ' gold.';
         this.vendorUndoable(B, v); B.touch(v, me);
         if (cmd.desc !== undefined && !B.roomy()) return 'The vendors\' ledger has no room for longer descriptions just now.';
@@ -3539,7 +3539,7 @@ export class World {
         this.inventoryChanged(a, true); this.vendorView(a, v); return null;
       }
       case 'take': {
-        const g = v.goods.find(x => x.it.sid === cmd.item); if (!g) return 'That is not on the stall.';
+        const g = v.goods.find(x => x.it.sid === cmd.item); if (!g) { this.vendorView(a, v); return 'That is not on the stall.'; }   // sold meanwhile: the window as it is now
         const fit = SF.addItem({ items: ch.pack.items.map((i: any) => Object.assign({}, i)), ver: 0 }, Object.assign({}, g.it), cap); if (!fit.ok) return 'Your backpack has no room for that.';
         this.vendorUndoable(B, v); B.touch(v, me);
         v.goods.splice(v.goods.indexOf(g), 1);

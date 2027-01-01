@@ -6,12 +6,13 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 ## vNEXT — Bug hunt: the world itself
 
-- **You stay in sight.** Hearths, shop signs, statues, pillars, big trees, towers and the castle gatehouse turn see-through while you stand behind them. Of 74,495 walkable spots beside scenery in the towns and dungeons, 1,247 hid you almost completely; 77 are left, mostly under eaves and behind house walls.
+- **You stay in sight.** Hearths, shop signs, statues, pillars, big trees, towers, moongates, two-storey roofs and the castle gatehouse turn see-through while you stand behind them. Of 74,495 walkable spots beside scenery in the towns and dungeons, 1,247 hid you almost completely; 53 are left, where several see-through walls stand one behind another and you show faintly.
 - **Creatures and people no longer walk through each other.** Two meeting head-on now step to different sides, and bodies that overlap push apart.
 - **Two townspeople no longer stay standing inside each other:** whoever goes to the next stop first steps away, however near that stop is.
 - **A new disguise never gives one of your last twelve names again.**
 - **A ship that turns no longer breaks off** the spell or work of those aboard.
-- Tests: `tests/world-smoke/hidden_behind.py`, `tests/world-smoke/crowdwalk.py`, `tests/server/unit/crowd-steer.test.ts`, `tests/server/unit/disguise.test.ts`, `tests/server/unit/townsfolk.test.ts`, `tests/server/unit/ships.test.ts`, `tests/magery-smoke/disguise.js`.
+- **Hired vendors.** Hiring one now opens its window and says so at once (the answer came a moment before the vendor and was dropped). Your open vendor window shows a sale: the sold thing is gone and its gold is there.
+- Tests: `tests/world-smoke/hidden_behind.py`, `tests/world-smoke/crowdwalk.py`, `tests/e2e/house_flow.py`, `tests/server/unit/vendors.test.ts`, `tests/server/unit/crowd-steer.test.ts`, `tests/server/unit/disguise.test.ts`, `tests/server/unit/townsfolk.test.ts`, `tests/server/unit/ships.test.ts`, `tests/magery-smoke/disguise.js`.
 
 ## v0.372 — More gold and reagents for new mages
 

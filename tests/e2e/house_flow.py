@@ -21,7 +21,7 @@ async def main():
         try:
             s = R.do("return site('cottage_timber')"); X, Y, DX, DY = s['x'], s['y'], s['door']['x'], s['door']['y']
             own, fr, st, cr = await asyncio.gather(
-                Player().make(R, b, tag='Owen', x=DX, y=DY + 2, items=[['deed_cottage_timber', 1], ['sword', 1], ['lockbox', 1], ['gold', 3000]], bank=20000),
+                Player().make(R, b, tag='Owen', x=DX, y=DY + 2, items=[['deed_cottage_timber', 1], ['sword', 1], ['lockbox', 1], ['gold', 3000], ['vendor_contract', 1], ['arrow', 7]], bank=20000),
                 Player().make(R, b, phone=True, tag='Fenna', x=DX + 2, y=DY + 3, items=[['bandage', 5]]),
                 Player().make(R, b, tag='Stig', x=DX - 3, y=DY + 3),
                 Player().make(R, b, tag='Crafty', x=64.5, y=327.6, skills={'carpentry': 1000}, items=[['pine', 32], ['ironshard', 24], ['knife', 1]]))
@@ -73,6 +73,18 @@ async def main():
             await own.shot('house_trade'); had = await cr.js(GOLD)
             for p in (cr, own): await p.until('O.world.trade'); await accept(p)
             ck(await own.until("P.pack.items.some(i => i.id === 'look_roof')") and await cr.until(GOLD[7:] + f' === {had + 300}'), 'the deed is sold for 300 gold')
+
+            # ---- a hired vendor: hiring one opens its window (it came before the vendor was in view and was dropped), and a sale shows in the hirer's open window
+            await own.press('[data-a=close]'); await own.js("S.ACT.vnplace({ u: P.pack.items.find(i => i.id === 'vendor_contract').uid })")
+            ck(await own.until("S.PANEL === 'vendor' && S.VND.view.mine") and await own.said('is hired'), 'the contract hires a vendor, and its window opens by itself')
+            ap = await sid(own, 'arrow'); await own.press(f'[data-a=vnpick][data-s="{ap}"]'); await own.until("document.querySelector('#vnprice')"); await own.page.fill('#vnprice', '40'); await own.press('[data-a=vnstock]')
+            ck(await own.until('S.VND.view.goods.length === 1'), 'seven arrows are put up for 40 gold'); await own.page.evaluate('document.activeElement.blur()')
+            R.do('W.actors.get(id).ch.pack.items.push(W.SF.newItem("gold", 60)); W.inventoryChanged(act(id), true)', id=fr.id) if not await fr.js(GOLD) >= 40 else None
+            vx, vy = await own.js('return [P.x, P.y]'); await fr.at(vx, vy); await fr.js("S.vnOpen([...O.world.remotes.values()].find(e => e.counter === 'vendor'))"); await fr.until("S.PANEL === 'vendor'"); await asyncio.sleep(.4)   # presses under a quarter of a second apart are refused
+            await fr.press(f'[data-a=vnbuy][data-s="{ap}"]')
+            ck(await fr.until("P.pack.items.some(i => i.id === 'arrow' && i.qty >= 7)"), 'the friend buys them on a phone')
+            ck(await own.until("S.VND.view.goods.length === 0 && S.VND.view.gold === 40 && !document.querySelector('#panel [data-a=vntake]')"), "the hirer's open window shows them gone and the 40 gold there")
+            await own.press('[data-a=vndismiss]'); await own.press('[data-a=vndismiss]'); ck(await own.said('packs up'), 'two presses send the vendor away with the gold'); await fr.press('[data-a=close]') if await fr.js('return S.PANEL') else None
             await sign(own); await own.press('[data-a=hllookopen]'); await own.press('[data-a=hllook][data-k=roof][data-c=russet]'); await own.press('[data-a=hluse]')
             russet = f"({HOUSE}.v.look || {{}}).roof === 'russet'"
             ck(all([await p.until(russet) for p in (own, fr, st)]) and await own.until("!P.pack.items.some(i => i.id === 'look_roof')"), 'the new roof is seen by all three, and the deed is spent')
