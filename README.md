@@ -6,7 +6,8 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 ## vNEXT — Bug hunt: quests and progress after the first hour
 
-- **Hunts from the notice board** now count a creature that your weapon's bleed, venom or second blow finished. The board says that spells and pets do not count, and online that leaving the world drops the hunt.
+- **Hunts from the notice board** count whatever you bring down: by weapon, by its bleed, venom or second blow, by spell, or by a pet or summon beside you (20 m). A friend's kill still does not count.
+- **Online, a hunt you took is kept while you are away** and through a restart of the realm, with its count. While nobody who took it is in the world, its poster may take it down.
 - **A lapsed hunt frees its place.** You may hold three hunts. One left from yesterday (single-player), or one somebody else finished (online), was on no board to claim or drop, and still kept you from taking another.
 - **Loose rivets are iron rivets.** Rivets found in caches near Mynoc, or in a smith's pocket, carried no metal: no recipe and no quest took them, and they lay in a heap of their own.
 - **At the 700 skill cap** the page shows every skill that paid for a gain. When two skills set to Lower paid for one, the second looked too high until you came back.

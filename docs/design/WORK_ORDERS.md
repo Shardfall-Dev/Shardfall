@@ -44,9 +44,10 @@ The shop panel of such a keeper has an **Orders** tab.
 ## Pay and the economy
 
 - Pay = half the shop price of every piece × 1.5 exceptional × (1 + 0.15 × the material's rank) × 1.25 large, rounded to 5,
-  at least 10, **at most 600 gold** (`PAY_MAX`).
+  at least 10, **at most 1,000 gold online** (`PAY_MAX`; owner, 2027-01-01, "Yes for smith": it was 600, and a third of a grandmaster
+  smith's orders paid less than the counter gives for the same pieces; now a tenth) and 600 in the single-player game.
 - **Paid out of the keeper's purse** (owner decision D-03). A purse that holds less than the pay keeps the order waiting ("come back when
-  I have sold some"); the order stays complete in the backpack. 600 is the offline fresh purse (`SIM.MKT_CFG.purse`), online it is 1,000,
+  I have sold some"); the order stays complete in the backpack. 1,000 is a fresh purse online, 600 offline (`SIM.MKT_CFG.purse`, which never refills past it: `W.payMax`),
   so a fresh purse always covers one order.
 - No gold is made by work orders: the purse refill (online 150 gold an hour a shop) stays the only source of shop gold, as for sales. Online
   the pay is journaled `work_order` (a source, like `shop_sell`), with the pieces handed in, the order and the reward as item moves.

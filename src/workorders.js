@@ -15,12 +15,13 @@
      · a complete order is paid out of the keeper's purse (owner decision D-03: a keeper pays only what it holds; if the purse is
        short the order waits in the backpack until it refills) and gives one reward item: materials, a fine tool with more uses, a
        rare dye or a dye tub already holding one. Nothing gives a stat or a bonus to fighting.
-   The pay is half the shop price of the pieces, more for exceptional, material and large orders, never above PAY_MAX (600): a fresh purse
-   covers it offline (SIM.MKT_CFG.purse 600) and online (1,000), and the purse refill (150 gold an hour a shop) stays the only place shop gold is made. */
+   The pay is half the shop price of the pieces, more for exceptional, material and large orders, never above PAY_MAX (1,000, owner 2027-01-01,
+   before 600): what a fresh purse holds online. Offline a fresh purse holds 600 (SIM.MKT_CFG.purse) and never refills past it, so the page
+   pays no more there (W.payMax, workorders-ui.js). The purse refill (150 gold an hour a shop) stays the only place shop gold is made. */
 (function (root) {
 const SF = root.SF; if (!SF || !SF.RECIPES || !SF.DYE) return;
 
-const W = { SLOT_MS: 3600000, PAY_MAX: 600, PAY_MIN: 10, SMALL_Q: [5, 10, 15], LARGE_Q: [5, 10], LARGE_FROM: 40, LARGE_CHANCE: .25,
+const W = { SLOT_MS: 3600000, PAY_MAX: 1000, PAY_MIN: 10, SMALL_Q: [5, 10, 15], LARGE_Q: [5, 10], LARGE_FROM: 40, LARGE_CHANCE: .25,
   EXC_FROM: 50, MAT_FROM: 65, MAT_CHANCE: .35, LINES_MAX: 6, UPGRADE: .15, TOOL_USES: 300 };
 /* the crafts that hand out work, the keepers (roles) who give it, and the tool a fine one is */
 W.CRAFTS = {
@@ -87,10 +88,11 @@ W.offer = (who, c, sk, now) => {
   const o = { v: 1, c, k: set ? 'l' : 's', set, q, x, m, slot, lines: lines.map(i => ({ i, h: 0 })) };
   return Object.assign(o, { pay: W.pay(o), name: W.title(o) });
 };
-/* the gold a complete order pays */
+/* the gold a complete order pays; payMax: the most one pays where this runs (a page playing alone sets its own) */
+W.payMax = () => W.PAY_MAX;
 W.pay = o => { let g = 0; for (const l of o.lines) g += o.q * ((SF.basePrice ? SF.basePrice(l.i) : SF.PRICES[l.i]) || 1) * .5;   // CRAFT-16a: from the hand price (pay unchanged)
   g *= (o.x ? 1.5 : 1) * (o.m ? 1 + .15 * rank(o.m) : 1) * (o.k === 'l' ? 1.25 : 1);
-  return Math.max(W.PAY_MIN, Math.min(W.PAY_MAX, Math.round(g / 5) * 5)); };
+  return Math.max(W.PAY_MIN, Math.min(W.payMax(), Math.round(g / 5) * 5)); };
 const pieceName = (id, m) => { const d = SF.ITEMS[id]; return ((m ? SF.matName(m) + ' ' : '') + (d.base || d.n)).toLowerCase(); };
 W.title = o => o.k === 'l' ? `${W.CRAFTS[o.c].n}'s large order: ${o.x ? 'exceptional ' : ''}${o.m ? SF.matName(o.m) + ' ' : ''}${W.SET_NAMES[o.set] || o.set} set, ${o.q} of each of ${o.lines.length}`
   : `${W.CRAFTS[o.c].n}'s order: ${o.q} × ${o.x ? 'exceptional ' : ''}${pieceName(o.lines[0].i, o.m)}`;

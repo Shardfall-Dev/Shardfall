@@ -4,6 +4,7 @@
    the same two buttons as counter { op: 'order', act: 'take' | 'fill' } and the server decides the offer, the hand-in and the pay. */
 const WOUI = { msg: '' };
 const woOnline = () => typeof ONW !== 'undefined' && !!ONW && !!ONW.economy;
+if (SF.WORK) SF.WORK.payMax = () => woOnline() || typeof SIM === 'undefined' || !SIM.MKT_CFG ? SF.WORK.PAY_MAX : Math.min(SF.WORK.PAY_MAX, SIM.MKT_CFG.purse);   // alone, a keeper's purse never holds more than this: a dearer order would wait for ever
 const woCraft = n => n && SF.WORK ? SF.WORK.craftOf(n.role) : null;
 const woSkill = c => SF.sv(P, SF.WORK.CRAFTS[c].skill);
 const woOffer = c => SF.WORK.offer(P.name || 'you', c, woSkill(c), Date.now());
