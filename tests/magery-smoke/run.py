@@ -31,7 +31,7 @@ EXPECT = {
   # SBX-6: disguise kits offline (another name and face, witnesses know only the face they saw, wears off, slips on a guard's blow and an attack, a criminal is refused)
   'disguise.js': {'tailorStock': True, 'worn': True, 'kitName': True, 'overhead': True, 'ownKept': True, 'newFace': True, 'uses': 4, 'kitLabel': 'Disguise kit (4 uses)',
                   'knownInDisguise': True, 'off': True, 'unknownBarefaced': True, 'unknownNewFace': True, 'woreOff': True, 'guardTore': True, 'wornAgain': True, 'slipped': True,
-                  'criminal': True, 'criminalRefused': True, 'usesLeft': 1},
+                  'criminal': True, 'criminalRefused': True, 'usesLeft': 1, 'newName': True},
   # GA2-01: offline Stealing weighs the actual crafted piece (material mass), as the server does
   'theft.js': {'golden_ringmail_tunic': {'stones': 13, 'heavy': True, 'stolen': False, 'once': True}, 'mithril_plate_chest': {'stones': 6.3, 'heavy': False, 'stolen': True, 'once': True},
                'iron_ringmail_tunic': {'stones': 10, 'heavy': False, 'stolen': True, 'once': True}, 'iron_plate_chest': {'stones': 14, 'heavy': True, 'stolen': False, 'once': True}},
