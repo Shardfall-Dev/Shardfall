@@ -36507,7 +36507,7 @@ if (window.__SF) Object.assign(window.__SF, { PANELS, renderPanel: t => renderPa
    - Where the column has no room at all (a phone held sideways), the log goes beside the player frame, above the player’s head and name.
    A phone held upright anchors the log to the bottom (src/head.html) and is left to that. */
 const HF = { at: 0, sig: '', n: 0 };
-const HF_ABOVE = ['#me', '#obj', '#chips', '#topr', '#tgt', '#ghost'], HF_BELOW = ['#gph', '#b-say', '#abar', '#abar .abtg', '#abar .qbtab', '#abar .pftab', '#act'];
+const HF_ABOVE = ['#me', '#obj', '#chips', '#topr', '#tgt', '#ghost', '#owbar'], HF_BELOW = ['#gph', '#b-say', '#abar', '#abar .abtg', '#abar .qbtab', '#abar .pftab', '#act'];
 function hfRect(sel) { const e = document.querySelector(sel); if (!e || e.hidden) return null; const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden') return null; const r = e.getBoundingClientRect(); return r.width && r.height ? r : null; }
 function hfZoom(e) { return e.currentCSSZoom || parseFloat(getComputedStyle(e).zoom) || 1; }
 /* the free height for a box spanning x0..x1 that starts at or below `from`: it moves down past what already covers that line,
@@ -36530,7 +36530,7 @@ function hfLift(gph) {
    what Safari's engine spent on the HUD. The loop fits again only when something it reads has changed, and every two seconds anyway. */
 function hfSig() {
   const log = document.getElementById('log'); return [innerWidth, innerHeight, document.body.className, log ? [log._h, log.childElementCount, log.scrollHeight, log.className, log.style.cssText].join() : '', playerKeepOut().top | 0,
-    ...[...HF_ABOVE, ...HF_BELOW, '#owbar'].map(s => { const r = hfRect(s); return r ? [r.left | 0, r.top | 0, r.right | 0, r.bottom | 0].join() : '-'; })].join(';');
+    ...[...HF_ABOVE, ...HF_BELOW, '#b-int'].map(s => { const r = hfRect(s); return r ? [r.left | 0, r.top | 0, r.right | 0, r.bottom | 0].join() : '-'; })].join(';');
 }
 function hfTick() { if (typeof macPlace === 'function') macPlace(); if (++HF.n % 13 && hfSig() === HF.sig) return; hudFit(); HF.sig = hfSig(); }
 /* the errand line stands at a fixed height, and a second line of effects in the player frame (poisoned, a boon, a disguise) ran
@@ -36546,12 +36546,27 @@ function hfUpright(log) {
   const z = hfZoom(log), me = playerKeepOut();
   let top = 8; for (const r of ['#me', '#obj', '#tgt', '#ghost'].map(hfRect)) if (r && r.top < me.top) top = Math.max(top, r.bottom + 6);
   const px = v => Math.round(v / z) + 'px', st = log.style, put = (k, v) => { if (st[k] !== v) st[k] = v; };
+  const act = hfRect('#b-int'), wide = act && act.top < me.top && act.bottom > top && act.left > innerWidth / 2 ? Math.min(360, act.left - 14) : Math.min(innerWidth - 16, 360);   // Interact stands over that ground when something is near: the ends of the lines were under it
   log.classList.remove('side'); log.classList.add('fit');
-  put('top', px(top - (parseFloat(getComputedStyle(log).marginTop) || 0) * z)); put('bottom', 'auto'); put('left', px(8)); put('right', 'auto'); put('width', px(Math.min(innerWidth - 16, 360))); put('maxHeight', px(Math.max(20, me.top - 20 - top)));
+  put('top', px(top - (parseFloat(getComputedStyle(log).marginTop) || 0) * z)); put('bottom', 'auto'); put('left', px(8)); put('right', 'auto'); put('width', px(wide)); put('maxHeight', px(Math.max(20, me.top - 20 - top)));
   log.classList.toggle('over', log.scrollHeight > log.clientHeight + 1);
 }
+/* the online bar stands in the middle of the top edge, and on a tablet held upright, a small laptop window or a short sideways phone it lay
+   over the errand line, the player frame or the minimap (bug hunt 2027-01-01). Where it would, it takes two rows in the room between them. */
+function hfBar() {
+  const o = document.getElementById('owbar'); if (!o) return; const st = o.style; st.left = st.top = st.maxWidth = st.flexWrap = st.justifyContent = st.rowGap = '';
+  const b = hfRect('#owbar'); if (!b || b.top > innerHeight / 2) return;   // an upright phone's bar lies at the bottom
+  const me = hfRect('#me'), obj = hfRect('#obj'), map = hfRect('#topr');
+  if (![me, obj, map].some(r => r && Math.min(r.right, b.right) - Math.max(r.left, b.left) > 12 && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 12)) return;
+  const z = hfZoom(o), px = v => Math.round(v / z) + 'px';
+  const l = Math.max(me ? me.right : 0, obj ? obj.right : 0) + 8, r = (map ? map.left : innerWidth) - 8;
+  st.flexWrap = 'wrap'; st.justifyContent = 'center'; st.rowGap = '4px';
+  if (r - l >= 240) { st.left = px((l + r) / 2); st.maxWidth = px(r - l); st.top = px(8); }
+  else if (innerHeight > 500) { st.maxWidth = px(innerWidth - 16); st.top = px(Math.max(me ? me.bottom : 0, obj ? obj.bottom : 0, map ? map.bottom : 0) + 6); }
+  else st.flexWrap = st.justifyContent = st.rowGap = '';   // the smallest phones sideways keep their own two rows (head.html)
+}
 function hudFit() {
-  hfObj();
+  hfObj(); hfBar();
   const log = document.getElementById('log'), gph = document.getElementById('gph');
   if (gph) { gph.classList.toggle('two', innerHeight < 900 && !document.body.classList.contains('padon')); hfLift(gph); }
   if (!log) return;
