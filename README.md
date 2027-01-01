@@ -8,7 +8,8 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 - **Upright tablets and small windows:** the online bar no longer lies over the quest line, your health bars or the minimap. Where it would, it takes two rows in the room between them.
 - **Upright phones:** the message lines end before the Interact button instead of running under it.
-- Tests: `tests/layout-smoke/online_hud.py`.
+- **World map:** place names move just above or below the goal marker instead of hiding under it. A new character's first map had "West Bank" covered.
+- Tests: `tests/layout-smoke/online_hud.py`, `tests/map-smoke/run.py`.
 
 ## v0.372 — More gold and reagents for new mages
 

@@ -120,7 +120,10 @@ function wmLayer(c) {
   taken.push([cw - R * 3.1, 0, cw, R * 3.1], [0, ch - 46 * D, 190 * D, ch]);
   { const el = $('#mapwhere'), cr = c.getBoundingClientRect(), k = cw / (cr.width || 1), b = el && el.textContent ? el.getBoundingClientRect() : null; if (b) taken.push([(b.left - cr.left) * k - 4 * D, (b.top - cr.top) * k - 4 * D, (b.right - cr.left) * k + 4 * D, (b.bottom - cr.top) * k + 4 * D]); }
   const fits = (x, y, w, h, force) => { const b = [x - w / 2, y - h, x + w / 2, y + h * .3]; if (!force) { if (b[2] < 12 * D || b[0] > cw - 12 * D || b[3] < 12 * D || b[1] > ch - 12 * D) return false; for (const q of taken) if (b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) return false; } taken.push(b); return true; };
-  const label = (t, x, y, font, px, fill, force, space) => { g.font = font; wmSpace(g, space || 0); const w = g.measureText(t).width + 6 * D; const ok = fits(x, y, w, px * 1.15, force); if (ok) wmText(g, t, x, y, font, fill, Math.max(2.5, px * .26)); wmSpace(g, 0); return ok; };
+  /* the goal's cross, seal and tag are drawn on top of the sheet (wmLive): a name that would lie under them is moved just above or below */
+  const go = wmGoal(), gp = go && !wmYou().below ? mapPt(go.x, go.y) : null, mark = gp ? [[gp[0] - 12 * D, gp[1] - 30 * D, gp[0] + 12 * D, gp[1] + 9 * D], [gp[0] - 55 * D, gp[1] + 11 * D, gp[0] + 55 * D, gp[1] + 30 * D]] : [];
+  const clear = (x, y, w, h) => mark.some(q => x - w / 2 < q[2] && x + w / 2 > q[0] && y - h < q[3] && y + h * .3 > q[1]) ? (y - h / 2 < gp[1] ? gp[1] - 31 * D - h * .3 : gp[1] + 31 * D + h) : y;
+  const label = (t, x, y, font, px, fill, force, space) => { g.font = font; wmSpace(g, space || 0); const w = g.measureText(t).width + 6 * D; y = clear(x, y, w, px * 1.15); const ok = fits(x, y, w, px * 1.15, force); if (ok) wmText(g, t, x, y, font, fill, Math.max(2.5, px * .26)); wmSpace(g, 0); return ok; };
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
   const f = Math.max(11, Math.min(15, 9 + sc * 1.6)) * D;   // the size of an ordinary name
   /* ship routes: a dotted course over the water, a boat at each end */
@@ -206,7 +209,7 @@ function drawMap(force, moving) {
   const now = performance.now(), slow = WM.cost > 10;
   if (moving) { WM.movT = now; clearTimeout(WM.rest); WM.rest = setTimeout(() => { if (SCREEN === 'map') drawMap(); }, 180);   // a drag or a pinch is drawn once a frame, however many pointer events a frame brings, and once more when it rests
     if (!WM.raf) WM.raf = requestAnimationFrame(() => { WM.raf = 0; if (SCREEN === 'map') drawMap(); }); return; }
-  const key = [c.width, c.height, MV.s, MV.ox, MV.oy, WM.paper ? 1 : 0, (P.cx.pins || []).length, P.cx.vein ? P.cx.vein.x + ':' + P.cx.vein.y : '', KBUILD.length, ANN.labels.length].join();
+  const key = [c.width, c.height, MV.s, MV.ox, MV.oy, WM.paper ? 1 : 0, (P.cx.pins || []).length, P.cx.vein ? P.cx.vein.x + ':' + P.cx.vein.y : '', KBUILD.length, ANN.labels.length, (go => go ? Math.round(go.x / 2) + ':' + Math.round(go.y / 2) : '')(wmGoal())].join();
   /* The sheet is redrawn whenever the view changes. Where that takes longer than a frame (a slow phone), a drag or pinch in progress
      slides and stretches the sheet already drawn and redraws it a few times a second, then once more when the fingers rest. */
   let v = null;
