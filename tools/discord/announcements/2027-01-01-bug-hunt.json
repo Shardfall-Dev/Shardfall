@@ -1,0 +1,10 @@
+{
+ "channel": "announcements",
+ "embeds": [
+  {
+   "title": "🐛  The great bug hunt",
+   "url": "{site}news/2027-01-01-the-great-bug-hunt.html",
+   "description": "New in the open beta:\n\n👁️  **No more vanishing** behind walls, hearths and trees\n🚶  **Crowds step round each other**\n🔮  **New mages** get more reagents and gold\n👥  **Party, pet and vendor fixes**\n📜  **Board hunts** count spells and pets; **smith orders** pay up to 1,000 gold online\n📱  **Tidier screens** on phones and tablets\n\n▶  **[Play now](https://test.anniabreen.com/)**  ·  **[Read the news]({site}news/2027-01-01-the-great-bug-hunt.html)**"
+  }
+ ]
+}
