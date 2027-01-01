@@ -2262,10 +2262,10 @@ export class World {
     const taken = (n: string) => { const l = n.toLowerCase(); for (const o of this.actors.values()) if (o !== a && o.realmId === a.realmId && (o.info.name.toLowerCase() === l || shownName(o.mg as Guise, o.info.name).toLowerCase() === l)) return true; return l === real; };
     const crim = this.lawOf(a.realmId).flagged(a.characterId, this.now);   // a red with a live criminal flag is a criminal here too (review M3)
     const r = K.wear(a.ch.pack, kit, { ghost: !!a.ghost, greenhand: GH.active(a.gh), noto: crim ? 'criminal' : this.notoOf(a), bearer: !!(BB && BB.carried(a.characterId)), hidden: !!(a.hidden || a.hiding),
-      form: !!g.form, fighting: this.now - (a.lastCombat ?? -1e9) < K.FIGHT_S, real: a.info.name, look: a.info.appearance, taken }, () => crypto.randomInt(0, 0x100000000) / 0x100000000);   // its own unpredictable stream, never the combat one (review M2)
+      form: !!g.form, fighting: this.now - (a.lastCombat ?? -1e9) < K.FIGHT_S, real: a.info.name, look: a.info.appearance, taken, worn: g.worn }, () => crypto.randomInt(0, 0x100000000) / 0x100000000);   // its own unpredictable stream, never the combat one (review M2)
     if (!r.ok) return r.reason;
     if (r.gone) this.moved.push({ sid: kit.sid, def: K.ID, qty: 1, from: a.characterId });
-    g.disguise = K.state(r, this.now); this.stats.disguises++;
+    g.disguise = K.state(r, this.now, g); this.stats.disguises++;
     this.inventoryChanged(a, true);
     this.restat(a, true); this.lookOut(a);
     this.event(a.realmId, a.s.x, a.s.y, { k: 'spell', a: a.nid, t: a.nid, id: 'disguise_kit', guise: 1, dur: r.dur });   // the puff others see
@@ -3515,7 +3515,7 @@ export class World {
     this.inventoryChanged(a, true);
     const what = (g.it.qty > 1 ? g.it.qty + ' ' : '') + (SF.itemName ? SF.itemName(g.it) : g.it.id);
     this.vendorView(a, v, 'You buy ' + what + ' for ' + price.toLocaleString('en-GB') + ' gold' + (fromBank ? ' (' + fromBank.toLocaleString('en-GB') + ' from your bank)' : '') + '.');
-    const o = this.actors.get(v.owner); if (o && o.realmId === a.realmId && o !== a) this.sink(o, 'combat', { k: 'vendor', op: 'sold', id: v.id, msg: v.name + ' sold ' + what + ' to ' + this.tradeName(a) + ' for ' + price.toLocaleString('en-GB') + ' gold.' });
+    const o = this.actors.get(v.owner); if (o && o.realmId === a.realmId && o !== a) this.sink(o, 'combat', { k: 'vendor', op: 'sold', id: v.id, item: g.it.sid, gold: v.gold, msg: v.name + ' sold ' + what + ' to ' + this.tradeName(a) + ' for ' + price.toLocaleString('en-GB') + ' gold.' });
     return null;
   }
   private vendorManage(a: Actor, B: VendorBook, v: Vendor, cmd: VendorCmd): string | null {
@@ -3537,7 +3537,7 @@ export class World {
         this.inventoryChanged(a, true); this.vendorView(a, v); return null;
       }
       case 'price': {
-        const g = v.goods.find(x => x.it.sid === cmd.item); if (!g) return 'That is not on the stall.';
+        const g = v.goods.find(x => x.it.sid === cmd.item); if (!g) { this.vendorView(a, v); return 'That is not on the stall.'; }   // sold meanwhile: the window as it is now
         if (!HS.vendorPriceOk(cmd.price)) return 'Set a price from 1 to ' + HS.VENDOR.PRICE_MAX.toLocaleString('en-GB') + ' gold.';
         this.vendorUndoable(B, v); B.touch(v, me);
         if (cmd.desc !== undefined && !B.roomy()) return 'The vendors\' ledger has no room for longer descriptions just now.';
@@ -3546,7 +3546,7 @@ export class World {
         this.inventoryChanged(a, true); this.vendorView(a, v); return null;
       }
       case 'take': {
-        const g = v.goods.find(x => x.it.sid === cmd.item); if (!g) return 'That is not on the stall.';
+        const g = v.goods.find(x => x.it.sid === cmd.item); if (!g) { this.vendorView(a, v); return 'That is not on the stall.'; }   // sold meanwhile: the window as it is now
         const fit = SF.addItem({ items: ch.pack.items.map((i: any) => Object.assign({}, i)), ver: 0 }, Object.assign({}, g.it), cap); if (!fit.ok) return 'Your backpack has no room for that.';
         this.vendorUndoable(B, v); B.touch(v, me);
         v.goods.splice(v.goods.indexOf(g), 1);
@@ -5738,7 +5738,7 @@ export class World {
     const before = this.onBoard(r), res = SHX.order(sh, o, this.shipSea(), this.shipStates(r.realmId));
     if (res.turn) {   // a turn carries everyone aboard to the same place on the turned deck
       r.s.x = sh.x; r.s.y = sh.y; r.s.sect = sh.f; r.changed = true; this.place(r);
-      for (const b of [...before.people, ...before.pets] as (Actor | Creature)[]) { const q = res.turn(b.s.x, b.s.y); b.s.x = q[0]; b.s.y = q[1]; b.changed = true; this.place(b); if (b.kind === 'player') b.dirty = true; }
+      for (const b of [...before.people, ...before.pets] as (Actor | Creature)[]) { const q = res.turn(b.s.x, b.s.y), dx = q[0] - b.s.x, dy = q[1] - b.s.y; b.s.x = q[0]; b.s.y = q[1]; b.changed = true; this.place(b); if (b.kind === 'player') { b.dirty = true; this.carriedStill(b, dx, dy); } }   // turned with her, not walked: a spell or a stroke goes on
       for (const t of before.things) { const q = res.turn(t.s.x, t.s.y); t.s.x = q[0]; t.s.y = q[1]; t.changed = true; this.place(t); this.carriedNow.push(t); }
       this.carriedNow.push(r);
     }

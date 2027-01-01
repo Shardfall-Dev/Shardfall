@@ -4713,12 +4713,14 @@ K.refusal = c => c.ghost ? 'Ghosts cannot disguise themselves.'
   : c.form ? 'You cannot disguise a borrowed shape.'
   : c.hidden ? 'You cannot change your face while hidden.'
   : c.fighting ? 'You cannot put on a disguise in the middle of a fight.' : null;
-/* a borrowed name: never the real one, never one the world already has (taken(name) true) */
-K.pickName = (rng, real, taken) => {
+/* a borrowed name: never the real one, never one the world already has (taken(name) true), never one of this character's last few
+   (worn: K.LAST_WORN names, kept in its casting state by K.state): whoever remembers the old face by its name must not know the new one */
+K.LAST_WORN = 12;
+K.pickName = (rng, real, taken, worn) => {
   const low = String(real || '').toLowerCase();
   for (let k = 0; k < 40; k++) {
     const n = K.FIRST[Math.floor(rng() * K.FIRST.length) % K.FIRST.length] + ' ' + K.LAST[Math.floor(rng() * K.LAST.length) % K.LAST.length];
-    if (n.toLowerCase() !== low && !(taken && taken(n))) return n;
+    if (n.toLowerCase() !== low && !(worn && worn.includes(n)) && !(taken && taken(n))) return n;
   }
   return null;
 };
@@ -4733,20 +4735,20 @@ K.pickLook = (rng, look) => {
   return CR.normalizeLook(out);
 };
 /* use the kit: one use spent (the last spends the kit). Returns { ok, reason } or { ok, name, look, dur, left, gone } and the
-   caller sets the casting state's disguise to K.state(r, now). c as in K.refusal, plus real (the name), look (the appearance),
-   taken (a name already in the world). */
+   caller sets the casting state's disguise to K.state(r, now, g), which also notes the name in g.worn. c as in K.refusal, plus real (the name), look (the appearance),
+   taken (a name already in the world), worn (the casting state's g.worn). */
 K.wear = (pack, kit, c, rng) => {
   if (!kit || kit.id !== K.ID || !pack || !pack.items.includes(kit)) return { ok: false, reason: 'Your disguise kit is not in your pack.' };
   const no = K.refusal(c); if (no) return { ok: false, reason: no };
   const left = K.uses(kit); if (!left) return { ok: false, reason: 'The kit is used up.' };
-  const name = K.pickName(rng, c.real, c.taken); if (!name) return { ok: false, reason: 'You cannot think of a name nobody else bears. Try again.' };
+  const name = K.pickName(rng, c.real, c.taken, c.worn); if (!name) return { ok: false, reason: 'You cannot think of a name nobody else bears. Try again.' };
   const look = K.pickLook(rng, c.look);
   let gone = false;
   if (left <= 1) { pack.items.splice(pack.items.indexOf(kit), 1); gone = true; } else kit.uses = left - 1;
   pack.ver++;
   return { ok: true, name, look, dur: K.DUR, left: gone ? 0 : left - 1, gone };
 };
-K.state = (r, now) => ({ name: r.name, until: now + r.dur, look: r.look, kit: 1 });
+K.state = (r, now, g) => { if (g) { g.worn = (g.worn || []).concat(r.name).slice(-K.LAST_WORN); } return { name: r.name, until: now + r.dur, look: r.look, kit: 1 }; };
 /* is this casting state wearing a kit's disguise (the spell's has no kit mark) */
 K.worn = g => !!(g && g.disguise && g.disguise.kit);
 /* the face others see: the kit's look while it is worn, else the character's own */
@@ -13959,7 +13961,7 @@ const VFX = (() => {
     else { g.save(); g.translate(Math.round(X), Math.round(Y)); if (rot) g.rotate(rot); if (flip) g.scale(-1, 1); g.drawImage(im, sx_, sy_, A.w, A.h, -A.ox * sc, -A.oy * sc, A.w * sc, A.h * sc); g.restore(); }
     g.globalAlpha = 1;
   }
-  function pxLoop(g, k, X, Y, sc, seed) { if (!pxHas(k)) return false; const A = PXS[k]; pxFrame(g, k, Math.floor(GT * A.fps + (seed || 0)) % A.n, X, Y, sc || PXSC); return true; }
+  function pxLoop(g, k, X, Y, sc, seed, a) { if (!pxHas(k)) return false; const A = PXS[k]; pxFrame(g, k, Math.floor(GT * A.fps + (seed || 0)) % A.n, X, Y, sc || PXSC, 0, 0, a); return true; }
   /* play sheet k once at a place in the world; o: z (px above the ground), sc, flip, rot, lt (its light: 'fire' | 'bolt' | 'magic'), kind,
      hold (seconds: a looping sheet keeps going that long), pri: what survives when too much happens at once (docs/art/EFFECTS_AUDIT.md):
      0 decoration and crafts, 1 other people's blows (crowd), 2 other people's spells, 3 your own blows and those on you, 4 danger */
@@ -14941,13 +14943,13 @@ function disguiseItemActions(it) {
 /* what the rules need to know about you now */
 function disguiseCtx() {
   return { ghost: !!P.ghost, greenhand: typeof ghActive === 'function' && ghActive(), noto: LAW.flagged(aidOf(P), GT) ? 'criminal' : notoOf(P) || 'innocent', bearer: false, hidden: !!P.hidden,
-    form: !!(P.mg && P.mg.form && P.mg.form.until > GT), fighting: GT - (P.lastCombat || -99) < SF.DISGUISE.FIGHT_S, real: P.name, look: P.look, taken: null };
+    form: !!(P.mg && P.mg.form && P.mg.form.until > GT), fighting: GT - (P.lastCombat || -99) < SF.DISGUISE.FIGHT_S, real: P.name, look: P.look, taken: null, worn: P.mg && P.mg.worn };
 }
 function disguiseWear(uid) {
   if (typeof ONW !== 'undefined' && ONW) { const sid = owSidOf(uid); if (!sid) return log('That is not in your pack.', '#ffb070'); return void owItemCmd('disguise', { item: sid }); }
   const kit = P.pack.items.find(i => i.uid === +uid), r = SF.DISGUISE.wear(P.pack, kit, disguiseCtx(), Math.random);
   if (!r.ok) return log(r.reason, '#ffb070');
-  const g = mgOf(P); g.disguise = SF.DISGUISE.state(r, GT); DG.n++;
+  const g = mgOf(P); g.disguise = SF.DISGUISE.state(r, GT, g); DG.n++;
   FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); log(SF.DISGUISE.LINES.worn(r.name, r.left), '#c8e0ff'); snd('ui.page'); save(); renderPanel();
 }
 /* the disguise ends (why: a SF.DISGUISE.LINES key); only a kit's disguise unless any is true */
@@ -16863,7 +16865,7 @@ const LMD = {
   sign(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y); annShadow(g, X, Y, 8, 3); g.fillStyle = '#5a3e22'; g.fillRect(X - 2, Y - 46, 4, 46);
     annPoly(g, '#a07444', [[X - 18, Y - 44], [X + 14, Y - 44], [X + 20, Y - 39], [X + 14, Y - 34], [X - 18, Y - 34]]); annPoly(g, '#8a6038', [[X + 18, Y - 30], [X - 14, Y - 30], [X - 20, Y - 25], [X - 14, Y - 20], [X + 18, Y - 20]]);
     g.fillStyle = '#3a2614'; g.fillRect(X - 12, Y - 40, 18, 1); g.fillRect(X - 8, Y - 26, 18, 1); },
-  gate(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = Y - 48; if (VFX.pxHas('moongate')) { annShadow(g, X, Y, 26, 10); VFX.pxLoop(g, 'moongate', X, Y + 2, 1.5, p.x * 5); return; } g.save(); g.translate(X, c); g.scale(1.25, 1.25); g.translate(-X, -c); annShadow(g, X, Y, 20, 8);
+  gate(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), c = Y - 48; if (VFX.pxHas('moongate')) { annShadow(g, X, Y, 26, 10); VFX.pxLoop(g, 'moongate', X, Y + 2, 1.5, p.x * 5, g.globalAlpha); return; } g.save(); g.translate(X, c); g.scale(1.25, 1.25); g.translate(-X, -c); annShadow(g, X, Y, 20, 8);
     const gr = g.createRadialGradient(X, c, 2, X, c, 36); gr.addColorStop(0, `rgba(220,236,255,${.8 + .15 * Math.sin(GT * 3)})`); gr.addColorStop(.6, 'rgba(90,140,255,.55)'); gr.addColorStop(1, 'rgba(40,80,220,.15)');
     g.fillStyle = gr; g.beginPath(); g.ellipse(X, c, 15, 36, 0, 0, 7); g.fill();
     for (let i = 0; i < 3; i++) { g.strokeStyle = ['#2448b8', '#5a8cff', '#cfe0ff'][i]; g.lineWidth = 5 - i * 1.5; g.beginPath(); g.ellipse(X, c, 16 - i * 1.5, 38 - i * 2, 0, 0, 7); g.stroke(); }
@@ -17500,7 +17502,8 @@ function abImg(n) {
   return i.complete && i.naturalWidth ? i : null;
 }
 /* draw a stone piece whose footprint's north corner is tile corner (x0, y0); false while the image is not ready */
-function abSpr(g, n, x0, y0) { const im = abImg(n); if (!im) return false; const p = AB_ART_PIV[n]; g.drawImage(im, Math.round(SX(x0, y0) - p[0]), Math.round(SY(x0, y0) - p[1])); return true; }
+function abSpr(g, n, x0, y0) { const im = abImg(n); if (!im) return false; const p = AB_ART_PIV[n], X = Math.round(SX(x0, y0) - p[0]), Y = Math.round(SY(x0, y0) - p[1]), a = g.globalAlpha;
+  if (COVER.on && coversYou(X, Y, im.width, im.height)) g.globalAlpha = a * .45; g.drawImage(im, X, Y); g.globalAlpha = a; return true; }   // a tower in front of you fades (game.js drawPiece)
 /* a hanging iron chain from (x0, y0) to (x1, y1) in screen pixels (the drawbridge's lifting chains): an eye bolt at the low end, a dark
    chain hole at the high end, links every 4.5 px alternating face-on and edge-on, outlined dark with a lit upper edge */
 function abChain(g, x0, y0, x1, y1) {
@@ -23563,13 +23566,15 @@ function genShopSigns() {
   }
 }
 function drawShopSign(g, p) {
-  const S = p.sign; g.strokeStyle = '#2a2622'; g.lineWidth = 3; g.lineCap = 'round';
+  const S = p.sign, ga = g.globalAlpha; if (COVER.on && coversYou(S.bx, S.by, S.bw, S.bh + 14)) g.globalAlpha = ga * .45;   // over your head: see-through (game.js drawPiece)
+  g.strokeStyle = '#2a2622'; g.lineWidth = 3; g.lineCap = 'round';
   g.beginPath(); g.moveTo(S.X, S.Y); g.lineTo(S.ax, S.ay); g.stroke();   // the iron arm
   g.lineWidth = 2; g.beginPath(); g.moveTo(S.X, S.Y + 12); g.lineTo(S.X + (S.ax - S.X) * .45, S.Y + (S.ay - S.Y) * .45); g.stroke();   // its strut
   g.fillStyle = '#2a2622'; g.fillRect(S.X - 2, S.Y - 3, 4, 17);   // wall plate
   const im = signImg(S.k);
   if (im) { const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = true; g.drawImage(im, S.bx, S.by, S.bw, S.bh); g.imageSmoothingEnabled = sm; }
   else { g.fillStyle = '#5a3c22'; g.fillRect(S.bx + 4, S.by + 8, S.bw - 8, S.bh - 12); }   // the painting still decoding
+  g.globalAlpha = ga;
 }
 /* the sign under a world-pixel point (screenToWorld's wx, wy), nearest the viewer first */
 function signAtScreen(wx, wy) { let best = null; for (const S of SIGN.list) if (wx >= S.bx && wx <= S.bx + S.bw && wy >= S.by + 4 && wy <= S.by + S.bh && (!best || S.x + S.y > best.x + best.y)) best = S; return best; }
@@ -25999,6 +26004,7 @@ const HPX = 39.19;   // screen px per world unit of height
 function envDraw(g, id, wx, wy, h, alpha) {
   const fire = VFX.FIRES[id]; const s = ENV_SPR[fire ? VFX.fireCold(id) : id]; if (!s) return; const im = envIm(s[0]); if (!im) return;
   const X = Math.round(SX(wx, wy) - s[5]), Y = Math.round(SY(wx, wy) - (h || 0) * HPX - s[6]);
+  if (COVER.on && !(alpha < 1) && coversYou(X, Y, s[3], s[4])) alpha = .45;
   if (GCACHE.painting) { const b = GCACHE.box; if (X > b[2] + 8 || Y > b[3] + 8 || X + s[3] < b[0] - 8 || Y + s[4] < b[1] - 8) return; }   // the ground is painted a block at a time (gcPaint)
   if (s[7]) return envDrawFlip(g, im, s, X, Y, alpha);
   const sw = typeof wxSway === 'function' ? wxSway(id, wx, wy, s[6]) : 0;   // trees lean with the wind, feet still (src/weather-fx.js)
@@ -26252,8 +26258,22 @@ function envTall(g, t, x, y) {
 }
 function insideQuayBox(x, y) { const q = ZONES.quay; return x >= q.x0 - 1 && x <= q.x1 + 1 && y >= q.y0 - 1 && y <= q.y1 + 1; }
 const PIECE_IN = { f: -1, x: 0, y: 0, b: null };   // the building the player stands in, looked up once a frame, not once for every wall in view
-function drawPiece(g, p) {
-  if (p.draw) return p.draw(g, p);
+function drawPiece(g, p) { COVER.on = !p.roof && (!p.grp || !!p.draw) && coverAim(p.d); try { drawPieceOf(g, p); } finally { COVER.on = false; } }
+/* whatever stands in front of you and covers you fades (.45), as walls, roofs, trees and lamps already did: a statue, a market stall, a
+   shop's bookcase or hearth seen through its faded wall, a tower (2027-01-01: you vanished behind some 1,200 spots of the towns and
+   dungeons). Only what hides the whole body does, head to knee, so a table or a fence in front of you stays solid. COVER.x, y: your feet on screen */
+const COVER = { on: false, x: 0, y: 0 };
+const LM_COVER = { gate: [28, 96], cart_scale: [64, 110], bw_stone: [16, 80] };   // landmarks painted in code: half width and height of what can stand over you
+function coverAim(d) {
+  if (!P || P.gone) return false; const vx = VIEW ? P.x - VIEW.dx : P.x, vy = VIEW ? P.y - VIEW.dy : P.y; if (d <= vx + vy || d > vx + vy + 18) return false;
+  COVER.x = SX(vx, vy); COVER.y = SY(vx, vy) - (VIEW ? STOREY_PX : 0); return true;
+}
+const coversYou = (X, Y, w, h) => { const m = Math.min(4, w * .08); return X + m <= COVER.x - 6 && X + w - m >= COVER.x + 6 && Y <= COVER.y - 46 && Y + h >= COVER.y - 14; };
+function drawPieceOf(g, p) {
+  if (p.draw) {
+    const b = COVER.on && LM_COVER[p.lm]; if (!b || !coversYou(SX(p.x, p.y) - b[0], SY(p.x, p.y) - b[1], 2 * b[0], b[1])) return p.draw(g, p);
+    const a = g.globalAlpha; g.globalAlpha = a * .45; try { return p.draw(g, p); } finally { g.globalAlpha = a; }
+  }
   const fade = tallHides(p);
   if (P && (PIECE_IN.f !== NPM.frame || PIECE_IN.x !== P.x || PIECE_IN.y !== P.y)) { PIECE_IN.f = NPM.frame; PIECE_IN.x = P.x; PIECE_IN.y = P.y; PIECE_IN.b = insideBuild(P.x, P.y); }
   const ST = VIEW, inB = P && (ST ? ST.host : PIECE_IN.b), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block; upstairs you are in the storey's host
@@ -26275,7 +26295,7 @@ function hidesPlayer(wx, wy, d, reach, wide) {
 }
 function wallHides(p) { return hidesPlayer(p.x + .5, p.y, p.d, 4.5 + (p.up ? STOREY_PX / HH : 0)); }   // an upper wall reaches a storey higher
 /* roof tiles over the player fade tile by tile, so only the part of a building the player is behind goes see-through */
-function roofTileHides(b, x, y, lift) { const u = lift ? STOREY_PX / HH : 0, vp = VIEW ? { x: P.x - VIEW.dx, y: P.y - VIEW.dy } : P; return P && vp.x > b.x - 3 && vp.x < b.x + b.w + 3 + u && vp.y > b.y - 8 - u && vp.y < b.y + b.h + 1 && hidesPlayer(x + .5, y + .5, b.x + b.w + b.y + b.h - .4, HIDE_REACH + 2 + u, 4.5) && Math.hypot(x - vp.x, y - vp.y) < 8 + u; }
+function roofTileHides(b, x, y, lift) { const u = lift ? STOREY_PX / HH : 0, vp = VIEW ? { x: P.x - VIEW.dx, y: P.y - VIEW.dy } : P; return P && vp.x > b.x - 3 - u && vp.x < b.x + b.w + 3 + u && vp.y > b.y - 8 - u && vp.y < b.y + b.h + 1 && hidesPlayer(x + .5, y + .5, b.x + b.w + b.y + b.h - .4, HIDE_REACH + 2 + u, 4.5) && Math.hypot(x - vp.x, y - vp.y) < 8 + u; }
 /* ---- town dressing: props with small colliders ---- */
 function dressQuay() {
   const prop = (id, x, y) => place(id, x, y, { col: true });
@@ -30545,7 +30565,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { segFree, workHtml, companyNear, leadOnWay, tameStart, npcCallGuards, ablClearLine, swingDelayOf, abKingWords, abLetterWords, gqBlock, howFar, signText, BDS, gqLead, gqNextLead, placeWay, patch, errandNode, errandHere, doorYields, gqChoices, leadCard, giverWay, haunt, grounds, delve, workplace, crossing, gqTooHard, gqWarnText, gqAll, gqClaim, drillTalk, questHold, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, CHLOG, chatLogHud, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, surfaceOf, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
+window.__SF = { HIDE: { PIECES, drawPiece, SX, SY, CAM }, segFree, workHtml, companyNear, leadOnWay, tameStart, npcCallGuards, ablClearLine, swingDelayOf, abKingWords, abLetterWords, gqBlock, howFar, signText, BDS, gqLead, gqNextLead, placeWay, patch, errandNode, errandHere, doorYields, gqChoices, leadCard, giverWay, haunt, grounds, delve, workplace, crossing, gqTooHard, gqWarnText, gqAll, gqClaim, drillTalk, questHold, teachMap, LEAD, leadHurt, FIG, figPx, figWhole, figRow, h3Sheet, ARW, SPQ, logRects, log, BSU, BSL, pxOf, BSMEM, H3FAR, bsBytes, bsDrop, bsBlit, bsNeed, artNear, get DRG() { return DRG; }, get DRR() { return DRR; }, drgLift, drgNews, GCACHE, layCopy, LIGHT_Q, trainerHint, paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, mktShopIds, mktDemandSave, mktDemandLoad, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCallOut, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navWarm, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(miniPixels(0, 0, W, H), 0, 0); return c; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, BANKS, bankOf, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, CHLOG, chatLogHud, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, surfaceOf, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, petSpot, PETNAV, PET_NAV, stairFollowers, worldTick, scoreList, scorePick, skipGT: d => { GT += d; }, KEEN, keenTick, keenOn, skillUse, npName, disguiseEnd, disguiseWear, disguiseShownName, disguiseShownLook, lawFace };   // SBX-6: disguise kits (tests/magery-smoke/disguise.js)
 window.__SF.envArt = () => ({ got: Object.keys(ENVI).length, all: Object.keys(ENV_ATLAS).length, fail: ENVI_FAIL.slice() });   // tests/web-pack
 window.__SF.mktPurse = mktPurse;   // tests: the keeper's market purse (SBX-3 work orders smoke)
 Object.assign(window.__SF, { newTip, newFight, tipSpell, drillAbout, autoOwed, owAutoPay, questTidy, thiefBody });   // tests: the newcomer's line and what belongs to an errand (tests/world-smoke/guidance.py)
@@ -34312,7 +34332,7 @@ function shipHeard(t) {
   const o = SHX.parse(t); if (!o) return false; const s = shipOf(P); if (!s || P.dead) return false;
   if (!shipKey(s)) { tillerSay(s, SHX.LINES.notCaptain); return true; }
   s.used = GT; const r = SHX.order(s, o, shipSea(), SHIPV.list);
-  if (r.turn) for (const e of ents) if (!e.gone && e.ship === s.id) { const q = r.turn(e.x, e.y); shipPut(e, s, q); }
+  if (r.turn) for (const e of ents) if (!e.gone && e.ship === s.id) { const q = r.turn(e.x, e.y), dx = q[0] - e.x, dy = q[1] - e.y; shipPut(e, s, q); if (e === P) for (const j of [P.task, P.prep]) if (j && j.x0 !== undefined) { j.x0 += dx; j.y0 += dy; } }   // turned with her, not walked: work and a spell go on
   tillerSay(s, r.line); return true;
 }
 const SHIP_SAY = { fwd: 'Forward', back: 'Back', left: 'Left', right: 'Right', fl: 'Forward left', fr: 'Forward right', tl: 'Turn left', tr: 'Turn right', about: 'Come about', stop: 'Stop', one: 'Forward one' };
@@ -42358,17 +42378,21 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
      about CROWD.lookT s of walk ahead, crowdLook); it returns the direction to step.
      · only someone ahead (within CROWD.look along the way, nearer than the walker's goal `reach`) and across the way (within
        CROWD.pass of the line) is in the way; the nearest and most central one decides how far to turn, up to CROWD.turn;
-     · the side is the far side from them, or, met head-on, the walker's own left: both of two walkers meeting each keep to their
-       left, so they part instead of dancing; once chosen a side is held CROWD.hold s (no flip-flop as the two draw level);
+     · the side is the far side from them, or, met head-on (within CROWD.centre of the line), the side the one ahead leaves more
+       room on, and dead in line (CROWD.same) the walker's own left: two walkers meeting see the same of each other, so they part
+       instead of dancing. Only the one dead ahead settles it, never a companion at the walker's shoulder (2027-01-01: that made
+       both step the same way); once chosen a side is held CROWD.hold s (no flip-flop as the two draw level). Someone at the very
+       edge of the way counts for nothing and more as they come nearer the line (CROWD.edge), so a file abreast pushes nobody;
      · the turn eases in and out (CROWD.ease s), so the line of walk bends instead of jerking; facing stays on the path;
-     · bodies already overlapping (nearer than CROWD.body) push the walker apart a little (a crowd thins out, never stacks);
+     · bodies already overlapping (nearer than CROWD.body) push the walker apart (a crowd thins out, never stacks), a little along the
+       way (CROWD.push) and firmly to the side (CROWD.shove);
      · the callers leave out whoever stands within CROWD.atGoal of the walker's goal (a guard walking up to his merchant, a
        customer to a keeper): that one is where it is going, not in its way;
      · the callers step the way round only when it is open (at least CROWD.free of the step made); walled that way (a corridor, a
        stair head), they step straight on, as before, and never pin themselves against a wall to give someone room.
      st is the walker's own small record ({ side, until, off; quiet: the callers' next look when nobody was near, CROWD.quiet s on });
      nothing here draws dice, so offline and online agree. */
-  M.CROWD = { look: 1.4, lookT: 1.1, lookMax: 2.8, pass: .9, body: .5, turn: 1.35, hold: .8, ease: .12, push: 1.2, centre: .12, quiet: .2, free: .8, atGoal: 1.2 };
+  M.CROWD = { look: 1.4, lookT: 1.1, lookMax: 2.8, pass: .8, body: .5, turn: 1.8, hold: .8, ease: .12, push: 1.2, shove: 8, centre: .12, quiet: .2, free: .8, atGoal: 1.2, edge: 3, same: .01 };
   M.crowdLook = spd => Math.min(M.CROWD.lookMax, Math.max(M.CROWD.look, (spd || 0) * M.CROWD.lookT));   // how far ahead a walker looks: about a second of its own walk
   /* how far a walker searches for others: its look, plus what it and someone coming the other way (up to a run, ~6 m/s) can close
      while it rests a quiet spell (CROWD.quiet). Searching only the look let two files meet inside it unseen when a quiet spell
@@ -42376,23 +42400,23 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   M.crowdSeek = spd => M.crowdLook(spd) + ((spd || 0) + 6) * M.CROWD.quiet;
   M.crowdSteer = function (st, x, y, dx, dy, buf, n, now, dt, reach, spd) {
     const C = M.CROWD, L0 = M.crowdLook(spd), look = Math.min(L0, reach === undefined ? L0 : reach);
-    let lat = 0, near = 0, central = false, px = 0, py = 0;
+    let lat = 0, near = 0, central = 0, px = 0, py = 0, cl = 0;
     for (let i = 0; i < n; i++) {
       const rx = buf[2 * i] - x, ry = buf[2 * i + 1] - y, d = Math.hypot(rx, ry);
       if (d < C.body) { if (d > 1e-6) { px -= rx / d * (C.body - d); py -= ry / d * (C.body - d); } }
       const along = rx * dx + ry * dy; if (along <= 0 || along > look) continue;
       const l = rx * -dy + ry * dx, al = Math.abs(l); if (al >= C.pass) continue;   // l > 0: on the walker's left
-      const u = (1 - along / (L0 + .01)) * .55 + (1 - al / C.pass) * .45;
-      if (al < C.centre) central = true; else lat += l > 0 ? -u : u;   // away from each one, the nearest and most central counting most
+      const w = 1 - al / C.pass, u = ((1 - along / (L0 + .01)) * .55 + w * .45) * Math.min(1, w * C.edge);
+      if (al < C.centre) { if (u > central) { central = u; cl = l; } } else lat += l > 0 ? -u : u;   // away from each one, the nearest and most central counting most
       if (u > near) near = u;
     }
-    /* someone dead ahead: the side already chosen (held CROWD.hold s), else the way the others push, else the walker's own left */
-    if (near > 0) { if (!(st.until > now && st.side)) st.side = lat > .05 ? 1 : lat < -.05 ? -1 : 1; st.until = now + C.hold; } else if (!(st.until > now)) st.side = 0;
-    if (central) lat += near * st.side;
+    /* someone dead ahead: the side already chosen (held CROWD.hold s), else the far side from them, else the walker's own left */
+    if (central) { if (!(st.until > now && st.side)) st.side = cl > C.same ? -1 : 1; st.until = now + C.hold; lat += near * st.side; } else if (!(st.until > now)) st.side = 0;
     const target = Math.max(-1, Math.min(1, lat)) * C.turn, k = 1 - Math.exp(-dt / C.ease);
     st.off = (st.off || 0) + (target - (st.off || 0)) * k; if (Math.abs(st.off) < 1e-3 && !target) st.off = 0;
     if (!st.off && !px && !py) return [dx, dy];
-    const ox = dx + -dy * st.off + px * C.push, oy = dy + dx * st.off + py * C.push, L = Math.hypot(ox, oy);
+    const aside = (px * -dy + py * dx) * (C.shove - C.push), turn = st.off + aside;
+    const ox = dx + -dy * turn + px * C.push, oy = dy + dx * turn + py * C.push, L = Math.hypot(ox, oy);
     return L > 1e-6 ? [ox / L, oy / L] : [dx, dy];
   };
 
@@ -42434,7 +42458,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.372","protocol":8,"rules":"2a092f570d1e94acc69647cc871acbc98818e5daa23fee389d97203be1511997"};
+const SF_RELEASE = {"build":"0.372","protocol":8,"rules":"dc64e537f7488260faba0257898ef8893628b8966107a08f28cebf53096fc39a"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -48589,13 +48613,16 @@ function vnNews(p) {
     return;
   }
   if (p.op === 'view') {
-    const e = ONW.remotes.get(p.nid); if (!e) return;
+    const e = ONW.remotes.get(p.nid);
+    /* a vendor just hired: its window is sent a moment before the vendor itself comes into view. It was dropped, so hiring one opened
+       nothing and said nothing (bug hunt 2027-01-01) */
+    if (!e) { const tries = (p.tries || 0) + 1, W = ONW; if (tries <= 30) setTimeout(() => { if (ONW === W && ONW) vnNews(Object.assign(p, { tries })); }, 100); return; }
     VND.view = p; P.talkTo = e; if (typeof p.name === 'string') e.name = p.name; e.quit = !!p.quit;
     if (p.msg) log(p.msg, '#e8d8b0');
     if (PANEL !== 'vendor') { openPanel('vendor'); try { snd('ui.open'); } catch (x) { } } else renderPanel();
     return;
   }
-  if (p.op === 'sold') { log(p.msg || 'Your vendor made a sale.', '#a0e0a0'); try { snd('loot.coin'); } catch (x) { } return; }
+  if (p.op === 'sold') { log(p.msg || 'Your vendor made a sale.', '#a0e0a0'); try { snd('loot.coin'); } catch (x) { } vnSold(p); return; }
   if (p.op === 'quit') { log(p.msg || 'Your vendor has quit.', '#ffb070'); return; }
   if (p.op === 'gone') { log(p.msg || 'The vendor leaves.', '#e8d8b0'); if (VND.view && VND.view.id === p.id) { VND.view = null; if (PANEL === 'vendor') closePanel(); } P.talkTo = null; return; }
 }
@@ -48628,6 +48655,13 @@ function vnPanel() {
   return [String(v.name).split(',')[0] + (v.quit ? ' (closed)' : ', vendor'), h];
 }
 PANELS.vendor = vnPanel;
+/* the hirer's open window after a sale: the good is gone and the gold is there. While something is being typed the window waits for the
+   next answer, so a sale never wipes a half-written price */
+function vnSold(p) {
+  const v = VND.view; if (!v || v.id !== p.id || !p.item) return;
+  v.goods = v.goods.filter(g => g.id !== p.item); if (Number.isFinite(p.gold)) v.gold = p.gold;
+  const f = document.activeElement; if (PANEL === 'vendor' && !(f && f.tagName === 'INPUT' && f.closest && f.closest('#panel'))) renderPanel();
+}
 function vnSend(p) { const v = VND.view; if (!v) return; owSend('vendor', Object.assign({ at: v.nid }, p)); }
 const vnNum = id => { const el = document.getElementById(id); const n = el ? Math.floor(+el.value) : NaN; return Number.isSafeInteger(n) ? n : NaN; };
 ACT.vnbuy = d => { vnSend({ op: 'buy', item: d.s, price: +d.p }); try { snd('loot.coin'); } catch (x) { } };

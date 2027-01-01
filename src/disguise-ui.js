@@ -14,13 +14,13 @@ function disguiseItemActions(it) {
 /* what the rules need to know about you now */
 function disguiseCtx() {
   return { ghost: !!P.ghost, greenhand: typeof ghActive === 'function' && ghActive(), noto: LAW.flagged(aidOf(P), GT) ? 'criminal' : notoOf(P) || 'innocent', bearer: false, hidden: !!P.hidden,
-    form: !!(P.mg && P.mg.form && P.mg.form.until > GT), fighting: GT - (P.lastCombat || -99) < SF.DISGUISE.FIGHT_S, real: P.name, look: P.look, taken: null };
+    form: !!(P.mg && P.mg.form && P.mg.form.until > GT), fighting: GT - (P.lastCombat || -99) < SF.DISGUISE.FIGHT_S, real: P.name, look: P.look, taken: null, worn: P.mg && P.mg.worn };
 }
 function disguiseWear(uid) {
   if (typeof ONW !== 'undefined' && ONW) { const sid = owSidOf(uid); if (!sid) return log('That is not in your pack.', '#ffb070'); return void owItemCmd('disguise', { item: sid }); }
   const kit = P.pack.items.find(i => i.uid === +uid), r = SF.DISGUISE.wear(P.pack, kit, disguiseCtx(), Math.random);
   if (!r.ok) return log(r.reason, '#ffb070');
-  const g = mgOf(P); g.disguise = SF.DISGUISE.state(r, GT); DG.n++;
+  const g = mgOf(P); g.disguise = SF.DISGUISE.state(r, GT, g); DG.n++;
   FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); log(SF.DISGUISE.LINES.worn(r.name, r.left), '#c8e0ff'); snd('ui.page'); save(); renderPanel();
 }
 /* the disguise ends (why: a SF.DISGUISE.LINES key); only a kit's disguise unless any is true */

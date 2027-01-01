@@ -443,7 +443,8 @@ function abImg(n) {
   return i.complete && i.naturalWidth ? i : null;
 }
 /* draw a stone piece whose footprint's north corner is tile corner (x0, y0); false while the image is not ready */
-function abSpr(g, n, x0, y0) { const im = abImg(n); if (!im) return false; const p = AB_ART_PIV[n]; g.drawImage(im, Math.round(SX(x0, y0) - p[0]), Math.round(SY(x0, y0) - p[1])); return true; }
+function abSpr(g, n, x0, y0) { const im = abImg(n); if (!im) return false; const p = AB_ART_PIV[n], X = Math.round(SX(x0, y0) - p[0]), Y = Math.round(SY(x0, y0) - p[1]), a = g.globalAlpha;
+  if (COVER.on && coversYou(X, Y, im.width, im.height)) g.globalAlpha = a * .45; g.drawImage(im, X, Y); g.globalAlpha = a; return true; }   // a tower in front of you fades (game.js drawPiece)
 /* a hanging iron chain from (x0, y0) to (x1, y1) in screen pixels (the drawbridge's lifting chains): an eye bolt at the low end, a dark
    chain hole at the high end, links every 4.5 px alternating face-on and edge-on, outlined dark with a lit upper edge */
 function abChain(g, x0, y0, x1, y1) {

@@ -89,7 +89,7 @@ export const FOLK = {
   seenPad: 4,           // a character sees this far past the view radius (the leave margin): out of it, nobody sees a jump
   arrive: .35,          // a waypoint is reached this close (game.js navStep)
   there: 1.2,           // and the goal (game.js lifeDo)
-  apart: .5, apartR: .85,   // two at the same stop: closer than this is on top of each other; the second stands this far from it
+  onTop: .4, apart: .5, apartR: .85,   // two at the same stop: closer than this is on top of each other; the second stands this far from it
   dwell: [14, 30],      // seconds at a wandering stop before the next (game.js lifeDo wander, src/abeerdoom-life.js stroll)
   budget: 1500,         // search nodes per tick per realm (game.js NAV.budget is 3000 for everything; the server's tick serves everyone)
   budgetMs: 1.5,        // and at most this long: a search over new ground (nothing cached yet) costs far more per node
@@ -698,9 +698,12 @@ export class Townsfolk {
     for (let k = 0; k < 8; k++) { const a = ((h + k) % 8) * Math.PI / 4, x = s[0] + Math.cos(a) * FOLK.apartR, y = s[1] + Math.sin(a) * FOLK.apartR; if (COL.canStand(w, x, y) && this.ground.free(s[0], s[1], x, y) && !taken(x, y)) return [x, y]; }
     return s;
   }
+  /* does this one stand in somebody who is not walking? */
+  private onTop(f: Folk) { return this.list.some(o => o !== f && !o.goal && Math.hypot(o.s.x - f.s.x, o.s.y - f.s.y) < FOLK.onTop); }
   private goTo(f: Folk, x: number, y: number) {
     this.dropWalk(f);
-    if (Math.hypot(x - f.s.x, y - f.s.y) < FOLK.there) { this.arrived(f); return; }
+    const near = Math.hypot(x - f.s.x, y - f.s.y);
+    if (near < FOLK.there && !(near > FOLK.arrive && this.onTop(f))) { this.arrived(f); return; }   // 2027-01-01: two standing in one another and near enough to their next stops never stepped apart
     if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, x, y)) { this.jump(f, x, y); return; }
     const a = this.floorOf(f.s.x, f.s.y), b = this.floorOf(x, y);
     if (a !== b) {   // MP-04-02e (storeys.js storeyVia): down first, then up the other house's stair; each search stays on one floor
