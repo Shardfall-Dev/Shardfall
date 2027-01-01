@@ -4,7 +4,7 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
-## vNEXT — The game is played online
+## v0.374 — The game is played online
 
 - The public realm's title no longer offers a game played alone. If you played alone in this browser, the title says that your character is still saved there; nothing is deleted.
 - If the server does not answer, the page says so and offers **Try again**.
