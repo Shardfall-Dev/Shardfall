@@ -9780,6 +9780,7 @@ export class World {
         B.touch(c, me); c.gone = true; pay(c.reward); t!.delete(c.id);
         journal('claim', { moves: { [H]: -c.reward, [me]: c.reward }, detail: { contract: c.id, kind: 'hunt', poster: c.owner } });
         this.stats.contractsDone++; this.contractTell(c, `${a.info.name} has finished your hunt (${C.title(c)}).`);
+        for (const [id, h] of this.contractTaken) { const o = id !== me && h.has(c.id) ? this.actors.get(id) : undefined; if (o) this.sink(o, 'combat', { k: 'contract', ph: 'gone', msg: `${a.info.name} was paid first for the hunt you took up (${C.title(c)}).` }); }   // the first to claim is paid: the others hear it at once, not at the board
         return done(`The clerk pays the hunt: ${c.reward.toLocaleString('en-GB')} gold into your bank.`);
       }
       case 'deliver': {
