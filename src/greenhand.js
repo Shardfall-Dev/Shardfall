@@ -8,10 +8,14 @@
    (no harming innocents), chatSay (renouncing), npRel (the green name), the Character page (time left). */
 const GH = SF_GREENHAND;
 const GHS = { notedAt: -99, armedAt: null };
+/* just restored to life (shared/greenhand.js SPARE_S): creatures leave you be until the time is up or you attack; online the server keeps the time */
+const ghSpared = () => !ONW && !!P && (P.sparedUntil || 0) > GT;
+function ghSpareEnd() { if (!ghSpared()) return; P.sparedUntil = 0; log(GH.LINES.sparedOver, '#7ee08a'); }
 const ghActive = () => !!P && GH.active(P.greenhand);
 /* the creature m would go for you on sight: does it hold back? Not once you (or yours) struck it in the last minute, and never
    a quest's practice creature. note: tell the player (the classic journal line), at most every 8 s and once per creature. */
 function ghHeld(m, note) {
+  if (m && !m.quest && ghSpared()) return true;   // just restored at a shrine: left alone, and nothing to say
   if (!ghActive() || !m || m.quest || GT - (m.ghStruck ?? -1e9) < 60) return false;
   if (note && !m.ghNoted && GT - GHS.notedAt > 8) { m.ghNoted = true; GHS.notedAt = GT; log(GH.LINES.held((MON[m.type] || {}).n || m.name || 'creature'), '#7ee08a'); }
   return true;

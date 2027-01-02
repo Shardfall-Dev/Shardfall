@@ -69,6 +69,13 @@
      of standing still, since wounds close slowly and beginners' bandages mostly fail */
   G.RESTORED = 1;
   G.restored = g => G.active(g) ? G.RESTORED : .25;
+  /* Time to walk away (2027-01-02): whoever is restored to life at a shrine or by a healer, Greenhand or not, is left alone by creatures and outlaws
+     for SPARE_S seconds. It ends at once when they, or a pet of theirs, attack anyone: arm on a target, begin a spell that fights (spareEnds),
+     send a pet in, steal, provoke, or hurt anything in any other way. Players are not held back by it. */
+  G.SPARE_S = 8;
+  const FIGHTS = { living: 1, adjacent: 1, summon: 1 };
+  G.spareEnds = sp => !!sp && (!!FIGHTS[sp.tgt] || ((sp.tgt === 'ground' || sp.tgt === 'anchor' || sp.effect === 'area_percent_hit') && !G.SPARE_OK.includes(sp.n)));
+  G.SPARE_OK = ['Blink Step', 'Circle of Cure', 'Circle of Protection', 'Unveil'];
   G.left = g => G.active(g) ? Math.max(0, G.PLAY_S - (g.s || 0)) : 0;
   /* dt seconds of play: true exactly when this tick ended the standing */
   G.tick = (g, dt) => {
@@ -127,6 +134,8 @@
     aid: 'A Greenhand may not help criminals or murderers. To do it you must give up your Greenhand status for good: say "' + G.RENOUNCE_LINE + '" twice.',
     aidThem: 'That is a Greenhand: they may not deal with criminals or murderers.',
     ended: 'Your time as a Greenhand is over. The realm will treat you as any other now.',
+    spared: 'Creatures leave you be for ' + G.SPARE_S + ' seconds, or until you attack. Walk away from danger.',
+    sparedOver: 'You attack: creatures no longer leave you be.',
     notOne: 'You are not a Greenhand.'
   };
   return G;

@@ -536,6 +536,15 @@ test('starter lessons, batch 3: logs felled, fish landed, a fire lit and a camp 
     assert.equal(ask(w, a, k, 'FT1', 'accept'), null); for (let i = 0; i < 3; i++) questEvent(SF, B, a.ch, { type: 'kill', mon: 'footpad', practice: null, wskill: 'swordsmanship', ranged: false });
     assert.equal(ask(w, a, k, 'FT1', 'claim'), null); assert.deepEqual(['black_pearl', 'nightshade', 'bandage'].map(i => SF.count(a.ch.pack, i)), [want, want, 5]);
     assert.ok(ask(w, a, k, 'FT1', 'claim')); assert.ok(ask(w, a, k, 'FT1', 'accept')); assert.equal(SF.count(a.ch.pack, 'black_pearl'), want, 'paid once'); }
+  /* a mage's first ten errands pay 100 gold more (2027-01-02); the market rats nobody gives neither pay it nor count, and below Magery 30 nobody gets it */
+  for (const [magery, before, want] of [[300, 0, 100], [300, 9, 100], [300, 10, 0], [299, 0, 0]] as const) {
+    const ids = [...B.byId.values()].filter(d => !d.auto && d.id !== 'FT1').slice(0, before).map(d => d.id), ch: any = { skills: { magery: { v: magery } }, quests: { RM1: { s: 'done', p: [] }, RM2: { s: 'done', p: [] }, FT1: { s: 'active', p: [] } } };
+    for (const id of ids) ch.quests[id] = { s: 'done', p: [] };
+    const auto = (id: string) => !!B.byId.get(id)?.auto; assert.equal(SF.questGold(ch, 30, ch.quests, 'FT1', auto), 30 + want, `Magery ${magery / 10}, ${before} done`); assert.equal(SF.questGold(ch, 15, ch.quests, 'RM1', auto), 15); }
+  for (const [name, magery, more] of [['Wren45', 300, 100], ['Wren46', 200, 0]] as const) {   // and through the giver: the gold in the purse, and the words
+    const { a, k } = beside(w, name, 'Sergeant-at-arms Roderic Hale', rec('tactics')); a.ch.pack.items.length = 0; a.ch.skills.magery.v = magery; const d = B.byId.get('FT1')!;
+    assert.equal(ask(w, a, k, 'FT1', 'accept'), null); for (let i = 0; i < 3; i++) questEvent(SF, B, a.ch, { type: 'kill', mon: 'footpad', practice: null, wskill: 'swordsmanship', ranged: false });
+    assert.equal(ask(w, a, k, 'FT1', 'claim'), null); assert.equal(SF.count(a.ch.pack, 'gold'), d.reward.gold + more); }
   { const { a, k } = beside(w, 'Wren40', 'Sergeant-at-arms Roderic Hale', rec('tactics')); a.ch.pack.items.length = 0;
     assert.equal(ask(w, a, k, 'FT1', 'accept'), null, 'open without the sword drills, so an archer may take it'); assert.deepEqual(questEvent(SF, B, a.ch, { type: 'kill', mon: 'bandit', practice: null, wskill: 'swordsmanship', ranged: false }), [], 'a bandit is not a footpad');
     for (let i = 0; i < 3; i++) questEvent(SF, B, a.ch, { type: 'kill', mon: 'footpad', practice: null, wskill: 'swordsmanship', ranged: i === 2 });

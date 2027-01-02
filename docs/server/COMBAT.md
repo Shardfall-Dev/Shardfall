@@ -43,7 +43,7 @@ The creature data the rules need (atk, def, dmg, tele, rec, armour, ward, reach,
 - No magic online (spells, creature spells, poison, wards on characters); the ash wisp and other ranged creatures strike at their
   reach like melee; bosses' special attacks are not online.
 - No PvP and no criminal system online; only creatures can be fought.
-- Ghosts are restored at shrines and by healers.
+- Ghosts are restored at shrines and by healers. Creatures and outlaws then leave them alone for 8 s (`GH.SPARE_S`, `Actor.spared`); `World.spareEnd` ends it when they or their pet attack.
 
 ## Protocol v4
 

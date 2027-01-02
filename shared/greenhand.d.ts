@@ -18,6 +18,10 @@ export declare function clean(g: unknown): Greenhand;
 export declare function active(g: Greenhand | null | undefined): boolean;
 export declare function left(g: Greenhand | null | undefined): number;
 export declare const RESTORED: number;
+/** seconds creatures leave alone whoever was just restored at a shrine; spareEnds: beginning this spell ends it */
+export declare const SPARE_S: number;
+export declare const SPARE_OK: string[];
+export declare function spareEnds(sp: { tgt?: string; effect?: string; n?: string } | null | undefined): boolean;
 export declare function restored(g: Greenhand | null | undefined): number;
 export declare function tick(g: Greenhand, dt: number): boolean;
 export declare function leftText(g: Greenhand | null | undefined): string;
@@ -30,4 +34,4 @@ export declare function stealRefusal(gh: boolean): string | null;
 export declare function aidRefusal(helperGh: boolean, noto: string | null | undefined): string | null;
 /** a two-way dealing (trade, party): me a Greenhand and them grey/red → LINES.aid; them a Greenhand and me grey/red → LINES.aidThem */
 export declare function dealRefusal(o: { meGh: boolean; meNoto: string | null | undefined; themGh: boolean; themNoto: string | null | undefined }): string | null;
-export declare const LINES: { welcome: string; held(n: string): string; death: string; armed: string; renounced: string; ended: string; notOne: string; aid: string; aidThem: string };
+export declare const LINES: { welcome: string; held(n: string): string; death: string; armed: string; renounced: string; ended: string; notOne: string; aid: string; aidThem: string; spared: string; sparedOver: string };

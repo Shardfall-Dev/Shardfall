@@ -139,6 +139,9 @@ export interface CreatureHost {
   /* the Greenhand standing (shared/greenhand.js): is this character one, and tell it a creature held back */
   greenhand?(p: PlayerView): boolean;
   greenhandNote?(c: Creature, p: PlayerView): void;
+  /* just restored to life at a shrine (shared/greenhand.js SPARE_S): left alone; and its end, when they or their pet hurt a creature */
+  spared?(p: PlayerView): boolean;
+  spareOver?(nid: number): void;
   creaturesNear(realmId: string, x: number, y: number, r: number, fn: (c: Creature) => void): void;
   bodiesNear?: NearFn;   // 2026-12-14: anyone near a point (crowd steering, townsfolk.ts crowdDir); without it creatures walk through each other, as before
   activeCreatures(realmId: string, r: number, fn: (c: Creature) => void): void;
@@ -1152,7 +1155,7 @@ export class Population {
   /* MP-05-08b (game.js snoopUse / TASKS.steal): a character caught at its pack. It comes out of hiding and goes for the character, who
      may be a Greenhand (a theft wakes it, as a blow does: held() lets it) */
   provoked(c: Creature, nid: number, why: string) {
-    if (c.dead || c.pet) return; (c.ghStruck || (c.ghStruck = new Map())).set(nid, this.t); this.reveal(c);
+    if (c.dead || c.pet) return; (c.ghStruck || (c.ghStruck = new Map())).set(nid, this.t); if (this.host.spareOver) this.host.spareOver(nid); this.reveal(c);
     c.state = 'stalk'; c.target = nid; c.why = why; c.seenAt = this.t;
   }
   conceal(c: Creature) { if (c.hidden || c.dead || c.pet) return; c.hidden = true; c.shout = undefined; this.stats.hid++; }
@@ -1332,7 +1335,8 @@ export class Population {
   /* the Greenhand standing (game.js ecoSeesPlayer, src/greenhand.js ghHeld): a creature that would go for this character on sight
      leaves a Greenhand be, unless the character (or its pet) struck it within the last minute; a practice creature never holds back */
   private held(c: Creature, p: PlayerView): boolean {
-    if (c.practice || !this.host.greenhand || !this.host.greenhand(p)) return false;
+    if (c.practice) return false; if (this.host.spared && this.host.spared(p)) return true;   // just restored at a shrine, even from one it struck before it fell
+    if (!this.host.greenhand || !this.host.greenhand(p)) return false;
     if (this.t - (c.ghStruck?.get(p.nid) ?? -1e9) < 60) return false;
     if (this.host.greenhandNote) this.host.greenhandNote(c, p);
     return true;
@@ -1349,7 +1353,7 @@ export class Population {
     if (c.pet && this.host.petHurt) return this.host.petHurt(c, dmg, from);   // the PvP law, part 3c: a pet is its owner's, never the wild's
     if (c.aloft) this.land(c);
     c.lastHurt = this.t; c.seenAt = this.t;
-    if (from && from.nid) { const st = c.ghStruck || (c.ghStruck = new Map()); st.set(from.nid, this.t); const o = (from as unknown as Creature).pet && this.host.petOwner ? this.host.petOwner(from as unknown as Creature) : null; if (o) st.set(o.nid, this.t); }   // the Greenhand's self-defence (held)
+    if (from && from.nid) { const st = c.ghStruck || (c.ghStruck = new Map()); st.set(from.nid, this.t); const o = (from as unknown as Creature).pet && this.host.petOwner ? this.host.petOwner(from as unknown as Creature) : null; if (o) st.set(o.nid, this.t); if (this.host.spareOver) this.host.spareOver(o ? o.nid : from.nid); }   // the Greenhand's self-defence (held)
     this.reveal(c);   // MP-04-04c (game.js damageMon, provoke): any blow or spell, even one that does nothing, brings it out
     c.pacified = 0;   // MP-05-08c (game.js damageMon): any harm ends Peacemaking
     if (dmg > 0 && bindBreak(c.mg || (c.mg = {}), c, this.t) && this.host.unbound) this.host.unbound(c);   // QA III #506 (game.js damageMon): a wound breaks a bind, not a Paralyzing Blow's hold
