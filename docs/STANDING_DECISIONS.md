@@ -577,8 +577,8 @@ Greenhand's kill of a weak creature that carries coin leaves 6 to 12 more gold (
 can farm it; every quest also pays 10 black pearls and 10 nightshade with Magery 30 or more (`SF.QUEST_REAG` in `src/rules.js`), once
 each. Shop prices of reagents stay as they are. The amounts and the limits were chosen by the builder, not the owner.
 
-2027-01-02, the coordinator's call while the owner was away, and easy to change: a mage's first eight errands also pay 60 gold more each
-(`SF.QUEST_MAGE_GOLD` in `src/rules.js`), because reagents still ran out for good about minute 47. At most 480 gold for a character.
+2027-01-02, the coordinator's call while the owner was away, and easy to change: a mage's first eight errands also pay 100 gold more each
+(`SF.QUEST_MAGE_GOLD` in `src/rules.js`), because reagents still ran out for good about minute 47. At most 800 gold for a character.
 
 ## A breath after being restored (coordinator, 2027-01-02)
 

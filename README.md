@@ -7,7 +7,7 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 ## vNEXT — A breath after death, and more gold for new mages
 
 - **Creatures leave you be for 8 seconds** after you are restored to life at a shrine or by a healer, outlaws too. It ends at once when you or your pet attack, begin a spell that fights, steal or provoke. Players are not held back by it. In a playtest a tamer who stood up at once beside hostile creatures at the outlaws' shrine died over 70 times in six minutes.
-- **A mage's first eight errands pay 60 gold more each** (Magery 30 or more; the market rats do not count). Reagents used to run out for good about minute 47.
+- **A mage's first eight errands pay 100 gold more each** (Magery 30 or more; the market rats do not count). Reagents used to run out for good about minute 47.
 - Tests: `tests/server/unit/greenhand.test.ts`, `tests/server/unit/quests.test.ts`.
 
 ## v0.374 — The game is played online
