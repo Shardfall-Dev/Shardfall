@@ -2,7 +2,7 @@
 title: Saltmarsh Quay and Ashfen
 slug: world/towns/saltmarsh-quay
 voice: Quaywarden Brann's notice, then the Ashfen camp's own code
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E1, E8, D1, D10, B8, E2]
 sources: [docs/lore/LORE_BIBLE.md, src/game.js]
 checked: v0.309
@@ -46,8 +46,8 @@ The outlaws keep no Hearthwake feast.
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The harbour, the boats and the Quay start | **Playable** | **Online · verified** |
-| Criminals and murderers, bounties on reds | **Playable** | **Online · verified** |
-| The Sunken Bell dungeon | **Playable** | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The harbour, the boats and the Quay start | **Online · verified** |
+| Criminals and murderers, bounties on reds | **Online · verified** |
+| The Sunken Bell dungeon | **Online · verified** |

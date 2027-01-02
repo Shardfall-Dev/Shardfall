@@ -2,7 +2,7 @@
 title: Abeerdoom and Lord Scottish
 slug: world/abeerdoom
 voice: a clerk of the Crown Office, with the common talk of the city set in quotation
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [A2, A3, D2, C9, F2]
 sources: [docs/lore/LORE_BIBLE.md, src/abeerdoom.js, docs/design/abeerdoom-urban-masterplan/MASTERPLAN.md]
 checked: v0.309
@@ -21,7 +21,7 @@ Abeerdoom is the royal capital of Anniabreen, and the place most new lives begin
 and the East Bank, joined by five bridges: the North Bridge, the Crown Bridge, the Exchange Bridge, the Dock Bridge and the West
 Bridge. The castle of Lord Scottish stands behind a moat and the royal drawbridge, with Crown Green before it.
 
-:::figure The Great Hall of Abeerdoom, where Lord Scottish holds court. Captured in the single-player game, v0.330.
+:::figure The Great Hall of Abeerdoom, where Lord Scottish holds court. Captured in a test build, v0.330.
 ![The Great Hall: the throne, courtiers and Lord Scottish](media/shots/great-hall-800.webp)
 :::
 
@@ -84,8 +84,8 @@ bridge at dice. Both stories are told on Exchange Row, and neither has been conf
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The city, its districts and its king | **Playable** | **Online · verified** |
-| The starter lessons that teach by short quests | **Playable** | **Online · verified** |
-| Guards, healers and banks | **Playable** | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The city, its districts and its king | **Online · verified** |
+| The starter lessons that teach by short quests | **Online · verified** |
+| Guards, healers and banks | **Online · verified** |

@@ -2,7 +2,7 @@
 title: Moonglen
 slug: world/towns/moonglen
 voice: a scholar of the college, a little cold and very curious
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E1, E8, C6, D6, E2]
 sources: [docs/lore/LORE_BIBLE.md, src/anniabreen.js]
 checked: v0.309
@@ -15,7 +15,7 @@ standfirst: The college town of mages, its library and its observatory. Mind the
 
 *A scholar of the college, to a visitor who asked how much they would be expected to know.*
 
-:::figure A street in Moonglen. Captured in the single-player game, v0.330.
+:::figure A street in Moonglen. Captured in a test build, v0.330.
 ![A street in Moonglen, the college town](media/shots/moonglen-street-800.webp)
 :::
 
@@ -51,8 +51,8 @@ The tidal causeway; the marsh the reagents come from; harpies at **Harpy Roost**
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The town, its library and its boats | **Playable** | **Online · verified** |
-| The spellbook, taught by the college | **Playable** | **Online · verified** |
-| The banner standard in the square | — | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The town, its library and its boats | **Online · verified** |
+| The spellbook, taught by the college | **Online · verified** |
+| The banner standard in the square | **Online · verified** |

@@ -2,7 +2,7 @@
 title: Liar's Keep
 slug: world/dungeons/liars-keep
 voice: a scholar of the college at Moonglen, who says mind the mirrors
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E2, B3]
 sources: [docs/lore/LORE_BIBLE.md, docs/design/DUNGEONS.md]
 checked: v0.309
@@ -15,7 +15,7 @@ standfirst: Tier 2. A ruined tower of illusions at the north tip of Moonglen's i
 
 *A scholar of the college at Moonglen. The college would like it noted that it has not lost the key.*
 
-:::figure The mouth of Liar's Keep, in the single-player game, v0.330.
+:::figure The mouth of Liar's Keep, captured in a test build, v0.330.
 ![The mouth of Liar's Keep, a ruined tower in the wilds](media/shots/wild-ruin-liarskeep-800.webp)
 :::
 
@@ -47,7 +47,7 @@ Nothing here says which, or how to find out.
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The dungeon, its levels and its boss | **Playable** | **Online · verified** |
-| Mining veins | **Playable** | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The dungeon, its levels and its boss | **Online · verified** |
+| Mining veins | **Online · verified** |

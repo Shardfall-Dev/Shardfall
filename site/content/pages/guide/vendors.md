@@ -14,7 +14,7 @@ description: How to hire a vendor, stock it, pay its wage and take your goods ba
 *A clerk of the Abeerdoom Exchange: "A shop that closes when you log off earns nothing. A hired vendor is a shop that does not."*
 
 A hired vendor stands in your house and sells your goods while you are away. Hired vendors need a house, so they work in the
-**online world only**; the single-player game has no vendors.
+**online world**.
 
 ## Hiring and placing
 

@@ -1,7 +1,7 @@
 ---
 title: Forging a Living
 voice: editorial
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [B3, B4, B5, F1, F5]
 sources: [docs/website/FEATURE_STATUS.md, src/rules.js, docs/design/GOLD_SINKS.md]
 checked: v0.320
@@ -24,7 +24,7 @@ This part of the guide has three pages.
   emptied by carrying one sword to it.
 
 :::aside
-**Status.** Gathering, smelting, crafting and paid repairs are **Playable** in the single-player game and **Online · verified**:
+**Status.** Gathering, smelting, crafting and paid repairs are **Online · verified**:
 they run on the game server and the server tests cover them. Online play is open now as a free beta. See the
 [Game Guide](../guide/index.html) for what that means.
 :::

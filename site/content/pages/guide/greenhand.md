@@ -1,7 +1,7 @@
 ---
 title: "Greenhand: your first five hours"
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [A4, A5, A6, C9, D3]
 sources: [docs/design/GREENHAND.md, shared/greenhand.js, src/greenhand.js, docs/STANDING_DECISIONS.md]
 checked: v0.309
@@ -20,7 +20,7 @@ of a new player's play. That standing is called **Greenhand**, and while you hav
   The journal tells you when one holds back, so you learn which creatures are hostile.
 - **If you fall, you keep everything.** No body is left behind, and your ghost goes to the nearest healer or shrine to be
   restored at once.
-- **No player may harm you, and you may harm no player.** Offline, a Greenhand cannot attack an innocent townsperson either.
+- **No player may harm you, and you may harm no player.**
 - **You cannot steal, and no player can steal from you.**
 - **Loot rules on kills.** You may loot something another hunter killed only after two minutes. Nobody else may loot your kills.
 - **Leave at once.** Online, a Greenhand leaves the world immediately on logging out, from anywhere, with no five-minute linger.
@@ -30,8 +30,8 @@ wake yourself, such as a mimic.
 
 ## How long it lasts
 
-Five hours of **play**, counted only while you are playing. Online it belongs to your **account**: a second character on an old
-account is not a Greenhand. Offline it belongs to the character, since each save is one character.
+Five hours of **play**, counted only while you are playing. It belongs to your **account**: a second character on an old
+account is not a Greenhand.
 
 You can also give it up early. Say *I WANT TO REVOKE MY GREENHAND STATUS* twice within thirty seconds. Once revoked it is
 gone for good. You might do that to swear to a side in the banner war, because a Greenhand cannot swear.
@@ -46,6 +46,5 @@ one from the Help window with a few words, and a guide who answers may step to t
 reports and a stuck-journey option that takes you to the nearest town (once every six hours).
 
 :::aside
-**Status.** Greenhand is **Playable** offline and **Online · verified**. Guides and reports need other players and are online
-only. Online play is open now as a free beta.
+**Status.** Greenhand, with its guides and reports, is **Online · verified**. Online play is open now as a free beta.
 :::

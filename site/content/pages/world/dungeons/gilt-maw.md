@@ -2,7 +2,7 @@
 title: The Gilt Maw
 slug: world/dungeons/gilt-maw
 voice: a Vespar factor, who has never been down and swears by it anyway
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E2, B3]
 sources: [docs/lore/LORE_BIBLE.md, docs/design/DUNGEONS.md]
 checked: v0.309
@@ -15,7 +15,7 @@ standfirst: Tier 4. A collapsed treasury swallowed by a serpent nest, in the cli
 
 *A factor of Vespar, who says the Maw is the only honest bank in the realm, because it takes everything it is owed.*
 
-:::figure The hoard of the Gilt Maw. The scene was staged in a test build of the single-player game, v0.330.
+:::figure The hoard of the Gilt Maw. The scene was staged in a test build, v0.330.
 ![The Gilded Wyrm coiled in the old-gold dark of the Gilt Maw](media/shots/new-gilt-maw-800.webp)
 :::
 
@@ -46,7 +46,7 @@ Whose vaults they were before ours, nobody knows. Why the serpents grow so large
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The dungeon, its traps, hoards and boss | **Playable** | **Online · verified** |
-| Mining veins | **Playable** | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The dungeon, its traps, hoards and boss | **Online · verified** |
+| Mining veins | **Online · verified** |

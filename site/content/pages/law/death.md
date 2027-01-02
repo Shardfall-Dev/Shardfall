@@ -3,7 +3,7 @@ title: Death, loot and getting back up
 description: What happens when you die in Anniabreen Online: full loot, ghosts, getting back up and how to recover your belongings.
 slug: law/death
 voice: Sergeant-at-arms Roderic Hale, then plain rules boxes
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [C9, D3, D5, A4, F2, E10]
 sources: [docs/design/PVP_LAW.md, docs/design/GREENHAND.md, docs/server/LOGOUT.md, src/recovery.js, server/src/world/combat.ts, server/src/world/logout.ts]
 checked: v0.309
@@ -63,15 +63,14 @@ world for five minutes**, where it can be attacked, unless:
 While your character lingers, no other character of your account may enter the world. A lost connection keeps a short grace
 (ten seconds) so that a phone that drops for a moment comes back to the same body.
 
-> **Box. Online only.** The five-minute rule exists because other players exist. In the single-player game, closing the page
-> simply saves.
+> **Box.** The five-minute rule exists because other players exist.
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| Death, ghost, corpse, healers, shrines | **Playable** | **Online · verified** |
-| Full loot and the 90-second rule | **Playable** | **Online · verified** |
-| Greenhand | **Playable** | **Online · verified** |
-| Leaving the world: 5 minutes, inns, camps | n/a | **Online · verified** |
-| The bank | **Playable** | **Online · verified** |
+| What | Status |
+| --- | --- |
+| Death, ghost, corpse, healers, shrines | **Online · verified** |
+| Full loot and the 90-second rule | **Online · verified** |
+| Greenhand | **Online · verified** |
+| Leaving the world: 5 minutes, inns, camps | **Online · verified** |
+| The bank | **Online · verified** |

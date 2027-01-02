@@ -1,7 +1,7 @@
 ---
 title: The treasure seeker
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E11, E2, E12, B8, B3]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
@@ -38,5 +38,5 @@ Rune tomes and the travel spells shorten the trip home. A dug treasure chest can
 the next map. Each of the six dungeons has its own rares; see [the World](../../world/index.html).
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. Online play is open now as a free beta.
+**Status.** Everything on this page is **Online · verified**. Online play is open now as a free beta.
 :::

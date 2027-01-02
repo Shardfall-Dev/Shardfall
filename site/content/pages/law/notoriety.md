@@ -3,7 +3,7 @@ title: Blue, grey and red
 description: Blue, grey and red names in Anniabreen Online: how criminals and murderers are marked, and what the town guards do about them.
 slug: law/notoriety
 voice: Sergeant-at-arms Roderic Hale, then plain rules boxes
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [D1, D2, D4, A4, D10, B8]
 sources: [docs/design/PVP_LAW.md, shared/law.js, server/src/world/law.ts, server/src/world/watch.ts, docs/design/GREENHAND.md]
 checked: v0.309
@@ -64,8 +64,7 @@ townspeople shout for him. A character a guard kills is slain by the guard, and 
 Guards guard **towns**. A guard will not follow you into the wilds, and he will not stand between you and a stranger on the
 road. That is not neglect. It is how the law was written.
 
-> **Box. Online and offline.** In the single-player game the same law governs townsfolk, adventurers and outlaws, so you can see
-> it work. Fighting other *players* needs the online world.
+> **Box.** The same law governs townsfolk, adventurers and outlaws as well as other players.
 
 ## Greenhands
 
@@ -78,8 +77,8 @@ A murderer may have a price. Bounties can be posted against reds, and only again
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| Notoriety, counts and guards | **Playable** | **Online · verified** |
-| Fights between players | n/a | **Online · verified** |
-| Bounties on reds | **Playable** (read the board) | **Online · verified** (post and claim) |
+| What | Status |
+| --- | --- |
+| Notoriety, counts and guards | **Online · verified** |
+| Fights between players | **Online · verified** |
+| Bounties on reds | **Online · verified** (post and claim) |

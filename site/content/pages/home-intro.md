@@ -2,7 +2,7 @@
 title: Anniabreen Online
 slug: home-intro
 voice: editorial
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [A2, A4, B1, D1, D3, E2, F7, G1, G3, G4]
 sources: [docs/website/FEATURE_STATUS.md, docs/lore/LORE_BIBLE.md, docs/STANDING_DECISIONS.md]
 checked: v0.309

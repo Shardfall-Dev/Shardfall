@@ -1,7 +1,7 @@
 ---
 title: The Game Guide
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [A1, A2, A3, A4, B1, B2, C1]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/skills.js]
 checked: v0.309
@@ -40,7 +40,6 @@ of play, called Greenhand. If that sounds fierce, read [the law](../law/index.ht
 you, when, and what happens to them if they do.
 
 :::aside
-**Status.** Everything in the guide is **Playable** in the single-player game, which runs in your browser and on phones. Parties,
-guilds, the banner war, secure trade and other features that need other people are **Online · verified**: the server code and
+**Status.** Everything in the guide is **Online · verified**: the server code and
 its tests are in the game. Online play is open now as a free beta. The full launch is **Coming soon™**.
 :::

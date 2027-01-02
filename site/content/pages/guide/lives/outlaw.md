@@ -1,7 +1,7 @@
 ---
 title: The outlaw
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [B8, D1, D2, D3, D10]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
@@ -38,5 +38,5 @@ Some outlaws become hunters of outlaws. Others become the best-informed traders 
 before you choose, because the choice is yours and so is the price.
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. Online play is open now as a free beta.
+**Status.** Everything on this page is **Online · verified**. Online play is open now as a free beta.
 :::

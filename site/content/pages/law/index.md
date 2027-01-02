@@ -3,7 +3,7 @@ title: The Law of Anniabreen
 description: The Law of Anniabreen: how blue, grey and red names, town guards, death and full loot work in Anniabreen Online, told by a watch sergeant.
 slug: law
 voice: Sergeant-at-arms Roderic Hale, Abeerdoom watch, then plain rules boxes
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [D1, D2, D3, D4, D5, A4, C9]
 sources: [docs/design/PVP_LAW.md, docs/design/GREENHAND.md, docs/server/LOGOUT.md, shared/law.js, shared/greenhand.js, server/src/world/law.ts, server/src/world/watch.ts]
 checked: v0.309
@@ -59,13 +59,13 @@ people who have decided what it is worth to them. This section explains the law 
 
 ## What is playable
 
-| Part of the law | Single-player | Online |
-| --- | --- | --- |
-| Notoriety and murder counts | **Playable** (applies to townsfolk, adventurers and outlaws) | **Online · verified** |
-| Guards | **Playable** | **Online · verified** |
-| Full loot of bodies | **Playable** | **Online · verified** |
-| Player-versus-player fights | not applicable (nobody else to fight) | **Online · verified** |
-| Leaving the world, the 5-minute rule | not applicable | **Online · verified** |
-| Greenhand | **Playable** | **Online · verified** |
+| Part of the law | Status |
+| --- | --- |
+| Notoriety and murder counts (also applies to townsfolk, adventurers and outlaws) | **Online · verified** |
+| Guards | **Online · verified** |
+| Full loot of bodies | **Online · verified** |
+| Player-versus-player fights | **Online · verified** |
+| Leaving the world, the 5-minute rule | **Online · verified** |
+| Greenhand | **Online · verified** |
 
 The online parts are in the game and tested on the server. They are live now in the free open beta; the full launch is coming soon™.

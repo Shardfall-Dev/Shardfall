@@ -2,7 +2,7 @@
 title: Brackenwold
 slug: world/towns/brackenwold
 voice: a ranger of the north patrol, who speaks little
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E1, E8, E4, D6, C9]
 sources: [docs/lore/LORE_BIBLE.md, src/anniabreen.js]
 checked: v0.309
@@ -47,7 +47,7 @@ Wolves past the fields; the Westwood; bandits at **Cutpurse Hollow**, between th
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The town, its rangers and the ferry | **Playable** | **Online · verified** |
-| The banner standard in the square | — | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The town, its rangers and the ferry | **Online · verified** |
+| The banner standard in the square | **Online · verified** |

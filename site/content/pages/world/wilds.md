@@ -2,7 +2,7 @@
 title: Beyond the walls
 slug: world/wilds
 voice: a ranger of Brackenwold, short of words
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E1, E4, E5, A6, B3, E6]
 sources: [docs/lore/LORE_BIBLE.md, src/wilds.js, shared/roadlife.js, docs/design/DUNGEONS.md]
 checked: v0.309
@@ -15,7 +15,7 @@ standfirst: The roads, the camps and the regions between the towns, and what the
 
 *A ranger of Brackenwold, on the north patrol. The ranger says as little as the ranger can, and then a bit more.*
 
-:::figure The forest road, far from any town. Captured in the single-player game, v0.330.
+:::figure The forest road, far from any town. Captured in a test build, v0.330.
 ![The forest road, with tall trees and a track](media/shots/wild-forest-800.webp)
 :::
 
@@ -89,8 +89,8 @@ More of how the road pays and how it costs is in [Risk and reward on the road](.
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| Danger that grows with distance; camps in every region | **Playable** | **Online · verified** |
-| Road life: pilgrims, pedlars, ambushes, bards, criers | **Playable** | **Online · verified** |
-| Weather, day and night | **Playable** | **Online · verified** |
+| What | Status |
+| --- | --- |
+| Danger that grows with distance; camps in every region | **Online · verified** |
+| Road life: pilgrims, pedlars, ambushes, bards, criers | **Online · verified** |
+| Weather, day and night | **Online · verified** |

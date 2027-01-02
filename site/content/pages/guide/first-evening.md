@@ -1,7 +1,7 @@
 ---
 title: Your first evening
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [A1, A2, A3, A4, A6, B2, B3, C1, C9, G1]
 sources: [src/creation.js, src/abeerdoom.js, src/skills.js, src/rules.js, server/src/world/world.ts, server/src/world/help.ts]
 checked: v0.331

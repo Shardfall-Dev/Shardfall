@@ -2,7 +2,7 @@
 title: Found writings
 slug: world/writings
 voice: found documents, each with the hand and place it was found, and a short note from the clerks
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [A2, D1, D6, E7, F1]
 sources: [docs/lore/LORE_BIBLE.md]
 checked: v0.309
@@ -117,8 +117,8 @@ content warning.
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The Abeerdoom lessons, notices and chronicles | **Playable** | **Online · verified** |
-| The Hearthwake winter event | **Playable** | **Online · verified** |
-| Banners, standards and levies | — | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The Abeerdoom lessons, notices and chronicles | **Online · verified** |
+| The Hearthwake winter event | **Online · verified** |
+| Banners, standards and levies | **Online · verified** |

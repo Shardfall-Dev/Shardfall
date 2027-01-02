@@ -3,7 +3,7 @@ title: How fighting works
 description: How fighting works in Anniabreen Online: war mode, weapons, armour and magic, and the rules that decide who wins a fight.
 slug: law/combat
 voice: Sergeant-at-arms Roderic Hale for the first lines, then plain guide text
-status: [playable-offline, online-verified, in-testing]
+status: [online-verified, in-testing]
 rows: [C1, C2, C3, C4, C5, C6, C7, C8, B6, G2]
 sources: [docs/design/WEAPON_SYSTEM_V1_1.md, docs/STANDING_DECISIONS.md, src/procs.js, src/magery.js, server/src/world/combat.ts, server/src/world/magic.ts]
 checked: v0.320
@@ -69,12 +69,12 @@ An unbonded pet that dies is gone.
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| War mode, melee and archery | **Playable** | **Online · verified** |
-| 49 weapons with automatic effects | **Playable** | **Online · verified** |
-| Armour and paper doll | **Playable** | **Online · verified** |
-| Healing | **Playable** | **Online · verified** |
-| 64 spells, precasting, crowd control | **Playable** | **Online · verified** |
-| Taming and pets | **Playable** | **Online · verified** |
-| Controller and handheld | **In testing** (not yet tried on real Steam Deck hardware) | n/a |
+| What | Status |
+| --- | --- |
+| War mode, melee and archery | **Online · verified** |
+| 49 weapons with automatic effects | **Online · verified** |
+| Armour and paper doll | **Online · verified** |
+| Healing | **Online · verified** |
+| 64 spells, precasting, crowd control | **Online · verified** |
+| Taming and pets | **Online · verified** |
+| Controller and handheld | **In testing** (not yet tried on real Steam Deck hardware) |

@@ -1,7 +1,7 @@
 ---
 title: The blacksmith
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [B3, B4, B5, F5, F8]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
@@ -38,5 +38,5 @@ Rarer metals gate your skill in Mining and in Blacksmithy. Buy or make a **small
 to sell your work while you are away. See [From ore to blade](../../crafting/ore-to-blade.html).
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. Online play is open now as a free beta.
+**Status.** Everything on this page is **Online · verified**. Online play is open now as a free beta.
 :::

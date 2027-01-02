@@ -1,7 +1,7 @@
 ---
 title: The miner
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [B3, E2, E10, B4]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
@@ -38,5 +38,5 @@ Smelt your own ore and learn to forge, or sell ore at the forge yard and buy bet
 make better kit, so the deepest veins are worth the walk, with company.
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. Online play is open now as a free beta.
+**Status.** Everything on this page is **Online · verified**. Online play is open now as a free beta.
 :::

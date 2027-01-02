@@ -1,7 +1,7 @@
 ---
 title: The hunter
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [C2, B3, A6, E14, B9]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
@@ -37,5 +37,5 @@ A bowyer's craft, tamed hunting companions, a mount and a camp deep in the wilds
 economy with fresh gold.
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. Online play is open now as a free beta.
+**Status.** Everything on this page is **Online · verified**. Online play is open now as a free beta.
 :::

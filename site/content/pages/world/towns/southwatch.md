@@ -2,7 +2,7 @@
 title: Southwatch
 slug: world/towns/southwatch
 voice: a rider of the watch, who is always short of riders
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E1, E4, E2, E5]
 sources: [docs/lore/LORE_BIBLE.md, src/frontier.js]
 checked: v0.309
@@ -38,6 +38,6 @@ empty; they are not empty now. **Kragmaw Camp**, where orcs live, and **Greyspin
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The outpost and the southern road | **Playable** | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The outpost and the southern road | **Online · verified** |

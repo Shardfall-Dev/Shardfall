@@ -1,7 +1,7 @@
 ---
 title: The animal tamer
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [B6, E10, A6]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js, src/skills.js]
 checked: v0.320
@@ -45,5 +45,5 @@ A bard's **Discordance** (Enticement's second song) weakens one creature, a boss
 secure trade window online.
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. Online play is open now as a free beta.
+**Status.** Everything on this page is **Online · verified**. Online play is open now as a free beta.
 :::

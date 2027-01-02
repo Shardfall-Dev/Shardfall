@@ -1,7 +1,7 @@
 ---
 title: One world, many ways to play
 voice: editorial
-status: [playable-offline, in-testing]
+status: [in-testing]
 rows: [G1, G2, G9, E3]
 sources: [docs/website/FEATURE_STATUS.md, tools/wiki/build_wiki.js, src/gamepad.js, src/keys.js, tests/perf/phone.py, tests/gamepad-smoke/]
 checked: v0.309
@@ -39,8 +39,7 @@ head. There is no chat window.
 
 Drag on the ground for a virtual joystick. Tap a person, creature or object to select it, and tap a selected creature again to
 attack in war mode. A *Peace / War* button and an *Attack* button sit on screen, and a menu button opens skills, the spellbook and
-the backpack. On a phone, use the browser's *Add to Home Screen* for an app icon. Keep the game open in one tab at a time:
-offline play saves in your browser, and a second tab would compete with the first.
+the backpack. On a phone, use the browser's *Add to Home Screen* for an app icon. Keep the game open in one tab at a time.
 
 There is no app-store release today.
 
@@ -64,8 +63,7 @@ Until someone has played it on real hardware, call it **In testing**.
 - **Reduced gore.** An option turns heads into effigies and blood into dark water, for people who want Wyrmhold's dungeon
   without its gore. It is a client setting.
 - **Rebindable keys** on computers (phones use touch controls).
-- **Saves.** Offline progress is kept in your browser, old saves keep loading, and if a save cannot be read the game says why and
-  offers a copy to restore or export. Offline saves are never authoritative online.
+- **Your character** is held on our servers, so you can carry on from another device once you have added an email.
 
 :::aside
 **Status.** Computer and touch play are **Playable**. Controller and Steam Deck are **In testing**.
