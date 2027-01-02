@@ -1932,6 +1932,14 @@ SF.BANK = {
    these on top of its reward, once, as every quest pays once. The game and the server both ask here. list: the quest's own goods; what is
    already among them is added up, and each such line carries its words in n. */
 SF.QUEST_REAG = { min: 30, give: [['black_pearl', 10, 'black pearls'], ['nightshade', 10, 'nightshade']] };
+/* and a little more coin from a mage's first errands (2027-01-02): reagents used to run out for good about minute 47. gold: the quest's own pay; quests:
+   the character's quest states; auto(id): an opening errand nobody gives (the market rats): those pay as before and are not counted */
+SF.QUEST_MAGE_GOLD = { min: 30, first: 8, add: 60 };
+SF.questGold = (ch, gold, quests, id, auto) => {
+  const Q = SF.QUEST_MAGE_GOLD; if (auto(id) || !(SF.SK.value(ch, 'magery') >= Q.min)) return gold;
+  let n = 0; for (const k in quests || {}) if (k !== id && quests[k] && quests[k].s === 'done' && !auto(k)) n++;
+  return gold + (n < Q.first ? Q.add : 0);
+};
 SF.questGoods = (ch, list) => {
   const L = (list || []).map(i => Object.assign({}, i)), Q = SF.QUEST_REAG; if (!(SF.SK.value(ch, 'magery') >= Q.min)) return L;
   for (const [id, n, name] of Q.give) { const o = L.find(i => i.id === id), q = n + (o ? o.qty || 1 : 0); if (o) { o.qty = q; o.n = `${q} ${name}`; } else L.push({ id, qty: q, n: `${q} ${name}` }); }
@@ -9326,6 +9334,13 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
      of standing still, since wounds close slowly and beginners' bandages mostly fail */
   G.RESTORED = 1;
   G.restored = g => G.active(g) ? G.RESTORED : .25;
+  /* Time to walk away (2027-01-02): whoever is restored to life at a shrine or by a healer, Greenhand or not, is left alone by creatures and outlaws
+     for SPARE_S seconds. It ends at once when they, or a pet of theirs, attack anyone: arm on a target, begin a spell that fights (spareEnds),
+     send a pet in, steal, provoke, or hurt anything in any other way. Players are not held back by it. */
+  G.SPARE_S = 8;
+  const FIGHTS = { living: 1, adjacent: 1, summon: 1 };
+  G.spareEnds = sp => !!sp && (!!FIGHTS[sp.tgt] || ((sp.tgt === 'ground' || sp.tgt === 'anchor' || sp.effect === 'area_percent_hit') && !G.SPARE_OK.includes(sp.n)));
+  G.SPARE_OK = ['Blink Step', 'Circle of Cure', 'Circle of Protection', 'Unveil'];
   G.left = g => G.active(g) ? Math.max(0, G.PLAY_S - (g.s || 0)) : 0;
   /* dt seconds of play: true exactly when this tick ended the standing */
   G.tick = (g, dt) => {
@@ -9384,6 +9399,8 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     aid: 'A Greenhand may not help criminals or murderers. To do it you must give up your Greenhand status for good: say "' + G.RENOUNCE_LINE + '" twice.',
     aidThem: 'That is a Greenhand: they may not deal with criminals or murderers.',
     ended: 'Your time as a Greenhand is over. The realm will treat you as any other now.',
+    spared: 'Creatures leave you be for ' + G.SPARE_S + ' seconds, or until you attack. Walk away from danger.',
+    sparedOver: 'You attack: creatures no longer leave you be.',
     notOne: 'You are not a Greenhand.'
   };
   return G;
@@ -13059,6 +13076,7 @@ function castSlot(id, opt) {
   // reserve: mana and one of each reagent (or the scroll) move into escrow until the prep resolves
   for (const r of items) SF.removeQty(P.pack, r, 1); P.mana -= sp.mp;
   const delay = stowWeapon(); P.meditating = null;
+  if (GH.spareEnds(sp)) ghSpareEnd();
   P.prep = { sp, t0: GT + delay, t1: GT + delay + sp.prep, x0: P.x, y0: P.y, scroll, escrow: { mana: sp.mp, items }, rid: ++CASTID };
   if (delay) log('You stow your weapon.');
   say(P, sp.chant); FX.push({ k: 'msign', e: P, id: sp.id, t0: GT, dur: delay + sp.prep + .2 });   // preparing is quiet; magic.prepare plays when it holds
@@ -13083,6 +13101,7 @@ function wandCast(sp, u) {
   if (c.s !== sp.id) return log('That item holds another spell.', '#ffb070');
   if (P.held) { log('You let ' + P.held.sp.n + ' go.'); P.held = null; AIM = null; closeMagicPanel(); }
   const delay = stowWeapon(); P.meditating = null;
+  if (GH.spareEnds(sp)) ghSpareEnd();
   P.prep = { sp, t0: GT + delay, t1: GT + delay + sp.prep, x0: P.x, y0: P.y, scroll: true, escrow: { mana: 0, items: [] }, rid: ++CASTID, wand: { u, self: ML.selfCast(it) } };
   if (delay) log('You stow your weapon.');
   say(P, sp.chant); FX.push({ k: 'msign', e: P, id: sp.id, t0: GT, dur: delay + sp.prep + .2 });
@@ -21254,10 +21273,14 @@ function lawDev() {
    (no harming innocents), chatSay (renouncing), npRel (the green name), the Character page (time left). */
 const GH = SF_GREENHAND;
 const GHS = { notedAt: -99, armedAt: null };
+/* just restored to life (shared/greenhand.js SPARE_S): creatures leave you be until the time is up or you attack; online the server keeps the time */
+const ghSpared = () => !ONW && !!P && (P.sparedUntil || 0) > GT;
+function ghSpareEnd() { if (!ghSpared()) return; P.sparedUntil = 0; log(GH.LINES.sparedOver, '#7ee08a'); }
 const ghActive = () => !!P && GH.active(P.greenhand);
 /* the creature m would go for you on sight: does it hold back? Not once you (or yours) struck it in the last minute, and never
    a quest's practice creature. note: tell the player (the classic journal line), at most every 8 s and once per creature. */
 function ghHeld(m, note) {
+  if (m && !m.quest && ghSpared()) return true;   // just restored at a shrine: left alone, and nothing to say
   if (!ghActive() || !m || m.quest || GT - (m.ghStruck ?? -1e9) < 60) return false;
   if (note && !m.ghNoted && GT - GHS.notedAt > 8) { m.ghNoted = true; GHS.notedAt = GT; log(GH.LINES.held((MON[m.type] || {}).n || m.name || 'creature'), '#7ee08a'); }
   return true;
@@ -23692,7 +23715,7 @@ function gqLead(done) {
   const held = leadHeld()[0], id = held || gqNextLead(done); if (!id) return;
   P.cx.track = id; if (held) return logKeep(`${gqReady(id) ? 'Ready to hand in' : 'Still in hand'}: ${GQD[id].n}. The arrow shows the way.`, '#ffe08a', 20);
   const n = jrGiver(GQD[id]), who = n.name.split(',')[0], near = dist(n, P) < 5, why = LEAD_WHY[id];
-  if (GQD[id].town !== 'abeerdoom' && GQD[id].town !== GQD[done].town) return logKeep(`Further off now: ${why ? why + '. ' : ''}${who}${leadTown(id) ? (GQD[id].town === 'skaraland' ? ' at ' : ' in ') + leadTown(id) : ''} pays ${GQD[id].reward.gold} gold. ${giverWay(n) ? (giverWay(n).n.startsWith('Moongate') ? 'The arrow leads to the moongate' : 'The arrow leads to the boat') : 'Follow the arrow'}, or go your own way.`, '#ffe08a', 25);
+  if (GQD[id].town !== 'abeerdoom' && GQD[id].town !== GQD[done].town) return logKeep(`Further off now: ${why ? why + '. ' : ''}${who}${leadTown(id) ? (GQD[id].town === 'skaraland' ? ' at ' : ' in ') + leadTown(id) : ''} pays ${gqPrize(GQD[id]).gold} gold. ${giverWay(n) ? (giverWay(n).n.startsWith('Moongate') ? 'The arrow leads to the moongate' : 'The arrow leads to the boat') : 'Follow the arrow'}, or go your own way.`, '#ffe08a', 25);
   logKeep(`${who} has ${near ? 'more work' : 'work too'}: ${GQD[id].n}. ${near ? 'Ask, ' : 'Follow the arrow, '}or go your own way.`, '#ffe08a', 20);
 }
 /* The arrow of finished work points home. With other work in hand a short way off it goes there first: a recruit with the thief behind them walked
@@ -24596,10 +24619,10 @@ function resurrect(where) {
   if (where) { const sp = restSpot(where.x, where.y, where.x, where.y + 1.2, 1, 2.4); P.x = sp.x; P.y = sp.y; }
   else if (!canStand(P, P.x, P.y) || occupied(P.x, P.y, P)) { const sp = restSpot(P.x, P.y, P.x, P.y, 0, 2.5); P.x = sp.x; P.y = sp.y; }
   const body = ghostBody(), safe = !!P.deathSafe; P.deathSafe = false;
-  P.ghost = false; P.report = null; lawRestoredLoss();   // a murderer with five short-term counts pays the classic penalty (shared/law.js statLoss)
+  P.ghost = false; P.report = null; P.sparedUntil = GT + GH.SPARE_S; lawRestoredLoss();   // a murderer with five short-term counts pays the classic penalty (shared/law.js statLoss)
   P.hp = Math.ceil(SF.maxHp(P) * GH.restored(P.greenhand)); P.stam = Math.ceil(SF.maxStam(P) * .2); P.mana = Math.ceil(SF.maxMana(P) * .2);
   const tail = safe ? ' You kept your belongings: nothing was left on a body.' : body && body.cont.items.length ? ` Your body still holds your belongings, ${awayWords(body.x, body.y)}.` : body ? ' Your body is already empty.' : ' Your body has crumbled away; whatever it held is gone.';
-  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#fff2b0', t0: GT, dur: .8 }); log(`You are restored to life at ${Math.round(100 * GH.restored(P.greenhand))}% health.` + tail, '#ffe08a'); snd('player.revive'); save(); refreshHud();
+  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#fff2b0', t0: GT, dur: .8 }); log(`You are restored to life at ${Math.round(100 * GH.restored(P.greenhand))}% health.` + tail, '#ffe08a'); log(GH.LINES.spared, '#7ee08a'); snd('player.revive'); save(); refreshHud();
 }
 
 /* ---------- physical combat: one resolver for every swing and shot (UO Second Age rules, issue #3) ----------
@@ -24890,7 +24913,7 @@ function armOn(t) {
   if (t.kind === 'npc' && notoOf(t) === 'innocent' && !LAW.rights(aidOf(P), aidOf(t), GT)) {
     if (!(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; log(`Attacking ${t.name.split(',')[0]} is a crime: you will be a criminal and the guards will come. Press Attack again to do it.`, '#ffb070'); return false; }
   }
-  setWar(true, 'quiet'); P.sel = t; P.armT = t; P.armConfirm = null; P.calmOn = null; P.armed = true; log(armedLine(t)); return true;
+  ghSpareEnd(); setWar(true, 'quiet'); P.sel = t; P.armT = t; P.armConfirm = null; P.calmOn = null; P.armed = true; log(armedLine(t)); return true;
 }
 /* a newcomer hammers the attack key (first ten minutes, 2026-12-23): every second press stood the attack down again, so they stood
    two steps from their first rat pressing Space and nothing ever happened. A press of the key or the button that follows another
@@ -24947,7 +24970,7 @@ function attackTick() {
 
 function damageMon(m, amt, kind, src, hx) {
   if (isAlly(m)) return damageAlly(m, amt, src, kind, hx);
-  if (!alive(m)) return; src = src || P; m.hitT = GT; m.lastHurt = GT; monProvoked(m, src); if (src === P || lawSide(src)) m.ghStruck = GT; if (m.pacified > GT && src === P) m.pacified = 0;   // an attack breaks Peacemaking and Enticement
+  if (!alive(m)) return; src = src || P; m.hitT = GT; m.lastHurt = GT; monProvoked(m, src); if (src === P || lawSide(src)) { m.ghStruck = GT; ghSpareEnd(); } if (m.pacified > GT && src === P) m.pacified = 0;   // an attack breaks Peacemaking and Enticement
   if (m.ward > 0 && kind !== 'poison') { const md = MON[m.type] || {}, a = Math.min(m.ward, md.boss ? Math.ceil(amt * SF.BOSS_WARD_SHARE) : amt); m.ward -= a; amt -= a; floater(m.x, m.y, 'ward ' + a, '#e8d090'); if (m.ward <= 0) { floater(m.x, m.y, 'ward broken', '#e8d090'); if (md.wardEvery) m.wardAt = GT + md.wardEvery; }   /* a boss ward takes only part of each blow and re-forms wardEvery seconds after it breaks, so it can never swallow a fighter's whole damage */ if (amt <= 0) { if (sndOnce('ward' + m.id, .6)) sndAt('magic.ward', m, { gain: .6 }); return; } }
   m.hp -= amt; simEmit('ActorDamaged', { actor: aidOf(m), source: aidOf(src), amount: amt, kind: kind || 'phys', x: m.x, y: m.y }); floater(m.x, m.y, String(amt), kind === 'spell' ? '#c8a0ff' : kind === 'poison' ? '#7be07b' : '#ffd27a'); hitSound(m, kind, src, hx, m.hp <= 0); if (src === P || (src && (src.kind === 'pet' || src.kind === 'ally'))) { P.lastCombat = GT; m.pHit = GT; }   // pHit: you had a hand in it, so no adventurer claims the body
   m.pacified = 0; if (m.rooted > GT && !(m.pinHold > GT)) m.rooted = 0;
@@ -29765,7 +29788,7 @@ function gqAccept(id) {
   save(); if (PANEL && P.talkTo && gqAway(id)) closePanel(); else renderPanel(true);
 }
 /* the reward and the last words of the way it ended (GQD[id].ends: sell, keep); without one, the giver's own */
-const gqEnd = id => (GQD[id].ends || {})[gq(id).end] || null, gqPrize = (d, end) => { const E = end ? d.ends[end] : null, r = (E || d).reward; return E && !E.npc ? r : Object.assign({}, r, { items: SF.questGoods(P, r.items) }); };   // with the reagents every quest pays a mage (SF.QUEST_REAG); a letter kept is paid by nobody
+const gqEnd = id => (GQD[id].ends || {})[gq(id).end] || null, gqPrize = (d, end) => { const E = end ? d.ends[end] : null, r = (E || d).reward; return E && !E.npc ? r : Object.assign({}, r, { gold: SF.questGold(P, r.gold || 0, gqAll(), d.id, k => !!(GQD[k] && GQD[k].auto)), items: SF.questGoods(P, r.items) }); };   // with the reagents every quest pays a mage (SF.QUEST_REAG); a letter kept is paid by nobody
 /* the one who takes it instead of the giver: here, and is there something to hand over */
 const gqEndHere = (id, n) => { const E = GQD[id].ends && GQD[id].ends.sell; return !!E && !!n && gqGiver(E, n); };
 const gqPaidText = R => (R.gold ? ` +${R.gold} gold` : '') + (R.items || []).map((i, k) => (k || R.gold ? ' and ' : ' You have ') + (i.n || SF.ITEMS[i.id].n)).join('');
@@ -29776,7 +29799,7 @@ function gqClaim(id, end) {
   for (const p of d.reward.pins || []) addPin(p);
   if (d.reward.ledger) P.cx.ledger = true;
   const led = P.cx.track === id; if (led) P.cx.track = null;
-  log(end ? `Quest complete: ${d.n}.${gqPaidText(R)}.` : `Quest complete: ${d.n}. +${d.reward.gold} gold${R.items.map(i => ' and ' + (i.n || (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); LEAD.last = id; if (led || !P.cx.track) gqLead(id); save(); renderPanel(true);
+  log(end ? `Quest complete: ${d.n}.${gqPaidText(R)}.` : `Quest complete: ${d.n}. +${R.gold} gold${R.items.map(i => ' and ' + (i.n || (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); LEAD.last = id; if (led || !P.cx.track) gqLead(id); save(); renderPanel(true);
 }
 /* what a quest hands over on Accept: Hale's practice sword for a recruit with no melee weapon, Tobias's bars, straps and (when you have none) tongs.
    All of it goes in or none of it does, so a full pack never half-starts a quest. */
@@ -29821,7 +29844,7 @@ function guildGoal() {
   const s = d.steps[i]; return { t: stepShort(s) + (s.need ? ` · ${Math.min(q.p[i] || 0, s.need)}/${s.need}` : ''), at: s.at(), id };
 }
 const rwItem = i => i.n || 'a fresh ' + SF.ITEMS[i.id].n.toLowerCase();
-function gqRewardText(d) { return `${d.reward.gold} gold${gqPrize(d).items.map(i => ' and ' + rwItem(i)).join('')}`; }
+function gqRewardText(d) { return `${gqPrize(d).gold} gold${gqPrize(d).items.map(i => ' and ' + rwItem(i)).join('')}`; }
 /* the skill a quest belongs to, in words: "Mining 0" beside its name read like part of the name */
 const gqSkillText = d => d.plain ? '' : SF.SKILL[d.skill].n + (d.min > 0 ? ` ${d.min} or more` : ', no skill needed yet');
 /* one line for a purchase: what, how many and the price ("You buy 20 bandages for 60 gold."); got: [item id, how many] pairs */
@@ -30146,7 +30169,7 @@ function petCommand(c, only) {   // only: one pet of yours (the Pets window's ro
   const one = only && pets.includes(only) ? only : P.sel && P.sel.kind === 'pet' ? P.sel : null;
   if (c === 'dismiss') { const p = petRelease(pets, only); if (!p) return; if (typeof packDrop === 'function') packDrop(p, 'You take its pack off and leave it on the ground.'); rmEnt(p); if (P.sel === p) P.sel = null; log(cap1(p.name) + (p.summon ? ' fades away.' : ' is released into the wild.')); return; }
   if (!SF_PETORDERS.ok(c)) return;
-  const tgt = c === 'attack' ? P.sel : null; if (c === 'attack' && (!tgt || tgt.kind !== 'mon')) return log('Select a creature for your pets to attack.');
+  const tgt = c === 'attack' ? P.sel : null; if (c === 'attack' && (!tgt || tgt.kind !== 'mon')) return log('Select a creature for your pets to attack.'); if (tgt) ghSpareEnd();
   for (const p of (one ? [one] : pets)) { if (!los(P, p)) { log(p.name + ' cannot see you.'); continue; }
     const min = p.type ? tameMin(p.type) : null, ch = min === null ? 1 : SF.SK.controlChance(sv('animaltaming'), sv('animallore'), min, p.loyal);   // 80% Taming + 20% Animal Lore against the creature (src/skills.js)
     if (R() > ch) { log(`${cap1(p.name)} looks at you and winces.`); continue; } p.order = c; p.tgt = tgt; p.look = 0;   // controls C14: guard looks at once, halt drops the target
@@ -42484,7 +42507,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.374","protocol":8,"rules":"c29ce8fa88c01b29cce1e202ab79b9b6cf7792a35688a40b6ac7af992244af99"};
+const SF_RELEASE = {"build":"0.374","protocol":8,"rules":"82094ba4edc127e1276eee3eb48fb1d99ba86a7bbf0fc25a8816d976e00dbfe0"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save

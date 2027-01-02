@@ -177,7 +177,7 @@ export interface Actor {
   lastSentSelf: unknown[] | null;
   heldAt: number;   // the last tick its state was left out (World.pace)
   /* combat (null ch: no combat for this character, e.g. a world without rules) */
-  ch: any | null; hp: number; mana: number; ghost: boolean; ghostAt: number; bound: string | null; boundNew?: boolean;   // boundNew: bound to another shrine since entering (written with the position)
+  ch: any | null; hp: number; mana: number; ghost: boolean; ghostAt: number; spared?: number; bound: string | null; boundNew?: boolean;   // boundNew: bound to another shrine since entering (written with the position)
   sw: { t: number; ready: boolean }; armed: number; lastCombat: number;
   /* war mode (v0.81): the combat stance. Peace is the default and is never saved; no swing is made from peace (CLAUDE.md) */
   war: boolean;
@@ -748,7 +748,7 @@ export class World {
       place: c => this.place(c),
       unplace: c => this.unplace(c),
       playersNear: (realm, x, y, r, fn) => eachOf(false, realm, x, y, r, fn),
-      greenhand: p => this.isGreenhand(p), greenhandNote: (c, p) => this.greenhandNote(c, p),   // the Greenhand standing (shared/greenhand.js)
+      greenhand: p => this.isGreenhand(p), greenhandNote: (c, p) => this.greenhandNote(c, p), spared: p => this.isSpared(this.byNid.get(p.nid) as Actor | undefined), spareOver: nid => this.spareEnd(this.byNid.get(nid) as Actor | undefined),   // the Greenhand standing (shared/greenhand.js)
       playerByNid: nid => { const a = this.byNid.get(nid); if (a && a.kind === 'player') return a; const pc = this.petLive.get(nid); return pc && !pc.dead ? pc as unknown as PlayerView : null; },   // MP-05-07: a creature a pet struck goes for the pet
       creaturesNear: (realm, x, y, r, fn) => eachOf(true, realm, x, y, r, fn),
       bodiesNear: (realm, x, y, r, fn) => each(realm, x, y, r, fn as (b: Body) => void),   // 2026-12-14: crowd steering (townsfolk.ts crowdDir)
@@ -1452,7 +1452,7 @@ export class World {
     const w = weaponOf(this.SF, a.ch).w; if (w.ammo && !this.SF.count(a.ch.pack, w.ammo)) return 'You have no ' + w.ammo + 's.';
     a.armed = nid; this.warOn(a); return null;   // arming takes the combat stance, as in the game (owToggleArm)
   }
-  private warOn(a: Actor) { if (!a.war) this.questHappened(a, { type: 'war', on: true }); a.war = true; }   // Stage 5: arming takes the stance as setWar does
+  private warOn(a: Actor) { this.spareEnd(a); if (!a.war) this.questHappened(a, { type: 'war', on: true }); a.war = true; }   // Stage 5: arming takes the stance as setWar does
   /* war(): the combat stance on (true) or off (false). Back to peace stands down the attack. Ghosts are always at peace. */
   setWar(characterId: string, on: boolean): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Combat is not available.';
@@ -1800,6 +1800,7 @@ export class World {
       const why = refusePrep(SF, a.ch, sp, scroll, a.mana, g, now, a.ghost); if (why) return why;
       if (g.held) { this.sink(a, 'combat', { k: 'spell', ph: 'letgo', id: g.held.id }); g.held = null; }   // castSlot: a new preparation lets the held spell go
       if ((g as Meditation).med) this.endMeditate(a, null);   // MP-05-06b: magic.js castSlot ends a trance quietly
+      if (GH.spareEnds(sp)) this.spareEnd(a);
       a.mana -= sp.mp; a.dirty = true;
       g.prep = { id: sp.id, scroll, t0: now, t1: now + sp.prep, x0: a.s.x, y0: a.s.y, mp: sp.mp }; g.rid++;
       this.sink(a, 'combat', { k: 'spell', ph: 'prep', id: sp.id, dur: sp.prep, scroll: scroll || undefined });
@@ -1847,6 +1848,7 @@ export class World {
     const sp = spellOf(SF, cmd.spell || ''); if (!sp || sp.id !== it.charm.s) return 'That item holds another spell.';
     if (g.held) { this.sink(a, 'combat', { k: 'spell', ph: 'letgo', id: g.held.id }); g.held = null; }
     if ((g as Meditation).med) this.endMeditate(a, null);
+    if (GH.spareEnds(sp)) this.spareEnd(a);
     g.prep = { id: sp.id, scroll: true, t0: now, t1: now + sp.prep, x0: a.s.x, y0: a.s.y, mp: 0, wand: { sid: cmd.wand!, self: ML.selfCast(it) } }; g.rid++;
     this.sink(a, 'combat', { k: 'spell', ph: 'prep', id: sp.id, dur: sp.prep, charge: true });
     this.event(a.realmId, a.s.x, a.s.y, { k: 'cast', a: a.nid, id: sp.id, dur: sp.prep });
@@ -4092,6 +4094,9 @@ export class World {
     a.s.x = q.x; a.s.y = q.y; a.inputs = []; a.changed = true; this.place(a);
     this.sink(a, 'combat', { k: 'gh', ph: 'death', t: a.nid });
   }
+  /* just restored to life at a shrine or by a healer (shared/greenhand.js SPARE_S): creatures and outlaws leave them alone until the time is up or they attack */
+  private isSpared(a?: Actor | null) { return !!a && a.kind === 'player' && (a.spared ?? 0) > this.now; }
+  private spareEnd(a?: Actor | null) { if (!this.isSpared(a)) return; a!.spared = 0; this.sink(a!, 'combat', { k: 'gh', ph: 'spareover', t: a!.nid, msg: GH.LINES.sparedOver }); }
   /* creatures.ts: is this character a Greenhand (creatures that would attack on sight hold back)? */
   private isGreenhand(p: PlayerView) { const a = this.byNid.get(p.nid); return !!a && a.kind === 'player' && GH.active(a.gh); }
   /* creatures.ts: a creature held back from a Greenhand: the character is told, once by each creature and at most every 8 s (src/greenhand.js ghHeld) */
@@ -4153,7 +4158,7 @@ export class World {
      v, as the aggressor rule reads "you, or your pet") */
   private lawAggress(a: Actor, v: Actor, how?: { by?: Creature; pet?: Creature }) {
     const L = this.lawOf(a.realmId), before = this.notoOf(a);
-    const r = L.aggress(a.characterId, v.characterId, this.now); if (!r) return;
+    this.spareEnd(a); const r = L.aggress(a.characterId, v.characterId, this.now); if (!r) return;
     this.kitSlip(a, 'attack');   // SBX-6: a kit's disguise slips as you (or your pet) strike a person
     v.lastCombat = this.now;   // being attacked is combat (the logout rule)
     const an = shownName(a.mg as Guise, a.info.name), vn = shownName(v.mg as Guise, v.info.name), bn = how && how.by ? how.by.d.n : '', pn = how && how.pet ? how.pet.d.n : '';
@@ -4528,6 +4533,7 @@ export class World {
     this.lawRestored(a);   // PvP: a murderer's penalty, and the report is over
     a.hp = Math.ceil(SF.maxHp(a.ch) * GH.restored(a.gh)); a.s.stam = Math.ceil(SF.maxStam(a.ch) * .2); a.mana = Math.ceil(SF.maxMana(a.ch) * .2); a.dirty = true; a.lastCombat = -99;
     this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: shownName(a.mg as Guise, a.info.name) }); this.sendBodies(a.characterId);
+    a.spared = this.now + GH.SPARE_S; this.sink(a, 'combat', { k: 'gh', ph: 'spared', t: a.nid, msg: GH.LINES.spared });
     return null;
   }
   /* ---------- MP-08d: the help menu (help.ts; the gateway runs it, gm/pages.ts answers pages) ---------- */
@@ -4920,7 +4926,7 @@ export class World {
       const no = v ? GH.harmRefusal(GH.active(a.gh), GH.active(v.gh)) : fp ? this.petShield(a, fp.c) : null; if (no) return no;
       const at2 = t ? t.c.s : v ? v.s : fp!.c.s;
       if (Math.hypot(at2.x - a.s.x, at2.y - a.s.y) > PET.attackRange) return t || fp ? 'That creature is too far away.' : 'They are too far away.';
-      tgt = at!;
+      tgt = at!; this.spareEnd(a);
     }
     const SF = this.SF, p = this.populations.get(a.realmId)!, taming = SF.SK.value(a.ch, 'animaltaming'), lore = SF.SK.value(a.ch, 'animallore');
     for (const c of list) {   // petCommand: a pet that cannot see you does not hear you; a harder one obeys by the control chance
@@ -7509,7 +7515,7 @@ export class World {
     cd.steal = this.now + SF.SK.STEAL.delay;
     if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.pick) this.endPick(a, null); if (a.coat) this.endCoat(a, null); if (a.hiding) this.endHide(a, null);   // one task at a time (game.js P.task)
     if ((a.mg as Meditation).med) this.endMeditate(a, MED_LINES.focus);
-    a.stealing = { nid, sid, realm: a.realmId, t1: this.now + THEFT.wind, x0: a.s.x, y0: a.s.y, hid: !!a.hidden };
+    this.spareEnd(a); a.stealing = { nid, sid, realm: a.realmId, t1: this.now + THEFT.wind, x0: a.s.x, y0: a.s.y, hid: !!a.hidden };
     this.sink(a, 'combat', { k: 'theft', ph: 'begin', dur: THEFT.wind });
     return null;
   }
@@ -7693,6 +7699,7 @@ export class World {
       if (Math.hypot(t1!.s.x - t2.s.x, t1!.s.y - t2.s.y) > range) return BARD_LINES.apart;
     }
     if (op === 'peace') this.near(a.realmId, a.s.x, a.s.y, range, b => { if (b.kind !== 'creature') return; const c = b as Creature; if (!c.dead && !c.pet && !c.practice && !c.hidden && !c.d.boss && c.realmId === a.realmId && inSong(c)) near.push(c); });
+    if (op !== 'play' && op !== 'peace') this.spareEnd(a);
     /* the song is played: the cool-down starts, a hidden bard is seen, and the checks are rolled (Musicianship, then the skill) */
     cd[op] = this.now + (op === 'play' ? BARD.playCd : B.delay); if (op !== 'play') cd.busy = this.now + BARD.busy;
     if (a.hidden) this.reveal(a, REVEAL.skill);   // game.js useAbilityReveal
@@ -8557,7 +8564,7 @@ export class World {
       out.push({ nid, id, x: px, y: py, dist: d, ratio: power / mine, guarded: this.outlawGuarded(realmId, px, py), hpF });
     };
     this.near(realmId, x, y, rad, b => {
-      if (b.kind === 'player') { const v = b as Actor; if (!v.ch || v.ghost || v.hidden || GH.active(v.gh) || this.actors.get(v.characterId) !== v) return; add(v.nid, v.characterId, v.s.x, v.s.y, Math.max(1, v.hp) * 9, v.hp / Math.max(1, this.SF.maxHp(v.ch))); return; }
+      if (b.kind === 'player') { const v = b as Actor; if (!v.ch || v.ghost || v.hidden || GH.active(v.gh) || this.isSpared(v) || this.actors.get(v.characterId) !== v) return; add(v.nid, v.characterId, v.s.x, v.s.y, Math.max(1, v.hp) * 9, v.hp / Math.max(1, this.SF.maxHp(v.ch))); return; }
       if (b.kind !== 'folk' || b === a.f) return; const ff = this.folkFighter(realmId, b.nid); if (!ff) return;
       const o = A && A.of(b.nid); if (o ? !!o.d.crim : ff.fr.prof === 'guard') return;
       add(b.nid, (b as Folk).d.id, b.s.x, b.s.y, Math.max(1, ff.fr.hp) * 8, ff.fr.hp / Math.max(1, ff.fr.max));

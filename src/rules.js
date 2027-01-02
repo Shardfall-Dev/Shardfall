@@ -821,6 +821,14 @@ SF.BANK = {
    these on top of its reward, once, as every quest pays once. The game and the server both ask here. list: the quest's own goods; what is
    already among them is added up, and each such line carries its words in n. */
 SF.QUEST_REAG = { min: 30, give: [['black_pearl', 10, 'black pearls'], ['nightshade', 10, 'nightshade']] };
+/* and a little more coin from a mage's first errands (2027-01-02): reagents used to run out for good about minute 47. gold: the quest's own pay; quests:
+   the character's quest states; auto(id): an opening errand nobody gives (the market rats): those pay as before and are not counted */
+SF.QUEST_MAGE_GOLD = { min: 30, first: 8, add: 60 };
+SF.questGold = (ch, gold, quests, id, auto) => {
+  const Q = SF.QUEST_MAGE_GOLD; if (auto(id) || !(SF.SK.value(ch, 'magery') >= Q.min)) return gold;
+  let n = 0; for (const k in quests || {}) if (k !== id && quests[k] && quests[k].s === 'done' && !auto(k)) n++;
+  return gold + (n < Q.first ? Q.add : 0);
+};
 SF.questGoods = (ch, list) => {
   const L = (list || []).map(i => Object.assign({}, i)), Q = SF.QUEST_REAG; if (!(SF.SK.value(ch, 'magery') >= Q.min)) return L;
   for (const [id, n, name] of Q.give) { const o = L.find(i => i.id === id), q = n + (o ? o.qty || 1 : 0); if (o) { o.qty = q; o.n = `${q} ${name}`; } else L.push({ id, qty: q, n: `${q} ${name}` }); }

@@ -174,3 +174,26 @@ test('hunt 2027-01-01: the extra gold lies in the creature’s own heap of coins
   for (let i = 0; i < 50; i++) { const g = rollLoot(SF, d, rng, undefined, { type: 'x', who: 'greenhand', x: 460, y: 1000 }).filter((it: any) => it.id === 'gold'); assert.equal(g.length, 1); assert.ok(g[0].qty >= 11 && g[0].qty <= 17, String(g[0].qty)); }
   assert.deepEqual(rollLoot(SF, d, rng, undefined, { type: 'x', who: 'player', x: 460, y: 1000 }).filter((it: any) => it.id === 'gold').map((it: any) => it.qty), [5]);
 });
+
+test('restored at a shrine: creatures leave you be for 8 seconds, Greenhand or not, and attacking ends it at once', () => {
+  const { w, out } = world(); pop(w).clear(); for (const s of pop(w).spawners) s.next = Infinity;
+  /* a shrine on open ground nobody guards: the outlaws' Ashfen camp */
+  const sh = T.shrines.find(s => s.id === 'camp')!, v = join(w, 'Vera', sh.x + .5, sh.y + 1.7, GH.veteran()); w.step();
+  const foe = (dx: number) => { const q = COL.nearestStand(T.world, sh.x + .5 + dx, sh.y + 1.7, 6)!; const c = pop(w).spawnAt(keyOf('hound'), q.x, q.y)!; assert.ok(c); c.hp = c.max = 5000; return c; };
+  const spare = () => of(out, v, 'combat').filter(p => p.k === 'gh' && /^spare/.test(p.ph)).map(p => p.ph);
+  const fall = () => { v.hp = 0; v.ghost = true; v.ghostAt = -99; v.armed = 0; v.s.x = sh.x + .5; v.s.y = sh.y + 1.7; };
+  const back = () => { out.length = 0; assert.equal(w.resurrect('Vera', 'shrine'), null); };
+  const c = foe(4); fall(); ticks(w, 1); back(); const hp0 = v.hp;
+  assert.deepEqual(spare(), ['spared']); assert.match(of(out, v, 'combat').find(p => p.ph === 'spared').msg, /8 seconds/);
+  ticks(w, GH.SPARE_S - .5); assert.ok(v.hp >= hp0, 'not a scratch in the first seconds'); assert.notEqual(c.target, v.nid);
+  ticks(w, 12); assert.ok(c.target === v.nid || v.hp < hp0 || v.ghost, 'after that it comes as before');
+  /* arming on a creature ends it, and the creature may come at once */
+  c.target = 0; c.state = 'idle'; fall(); ticks(w, 1); back(); assert.equal(w.target('Vera', c.nid), null); assert.deepEqual(spare(), ['spared', 'spareover']);
+  ticks(w, 5); assert.ok(c.target === v.nid || v.hp < 20 || v.ghost, 'whoever attacks is fair game');
+  /* so does a blow however it was dealt (an old trap, a pet sent in before) */
+  fall(); ticks(w, .2); back(); pop(w).hurt(c, 1, v as any); assert.deepEqual(spare(), ['spared', 'spareover']);
+  /* a mend does not, a spell that fights does */
+  const sp = (n: string) => Object.values(SF.MAGERY.SPELL as Record<string, any>).find(s => s.n === n);
+  for (const n of ['Arcane Arrow', 'Call Creature', 'Wall of Flame', 'Meteor Shower', 'Earthshaker']) assert.equal(GH.spareEnds(sp(n)), true, n);
+  for (const n of ['Greater Mend', 'Cure Venom', 'Blink Step', 'Rune Recall', 'Circle of Cure', 'Veil of Invisibility']) assert.equal(GH.spareEnds(sp(n)), false, n);
+});

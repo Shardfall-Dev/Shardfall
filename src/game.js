@@ -530,10 +530,10 @@ function resurrect(where) {
   if (where) { const sp = restSpot(where.x, where.y, where.x, where.y + 1.2, 1, 2.4); P.x = sp.x; P.y = sp.y; }
   else if (!canStand(P, P.x, P.y) || occupied(P.x, P.y, P)) { const sp = restSpot(P.x, P.y, P.x, P.y, 0, 2.5); P.x = sp.x; P.y = sp.y; }
   const body = ghostBody(), safe = !!P.deathSafe; P.deathSafe = false;
-  P.ghost = false; P.report = null; lawRestoredLoss();   // a murderer with five short-term counts pays the classic penalty (shared/law.js statLoss)
+  P.ghost = false; P.report = null; P.sparedUntil = GT + GH.SPARE_S; lawRestoredLoss();   // a murderer with five short-term counts pays the classic penalty (shared/law.js statLoss)
   P.hp = Math.ceil(SF.maxHp(P) * GH.restored(P.greenhand)); P.stam = Math.ceil(SF.maxStam(P) * .2); P.mana = Math.ceil(SF.maxMana(P) * .2);
   const tail = safe ? ' You kept your belongings: nothing was left on a body.' : body && body.cont.items.length ? ` Your body still holds your belongings, ${awayWords(body.x, body.y)}.` : body ? ' Your body is already empty.' : ' Your body has crumbled away; whatever it held is gone.';
-  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#fff2b0', t0: GT, dur: .8 }); log(`You are restored to life at ${Math.round(100 * GH.restored(P.greenhand))}% health.` + tail, '#ffe08a'); snd('player.revive'); save(); refreshHud();
+  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#fff2b0', t0: GT, dur: .8 }); log(`You are restored to life at ${Math.round(100 * GH.restored(P.greenhand))}% health.` + tail, '#ffe08a'); log(GH.LINES.spared, '#7ee08a'); snd('player.revive'); save(); refreshHud();
 }
 
 /* ---------- physical combat: one resolver for every swing and shot (UO Second Age rules, issue #3) ----------
@@ -824,7 +824,7 @@ function armOn(t) {
   if (t.kind === 'npc' && notoOf(t) === 'innocent' && !LAW.rights(aidOf(P), aidOf(t), GT)) {
     if (!(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; log(`Attacking ${t.name.split(',')[0]} is a crime: you will be a criminal and the guards will come. Press Attack again to do it.`, '#ffb070'); return false; }
   }
-  setWar(true, 'quiet'); P.sel = t; P.armT = t; P.armConfirm = null; P.calmOn = null; P.armed = true; log(armedLine(t)); return true;
+  ghSpareEnd(); setWar(true, 'quiet'); P.sel = t; P.armT = t; P.armConfirm = null; P.calmOn = null; P.armed = true; log(armedLine(t)); return true;
 }
 /* a newcomer hammers the attack key (first ten minutes, 2026-12-23): every second press stood the attack down again, so they stood
    two steps from their first rat pressing Space and nothing ever happened. A press of the key or the button that follows another
@@ -881,7 +881,7 @@ function attackTick() {
 
 function damageMon(m, amt, kind, src, hx) {
   if (isAlly(m)) return damageAlly(m, amt, src, kind, hx);
-  if (!alive(m)) return; src = src || P; m.hitT = GT; m.lastHurt = GT; monProvoked(m, src); if (src === P || lawSide(src)) m.ghStruck = GT; if (m.pacified > GT && src === P) m.pacified = 0;   // an attack breaks Peacemaking and Enticement
+  if (!alive(m)) return; src = src || P; m.hitT = GT; m.lastHurt = GT; monProvoked(m, src); if (src === P || lawSide(src)) { m.ghStruck = GT; ghSpareEnd(); } if (m.pacified > GT && src === P) m.pacified = 0;   // an attack breaks Peacemaking and Enticement
   if (m.ward > 0 && kind !== 'poison') { const md = MON[m.type] || {}, a = Math.min(m.ward, md.boss ? Math.ceil(amt * SF.BOSS_WARD_SHARE) : amt); m.ward -= a; amt -= a; floater(m.x, m.y, 'ward ' + a, '#e8d090'); if (m.ward <= 0) { floater(m.x, m.y, 'ward broken', '#e8d090'); if (md.wardEvery) m.wardAt = GT + md.wardEvery; }   /* a boss ward takes only part of each blow and re-forms wardEvery seconds after it breaks, so it can never swallow a fighter's whole damage */ if (amt <= 0) { if (sndOnce('ward' + m.id, .6)) sndAt('magic.ward', m, { gain: .6 }); return; } }
   m.hp -= amt; simEmit('ActorDamaged', { actor: aidOf(m), source: aidOf(src), amount: amt, kind: kind || 'phys', x: m.x, y: m.y }); floater(m.x, m.y, String(amt), kind === 'spell' ? '#c8a0ff' : kind === 'poison' ? '#7be07b' : '#ffd27a'); hitSound(m, kind, src, hx, m.hp <= 0); if (src === P || (src && (src.kind === 'pet' || src.kind === 'ally'))) { P.lastCombat = GT; m.pHit = GT; }   // pHit: you had a hand in it, so no adventurer claims the body
   m.pacified = 0; if (m.rooted > GT && !(m.pinHold > GT)) m.rooted = 0;
@@ -5699,7 +5699,7 @@ function gqAccept(id) {
   save(); if (PANEL && P.talkTo && gqAway(id)) closePanel(); else renderPanel(true);
 }
 /* the reward and the last words of the way it ended (GQD[id].ends: sell, keep); without one, the giver's own */
-const gqEnd = id => (GQD[id].ends || {})[gq(id).end] || null, gqPrize = (d, end) => { const E = end ? d.ends[end] : null, r = (E || d).reward; return E && !E.npc ? r : Object.assign({}, r, { items: SF.questGoods(P, r.items) }); };   // with the reagents every quest pays a mage (SF.QUEST_REAG); a letter kept is paid by nobody
+const gqEnd = id => (GQD[id].ends || {})[gq(id).end] || null, gqPrize = (d, end) => { const E = end ? d.ends[end] : null, r = (E || d).reward; return E && !E.npc ? r : Object.assign({}, r, { gold: SF.questGold(P, r.gold || 0, gqAll(), d.id, k => !!(GQD[k] && GQD[k].auto)), items: SF.questGoods(P, r.items) }); };   // with the reagents every quest pays a mage (SF.QUEST_REAG); a letter kept is paid by nobody
 /* the one who takes it instead of the giver: here, and is there something to hand over */
 const gqEndHere = (id, n) => { const E = GQD[id].ends && GQD[id].ends.sell; return !!E && !!n && gqGiver(E, n); };
 const gqPaidText = R => (R.gold ? ` +${R.gold} gold` : '') + (R.items || []).map((i, k) => (k || R.gold ? ' and ' : ' You have ') + (i.n || SF.ITEMS[i.id].n)).join('');
@@ -5710,7 +5710,7 @@ function gqClaim(id, end) {
   for (const p of d.reward.pins || []) addPin(p);
   if (d.reward.ledger) P.cx.ledger = true;
   const led = P.cx.track === id; if (led) P.cx.track = null;
-  log(end ? `Quest complete: ${d.n}.${gqPaidText(R)}.` : `Quest complete: ${d.n}. +${d.reward.gold} gold${R.items.map(i => ' and ' + (i.n || (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); LEAD.last = id; if (led || !P.cx.track) gqLead(id); save(); renderPanel(true);
+  log(end ? `Quest complete: ${d.n}.${gqPaidText(R)}.` : `Quest complete: ${d.n}. +${R.gold} gold${R.items.map(i => ' and ' + (i.n || (/s$/.test(SF.ITEMS[i.id].n) ? 'new ' : /^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); LEAD.last = id; if (led || !P.cx.track) gqLead(id); save(); renderPanel(true);
 }
 /* what a quest hands over on Accept: Hale's practice sword for a recruit with no melee weapon, Tobias's bars, straps and (when you have none) tongs.
    All of it goes in or none of it does, so a full pack never half-starts a quest. */
@@ -5755,7 +5755,7 @@ function guildGoal() {
   const s = d.steps[i]; return { t: stepShort(s) + (s.need ? ` · ${Math.min(q.p[i] || 0, s.need)}/${s.need}` : ''), at: s.at(), id };
 }
 const rwItem = i => i.n || 'a fresh ' + SF.ITEMS[i.id].n.toLowerCase();
-function gqRewardText(d) { return `${d.reward.gold} gold${gqPrize(d).items.map(i => ' and ' + rwItem(i)).join('')}`; }
+function gqRewardText(d) { return `${gqPrize(d).gold} gold${gqPrize(d).items.map(i => ' and ' + rwItem(i)).join('')}`; }
 /* the skill a quest belongs to, in words: "Mining 0" beside its name read like part of the name */
 const gqSkillText = d => d.plain ? '' : SF.SKILL[d.skill].n + (d.min > 0 ? ` ${d.min} or more` : ', no skill needed yet');
 /* one line for a purchase: what, how many and the price ("You buy 20 bandages for 60 gold."); got: [item id, how many] pairs */
@@ -6080,7 +6080,7 @@ function petCommand(c, only) {   // only: one pet of yours (the Pets window's ro
   const one = only && pets.includes(only) ? only : P.sel && P.sel.kind === 'pet' ? P.sel : null;
   if (c === 'dismiss') { const p = petRelease(pets, only); if (!p) return; if (typeof packDrop === 'function') packDrop(p, 'You take its pack off and leave it on the ground.'); rmEnt(p); if (P.sel === p) P.sel = null; log(cap1(p.name) + (p.summon ? ' fades away.' : ' is released into the wild.')); return; }
   if (!SF_PETORDERS.ok(c)) return;
-  const tgt = c === 'attack' ? P.sel : null; if (c === 'attack' && (!tgt || tgt.kind !== 'mon')) return log('Select a creature for your pets to attack.');
+  const tgt = c === 'attack' ? P.sel : null; if (c === 'attack' && (!tgt || tgt.kind !== 'mon')) return log('Select a creature for your pets to attack.'); if (tgt) ghSpareEnd();
   for (const p of (one ? [one] : pets)) { if (!los(P, p)) { log(p.name + ' cannot see you.'); continue; }
     const min = p.type ? tameMin(p.type) : null, ch = min === null ? 1 : SF.SK.controlChance(sv('animaltaming'), sv('animallore'), min, p.loyal);   // 80% Taming + 20% Animal Lore against the creature (src/skills.js)
     if (R() > ch) { log(`${cap1(p.name)} looks at you and winces.`); continue; } p.order = c; p.tgt = tgt; p.look = 0;   // controls C14: guard looks at once, halt drops the target

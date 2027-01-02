@@ -51,6 +51,7 @@ function castSlot(id, opt) {
   // reserve: mana and one of each reagent (or the scroll) move into escrow until the prep resolves
   for (const r of items) SF.removeQty(P.pack, r, 1); P.mana -= sp.mp;
   const delay = stowWeapon(); P.meditating = null;
+  if (GH.spareEnds(sp)) ghSpareEnd();
   P.prep = { sp, t0: GT + delay, t1: GT + delay + sp.prep, x0: P.x, y0: P.y, scroll, escrow: { mana: sp.mp, items }, rid: ++CASTID };
   if (delay) log('You stow your weapon.');
   say(P, sp.chant); FX.push({ k: 'msign', e: P, id: sp.id, t0: GT, dur: delay + sp.prep + .2 });   // preparing is quiet; magic.prepare plays when it holds
@@ -75,6 +76,7 @@ function wandCast(sp, u) {
   if (c.s !== sp.id) return log('That item holds another spell.', '#ffb070');
   if (P.held) { log('You let ' + P.held.sp.n + ' go.'); P.held = null; AIM = null; closeMagicPanel(); }
   const delay = stowWeapon(); P.meditating = null;
+  if (GH.spareEnds(sp)) ghSpareEnd();
   P.prep = { sp, t0: GT + delay, t1: GT + delay + sp.prep, x0: P.x, y0: P.y, scroll: true, escrow: { mana: 0, items: [] }, rid: ++CASTID, wand: { u, self: ML.selfCast(it) } };
   if (delay) log('You stow your weapon.');
   say(P, sp.chant); FX.push({ k: 'msign', e: P, id: sp.id, t0: GT, dur: delay + sp.prep + .2 });
