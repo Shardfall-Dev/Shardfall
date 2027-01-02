@@ -24622,7 +24622,7 @@ function resurrect(where) {
   P.ghost = false; P.report = null; P.sparedUntil = GT + GH.SPARE_S; lawRestoredLoss();   // a murderer with five short-term counts pays the classic penalty (shared/law.js statLoss)
   P.hp = Math.ceil(SF.maxHp(P) * GH.restored(P.greenhand)); P.stam = Math.ceil(SF.maxStam(P) * .2); P.mana = Math.ceil(SF.maxMana(P) * .2);
   const tail = safe ? ' You kept your belongings: nothing was left on a body.' : body && body.cont.items.length ? ` Your body still holds your belongings, ${awayWords(body.x, body.y)}.` : body ? ' Your body is already empty.' : ' Your body has crumbled away; whatever it held is gone.';
-  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#fff2b0', t0: GT, dur: .8 }); log(`You are restored to life at ${Math.round(100 * GH.restored(P.greenhand))}% health.` + tail, '#ffe08a'); log(GH.LINES.spared, '#7ee08a'); snd('player.revive'); save(); refreshHud();
+  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#fff2b0', t0: GT, dur: .8 }); log(GH.LINES.spared, '#7ee08a'); log(`You are restored to life at ${Math.round(100 * GH.restored(P.greenhand))}% health.` + tail, '#ffe08a'); snd('player.revive'); save(); refreshHud();
 }
 
 /* ---------- physical combat: one resolver for every swing and shot (UO Second Age rules, issue #3) ----------
