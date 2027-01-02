@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Anniabreen Online v0.373</title>
+<title>Anniabreen Online v0.374</title>
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAwFBMVEWecRz/wS29iyowLzb/qBrMjRo7NTJVT0+qhT3/wDD/0i///39uUhydgkXjsUMMCw8AAAD9uy5KSlL/wy7ZlRr//wA9QlT/tzEqKjClg0AZFhf+02v/qlXImDb+vC75zWXmnRoVExYuJBb/fwD/uy7/vS4mHRE7O0KYfEGuhzb/AAD/uSxWUlP/qgAdHCF0ZEmGXhb/uy7+x0pQOxb/vC7/4XL//1ViWU1oXUuCbUfbpzXorC//zDP/wC9rTRiPZhk4DH2lAAAAQHRSTlP/Yv//Bf+OjYS9/wL////+APv+/v8B/hL+/pD/A/91/////wJPzf////8BKf8D////kv//rf8Di/////8HxP//tDyjsgAAAuBJREFUeNrtllt3ojAUhdHa+8yQGC46CorgDVCng1Wrtf3//6q5cknUAr7Mw5zVxQOwv+xzdmLRwIUybXK1zUvvaOcfhX18CQJ86Yc1AERuB0eEjkHrEuIcgMjdMUIQIjR2W/RGBcDCFHJSGNGwgbkoDfDxakEqFwhswi8FCPNyRP8yRPg9AGcWrVO5s1o5KWId0ceXARuwcGEmb+PKENBd4BcuAXwTREfxdnPX5rVrCsQxAqZ/HtAHvsvcI8RWF7VyxH3XL5rIA2wQPfKV9lw+XS6nHLHnjx4jYJ8E4OkHfBk4E3Idl0DMIDcR5NNIAXifCPtObGXyDGHFjmiD7DQJgEfzUly+o+eqUzTxQsZdAJh9od/vLEWeIqzdXhD6ZgHQEnqHNe/pSnlsFI4gbPKAdP15++Ty+T7mqYcMQOZP73ap/aV+ppa0jS57NwALAXgOIzp/NKf6gv3JqNAGJVAPCEbhMwf0wRpl/Rfb1+a6QmBzQGvahEbOD2vgEKv6iTMYqYT4wJvYUIDvjynxzVL0+p9hb6YrBOuNCsbkXGl4FFEWoDT/iWH0JAssCxZmhMUaPhluamCqywaMwatkQZ+mFlws1oDPRgjJBG4UA8bgtAXIxugDzQTvZASsA9UABigWRA9o/A5MDLDpTyfZAycMYIBi4YbvBQTtHIBswo5qgABkCx2+Hb8DUAMEIFsoC6AGaAuShZIAZoA6kCyUBDADDFC0UA7ADTBA0UI5ADdgUH3v9WdVgHfLHfxl9cur6uCTO+D/3z8rtzAy8gBYfQa6NswAaF4jxiQPSOrsxGYKQE6trfwxTAE/6h2mWw5AB68WgCVJAFq948ySlDOsAqBJyhlWAiQMkNQGkCTlDKsBcJIQfVwBwEnCg3cFAP8qyBlWBIwMOcOKAPn7oDogSa4EnPnY+g/4FwEIPXXbcVwWEMft7hMWccC7i6vxcL/d3v0uVXfb7f1Dg6jINxK4sr4ATR8u5AgW1eoAAAAASUVORK5CYII=">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -42484,7 +42484,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.373","protocol":8,"rules":"c29ce8fa88c01b29cce1e202ab79b9b6cf7792a35688a40b6ac7af992244af99"};
+const SF_RELEASE = {"build":"0.374","protocol":8,"rules":"c29ce8fa88c01b29cce1e202ab79b9b6cf7792a35688a40b6ac7af992244af99"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -42886,7 +42886,7 @@ function onFrame(title, body, wide) {
 function onHtml() {
   const v = ON.view, busy = ON.busy ? ' disabled' : '';
   if (v === 'loading') return onFrame('Connecting…', '<p class="ccnote">Reaching the Anniabreen Online server.</p>');
-  if (v === 'unavailable' && (ON.unsure || onHosted() && !ON.err)) return onFrame('No answer from the server', onStuckHtml());
+  if (v === 'unavailable' && (ON.unsure || ON_ONLY || onHosted())) return onFrame('No answer from the server', onStuckHtml());   // the realm's own page: try again, never a game alone
   if (v === 'unavailable') return onFrame('Online play is not available here', `<p>${ON.err ? onEsc(ON.err) : 'This copy of the game is not connected to an Anniabreen Online server (for example the GitHub Pages build). Online play needs the server.'}</p>
     <p class="ccnote">Offline play works exactly as before and your saved character is untouched.</p><div class="ccmenu">${ccBtn('on-home', 'Back to the title', {}, 'pri big')}</div>`);
   if (v === 'signin') return onFrame('Sign in', `${guestSigninNote()}<form class="onform" data-f="signin" novalidate>${onField('on-email', 'Email', 'email', 'autocomplete="username" inputmode="email" required maxlength="254"')}
@@ -49136,9 +49136,11 @@ function ccHomeHtml() {
   const offline = first => `<div class="ccmenu">${sv0 ? ccBtn('cont', `Continue as ${esc(sv0.char.name)}${sv0.char.ghost ? ' (ghost)' : ''}`, {}, first + 'big') : ''}${ccBtn('new', 'New character', {}, sv0 ? first && 'big' : first + 'big')}</div>`;
   const gm = typeof gmTitleHtml === 'function' ? gmTitleHtml() : '';
   /* the realm's page (src/online.js onHosted, or a realm that is online only): one button into the one world. Playing alone and the
-     Game Master sign-in wait behind a line at the foot, which stands open for somebody who has an offline character here */
+     Game Master sign-in wait behind a line at the foot, which stands open for somebody who has an offline character here. An
+     online-only realm has neither: somebody who played alone here is told where their character is (it stays saved, untouched) */
+  const kept = only && sv0 ? `<p class="ccnote cckept">Welcome back. ${esc(sv0.char.name)}, your character from playing alone, is still saved in this browser; nothing was deleted. Anniabreen is now played online, in one shared world, so you start a new character there.</p>` : '';
   if (only || ONLINE.hosted()) return `<div class="cchome">${ccBrandHtml()}${only ? '' : ccRecoverHtml()}
-    <div class="ccmodes one"><section class="ccmode" aria-label="Play">${GUEST.open && onKnown() ? `<div class="ccmenu">${ccBtn('online', 'Sign in', {}, 'pri big')}</div><p class="ccnote">You have used an account here. Sign in to find your characters, or start a new one as a guest:</p>${guestHomeHtml()}` : `${guestHomeHtml()}${guestWhyHtml()}<div class="ccmenu">${GUEST.open ? ccBtn('online', 'Sign in or create an account', {}, '') : ccBtn('online', 'Play', {}, 'pri big')}</div>`}
+    <div class="ccmodes one"><section class="ccmode" aria-label="Play">${kept}${GUEST.open && onKnown() ? `<div class="ccmenu">${ccBtn('online', 'Sign in', {}, 'pri big')}</div><p class="ccnote">You have used an account here. Sign in to find your characters, or start a new one as a guest:</p>${guestHomeHtml()}` : `${guestHomeHtml()}${guestWhyHtml()}<div class="ccmenu">${GUEST.open ? ccBtn('online', 'Sign in or create an account', {}, '') : ccBtn('online', 'Play', {}, 'pri big')}</div>`}
     <p class="ccnote">One shared world, free to play in your browser.</p>${ccTurnHtml()}</section></div>
     <div class="ccmenu cclinks">${sfDiscordHtml()}</div>
     ${only ? '' : `<details class="ccmore"${sv0 || typeof GM !== 'undefined' && GM.on ? ' open' : ''}><summary>Other ways to play</summary><section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play offline</h3>
@@ -49164,7 +49166,7 @@ const ccGoBlocked = v => !v.ok || CCD.creating || (!CCD.online && ccSaved() && !
 function ccRender(focusSel) {
   $('#cc').dataset.screen = CCD.screen; const el = $('#ccin'); el.innerHTML = CCD.screen === 'home' ? ccHomeHtml() : CCD.screen === 'online' ? ONLINE.html() : ccWizHtml(); el.className = CCD.screen;
   if (CCD.screen === 'online') { ONLINE.drawPortraits(); ONLINE.paintLobby(); }
-  if (CCD.screen === 'home' && ccSaved()) setTimeout(() => { if (!P) worldAhead().catch(e => console.error('world', e)); }, 600);   // a saved character waits here: the world is built a slice at a time before Continue is pressed
+  if (CCD.screen === 'home' && !ONLINE.only() && ccSaved()) setTimeout(() => { if (!P) worldAhead().catch(e => console.error('world', e)); }, 600);   // a saved character waits here: the world is built a slice at a time before Continue is pressed
   if (CCD.screen === 'wiz') { ccPreview(); ccStartAnim(); ccNameErr(); }
   const f = focusSel && el.querySelector(focusSel); if (f) f.focus();
 }
@@ -49211,6 +49213,7 @@ function ccContinue() { if (CC.dirty) return location.reload(); const rs = readS
 /* ---- events: one delegated listener per kind; typing and dragging never re-render the page ---- */
 $('#cc').addEventListener('click', ev => {
   const b = ev.target.closest('[data-c]'); if (!b || b.disabled || b.tagName === 'SELECT' || b.tagName === 'INPUT') return; const c = b.dataset.c; const d = b.dataset;
+  if (ONLINE.only() && (c === 'cont' || c === 'new' || c === 'gm')) return;   // an online-only realm has no game to start alone
   if (c === 'cont') return ccContinue();
   if (c === 'online') { snd('ui.page'); sfStep('play'); ONLINE.open(); return; }
   if (c === 'gu-again') return void guestAsk(true);

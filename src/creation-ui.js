@@ -254,9 +254,11 @@ function ccHomeHtml() {
   const offline = first => `<div class="ccmenu">${sv0 ? ccBtn('cont', `Continue as ${esc(sv0.char.name)}${sv0.char.ghost ? ' (ghost)' : ''}`, {}, first + 'big') : ''}${ccBtn('new', 'New character', {}, sv0 ? first && 'big' : first + 'big')}</div>`;
   const gm = typeof gmTitleHtml === 'function' ? gmTitleHtml() : '';
   /* the realm's page (src/online.js onHosted, or a realm that is online only): one button into the one world. Playing alone and the
-     Game Master sign-in wait behind a line at the foot, which stands open for somebody who has an offline character here */
+     Game Master sign-in wait behind a line at the foot, which stands open for somebody who has an offline character here. An
+     online-only realm has neither: somebody who played alone here is told where their character is (it stays saved, untouched) */
+  const kept = only && sv0 ? `<p class="ccnote cckept">Welcome back. ${esc(sv0.char.name)}, your character from playing alone, is still saved in this browser; nothing was deleted. Anniabreen is now played online, in one shared world, so you start a new character there.</p>` : '';
   if (only || ONLINE.hosted()) return `<div class="cchome">${ccBrandHtml()}${only ? '' : ccRecoverHtml()}
-    <div class="ccmodes one"><section class="ccmode" aria-label="Play">${GUEST.open && onKnown() ? `<div class="ccmenu">${ccBtn('online', 'Sign in', {}, 'pri big')}</div><p class="ccnote">You have used an account here. Sign in to find your characters, or start a new one as a guest:</p>${guestHomeHtml()}` : `${guestHomeHtml()}${guestWhyHtml()}<div class="ccmenu">${GUEST.open ? ccBtn('online', 'Sign in or create an account', {}, '') : ccBtn('online', 'Play', {}, 'pri big')}</div>`}
+    <div class="ccmodes one"><section class="ccmode" aria-label="Play">${kept}${GUEST.open && onKnown() ? `<div class="ccmenu">${ccBtn('online', 'Sign in', {}, 'pri big')}</div><p class="ccnote">You have used an account here. Sign in to find your characters, or start a new one as a guest:</p>${guestHomeHtml()}` : `${guestHomeHtml()}${guestWhyHtml()}<div class="ccmenu">${GUEST.open ? ccBtn('online', 'Sign in or create an account', {}, '') : ccBtn('online', 'Play', {}, 'pri big')}</div>`}
     <p class="ccnote">One shared world, free to play in your browser.</p>${ccTurnHtml()}</section></div>
     <div class="ccmenu cclinks">${sfDiscordHtml()}</div>
     ${only ? '' : `<details class="ccmore"${sv0 || typeof GM !== 'undefined' && GM.on ? ' open' : ''}><summary>Other ways to play</summary><section class="ccmode" aria-labelledby="ccm-off"><h3 id="ccm-off">Play offline</h3>
@@ -282,7 +284,7 @@ const ccGoBlocked = v => !v.ok || CCD.creating || (!CCD.online && ccSaved() && !
 function ccRender(focusSel) {
   $('#cc').dataset.screen = CCD.screen; const el = $('#ccin'); el.innerHTML = CCD.screen === 'home' ? ccHomeHtml() : CCD.screen === 'online' ? ONLINE.html() : ccWizHtml(); el.className = CCD.screen;
   if (CCD.screen === 'online') { ONLINE.drawPortraits(); ONLINE.paintLobby(); }
-  if (CCD.screen === 'home' && ccSaved()) setTimeout(() => { if (!P) worldAhead().catch(e => console.error('world', e)); }, 600);   // a saved character waits here: the world is built a slice at a time before Continue is pressed
+  if (CCD.screen === 'home' && !ONLINE.only() && ccSaved()) setTimeout(() => { if (!P) worldAhead().catch(e => console.error('world', e)); }, 600);   // a saved character waits here: the world is built a slice at a time before Continue is pressed
   if (CCD.screen === 'wiz') { ccPreview(); ccStartAnim(); ccNameErr(); }
   const f = focusSel && el.querySelector(focusSel); if (f) f.focus();
 }
@@ -329,6 +331,7 @@ function ccContinue() { if (CC.dirty) return location.reload(); const rs = readS
 /* ---- events: one delegated listener per kind; typing and dragging never re-render the page ---- */
 $('#cc').addEventListener('click', ev => {
   const b = ev.target.closest('[data-c]'); if (!b || b.disabled || b.tagName === 'SELECT' || b.tagName === 'INPUT') return; const c = b.dataset.c; const d = b.dataset;
+  if (ONLINE.only() && (c === 'cont' || c === 'new' || c === 'gm')) return;   // an online-only realm has no game to start alone
   if (c === 'cont') return ccContinue();
   if (c === 'online') { snd('ui.page'); sfStep('play'); ONLINE.open(); return; }
   if (c === 'gu-again') return void guestAsk(true);

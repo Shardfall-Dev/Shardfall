@@ -40,15 +40,12 @@ are wiped before launch**. Your character names stay yours; see "What do I keep 
 The first start loads a few MB and usually takes a few seconds. More art and sound load as you explore, so Wi-Fi is nicer the first time. At most five new
 accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play** again; you come back to the same spot.
 
-There are two different things:
+There is one way to play: **online**. One shared world is held on our servers, where your character, belongings and houses
+live. Today it runs as the open beta. Elsewhere on this site, **Online · verified** marks what works there, and **Playable**
+marks what works in the build the world is made and tested in.
 
-- **The single-player build** runs in a browser and on a phone. It is how the world is built and tested, and for now it is
-  open only to our testers; a tester's character is saved in their own browser and is never uploaded, and nobody else is in your world. Features that work there are marked
-  **Playable** on this site.
-- **The online realm** is the MMORPG itself: one shared world held on our servers, where your character, belongings and
-  houses live. Features that work there are marked **Online · verified**. Today it runs as the open beta.
-
-An offline character cannot be carried into the online realm.
+If you once played alone in your browser, that character is still saved there and has not been deleted, but it cannot be
+carried into the online realm.
 
 ### What do I keep from the beta?
 Everyone who plays the beta keeps something at launch: **the name of every character you have played**, a **beta cape** and the

@@ -266,4 +266,50 @@ with sync_playwright() as p:
     check(w == {'cloak': 'cape', 'look': 'crimson', 'job': None, 'mode': None, 'hex': None}, 'created: the cape is worn (not the hooded whole-outfit sheet; src/cape.js draws it in crimson)', w)
     b.close()
 
+# ================= online only (owner, 2027-01-01): the realm's page offers no game played alone =================
+import http.server, threading
+down = {'api': False}
+class OnlineOnly(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send(self, code, body, kind='application/json', extra={}):
+        self.send_response(code); self.send_header('content-type', kind); self.send_header('content-length', str(len(body)))
+        for k, v in extra.items(): self.send_header(k, v)
+        self.end_headers(); self.wfile.write(body)
+    def do_GET(self):
+        path = self.path.split('?')[0]
+        if path == '/': return self.send(200, open(f, 'rb').read(), 'text/html; charset=utf-8', {'server-timing': 'sf-online-only'})
+        if path == '/api/config' and not down['api']: return self.send(200, json.dumps({'online': True, 'providers': {'emailPassword': True}, 'guest': {'open': True, 'days': 7}, 'onlineOnly': True}).encode())
+        if path == '/api/session' and not down['api']: return self.send(200, b'{"authenticated": false}')
+        if path.startswith('/api/'): return self.send(503, b'{"error": {"code": "starting", "message": "The realm is restarting."}}')
+        self.send(404, b'')
+class Quiet(http.server.ThreadingHTTPServer):
+    def handle_error(self, *a): pass   # a page that is left while its 52 MB are still on the way
+srv = Quiet(('127.0.0.1', 0), OnlineOnly); threading.Thread(target=srv.serve_forever, daemon=True).start()
+base = 'http://127.0.0.1:%d/' % srv.server_address[1]
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox', '--mute-audio'])
+    alone = "document.querySelectorAll('#ccin [data-c=new], #ccin [data-c=cont], #ccin [data-c=gm], #ccin .ccmore').length"
+    for tag, size in (('phone', {'viewport': {'width': 390, 'height': 844}, 'has_touch': True, 'is_mobile': True}), ('desk', {'viewport': {'width': 1280, 'height': 720}})):
+        down['api'] = False
+        ctx = b.new_context(**size); ctx.add_init_script('window.SF_PACK = window.SF_PACK || {};'); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.goto(base); pg.wait_for_selector('.gstart')
+        check(J(pg, alone) == 0 and J(pg, "!document.querySelector('.cckept')"), f'online only, {tag}: a new visitor is offered the guest start and no game alone')
+        pg.screenshot(path=f'{shots}/o-{tag}-new.png')
+        # a real save of a character played alone, as it was left before this realm went online only (the test hook makes it)
+        quick(pg, {'name': 'Tess Vane'}); pg.wait_for_function('window.__SF && __SF.P'); pg.wait_for_timeout(800)
+        pg.goto(base); pg.wait_for_selector('.gstart'); kept = J(pg, "localStorage.getItem('shardfall.save.v1')")
+        check(J(pg, alone) == 0 and 'Tess Vane' in pg.inner_text('.cckept'), f'online only, {tag}: a character played alone is named, not offered')
+        check(J(pg, "localStorage.getItem('shardfall.save.v1')") == kept, f'online only, {tag}: and its save is left as it was')
+        check(J(pg, "() => document.documentElement.scrollWidth <= innerWidth + 1"), f'online only, {tag}: nothing runs off the side')
+        pg.screenshot(path=f'{shots}/o-{tag}-returning.png')
+        down['api'] = True; pg.reload(); pg.wait_for_selector('[data-c=gu-again]'); pg.screenshot(path=f'{shots}/o-{tag}-down-title.png')
+        check(J(pg, alone) == 0, f'online only, {tag}: server down, the title offers Try again and no game alone')
+        pg.click('#ccin [data-c=online]'); pg.wait_for_selector('[data-c=on-again]')
+        text = pg.inner_text('#ccin'); check('Try again' in text and 'ffline' not in text, f'online only, {tag}: Play says try again', text[:300])
+        pg.screenshot(path=f'{shots}/o-{tag}-down.png')
+        down['api'] = False; pg.click('[data-c=on-again]'); pg.wait_for_selector('form[data-f=register]'); check(True, f'online only, {tag}: Try again gets through once the server is back')
+        check(not errs, f'online only, {tag}: no page errors', errs[:2]); ctx.close()
+    b.close()
+srv.shutdown()
+
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

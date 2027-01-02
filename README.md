@@ -4,6 +4,12 @@
 
 A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a single-file web game.
 
+## v0.374 — The game is played online
+
+- The public realm's title no longer offers a game played alone. If you played alone in this browser, the title says that your character is still saved there; nothing is deleted.
+- If the server does not answer, the page says so and offers **Try again**.
+- The test realm now runs with `ONLINE_ONLY=true`, as production will. The offline build stays for tests and capture.
+
 ## v0.373 — Bug hunt: several players and the world
 
 - **Party:** when the leader leaves, the lead goes to a member who is there, not to one whose place is only being kept. A deleted character no longer holds a place.
@@ -1711,7 +1717,7 @@ Brega, the veteran and the fiddler now do online what they do offline, without e
 Owner, 2026-12-16: easy sign-up, and no single-player once the public realm is up (`docs/STANDING_DECISIONS.md`).
 
 - **Discord sign-in** beside Google (and Apple): `OAUTH_DISCORD_ENABLED` plus the Discord provider in Supabase Auth; the button shows only when both are on. Linking, unlinking and re-authentication work as for Google. Setup in `docs/server/DEPLOYMENT.md` §2b.
-- **Online only**: a realm with `ONLINE_ONLY=true` serves the page with `Server-Timing: sf-online-only` (and says so in `/api/config`), and the title then offers Play Online only (no offline game, no offline note). Production sets it in `fly.production.toml`, so it starts with the public launch; staging, GitHub Pages and local runs keep both modes. Test `tests/server/unit/online-only.test.ts`.
+- **Online only**: a realm with `ONLINE_ONLY=true` serves the page with `Server-Timing: sf-online-only` (and says so in `/api/config`), and the title then offers Play Online only (no offline game, no offline note). Production sets it in `fly.production.toml`, so it starts with the public launch; the public test realm sets it too (`fly.staging.toml`, owner 2027-01-01); GitHub Pages, file:// and local runs keep both modes. Test `tests/server/unit/online-only.test.ts`.
 ## v0.325 — Furniture shows its wood: natural timber shades and grain
 
 - **Real wood shades.** The seven woods are honey, golden oak, pale ash, orange yew, walnut, mahogany and pale birch, with a painted grain that reads at game size (six Ludo textures, 3 credits, plus the existing oak).

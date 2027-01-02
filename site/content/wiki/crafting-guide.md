@@ -38,4 +38,4 @@ All six work tools can be made: the pickaxe, hatchet, smith tongs and skinning k
 
 Shop-bought weapons, armour, clothes and tools are Poor and shop-made. Plate, chainmail tunics and leggings, helms beyond the bascinet and the great two-handed weapons are not sold by any shop; only players make them. A crafted good's list price follows its materials, and a shop pays only a part of it, never more than 70 % of what the materials cost a grandmaster, so crafting for the shop counter is a safety net and the real market is other players. Arrows and bolts are not bought back.
 
-Crafting is served in the same way offline and online, and an online craft is confirmed only once the server has saved it.
+A craft is confirmed only once the server has saved it.
