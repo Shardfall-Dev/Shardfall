@@ -64,4 +64,4 @@ One story in six chapters that crosses the realm. It begins with Sister Ilse at 
 - A giver warns you when a quest is above you. Some say they are for a company of three or more. Anyone may still take them.
 - In the Winter Ledger's dungeons, a last blow by a party member within 20 metres counts for you, and so does your pet's or summon's. A last blow by spell counts too.
 - Quests that ask for your own weapon count only your own weapon.
-- With Magery 30 or more, every quest also pays you 10 black pearls and 10 nightshade when you hand it in. Your first eight errands also pay 100 gold more; the market rats do not count.
+- With Magery 30 or more, every quest also pays you 10 black pearls and 10 nightshade when you hand it in. Your first ten errands also pay 100 gold more; the market rats do not count.

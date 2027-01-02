@@ -823,7 +823,7 @@ SF.BANK = {
 SF.QUEST_REAG = { min: 30, give: [['black_pearl', 10, 'black pearls'], ['nightshade', 10, 'nightshade']] };
 /* and a little more coin from a mage's first errands (2027-01-02): reagents used to run out for good about minute 47. gold: the quest's own pay; quests:
    the character's quest states; auto(id): an opening errand nobody gives (the market rats): those pay as before and are not counted */
-SF.QUEST_MAGE_GOLD = { min: 30, first: 8, add: 100 };
+SF.QUEST_MAGE_GOLD = { min: 30, first: 10, add: 100 };
 SF.questGold = (ch, gold, quests, id, auto) => {
   const Q = SF.QUEST_MAGE_GOLD; if (auto(id) || !(SF.SK.value(ch, 'magery') >= Q.min)) return gold;
   let n = 0; for (const k in quests || {}) if (k !== id && quests[k] && quests[k].s === 'done' && !auto(k)) n++;

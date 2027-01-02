@@ -1934,7 +1934,7 @@ SF.BANK = {
 SF.QUEST_REAG = { min: 30, give: [['black_pearl', 10, 'black pearls'], ['nightshade', 10, 'nightshade']] };
 /* and a little more coin from a mage's first errands (2027-01-02): reagents used to run out for good about minute 47. gold: the quest's own pay; quests:
    the character's quest states; auto(id): an opening errand nobody gives (the market rats): those pay as before and are not counted */
-SF.QUEST_MAGE_GOLD = { min: 30, first: 8, add: 100 };
+SF.QUEST_MAGE_GOLD = { min: 30, first: 10, add: 100 };
 SF.questGold = (ch, gold, quests, id, auto) => {
   const Q = SF.QUEST_MAGE_GOLD; if (auto(id) || !(SF.SK.value(ch, 'magery') >= Q.min)) return gold;
   let n = 0; for (const k in quests || {}) if (k !== id && quests[k] && quests[k].s === 'done' && !auto(k)) n++;
@@ -42507,7 +42507,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.374","protocol":8,"rules":"c89c34f072d7c9e2c9010d6db99a769429391196ac8d253aeb54206750114dab"};
+const SF_RELEASE = {"build":"0.374","protocol":8,"rules":"8b095c3804294eac6a25cb501f392e4d818a3d6dd61559b83571cb80c7ac2682"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the way into the world ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
