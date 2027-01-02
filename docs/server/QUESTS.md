@@ -11,7 +11,8 @@ gateway and PostgreSQL).
 ## The quests
 
 Every quest also pays 10 black pearls and 10 nightshade to a character with Magery 30 or more when it is handed in (owner, 2026-12-31;
-`SF.QUEST_REAG` and `SF.questGoods` in `src/rules.js`, used by the game and the server). Each quest pays once, so this never repeats. A letter
+`SF.QUEST_REAG` and `SF.questGoods` in `src/rules.js`, used by the game and the server). Each quest pays once, so this never repeats. The first eight errands such a character hands in also pay 60 gold
+more (2027-01-02; `SF.QUEST_MAGE_GOLD`, `SF.questGold`); RM1 and RM2 neither pay it nor count. A letter
 kept (LT1 `keep`) is paid by nobody. The table shows the rewards without it.
 
 | Id | Giver | Needs | Steps | Reward |

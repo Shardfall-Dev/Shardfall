@@ -79,7 +79,7 @@ Attacking an innocent is a crime. See [The law of Anniabreen](law.html).
 
 ## I died. What now?
 
-Your ghost can walk to a healer or shrine to be restored; your body keeps your gear and may be looted (a Greenhand keeps belongings). See [Combat](combat.html).
+Your ghost can walk to a healer or shrine to be restored; your body keeps your gear and may be looted (a Greenhand keeps belongings). Once restored at a shrine or by a healer, creatures leave you be for 8 seconds, or until you attack. See [Combat](combat.html).
 
 ## Is there a way to tone down the gore?
 

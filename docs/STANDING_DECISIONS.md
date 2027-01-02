@@ -577,6 +577,15 @@ Greenhand's kill of a weak creature that carries coin leaves 6 to 12 more gold (
 can farm it; every quest also pays 10 black pearls and 10 nightshade with Magery 30 or more (`SF.QUEST_REAG` in `src/rules.js`), once
 each. Shop prices of reagents stay as they are. The amounts and the limits were chosen by the builder, not the owner.
 
+2027-01-02, the coordinator's call while the owner was away, and easy to change: a mage's first eight errands also pay 60 gold more each
+(`SF.QUEST_MAGE_GOLD` in `src/rules.js`), because reagents still ran out for good about minute 47. At most 480 gold for a character.
+
+## A breath after being restored (coordinator, 2027-01-02)
+
+Not yet the owner's word: creatures and outlaws leave whoever was just restored at a shrine or by a healer alone for 8 seconds
+(`SPARE_S` in `shared/greenhand.js`). An attack by them or their pet, a spell that fights, a theft or a provocation ends it at once.
+Players are not held back. `docs/design/GREENHAND.md`.
+
 ## Taming pace (owner, 2026-12-27)
 
 At 50.3 Animal Taming the owner wrote: "100x taking to 53 would discourage people." Shown the measured numbers before and after, the
