@@ -2,7 +2,7 @@
 title: Sorrowstone
 slug: world/dungeons/sorrowstone
 voice: a pilgrim of the southern road, speaking low
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E2, B3]
 sources: [docs/lore/LORE_BIBLE.md, docs/design/DUNGEONS.md]
 checked: v0.309
@@ -43,7 +43,7 @@ gentlest of the late dungeons in its imagery, not in its danger.
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The dungeon, its shrines and boss | **Playable** | **Online · verified** |
-| Mining veins | **Playable** | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The dungeon, its shrines and boss | **Online · verified** |
+| Mining veins | **Online · verified** |

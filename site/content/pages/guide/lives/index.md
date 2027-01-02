@@ -1,7 +1,7 @@
 ---
 title: Ten lives
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [A1, B1, B3, B4, B6, B8, C2, C6, D6, D8, E11, F1]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js]
 checked: v0.309
@@ -31,5 +31,5 @@ None of these is a class. Each is a way of using the same skills, and any charac
 Back to the [Game Guide](../index.html).
 
 :::aside
-**Status.** All ten lives work in single-player and online, except the guild warrior's, which needs other players and is online only. Online play is open now as a free beta.
+**Status.** All ten lives can be lived online; the guild warrior's needs other players. Online play is open now as a free beta.
 :::

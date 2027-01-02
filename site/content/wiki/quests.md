@@ -5,7 +5,7 @@ description: Your first errands, the lessons in Abeerdoom, work in the other tow
 rows: [A2, A3, A8]
 order: 12
 ---
-Quests are given by townsfolk. Talk to one and their work is in the window; the journal keeps what you have taken and points the way, and a golden arrow stands over the goal. Nothing is taken for you except the first two errands, and **Stop tracking** ends any suggestion. The same quests are played online and in the single-player game.
+Quests are given by townsfolk. Talk to one and their work is in the window; the journal keeps what you have taken and points the way, and a golden arrow stands over the goal. Nothing is taken for you except the first two errands, and **Stop tracking** ends any suggestion.
 
 ## Your first errands
 

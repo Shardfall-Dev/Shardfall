@@ -2,7 +2,7 @@
 title: Hollowdeep
 slug: world/dungeons/hollowdeep
 voice: a miner of Mynoc, who found a fortune twice
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E2, B3]
 sources: [docs/lore/LORE_BIBLE.md, docs/design/DUNGEONS.md]
 checked: v0.309
@@ -15,7 +15,7 @@ standfirst: Tier 3. The abandoned mine under the Northern Ridge: three levels, t
 
 *A hard-rock miner of Mynoc. She says she will tell you what she knows, which is the mountain, and nothing else.*
 
-:::figure A passage in Hollowdeep. A creature was placed in the passage for this picture, in a test build of the single-player game, v0.330.
+:::figure A passage in Hollowdeep. A creature was placed in the passage for this picture, in a test build, v0.330.
 ![A passage in Hollowdeep with a creature ahead](media/shots/dungeon-hollowdeep-800.webp)
 :::
 
@@ -49,7 +49,7 @@ is rare below. Bank before you dig.
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The dungeon, its levels and its boss | **Playable** | **Online · verified** |
-| Mining veins | **Playable** | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The dungeon, its levels and its boss | **Online · verified** |
+| Mining veins | **Online · verified** |

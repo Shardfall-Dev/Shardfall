@@ -3,7 +3,7 @@ title: About the Game
 description: About Anniabreen Online: an old-school sandbox MMORPG for the browser, with no classes, full loot and open PvP. What it is and what is playable.
 slug: about
 voice: editorial
-status: [playable-offline, online-verified, in-testing, coming-soon]
+status: [online-verified, in-testing, coming-soon]
 rows: [A1, A2, A4, B1, C1, D1, D3, D6, E2, E4, F7, F9, G1, G2, G3, G4, G8]
 sources: [docs/STANDING_DECISIONS.md, docs/website/FEATURE_STATUS.md, docs/design/PVP_LAW.md, docs/design/GREENHAND.md, docs/server/LOGOUT.md]
 checked: v0.309
@@ -66,8 +66,7 @@ v0.309. Anything that is not on it is not claimed.
 
 | What | Status |
 | --- | --- |
-| The single-player game, in a browser or on a phone: the world, its towns and dungeons, crafting, magic, taming, law, living world | **Playable** |
-| The server-authoritative online world: shared movement, combat, trade, law, guilds, parties, the Banner War, housing and vendors | **Online · verified** (playable now in the open beta) |
+| The server-authoritative online world, in a browser or on a phone: its towns and dungeons, crafting, magic, taming, shared movement, combat, trade, law, guilds, parties, the Banner War, housing and vendors | **Online · verified** (playable now in the open beta) |
 | Controller support and a handheld interface size | **In testing** (passes its tests; not yet tried on real Steam Deck hardware) |
 | An online realm that players can join | Open beta now; the full launch is **Coming soon™** |
 | Keeps, towers and castles; player settlements | **Coming soon** (planned, not placeable) |

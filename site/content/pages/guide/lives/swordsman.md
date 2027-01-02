@@ -1,7 +1,7 @@
 ---
 title: The swordsman
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [C1, C2, C3, C5, A3, C9]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
@@ -39,5 +39,5 @@ Dungeons, a party, a guild, the banner war, or a side trade like mining that fee
 so the choice of blade is also the choice of how you fight.
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. Online play is open now as a free beta.
+**Status.** Everything on this page is **Online · verified**. Online play is open now as a free beta.
 :::

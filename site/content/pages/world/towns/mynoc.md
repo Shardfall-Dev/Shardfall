@@ -2,7 +2,7 @@
 title: Mynoc
 slug: world/towns/mynoc
 voice: a journeyman smith of Redbell Forge, who measures a stranger by their hands
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E1, B3, B4, F7, E4, D6, F1]
 sources: [docs/lore/LORE_BIBLE.md, docs/towns/mynoc-people.md, src/anniabreen.js]
 checked: v0.309
@@ -15,7 +15,7 @@ standfirst: The mining town in its vale. Practical, loud, generous, and suspicio
 
 *A journeyman at Redbell Forge, over the noise. The shift changes at two.*
 
-:::figure The forge yard of Mynoc. Captured in the single-player game, v0.330.
+:::figure The forge yard of Mynoc. Captured in a test build, v0.330.
 ![The forge yard of Mynoc, the mining town](media/shots/mynoc-forge-800.webp)
 :::
 
@@ -54,9 +54,9 @@ north. The cart road to Vespar is where Tobin the merchant gets raided.
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The town, forge and mine | **Playable** | **Online · verified** |
-| Shops and the Counting House | **Playable** | **Online · verified** |
-| Buying a house deed | **Playable** | **Online · verified** |
-| The banner standard in the square | — | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The town, forge and mine | **Online · verified** |
+| Shops and the Counting House | **Online · verified** |
+| Buying a house deed | **Online · verified** |
+| The banner standard in the square | **Online · verified** |

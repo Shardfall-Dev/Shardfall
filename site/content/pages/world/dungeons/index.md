@@ -2,7 +2,7 @@
 title: The six dungeons
 slug: world/dungeons
 voice: a Mynoc delver, a Moonglen scholar and the clerks, as a field guide
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E2, B3, E3]
 sources: [docs/lore/LORE_BIBLE.md, docs/design/DUNGEONS.md]
 checked: v0.309
@@ -30,7 +30,7 @@ still applies, and the best ore stays rare.
 | [Sorrowstone](sorrowstone.html) | 5 | Mirefen, in the Southern Reach | 4 | the Lich of Sorrowstone |
 | [Wyrmhold](wyrmhold.html) | 6 | Greyspine, in the far east | 4 | the Archdaemon |
 
-:::figure A passage in Hollowdeep, third of the six. A creature was placed in the passage for this picture, in a test build of the single-player game, v0.330.
+:::figure A passage in Hollowdeep, third of the six. A creature was placed in the passage for this picture, in a test build, v0.330.
 ![A passage in Hollowdeep with a creature ahead, lit by lantern light](media/shots/dungeon-hollowdeep-800.webp)
 :::
 
@@ -52,8 +52,8 @@ water.
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| Six dungeons, each deeper level harder, a boss at the bottom | **Playable** | **Online · verified** |
-| Mining veins, better ore deeper | **Playable** | **Online · verified** |
-| The Reduced gore setting | **Playable** | — |
+| What | Status |
+| --- | --- |
+| Six dungeons, each deeper level harder, a boss at the bottom | **Online · verified** |
+| Mining veins, better ore deeper | **Online · verified** |
+| The Reduced gore setting | In the options |

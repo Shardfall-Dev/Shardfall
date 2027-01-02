@@ -1,7 +1,7 @@
 ---
 title: The merchant
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [F1, F2, F3, F4, F5, F9, E10, E8]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
@@ -39,5 +39,5 @@ Online, **secure trade** with other players, **contracts** on notice boards, **w
 hired vendors in your own house. Ships and pack animals widen the trade. Vendors, trade and contracts are online only.
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. Online play is open now as a free beta.
+**Status.** Everything on this page is **Online · verified**. Online play is open now as a free beta.
 :::

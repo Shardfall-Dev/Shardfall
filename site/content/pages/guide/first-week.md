@@ -1,7 +1,7 @@
 ---
 title: Your first week in Anniabreen
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [A1, A2, A3, A4, A6, B2, B3, C1, C9, G1]
 sources: [src/creation.js, src/abeerdoom.js, docs/design/ABEERDOOM_SKILL_TUTORIALS.md, docs/design/GREENHAND.md, tools/wiki/build_wiki.js]
 checked: v0.309
@@ -53,7 +53,7 @@ towns are a road or a boat away.
 - **Gather something.** Mine ore, fell a tree or fish, then craft. Read [Forging a Living](../crafting/index.html).
 - **Sell what you do not need.** Every town has shops. They pay from a limited purse, so do not be surprised if one asks you to
   come back later.
-- **Camp or lodge.** Online, a character who leaves the world lingers five minutes where it stands, unless it is inside an inn after two quiet minutes or at its own camp with a bedroll, when it leaves at once. Offline, resting at a camp or inn lets the game save safely.
+- **Camp or lodge.** Online, a character who leaves the world lingers five minutes where it stands, unless it is inside an inn after two quiet minutes or at its own camp with a bedroll, when it leaves at once.
 
 ## The first week
 
@@ -70,6 +70,6 @@ If you fall, a Greenhand loses nothing: you wake at the nearest healer or shrine
 death leaves your ghost to find a healer, and your body keeps your goods for the taking. Read [the law](../law/death.html).
 
 :::aside
-**Status.** Character creation, Abeerdoom, the starter quests, trainers, Greenhand and starter grounds are **Playable** in
-single-player and **Online · verified**. Greenhand guides, who help new players, need other people and are online only. Online play is open now as a free beta. The full launch is **Coming soon™**.
+**Status.** Character creation, Abeerdoom, the starter quests, trainers, Greenhand and starter grounds are **Online · verified**,
+and so are Greenhand guides, who help new players. Online play is open now as a free beta. The full launch is **Coming soon™**.
 :::

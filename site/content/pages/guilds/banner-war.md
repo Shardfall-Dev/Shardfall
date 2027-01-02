@@ -110,7 +110,7 @@ Each side's healer at its stone restores its ghosts. The Pact's healer will rest
 
 ## What is not in the game
 
-**War horses** are not built. The war is online only and has no single-player form.
+**War horses** are not built.
 
 :::aside
 **Status.** The banner war and its traps are **Online · verified**: the server code and its tests are in the game. Online play is open now as a free beta.

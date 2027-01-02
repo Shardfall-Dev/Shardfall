@@ -86,10 +86,10 @@ no standard. Enemies are lawful targets for each other. The rules, ranks and war
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The banner war: banner stones, standards, ranks, war marks | — | **Online · verified** |
-| Guilds, which may swear together and war on one another | — | **Online · verified** |
-| Notoriety, which both sides remain subject to | **Playable** | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The banner war: banner stones, standards, ranks, war marks | **Online · verified** |
+| Guilds, which may swear together and war on one another | **Online · verified** |
+| Notoriety, which both sides remain subject to | **Online · verified** |
 
 *"Online · verified" means the server code and its tests are finished. Online play is open now as a free beta.*

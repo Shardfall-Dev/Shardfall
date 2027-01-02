@@ -1,7 +1,7 @@
 ---
 title: Your own ship
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E8, E9]
 sources: [docs/design/SHIPS.md, docs/server/SHIPS.md, shared/ships.js]
 checked: v0.320
@@ -13,8 +13,7 @@ description: How to buy, sail, load and lose a player ship in Anniabreen Online:
 
 *A tutor at the Moonglen college: "The sea is wider than the road, and nobody collects a toll on it. That is why people steal ships."*
 
-Anniabreen has public boats, ferries and moongates, and it also lets you own a ship. Ships work in the single-player game and in
-the online world, under the same rules.
+Anniabreen has public boats, ferries and moongates, and it also lets you own a ship. 
 
 ## Buying and placing
 
@@ -55,6 +54,6 @@ land, nobody else aboard, and she folds back into her deed, with her keys remove
 does not stop it.
 
 :::aside
-**Status.** Ships are **Playable** in single-player and **Online · verified**. Online play is open now as a free beta. See the
+**Status.** Ships are **Online · verified**. Online play is open now as a free beta. See the
 [Game Guide](index.html) for what that means.
 :::

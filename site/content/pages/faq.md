@@ -3,7 +3,7 @@ title: Frequently asked questions
 description: Answers to common questions about Anniabreen Online: what kind of game it is, full loot and PvP, new players, devices and saves.
 slug: faq
 voice: editorial
-status: [playable-offline, online-verified, in-testing]
+status: [online-verified, in-testing]
 rows: [A1, A4, B1, C1, D3, D4, D5, E2, F7, F9, G1, G2, G3, G4, G7]
 sources: [docs/website/FEATURE_STATUS.md, docs/STANDING_DECISIONS.md, docs/design/PVP_LAW.md, docs/design/GREENHAND.md, docs/server/LOGOUT.md]
 checked: v0.309
@@ -41,8 +41,7 @@ The first start loads a few MB and usually takes a few seconds. More art and sou
 accounts a day can be made from one home or office connection. If the page reloads by itself on an iPhone, press **Play** again; you come back to the same spot.
 
 There is one way to play: **online**. One shared world is held on our servers, where your character, belongings and houses
-live. Today it runs as the open beta. Elsewhere on this site, **Online · verified** marks what works there, and **Playable**
-marks what works in the build the world is made and tested in.
+live. Today it runs as the open beta. Elsewhere on this site, **Online · verified** marks what works there.
 
 If you once played alone in your browser, that character is still saved there and has not been deleted, but it cannot be
 carried into the online realm.
@@ -72,12 +71,12 @@ about the past.
 
 ### What happens when I die?
 Your body stays where you fell, with your gear on it. Anyone may take it. A healer or a shrine will raise you, and you run back to
-your body to recover what remains. The one exception is a newcomer's first five hours of play (online, the first five hours of the account). See
+your body to recover what remains. The one exception is a newcomer's first five hours of play (the first five hours of the account). See
 [Death, loot and getting back up](law/death.html).
 
 ### Is there protection for new players?
-Yes, for five hours of play. Online the protection belongs to your account, so a second character on an older account does
-not get it; offline it belongs to the character. A Greenhand is a green name; creatures that would attack hold back unless
+Yes, for five hours of play. The protection belongs to your account, so a second character on an older account does
+not get it. A Greenhand is a green name; creatures that would attack hold back unless
 struck, other players cannot harm them or steal from them and they cannot harm or rob others, and death takes nothing. It
 ends by itself, or earlier if you renounce it. See [Greenhand](guide/greenhand.html).
 
@@ -115,7 +114,7 @@ the Crown's Oath and the Scarlet Pact; you may join one or neither.
 
 ### Can I trust what this site says about features?
 Every claim is checked against a register built from the game's code and tests. A feature that is not in the game is marked
-**Coming soon**, and a feature that only works in the single-player game or only in the online world says which. If you find a
+**Coming soon**. If you find a
 page that says more than the register, tell us.
 
 ### Is there a community server, or a forum?

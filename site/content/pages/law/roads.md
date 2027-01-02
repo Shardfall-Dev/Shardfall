@@ -3,7 +3,7 @@ title: Risk and reward on the road
 description: Risk and reward on the road in Anniabreen Online: what a factor, a miner and a merchant say about dangerous routes and carrying gold.
 slug: law/roads
 voice: three first-person pieces, a Vespar factor, a Mynoc miner, an anonymous outlaw; plain boxes between them
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E4, E5, F1, F4, F5, D10, B3, B8, D3, E12, F2]
 sources: [docs/lore/LORE_BIBLE.md, docs/design/TOWN_TRADE.md, docs/design/CONTRACTS.md, docs/design/BOARDS_AND_ESCORTS.md, shared/roadlife.js, src/wilds.js]
 checked: v0.309
@@ -87,10 +87,10 @@ I'm not telling you it's a good life. I'm telling you it's an honest description
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| Road life: pilgrims, pedlars, ambushes, travelling bards, criers | **Playable** | **Online · verified** |
-| Shops, prices that move, price gaps between towns | **Playable** | **Online · verified** |
-| Notice boards, escorts, work orders | **Playable** | **Online · verified** |
-| Bounties on reds, player contracts | **Playable** (read the board) | **Online · verified** (post and claim) |
-| Stealing | **Playable** | **Online · verified** |
+| What | Status |
+| --- | --- |
+| Road life: pilgrims, pedlars, ambushes, travelling bards, criers | **Online · verified** |
+| Shops, prices that move, price gaps between towns | **Online · verified** |
+| Notice boards, escorts, work orders | **Online · verified** |
+| Bounties on reds, player contracts | **Online · verified** (post and claim) |
+| Stealing | **Online · verified** |

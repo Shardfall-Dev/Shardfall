@@ -2,7 +2,7 @@
 title: The towns of Anniabreen
 slug: world/towns
 voice: a clerk of the Crown Office, as a gazetteer
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E1, D6, E8]
 sources: [docs/lore/LORE_BIBLE.md, src/anniabreen.js]
 checked: v0.309
@@ -34,8 +34,8 @@ Boats and moongates link the towns; the crier at each dock calls the timetable. 
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The towns, with their shops, healers and criers | **Playable** | **Online · verified** |
-| Boats, ferries and public moongates | **Playable** | **Online · verified** |
-| Banner standards in four town squares | — | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The towns, with their shops, healers and criers | **Online · verified** |
+| Boats, ferries and public moongates | **Online · verified** |
+| Banner standards in four town squares | **Online · verified** |

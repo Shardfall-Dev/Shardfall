@@ -1,7 +1,7 @@
 ---
 title: No classes
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [B1, B2, C3, C7]
 sources: [src/skills.js, src/stats.js, src/rules.js, docs/STANDING_DECISIONS.md]
 checked: v0.309
@@ -57,6 +57,6 @@ Because a skill rises by use, **the way you play is your build**. A swordsman wh
 fights becomes a better fighter. You can try a trade for an evening and leave without losing anything but time.
 
 :::aside
-**Status.** Skills, stats, trainers, weapons and spells are **Playable** in single-player and **Online · verified**. Online only the
+**Status.** Skills, stats, trainers, weapons and spells are **Online · verified**. Online only the
 skills that have an online use can change; every skill is stored. Weapon Balance v2 is an open change that is not in the game yet.
 :::

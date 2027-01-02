@@ -2,7 +2,7 @@
 title: Abeerdoom
 slug: world/towns/abeerdoom
 voice: a guide's plain notes, with one line from the city's own talk
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [A2, A3, A6, D2, C9, F2, E12, F7]
 sources: [docs/lore/LORE_BIBLE.md, src/abeerdoom.js, src/anniabreen.js]
 checked: v0.309
@@ -15,7 +15,7 @@ standfirst: The royal capital and the start of most new lives. A guide to its di
 
 *The history of the city and its king is in [Abeerdoom and Lord Scottish](../abeerdoom.html). This page is for the first day.*
 
-:::figure The Exchange market at midday, the heart of the city. Captured in the single-player game, v0.330.
+:::figure The Exchange market at midday, the heart of the city. Captured in a test build, v0.330.
 ![The Exchange market of Abeerdoom at midday, crowded with townsfolk](media/shots/abeerdoom-exchange-market-800.webp)
 :::
 
@@ -54,8 +54,8 @@ Abeerdoom has none. The King's peace is its own.
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The city, its teachers, banks and boards | **Playable** | **Online · verified** |
-| Guards and healers | **Playable** | **Online · verified** |
-| House deeds (sold in Mynoc, built on open land) | **Playable** | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The city, its teachers, banks and boards | **Online · verified** |
+| Guards and healers | **Online · verified** |
+| House deeds (sold in Mynoc, built on open land) | **Online · verified** |

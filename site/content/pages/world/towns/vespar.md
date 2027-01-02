@@ -2,7 +2,7 @@
 title: Vespar
 slug: world/towns/vespar
 voice: a factor of Vespar, who keeps two ledgers and says so
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E1, E8, E4, F1, F4, D6, C9]
 sources: [docs/lore/LORE_BIBLE.md, src/anniabreen.js]
 checked: v0.309
@@ -15,7 +15,7 @@ standfirst: The river-trade town of boats, bridges and ledgers. Everyone in it i
 
 *A factor of Vespar, to a stranger off the boat. Not rich, not poor, careful.*
 
-:::figure A street in Vespar. Captured in the single-player game, v0.330.
+:::figure A street in Vespar. Captured in a test build, v0.330.
 ![A street in Vespar, the river-trade town](media/shots/vespar-street-800.webp)
 :::
 
@@ -54,9 +54,9 @@ the south-west.
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The town, its shops and its docks | **Playable** | **Online · verified** |
-| Boats to Moonglen and the Quay | **Playable** | **Online · verified** |
-| Price gaps between towns | **Playable** | **Online · verified** |
-| The banner standard in the square | — | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The town, its shops and its docks | **Online · verified** |
+| Boats to Moonglen and the Quay | **Online · verified** |
+| Price gaps between towns | **Online · verified** |
+| The banner standard in the square | **Online · verified** |

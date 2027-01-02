@@ -1,7 +1,7 @@
 ---
 title: Shops, trade and the gold in them
 voice: A factor of Vespar
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [F1, F2, F3, F4, F5, F6, F7, F9, D10, B5]
 sources: [docs/design/GOLD_SINKS.md, docs/design/WORK_ORDERS.md, docs/design/VENDORS.md, docs/design/TOWN_TRADE.md, docs/server/SHOP_PURSES.md, docs/design/CONTRACTS.md]
 checked: v0.309
@@ -70,7 +70,6 @@ world, which keeps prices moving but not running away. A hunter's reagents and a
 warrior, who spends almost nothing else, a steady cost.
 
 :::aside
-**Status.** Shops, purses, banks, notes, regional prices, work orders and repairs are **Playable** in single-player and
-**Online · verified**. Secure trade, hired vendors, herald adverts, contracts and bounties need other players, so they are
+**Status.** Shops, purses, banks, notes, regional prices, work orders and repairs are **Online · verified**. Secure trade, hired vendors, herald adverts, contracts and bounties need other players, so they are
 **Online · verified** only. Housing is both. Online play is open now as a free beta.
 :::

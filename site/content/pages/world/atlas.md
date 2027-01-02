@@ -2,7 +2,7 @@
 title: The Atlas of Anniabreen
 slug: world/atlas
 voice: a cartographer of the Crown Office, with the plain list set beneath the chart
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E1, E2, E4, D6]
 sources: [docs/lore/LORE_BIBLE.md, tools/site/atlas.py, site/media/atlas/atlas-hotspots.json]
 checked: v0.309
@@ -62,8 +62,8 @@ See [Beyond the walls](wilds.html) for what lives at each.
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The realm, its towns and its wilds | **Playable** | **Online · verified** |
-| Six dungeons | **Playable** | **Online · verified** |
-| The banner strongholds | — | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The realm, its towns and its wilds | **Online · verified** |
+| Six dungeons | **Online · verified** |
+| The banner strongholds | **Online · verified** |

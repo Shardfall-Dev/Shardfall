@@ -1,7 +1,7 @@
 ---
 title: From ore to blade
 voice: A journeyman of Redbell Forge, Mynoc
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [B3, B4, B5, F1, F5]
 sources: [src/rules.js, docs/design/DUNGEONS.md, docs/design/GOLD_SINKS.md, docs/design/WORK_ORDERS.md, docs/design/TOWN_TRADE.md]
 checked: v0.309
@@ -87,11 +87,11 @@ launch.
 
 ## What is playable
 
-| Part of the loop | Single-player | Online |
-| --- | --- | --- |
-| Mining, smelting, crafting, quality and the maker's mark | Playable | Online · verified |
-| Paid repairs at crafting keepers | Playable | Online · verified |
-| Shops with a living market, purses and regional price gaps | Playable | Online · verified |
-| Work orders from crafting keepers | Playable | Online · verified |
+| Part of the loop | Status |
+| --- | --- |
+| Mining, smelting, crafting, quality and the maker's mark | Online · verified |
+| Paid repairs at crafting keepers | Online · verified |
+| Shops with a living market, purses and regional price gaps | Online · verified |
+| Work orders from crafting keepers | Online · verified |
 
 *Online · verified* means the server code and its tests are in the game. Online play is open now as a free beta. Checked against v0.309.

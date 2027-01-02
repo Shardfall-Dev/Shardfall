@@ -2,7 +2,7 @@
 title: Wyrmhold
 slug: world/dungeons/wyrmhold
 voice: a rider of the Southwatch company, with a warning
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E2, B3, E3]
 sources: [docs/lore/LORE_BIBLE.md, docs/design/DUNGEONS.md]
 checked: v0.309
@@ -59,8 +59,8 @@ one has shown a link.
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The dungeon, its cult and its boss | **Playable** | **Online · verified** |
-| Mining veins | **Playable** | **Online · verified** |
-| The Reduced gore setting | **Playable** | — |
+| What | Status |
+| --- | --- |
+| The dungeon, its cult and its boss | **Online · verified** |
+| Mining veins | **Online · verified** |
+| The Reduced gore setting | In the options |

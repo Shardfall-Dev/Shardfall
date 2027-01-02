@@ -2,7 +2,7 @@
 title: A short history of Anniabreen
 slug: world/history
 voice: a scholar of the college at Moonglen, who says plainly where the chronicles disagree
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [A2, E1, D6]
 sources: [docs/lore/LORE_BIBLE.md]
 checked: v0.309

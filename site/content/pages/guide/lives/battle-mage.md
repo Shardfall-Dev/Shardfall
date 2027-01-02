@@ -1,7 +1,7 @@
 ---
 title: The battle mage
 voice: A tutor at the Moonglen college
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [C6, C7, C8, C5, B9]
 sources: [docs/website/FEATURE_STATUS.md, src/creation.js, src/rules.js]
 checked: v0.309
@@ -39,5 +39,5 @@ Scrolls you can find or inscribe, summons, fields and walls, spells of travel su
 the higher circles. Some effects (boons and hexes, wards, summons, travel) have their own online modules and tests.
 
 :::aside
-**Status.** Everything on this page is **Playable** in single-player and **Online · verified**. Online play is open now as a free beta.
+**Status.** Everything on this page is **Online · verified**. Online play is open now as a free beta.
 :::

@@ -1,7 +1,7 @@
 ---
 title: The trades
 voice: A journeyman of Redbell Forge, Mynoc
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [B3, B4, B5, F7, F8, F10]
 sources: [src/rules.js, src/equipment.js, docs/website/FEATURE_STATUS.md, docs/design/FURNITURE.md]
 checked: v0.320
@@ -67,7 +67,7 @@ needs a woodsman and an ironworker. An alchemist's draughts keep the same hunter
 design: a character who does only one of them is easy to rob and hard to feed.
 
 :::aside
-**Status.** All of the above are **Playable** in single-player and **Online · verified**.
+**Status.** All of the above are **Online · verified**.
 Housing and furniture work in both. Hired vendors, who stand in your house and sell your goods, are online only.
 :::
 

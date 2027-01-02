@@ -2,7 +2,7 @@
 title: The Sunken Bell
 slug: world/dungeons/sunken-bell
 voice: a fisher of Saltmarsh Quay, then a plain panel
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [E2, B3]
 sources: [docs/lore/LORE_BIBLE.md, docs/design/DUNGEONS.md]
 checked: v0.309
@@ -15,7 +15,7 @@ standfirst: Tier 1. A drowned salvage ruin of brine and rust on the harbour shor
 
 *A fisher of the Quay, who has not been down and does not mean to.*
 
-:::figure The Bellkeeper, boss of the Sunken Bell. The boss was placed in the scene in a test build of the single-player game, v0.330.
+:::figure The Bellkeeper, boss of the Sunken Bell. The boss was placed in the scene in a test build, v0.330.
 ![The Bellkeeper in the sea-green dark of the Sunken Bell](media/shots/new-sunken-bell-800.webp)
 :::
 
@@ -50,7 +50,7 @@ beat the Bellkeeper.
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| The dungeon, its levels and its boss | **Playable** | **Online · verified** |
-| Mining veins | **Playable** | **Online · verified** |
+| What | Status |
+| --- | --- |
+| The dungeon, its levels and its boss | **Online · verified** |
+| Mining veins | **Online · verified** |

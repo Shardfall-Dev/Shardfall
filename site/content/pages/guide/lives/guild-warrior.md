@@ -17,8 +17,7 @@ description: The guild warrior in Anniabreen Online: a front-line fighter who fi
 
 ## Where it starts
 
-It is not a template; it is what you do with one. Start as a swordsman, an archer or a mage, then find others. This life is
-online only: there is no one to band with in the single-player game.
+It is not a template; it is what you do with one. Start as a swordsman, an archer or a mage, then find others. This life needs other people to band with.
 
 ## The first week
 
@@ -37,5 +36,5 @@ Swear the whole guild to the Crown's Oath or the Scarlet Pact and fight the [ban
 points, ranks, standards, offices, sworn gear. You can live it now in the open beta.
 
 :::aside
-**Status.** Parties, guilds and the banner war are **Online · verified** only, with no single-player form. Online play is open now as a free beta.
+**Status.** Parties, guilds and the banner war are **Online · verified**. Online play is open now as a free beta.
 :::

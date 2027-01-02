@@ -2,7 +2,7 @@
 title: The World of Anniabreen
 slug: world
 voice: a plain guide for new adventurers, then the chapter contents
-status: [playable-offline, online-verified]
+status: [online-verified]
 rows: [A2, A3, A4, A6, E1, E2, E4, D1, C9]
 sources: [docs/lore/LORE_BIBLE.md, docs/website/FEATURE_STATUS.md, src/anniabreen.js, src/wilds.js]
 checked: v0.309
@@ -51,7 +51,7 @@ shrine where the fallen are raised.
 Within a short walk of Abeerdoom's gates the creatures are the gentle kind: hares, rats, deer. Farther out, the land grows
 hungrier with every mile from the nearest town shrine, and camps, packs and ambushes become usual.
 
-:::figure A street in Abeerdoom at dusk, from the real game. Single-player build v0.330.
+:::figure A street in Abeerdoom at dusk, from the real game, test build v0.330.
 ![A street in Abeerdoom at dusk, townsfolk about their business](media/shots/about-abeerdoom-dusk-800.webp)
 :::
 
@@ -70,11 +70,11 @@ hungrier with every mile from the nearest town shrine, and camps, packs and ambu
 
 ## What is playable
 
-| | Single-player | Online |
-| --- | --- | --- |
-| Abeerdoom, the lessons and the start of every new character | **Playable** | **Online · verified** |
-| Greenhand protection for the first five hours | **Playable** | **Online · verified** |
-| The towns, roads and wilds, filled in every region | **Playable** | **Online · verified** |
-| Six dungeons | **Playable** | **Online · verified** |
+| What | Status |
+| --- | --- |
+| Abeerdoom, the lessons and the start of every new character | **Online · verified** |
+| Greenhand protection for the first five hours | **Online · verified** |
+| The towns, roads and wilds, filled in every region | **Online · verified** |
+| Six dungeons | **Online · verified** |
 
 *"Online · verified" means the server code and its tests are finished. Online play is open now as a free beta; the full launch is coming soon™.*
